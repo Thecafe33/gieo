@@ -20,6 +20,8 @@ QUẢN LÝ (pos → Quản lý → Gấu Noel, hoặc manage → Gấu Noel):
  - Thẻ «SĐT không trúng nữa»: Chặn / Bỏ chặn. Chặn = lượt chưa quay đang trúng bị thu hồi (khách vẫn quay, ra «chưa trúng»), gấu về kho.
  - Cờ «Nghi ngờ»: nút «Bỏ qua» (hiện lại nếu khách trúng / nhận thêm) và «Chặn SĐT».
  - Cảnh báo «bill đã xoá có gấu đã nhận»: nút «Đã xem, ẩn cảnh báo».
+ - Màn hình phụ XOFA (kiosk): vòng quay gấu là lớp phủ cố định — không còn rơi xuống khi kiosk tự đổi khung
+   «Thanh toán thành công» / QR / giỏ hàng giữa lúc đang quay.
  - Bảng khách KHÔNG còn lộ kết quả lượt chưa quay (trúng / chờ nhận / ống chỉ tính lượt đã quay). «Đã phát» của kho vẫn gồm cả lượt chưa quay.
 
 SAU DEPLOY: tắt hẳn rồi mở lại cả 3 POS + màn hình phụ + manage (APK Gieo: xoá bộ nhớ đệm app). Máy còn chạy v5 bốc theo luật cũ.

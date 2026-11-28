@@ -1691,7 +1691,10 @@
     if (!dbk || !dbk.ref) { console.warn('[gấu] kiosk không thấy db'); return; }
     var css = document.createElement('style');
     css.textContent =
-      '#gn-k{display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 12px;flex:1;background:linear-gradient(180deg,#fff5f5,#f0fdf4);overflow:hidden;text-align:center}' +
+      // [v6] lớp phủ tuyệt đối trong cột phải (không nằm chung dòng bố cục với giỏ / «Thanh toán thành công» / QR của kiosk
+      //      → kiosk đổi khung giữa chừng không đẩy vòng quay rơi xuống)
+      '#panel-right{position:relative}' +
+      '#gn-k{display:none;position:absolute;left:0;right:0;top:0;bottom:0;z-index:30;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px 12px;background:linear-gradient(180deg,#fff5f5,#f0fdf4);overflow:hidden;text-align:center}' +
       '#gn-k.on{display:flex}#gn-k .k-t{font-size:15px;font-weight:700;color:#991b1b;line-height:1.3}#gn-k .k-s{font-size:12px;color:#374151;line-height:1.5}' +
       '#gn-k .k-n{font-size:30px;font-weight:700;color:#166534;line-height:1}' +
       '#gn-k .k-code{font-size:20px;font-weight:700;letter-spacing:2px;color:#166534;background:#fff;border-radius:10px;padding:6px 12px;border:2px dashed #86efac}' +
@@ -1701,24 +1704,32 @@
     var right = document.getElementById('panel-right'), bill = document.getElementById('bill-total-block');
     if (!right) return;
     var k = document.createElement('div'); k.id = 'gn-k';
-    right.insertBefore(k, bill || null);
+    right.appendChild(k);
+    // phủ đúng vùng giữa phần đầu giỏ hàng và ô tổng bill (ô tổng bill vẫn thấy được); đo lại khi hiện / đổi cỡ
+    function viTri() {
+      var ol = document.getElementById('orders-list'), top = 0;
+      for (var c = right.firstElementChild; c && c !== ol; c = c.nextElementSibling) {
+        if (c === k || c.offsetParent === null) continue;
+        top = Math.max(top, c.offsetTop + c.offsetHeight);
+      }
+      var duoi = bill && bill.offsetParent !== null ? Math.max(0, right.clientHeight - bill.offsetTop) : 0;
+      k.style.top = top + 'px'; k.style.bottom = duoi + 'px';
+    }
+    try { if (window.ResizeObserver) { var ro = new ResizeObserver(function () { if (k.classList.contains('on')) viTri(); }); ro.observe(right); if (bill) ro.observe(bill); } } catch (e) {}
+    window.addEventListener('resize', function () { if (k.classList.contains('on')) viTri(); });
     var ban = document.createElement('div'); ban.id = 'gn-kb';
     ban.innerHTML = '<span style="font-size:12px">🧸</span><span>Giáng sinh: mua từ 2 ly + đọc SĐT tích điểm → quay trúng gấu bông!</span>';
     var neoBan = document.getElementById('bed-voucher-banner');
     if (neoBan && neoBan.parentNode) neoBan.parentNode.insertBefore(ban, neoBan.nextSibling); else right.insertBefore(ban, right.firstChild);
     var anTimer = null, lastAt = 0, bat = false;
-    var CAC = ['orders-list', 'done-panel', 'qr-panel'];
+    // [v6] lớp phủ che giỏ / khung «xong» / QR của kiosk — KHÔNG ẩn / hiện khung nào của kiosk nữa (kiosk tự quản các khung đó)
     function hien(html, giay) {
       if (html != null) k.innerHTML = html;
-      k.classList.add('on');
-      CAC.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; if (e && id === 'orders-list') e.style.display = 'none'; });
+      k.classList.add('on'); viTri();
       clearTimeout(anTimer); if (giay) anTimer = setTimeout(an, giay * 1000);
     }
     function an() {
       clearTimeout(anTimer); k.classList.remove('on'); k.innerHTML = '';
-      CAC.forEach(function (id) { var e = document.getElementById(id); if (e) e.style.visibility = ''; });
-      var ol = document.getElementById('orders-list'), dp = document.getElementById('done-panel'), qp = document.getElementById('qr-panel');
-      if (ol && !(dp && dp.classList.contains('visible')) && !(qp && qp.classList.contains('visible'))) ol.style.display = '';
     }
     // mở / quay / kết quả dùng chung 1 vòng (không dựng lại) để vòng dừng đúng chỗ rồi hiện kết quả bên dưới
     function khungVong(tieuDe, chu, giay) {

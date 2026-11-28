@@ -11,6 +11,7 @@ Chủ dự án chốt 28/11 (sau khi v5 chạy: XOFA trúng quá nhiều, khách
 | Khách đã trúng | không giảm | 1 con ×0,4 · 2 con ×0,2 · từ 3 con không trúng (trừ bill trên 8 ly tự trúng 1) — tính cả các lượt trước trong cùng bill |
 | Ống may mắn | +4% lãi cặp mỗi lượt, kể cả lượt trúng | +10% mỗi lượt trượt → lượt thứ 10 chắc trúng (ống về 0); trúng cách khác → ống chia đôi; từ 3 con / bị chặn: đứng yên |
 | ×2 Thứ 2 / Thứ 4 | cả ngày, không giới hạn | tới khi bù đủ số thiếu tuần trước (`v4.boostCon`) rồi tắt |
+| Màn hình phụ (kiosk) | khung vòng quay nằm chung dòng bố cục với giỏ / «Thanh toán thành công» / QR → kiosk đổi khung giữa lúc quay thì vòng rơi xuống | lớp phủ `position:absolute` trong `#panel-right`, phủ vùng giữa đầu giỏ và ô tổng bill (`viTri`, đo lại khi đổi cỡ); không ẩn / hiện khung nào của kiosk. e2e `e2e_gau` K6d–K6e |
 | Quản lý | — | Bớt gấu (`giamKho`), SĐT không trúng nữa (`chanSdt` / `boChan`, `_cfg.chan`), Bỏ qua cờ nghi ngờ (`boQuaNghi`, `_cfg.boNghi`), ẩn cảnh báo bill xoá (`xoaCanhBao`); bảng khách chỉ tính lượt đã quay |
 
 Dữ liệu thêm: `v4.dtTB` (doanh thu TB; lần đầu = lãi TB × 1,6), `v4.hom.dt` / `gauHom`, `v4.rho6` (để xem), `v4.boostCon`, `giamLog`, lượt `v: 6`, lượt bị thu hồi `chan: true`. Tham số trong `CFG` (heSoDaTrung, tranDaTrung, lyTuDong, ongMoiLuot, tranRand…). Test `tests/gau_noel_v6.test.js`.

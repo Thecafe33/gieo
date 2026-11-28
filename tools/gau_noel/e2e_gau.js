@@ -262,6 +262,18 @@ const CHUNG = (fake) => {
     await db.ref('gau_noel_2026_kiosk/xofa').set(now({ bat: true, ev: { loai: 'quay', sdt: '111', win: true } })); await sleep(300);
     const kx = /rotate\(([-\d.]+)deg\)/.exec($('gn-k').querySelector('.gn-vong svg').style.transform);
     chk(kx && +kx[1] > 1800 && /Đang quay/.test($('gn-k').textContent), 'K6b. POS bấm Quay → vòng trên màn hình phụ quay', kx && kx[1]);
+    // K6d. [v6] đang quay mà kiosk tự bật / tắt khung «Thanh toán thành công» / QR / giỏ → vòng không xê dịch, không rơi khỏi màn hình
+    {
+      const vt = () => { const r = $('gn-k').querySelector('.gn-vong').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left), Math.round(r.bottom)]; };
+      const truoc = vt(), cac = [];
+      if (typeof showDonePanel === 'function') { showDonePanel({ total: 60000, method: 'TIỀN MẶT' }); cac.push(vt()); }
+      if (typeof hideDonePanel === 'function') { hideDonePanel(); cac.push(vt()); }
+      if (typeof showQROverlay === 'function') { showQROverlay({ qrUrl: '', bankAmount: 60000, bankAddInfo: 'X' }); cac.push(vt()); }
+      if (typeof hideQROverlay === 'function') { hideQROverlay(); cac.push(vt()); }
+      chk(cac.length === 4 && cac.every(x => x.join() === truoc.join()) && truoc[2] <= innerHeight && truoc[0] >= 0,
+        'K6d. đang quay, kiosk đổi khung xong / QR / giỏ → vòng quay đứng yên, nằm trọn màn hình', { truoc, cac, h: innerHeight });
+      chk($('bill-total-block') && $('gn-k').getBoundingClientRect().bottom <= $('bill-total-block').getBoundingClientRect().top + 1, 'K6e. lớp vòng quay không che ô tổng bill');
+    }
     await sleep(5500); await window.__shot('gau_kiosk_vong');
     let kth = ((-(+kx[1])) % 360 + 360) % 360; if (kth > 180) kth -= 360;
     chk(Math.abs(kth) < 50, 'K6c. vòng màn hình phụ dừng đúng ô «Gấu bông» như kết quả', kth);
