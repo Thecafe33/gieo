@@ -858,6 +858,7 @@ mark{background:none;color:var(--rose);font-style:italic}
 #v-setlist .scr{bottom:calc(74px + env(safe-area-inset-bottom))}
 #v-setlist .dem{overflow:hidden}
 #v-setlist .giua{pointer-events:auto;cursor:pointer}
+#v-setlist.sl-ngang .vong{z-index:4}
 #v-setlist .giua b::after{content:" · Xem lời ›";color:var(--tx3);font-size:11px}
 #v-setlist .md .yt{position:absolute;inset:0;z-index:1}
 #v-setlist .md .yt iframe{width:100%;height:100%;border:0;display:block}
@@ -3018,13 +3019,15 @@ function tach(){
 function dung(){
   const W = innerWidth, H = $('#sl-dem').clientHeight || innerHeight, mob = W < 700;
   const hdB = $('.hd').getBoundingClientRect().bottom;
-  G.dv = Math.round(clamp(H * .34, 230, 330));                     // phần núm lộ ra
+  G.dv = Math.round(clamp(H * .34, H < 700 ? 175 : 230, 330));                     // phần núm lộ ra
   G.DR = Math.round(mob ? Math.max(W * .78, G.dv + 60) : clamp(W * .3, 340, 470));
   G.dialTop = H - G.dv;
   G.cw = Math.round(mob ? clamp(W * .62, 220, 300) : 300); G.ch = Math.round(G.cw * 4 / 3);
   const chua = G.dialTop - hdB - 26;
   if (G.ch > chua) { G.ch = Math.max(240, chua); G.cw = Math.round(G.ch * .75); }
-  G.wn = Math.round(Math.min(W - 36, mob ? 560 : 620)); G.hn = Math.round(Math.min(G.wn * 9 / 16 + 120, chua));   // thẻ ngang
+  // thẻ ngang (video ngang): luôn đúng 16:9 (trừ viền 8px) theo chỗ còn trống — màn hình thấp thì thu cả bề ngang
+  G.hdB = hdB; const chuaN = G.dialTop + Math.min(74, G.dv * .24) - 10 - (hdB + 12);      // khi phát: lấn xuống mép trên núm, dừng trên dòng «Bài x / 40»
+  G.hn = Math.round(Math.min(chuaN, (Math.min(W - 36, mob ? 560 : 860) - 16) * 9 / 16 + 16)); G.wn = Math.round((G.hn - 16) * 16 / 9 + 16);
   G.top = Math.round(hdB + (G.dialTop - hdB - G.ch) / 2 - 6);
   G.r = G.cw * (mob ? 2.3 : 4.2); G.R = G.ch / 2 + G.r;             // tâm quay dưới thẻ
   G.step = (G.cw * 1.16 + 10) / G.r * 180 / Math.PI;                // góc giữa 2 thẻ: đủ để tách rời
@@ -3062,7 +3065,9 @@ function kichThuoc(c){
   const w = ng ? G.wn : G.cw, h = ng ? G.hn : G.ch;
   c.classList.toggle('ngang', ng);
   c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.marginLeft = (-w / 2) + 'px';
-  c.style.top = (G.top + (G.ch - h) / 2) + 'px'; c.style.transformOrigin = `50% ${G.R - (G.ch - h) / 2}px`;
+  const T = ng ? G.hdB + 12 : G.top + (G.ch - h) / 2;
+  c.style.top = T + 'px'; c.style.transformOrigin = `50% ${G.top + G.R - T}px`;
+  if (ng) root.classList.add('sl-ngang'); else if (!cards.some(x => x.classList.contains('ngang'))) root.classList.remove('sl-ngang');
 }
 /* Mặt núm: vạch nhỏ, vạch lớn mỗi bài (kèm số), chấm hồng = khoảnh khắc */
 function veVong(){
