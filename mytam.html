@@ -859,6 +859,9 @@ mark{background:none;color:var(--rose);font-style:italic}
 #v-setlist .dem{overflow:hidden}
 #v-setlist .giua{pointer-events:auto;cursor:pointer}
 #v-setlist.sl-ngang .vong{z-index:4}
+#v-setlist .card:not(.ngang) .t{font-size:clamp(17px,calc(var(--cw,300px) * .115),34px)}
+#v-setlist .card .ft .src,#v-setlist .card .ft .gio{white-space:nowrap}
+#v-setlist .card:not(.ngang) .ft{font-size:clamp(9px,calc(var(--cw,300px) * .037),11px)}
 #v-setlist .giua b::after{content:" · Xem lời ›";color:var(--tx3);font-size:11px}
 #v-setlist .md .yt{position:absolute;inset:0;z-index:1}
 #v-setlist .md .yt iframe{width:100%;height:100%;border:0;display:block}
@@ -3029,7 +3032,14 @@ function dung(){
   G.hdB = hdB; const chuaN = G.dialTop + Math.min(74, G.dv * .24) - 10 - (hdB + 12);      // khi phát: lấn xuống mép trên núm, dừng trên dòng «Bài x / 40»
   G.hn = Math.round(Math.min(chuaN, (Math.min(W - 36, mob ? 560 : 860) - 16) * 9 / 16 + 16)); G.wn = Math.round((G.hn - 16) * 16 / 9 + 16);
   G.top = Math.round(hdB + (G.dialTop - hdB - G.ch) / 2 - 6);
-  G.r = G.cw * (mob ? 2.3 : 4.2); G.R = G.ch / 2 + G.r;             // tâm quay dưới thẻ
+  if (mob) { G.r = G.cw * 2.3; G.R = G.ch / 2 + G.r; }              // điện thoại: tâm quay riêng dưới thẻ (đã duyệt)
+  else {                                                            // máy tính: quay quanh đúng tâm núm → thẻ chạy vòng ngoài mép núm, không đè núm
+    const ho = 34, cho = G.dialTop - ho - hdB - 12;                 // chừa khe giữa đáy thẻ và mép núm (cả hàng chấm)
+    if (G.ch > cho) { G.ch = Math.max(200, cho); G.cw = Math.round(G.ch * .75); }
+    G.top = G.dialTop - ho - G.ch; G.R = G.dialTop + G.DR - G.top; G.r = G.R - G.ch / 2;
+  }
+  vong.style.setProperty('--cw', G.cw + 'px');
+  G.co = mob ? .06 : 0;                                             // thu nhỏ thẻ bên: chỉ điện thoại (máy tính thu về tâm núm sẽ đè núm)
   G.step = (G.cw * 1.16 + 10) / G.r * 180 / Math.PI;                // góc giữa 2 thẻ: đủ để tách rời
   dial.style.cssText = `width:${G.DR * 2}px;height:${G.DR * 2}px;margin-left:${-G.DR}px;top:${G.dialTop}px`;
   $('#sl-nut').style.top = (G.dialTop + Math.min(150, G.dv * .5)) + 'px';
@@ -3099,7 +3109,7 @@ function khung(){
     const c = cards[i], d = i - p, ad = Math.abs(d), hien = ad < 4;
     if (hien !== c._h) { c._h = hien; c.style.visibility = hien ? 'visible' : 'hidden'; }
     if (!hien) continue;
-    c.style.transform = `rotate(${(d * G.step).toFixed(2)}deg) scale(${(1 - Math.min(ad, 2) * .06).toFixed(3)}) translateZ(0)`;
+    c.style.transform = `rotate(${(d * G.step).toFixed(2)}deg) scale(${(1 - Math.min(ad, 2) * G.co).toFixed(3)}) translateZ(0)`;
     c.style.opacity = Math.max(0, 1 - Math.max(0, ad - .4) * .34).toFixed(2);
   }
   const goc = p * DSTEP, tf = `rotate(${(-goc).toFixed(2)}deg) translateZ(0)`;
