@@ -1,6 +1,21 @@
 # Gấu Noel 2026 — luật chơi + hướng dẫn gỡ chương trình
 
-## Bản hiện hành: `gau_noel_giangsinh.v5.js` (19/11, CHƯA deploy)
+## Bản hiện hành: `gau_noel_giangsinh.v6.js` (28/11, CHƯA deploy — v5 đang chạy thật)
+
+Chủ dự án chốt 28/11 (sau khi v5 chạy: XOFA trúng quá nhiều, khách 3 lượt trúng 3, khách 10 lượt không trúng, ống vẫn tăng khi đã trúng, tab quản lý lộ kết quả lượt chưa quay):
+
+| | v5 | v6 |
+|---|---|---|
+| Cặp ly | sắp giá, chia đều tổng ÷ số cặp | ly giá cao nhất + ly giá thấp nhất, kế tiếp…; bill lẻ bỏ ly giữa; tối đa 3 cặp (giữ cặp giá cao) |
+| Tỉ lệ | `rho` gấu / đồng lãi, đổi ±15%/ngày, không trần → bị thổi phồng khi những ngày đầu ít bill | phần gấu của cặp = gấu của ngày (gấu còn ÷ ngày còn) × giá cặp ÷ max(doanh thu TB, doanh thu đã bán hôm nay); 40% quay ngẫu nhiên; trần an toàn 25%/lượt; ngày doanh thu < 30% TB không kéo TB xuống |
+| Khách đã trúng | không giảm | 1 con ×0,4 · 2 con ×0,2 · từ 3 con không trúng (trừ bill trên 8 ly tự trúng 1) — tính cả các lượt trước trong cùng bill |
+| Ống may mắn | +4% lãi cặp mỗi lượt, kể cả lượt trúng | +10% mỗi lượt trượt → lượt thứ 10 chắc trúng (ống về 0); trúng cách khác → ống chia đôi; từ 3 con / bị chặn: đứng yên |
+| ×2 Thứ 2 / Thứ 4 | cả ngày, không giới hạn | tới khi bù đủ số thiếu tuần trước (`v4.boostCon`) rồi tắt |
+| Quản lý | — | Bớt gấu (`giamKho`), SĐT không trúng nữa (`chanSdt` / `boChan`, `_cfg.chan`), Bỏ qua cờ nghi ngờ (`boQuaNghi`, `_cfg.boNghi`), ẩn cảnh báo bill xoá (`xoaCanhBao`); bảng khách chỉ tính lượt đã quay |
+
+Dữ liệu thêm: `v4.dtTB` (doanh thu TB; lần đầu = lãi TB × 1,6), `v4.hom.dt` / `gauHom`, `v4.rho6` (để xem), `v4.boostCon`, `giamLog`, lượt `v: 6`, lượt bị thu hồi `chan: true`. Tham số trong `CFG` (heSoDaTrung, tranDaTrung, lyTuDong, ongMoiLuot, tranRand…). Test `tests/gau_noel_v6.test.js`.
+
+## Bản trước: `gau_noel_giangsinh.v5.js` (19/11, đã chạy thật)
 
 v4 đã deploy → v5 = v4 + **đúng 1 thay đổi** (chủ dự án chốt 19/11): phần quay **ngẫu nhiên cố định 40%** tỉ lệ gấu / lãi của quán, phần chắc trúng (ống may mắn, bill 6 ly, bed 160K, nhịp đông khách) dùng ~60% còn lại. Xác suất 1 lượt = `rho × CFG.phanRand (0,4) × lãi cặp ÷ 17K` (trần 60%). v4: `max(20%, 1 − gEst) × rho` — bắt đầu 60% rồi tụt về 20% khi chắc trúng nhiều. `gEst` vẫn được tính (không còn dùng để bốc). Dữ liệu (`kho.v4`, lượt `v: 4`) giữ nguyên — v5 chạy tiếp số liệu v4. Test `tests/gau_noel_v5.test.js`.
 

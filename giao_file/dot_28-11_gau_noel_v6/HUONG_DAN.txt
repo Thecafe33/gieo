@@ -1,0 +1,27 @@
+ĐỢT 28/11/2026 — GẤU NOEL v6 (thay v5 đang chạy). CHỈ Hosting, không có Functions.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_28-11_gau_noel_v6/
+   cp -r "/sdcard/Download/Giải nén codex/dot_28-11_gau_noel_v6/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (8): gau_noel_giangsinh.v6.js (MỚI) + pos.html, PosX.html, posgieo.html, posgieo_thu.html, kiosk.html, manage.html, index.html
+(bản Giáng sinh) — 7 trang chỉ đổi thẻ gau_noel_giangsinh.v5.js → v6.js so với gói dot_19-11_gau_noel_v5.
+
+LUẬT MỚI (v6):
+ - Bắt cặp ly GIÁ CAO NHẤT với ly GIÁ THẤP NHẤT (bill lẻ bỏ ly giá giữa; tối đa 3 lượt).
+ - Mỗi cặp được phần gấu = gấu của ngày × giá cặp ÷ doanh thu nước của ngày; 40% phần đó quay ngẫu nhiên.
+   Gấu của ngày = gấu còn ÷ số ngày còn. Ngày bán vượt dự kiến → mỗi cặp tự nhỏ lại (không phát lố).
+ - SĐT đã trúng 1 con: còn 40% tỉ lệ · 2 con: còn 20% · từ 3 con: không trúng gì, trừ bill TRÊN 8 ly (≥ 9 ly) tự trúng 1 con.
+   Tính cả trong cùng bill (trúng lượt 1 thì lượt 2–3 giảm ngay).
+ - Ống may mắn: mỗi lượt trượt +10% → đủ 100% (10 lượt trượt) chắc trúng, ống về 0. Trúng cách khác → ống CHIA ĐÔI.
+ - ×2 Thứ 2 / Thứ 4: chỉ chạy tới khi bù đủ số gấu tuần trước phát thiếu, rồi tự tắt.
+ - Bill 6 ly, bed 160K, nhịp đông khách: giữ (khách từ 3 con / bị chặn thì không).
+QUẢN LÝ (pos → Quản lý → Gấu Noel, hoặc manage → Gấu Noel):
+ - Kho: thêm ô «Bớt gấu» (trừ tổng kho; gấu đã phát giữ nguyên; gấu còn chia lại 80/20).
+ - Thẻ «SĐT không trúng nữa»: Chặn / Bỏ chặn. Chặn = lượt chưa quay đang trúng bị thu hồi (khách vẫn quay, ra «chưa trúng»), gấu về kho.
+ - Cờ «Nghi ngờ»: nút «Bỏ qua» (hiện lại nếu khách trúng / nhận thêm) và «Chặn SĐT».
+ - Cảnh báo «bill đã xoá có gấu đã nhận»: nút «Đã xem, ẩn cảnh báo».
+ - Bảng khách KHÔNG còn lộ kết quả lượt chưa quay (trúng / chờ nhận / ống chỉ tính lượt đã quay). «Đã phát» của kho vẫn gồm cả lượt chưa quay.
+
+SAU DEPLOY: tắt hẳn rồi mở lại cả 3 POS + màn hình phụ + manage (APK Gieo: xoá bộ nhớ đệm app). Máy còn chạy v5 bốc theo luật cũ.
+KHÔNG XOÁ trên máy chủ: gau_noel_giangsinh.v3.js / v4.js / v5.js (máy còn trang cũ vẫn xin).
+QUAY LUI: chép lại 7 trang .html của gói dot_19-11_gau_noel_v5 rồi deploy (dữ liệu dùng chung, không mất gì).

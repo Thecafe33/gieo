@@ -1,5 +1,6 @@
-/* gau_noel_giangsinh.v5.js — Quay trúng gấu Giáng sinh 2026 (v4: phát theo doanh thu, nhận tiếp số liệu v3;
- *   v5: phần ngẫu nhiên CỐ ĐỊNH 40% tỉ lệ gấu / lãi — chắc trúng dùng phần còn lại).
+/* gau_noel_giangsinh.v6.js — Quay trúng gấu Giáng sinh 2026 (v4: phát theo doanh thu, nhận tiếp số liệu v3;
+ *   v5: phần ngẫu nhiên 40%; v6: cặp ly cao–thấp, tỉ lệ theo doanh thu cặp trên gấu của ngày, giảm cho khách đã trúng,
+ *   SĐT bị chặn, bớt kho, ống may mắn chỉ cho khách chưa trúng, tab quản lý không lộ kết quả lượt chưa quay).
  * Tài liệu, luật chơi và hướng dẫn gỡ chương trình: docs/HUONG_DAN_GAU_NOEL.md (không nằm trong bộ deploy).
  */
 (function (root) {
@@ -28,15 +29,23 @@
     xoaMa: '2512',
     // ── v4 (16/11 chủ dự án chốt): gấu phát theo doanh thu từng ngày, phát hết kho tới 25/12 ──
     chiPhiCap: 17800,                // lãi cặp = giá 2 ly − 2 × 8.900đ
-    ongR: 0.04,                      // ống may mắn: 4% lãi cặp mỗi lượt; đủ 17K → lượt kế tiếp chắc trúng
+    ongR: 0.04,                      // (v4 / v5 — v6 không dùng) ống may mắn 4% lãi cặp mỗi lượt
+    ongMoiLuot: 0.1,                 // [v6 28/11 chủ dự án] mỗi lượt trượt +10% ống (lưu bằng đồng: 10% × 17K) → lượt thứ 10 liền trượt chắc trúng
     phanNoel: 0.20,                  // phần kho dành cho 23–25/12
     noelChia: 5,                     // 23–25/12: cứ 5 bill ≥ 4 ly chắc trúng thì 1 bill nhường gấu cho bill 2 ly
     rhoBuoc: 0.15,                   // tỉ lệ gấu / lãi đổi tối đa ±15% mỗi ngày
     rhoSan: 0.2,                     // (v4 — v5 không dùng) phần ngẫu nhiên tối thiểu = 20% tỉ lệ
-    phanRand: 0.4,                   // [v5 19/11 chủ dự án] phần ngẫu nhiên CỐ ĐỊNH = 40% tỉ lệ gấu / lãi; chắc trúng (ống, 6 ly, bed, nhịp) ~60%
+    phanRand: 0.4,                   // [v5 19/11 chủ dự án] phần ngẫu nhiên CỐ ĐỊNH = 40% gấu của ngày; chắc trúng (ống, 6 ly, bed, nhịp) ~60%
+    // ── v6 (28/11 chủ dự án chốt) ──
+    heSoDaTrung: [1, 0.4, 0.2],      // SĐT đã trúng 1 con → còn 40% tỉ lệ ngẫu nhiên, 2 con → 20%, từ 3 con → 0 (không trúng gì nữa)
+    tranDaTrung: 3,                  // từ 3 con: không trúng — trừ bill trên lyTuDong ly nước tự trúng 1 con
+    lyTuDong: 8,                     // bill TRÊN 8 ly nước (≥ 9): khách đã có 3 con vẫn tự trúng 1 con
+    tranRand: 0.25,                  // an toàn: 1 lượt ngẫu nhiên không quá 25% (chỉ chạm khi số liệu doanh thu còn thiếu)
+    boQuaNgayIt: 0.3,                // ngày doanh thu < 30% doanh thu TB (máy còn trang cũ, nghỉ nửa ngày…) → không kéo doanh thu TB xuống
+    dtTuLai: 1.6,                    // lần đầu v6 chạm quán: doanh thu TB tạm = lãi TB v4/v5 × 1,6 (cặp ~50K, lãi ~32K)
     nhip: { xofa: 5, gg01: 4 },      // nhịp đông khách: N bill trong 10 phút, N−1 bill trước đều trượt → bill thứ N quay tại quán chắc trúng
     nhipPhut: 10,
-    x2Thieu: 3,                      // tuần trước phát thiếu dự kiến ≥ 3 gấu → T2 & T4 tuần này tỉ lệ ×2
+    x2Thieu: 3,                      // tuần trước phát thiếu dự kiến ≥ 3 gấu → T2 & T4 tuần này tỉ lệ ×2 — [v6] chỉ tới khi bù đủ số thiếu (boostCon)
     rhoDau: 0.06,                    // ngày đầu chưa có số lãi → tạm 6% lãi
     pQuy2: 0.35                      // 23–25/12: bill 2 ly trượt mà còn gấu nhường → quay thêm 1 lần 35%
   };
@@ -174,14 +183,19 @@
   //   gấu còn = tong − phat (phat của v3 đã gồm mọi gấu đã trúng) → 80% ngày thường, 20% cho 23–25/12.
   //   v4 = { thuong, noel, quy2, rho, laiTB, gEst, demBig, boost{tuần}, tuan{wk,du,phat}, tuanTruoc, hom{key,lai,du,phat,chac,rho,x2}, nhip[] }
   //   rho = số gấu trên 1 đồng lãi nước. Mỗi ngày đặt lại = gấu còn × 17K ÷ (lãi TB / ngày × số ngày còn), đổi tối đa ±15%.
-  /** Giá từng ly nước tính tiền → { L: số lượt, v: giá 1 cặp, lai: lãi 1 cặp }. Bill lẻ bỏ 1 ly giá ở giữa; tối đa 3 lượt. */
+  /** [v6] Giá từng ly nước tính tiền → { L: số lượt, cap: [{ v: giá cặp, lai: lãi cặp }], v / lai: trung bình các cặp }.
+   *  Bắt cặp ly GIÁ CAO NHẤT với ly GIÁ THẤP NHẤT, kế tiếp với kế tiếp…; bill lẻ bỏ 1 ly giá ở giữa; tối đa 3 lượt (giữ 3 cặp giá cao nhất). */
   function catBill(gia) {
     var a = (gia || []).map(Number).filter(function (x) { return x > 0; }).sort(function (x, y) { return x - y; });
     if (a.length % 2 === 1) a.splice((a.length - 1) / 2, 1);
-    var cap = a.length / 2, L = Math.min(3, cap);
-    if (!L) return { L: 0, v: 0, lai: 0 };
-    var v = a.reduce(function (s, x) { return s + x; }, 0) / cap;
-    return { L: L, v: v, lai: Math.max(0, v - CFG.chiPhiCap) };
+    var cap = [];
+    for (var i = 0, j = a.length - 1; i < j; i++, j--) cap.push({ v: a[i] + a[j], lai: Math.max(0, a[i] + a[j] - CFG.chiPhiCap) });
+    cap.sort(function (x, y) { return y.v - x.v; });
+    cap = cap.slice(0, 3);
+    var L = cap.length;
+    if (!L) return { L: 0, v: 0, lai: 0, cap: [] };
+    var v = cap.reduce(function (s, x) { return s + x.v; }, 0) / L;
+    return { L: L, v: v, lai: Math.max(0, v - CFG.chiPhiCap), cap: cap };
   }
   function giaCua(don) {
     if (Array.isArray(don.gia) && don.gia.length) return don.gia;
@@ -200,68 +214,96 @@
       nhanTu: { phat: Number(kho.phat) || 0, tong: Number(kho.tong) || 0, at: key } };
     return kho.v4;
   }
-  /** Sang ngày mới: chốt ngày cũ (lãi TB, phần chắc trúng), chốt tuần (×2 tuần sau), đặt tỉ lệ hôm nay. Sửa v tại chỗ. */
+  /** [v6] Sang ngày mới: chốt ngày cũ (doanh thu TB), chốt tuần (×2 tuần sau), đặt «gấu của ngày» = gấu còn ÷ số ngày còn. Sửa v tại chỗ.
+   *  Mỗi cặp ly được phần gấu = gấu của ngày × giá cặp ÷ doanh thu nước dự kiến của ngày (max(doanh thu TB, doanh thu đã bán hôm nay)). */
   function sangNgay(v, key) {
-    if (v.hom && v.hom.key === key) return v.hom;
-    var cu = v.hom, noel = laNoelNgay(key);
-    if (cu && cu.lai > 0) {
-      v.laiTB = v.laiTB == null ? cu.lai : 0.75 * v.laiTB + 0.25 * cu.lai;
-      if (cu.rho > 0) v.gEst = Math.min(0.8, 0.8 * (Number(v.gEst) || 0) + 0.2 * cu.chac * CFG.giaGau / (cu.rho * cu.lai));
+    if (v.hom && v.hom.key === key && v.hom.gauHom != null) return v.hom;
+    var giuaNgay = !!(v.hom && v.hom.key === key);   // v6 lên giữa ngày: hôm nay đang là dạng v4 / v5 → bổ sung, không chốt ngày
+    var cu = giuaNgay ? null : v.hom, noel = laNoelNgay(key);
+    if (v.dtTB == null && v.laiTB > 0) v.dtTB = v.laiTB * CFG.dtTuLai;   // nhận tiếp v4 / v5 (chỉ có lãi TB)
+    if (cu && cu.dt > 0) {
+      if (v.dtTB == null) v.dtTB = cu.dt;
+      else if (cu.dt >= v.dtTB * CFG.boQuaNgayIt) v.dtTB = 0.75 * v.dtTB + 0.25 * cu.dt;
     }
+    if (cu && cu.lai > 0) v.laiTB = v.laiTB == null ? cu.lai : 0.75 * v.laiTB + 0.25 * cu.lai;   // chỉ để xem
     var wk = tuanCua(key);
     if (!v.tuan || v.tuan.wk !== wk) {
       if (v.tuan) {
         var thieu = (Number(v.tuan.du) || 0) - (Number(v.tuan.phat) || 0), on = !noel && thieu >= CFG.x2Thieu;
-        v.boost = v.boost || {}; if (on) v.boost[wk] = true;
+        v.boost = v.boost || {}; if (on) { v.boost[wk] = true; v.boostCon = v.boostCon || {}; v.boostCon[wk] = Math.round(thieu); }
         v.tuanTruoc = { wk: v.tuan.wk, du: Math.round((Number(v.tuan.du) || 0) * 10) / 10, phat: Number(v.tuan.phat) || 0, x2: on };
       }
       v.tuan = { wk: wk, du: 0, phat: 0 };
     }
     var vaoNoel = noel && !(cu && laNoelNgay(cu.key));
     if (vaoNoel && v.thuong > 0) { v.noel += v.thuong; v.thuong = 0; }   // phần ngày thường còn dư → chia nốt 23–25/12
-    var conNgay = noel ? soNgay(key, CFG.noel[2]) + 1 : soNgay(key, CFG.noel[0]), pool = noel ? v.noel : v.thuong;
-    var can = v.laiTB > 0 && conNgay > 0 ? pool * CFG.giaGau / (v.laiTB * conNgay) : CFG.rhoDau;
-    var rho = v.rho == null || vaoNoel ? can : Math.max(v.rho * (1 - CFG.rhoBuoc), Math.min(v.rho * (1 + CFG.rhoBuoc), can));
-    if (!(rho >= 0)) rho = CFG.rhoDau;
-    v.rho = rho;
-    var d = dowCua(key);
-    v.hom = { key: key, lai: 0, du: 0, phat: 0, chac: 0, rho: rho, x2: !noel && (d === 1 || d === 3) && !!(v.boost || {})[wk] };
+    var conNgay = noel ? soNgay(key, CFG.noel[2]) + 1 : soNgay(key, CFG.noel[0]), pool = Math.max(0, noel ? v.noel : v.thuong);
+    var gauHom = conNgay > 0 ? pool / conNgay : 0;
+    v.rho6 = v.dtTB > 0 ? gauHom * CFG.giaGau / v.dtTB : null;   // để xem: 1 gấu / ~(17K ÷ rho6) doanh thu nước
+    if ((v.boost || {})[wk] && (v.boostCon || {})[wk] == null && v.tuanTruoc) {   // tuần ×2 bật từ v4 / v5: số cần bù = thiếu của tuần trước
+      v.boostCon = v.boostCon || {}; v.boostCon[wk] = Math.max(0, Math.round((Number(v.tuanTruoc.du) || 0) - (Number(v.tuanTruoc.phat) || 0)));
+    }
+    var d = dowCua(key), x2 = !noel && (d === 1 || d === 3) && !!(v.boost || {})[wk] && !((v.boostCon || {})[wk] <= 0);
+    if (giuaNgay) { var o = v.hom; v.hom = { key: key, lai: Number(o.lai) || 0, dt: 0, du: Number(o.du) || 0, phat: Number(o.phat) || 0, chac: Number(o.chac) || 0, gauHom: gauHom, rho6: v.rho6, x2: !!o.x2 }; return v.hom; }
+    v.hom = { key: key, lai: 0, dt: 0, du: 0, phat: 0, chac: 0, gauHom: gauHom, rho6: v.rho6, x2: x2 };
     return v.hom;
   }
+  /** [v6] Số gấu đã trúng (chưa huỷ) của hồ sơ khách — tính cả gấu v3 / v4 / v5. */
+  function soDaTrung(d) { return luotCua(d).filter(function (x) { return x.win && !x.huy; }).length; }
   /**
-   * Bốc 1 bill (thuần, v4): khach = { ong }, v = nhánh v4 của kho (sửa tại chỗ), don = { ly, gia[], tienNuoc, bed160 }.
-   * Trả { luot: [{ k, win, noel }], ong, soLy } — k: rand | pity | big | bed | q2 (gấu bill 4 ly nhường cho bill 2 ly ngày Noel).
+   * [v6] Bốc 1 bill (thuần): khach = { ong, daTrung, chan }, v = nhánh v4 của kho (sửa tại chỗ), don = { ly, gia[], tienNuoc, bed160 }.
+   * Trả { luot: [{ k, win, noel }], ong, soLy } — k: rand | pity | big | big8 | bed | q2.
+   *   - chan (SĐT bị quản lý chặn): vẫn có lượt quay, KHÔNG trúng gì.
+   *   - n = số gấu đã trúng (trước bill + các lượt trước trong bill): ngẫu nhiên × heSoDaTrung[n]; từ 3 con: không trúng gì,
+   *     trừ bill trên 8 ly nước → tự trúng 1 con (lượt cuối).
+   *   - ống may mắn: mỗi lượt trượt +10% → đủ 100% (lượt thứ 10 liền trượt) chắc trúng, ống về 0; trúng cách khác → ống CHIA ĐÔI
+   *     (lượt trúng không cộng). Khách từ 3 con / bị chặn: ống đứng yên.
    */
-  function bocThuan4(khach, v, don, ms, rand) {
+  function bocThuan6(khach, v, don, ms, rand) {
     var key = vnDay(ms), h = sangNgay(v, key), noel = laNoelNgay(key);
-    var gia = giaCua(don), c = catBill(gia), ly = gia.length, out = { luot: [], ong: Number(khach && khach.ong) || 0, soLy: ly };
-    var L = c.L, bed = !!don.bed160;
-    if (bed && !L) L = 1;
+    var gia = giaCua(don), c = catBill(gia), ly = gia.length;
+    var da = Number(khach && khach.daTrung) || 0, chan = !!(khach && khach.chan);
+    var out = { luot: [], ong: Number(khach && khach.ong) || 0, soLy: ly };
+    var L = c.L, bed = !!don.bed160, cap = c.cap.slice();
+    if (bed && !L) { L = 1; cap = [{ v: 0, lai: 0 }]; }
     if (!L) return out;
-    var lai = c.lai, chacLy = ly >= (noel ? CFG.lyChacNoel : CFG.lyChac), wins = 0;
-    var rRand = h.rho * CFG.phanRand;   // [v5] v4: max(20%, 1 − gEst) × tỉ lệ → tụt còn 20% khi chắc trúng nhiều
+    var chacLy = ly >= (noel ? CFG.lyChacNoel : CFG.lyChac), wins = 0;
     var lay = function () { if (noel) { if (v.noel <= 0) return false; v.noel--; } else { if (v.thuong <= 0) return false; v.thuong--; } return true; };
     for (var l = 0; l < L; l++) {
-      var du = h.rho * lai / CFG.giaGau;
-      h.lai += lai; h.du += du; if (!noel && v.tuan) v.tuan.du += du;
-      out.ong += CFG.ongR * lai;
-      var k = null;
-      if (bed && l === 0) k = 'bed';
-      else if (out.ong >= CFG.giaGau) k = 'pity';
-      else if (chacLy && l === L - 1 && wins === 0) {
-        if (noel) { v.demBig = (Number(v.demBig) || 0) + 1; if (v.demBig % CFG.noelChia === 0) v.quy2 = (Number(v.quy2) || 0) + 1; else k = 'big'; }
-        else k = 'big';
-      }
-      if (!k) {
-        if (rand() < Math.min(CFG.tran, rRand * lai / CFG.giaGau * (h.x2 ? 2 : 1))) k = 'rand';
-        else if (noel && ly === 2 && v.quy2 >= 1 && rand() < CFG.pQuy2) { k = 'q2'; v.quy2--; }
+      var p = cap[l];
+      h.lai += p.lai; h.dt += p.v;
+      var ref = v.dtTB > 0 ? Math.max(v.dtTB, h.dt) : 0;
+      var du = ref ? h.gauHom * p.v / ref : CFG.rhoDau * p.lai / CFG.giaGau;   // phần gấu của cặp này trong gấu của ngày
+      h.du += du; if (!noel && v.tuan) v.tuan.du += du;
+      var n = da + wins, k = null, ongSau = out.ong + CFG.ongMoiLuot * CFG.giaGau;   // [v6] +10% nếu lượt này trượt
+      if (!chan) {
+        if (n >= CFG.tranDaTrung) {
+          if (ly > CFG.lyTuDong && wins === 0 && l === L - 1) k = 'big8';
+        } else {
+          if (bed && l === 0) k = 'bed';
+          else if (ongSau >= CFG.giaGau) k = 'pity';
+          else if (chacLy && l === L - 1 && wins === 0) {
+            if (noel) { v.demBig = (Number(v.demBig) || 0) + 1; if (v.demBig % CFG.noelChia === 0) v.quy2 = (Number(v.quy2) || 0) + 1; else k = 'big'; }
+            else k = 'big';
+          }
+          if (!k) {
+            var f = CFG.heSoDaTrung[n] || 0;
+            var x2 = h.x2 && !((v.boostCon || {})[tuanCua(key)] <= 0);   // [v6] bù đủ số thiếu → hết ×2 ngay trong ngày
+            if (rand() < Math.min(CFG.tranRand, CFG.phanRand * du * f * (x2 ? 2 : 1))) {
+              k = 'rand';
+              var wb = tuanCua(key); if (x2 && v.boostCon && typeof v.boostCon[wb] === 'number') v.boostCon[wb] = Math.max(0, v.boostCon[wb] - 1);
+            }
+            else if (noel && ly === 2 && v.quy2 >= 1 && rand() < CFG.pQuy2 * f) { k = 'q2'; v.quy2--; }
+          }
+        }
       }
       if (k && !lay()) { if (k === 'q2') v.quy2++; k = null; }
       if (k) {
         wins++; h.phat++; if (!noel && v.tuan) v.tuan.phat++;
         if (k !== 'rand' && k !== 'q2') h.chac++;
-        if (k === 'pity') out.ong -= CFG.giaGau;
-      }
+        out.ong = k === 'pity' ? 0 : out.ong / 2;   // [v6 28/11] trúng → ống chia đôi (trúng nhờ ống: dùng hết ống)
+      } else if (!chan && n < CFG.tranDaTrung) out.ong = Math.min(ongSau, CFG.giaGau - 1);   // trượt → +10% (kho hết lúc ống đầy: giữ sát đầy)
+
       out.luot.push({ k: k, win: !!k, noel: noel });
     }
     return out;
@@ -347,6 +389,9 @@
     return refCfg().set(u, { merge: true }).then(function () { apCfg(Object.assign({}, CFG_DOC || {}, u)); return CFG_DOC; });
   }
   function refKhach(p) { return FS.collection(CFG.coll).doc(normPhone(p)); }
+  /** [v6] SĐT nằm trong danh sách «không trúng nữa» (_cfg.chan.{sđt}) — cfg: doc _cfg (thiếu → bản đang nghe). */
+  function laChan(p, cfg) { var c = cfg === undefined ? CFG_DOC : cfg; p = normPhone(p); return !!(p && c && c.chan && c.chan[p]); }
+  function dsChan() { var c = (CFG_DOC && CFG_DOC.chan) || {}; return Object.keys(c).map(function (p) { return Object.assign({ sdt: p }, c[p]); }).sort(function (a, b) { return a.at < b.at ? 1 : -1; }); }
   function refKho(store) { return FS.collection(CFG.khoColl).doc(String(store)); }
   var hopLeQuan = function (s) { return typeof s === 'string' && /^[a-z0-9]{2,12}$/.test(s); };
   var hopLeBill = function (b) { return typeof b === 'string' && b.length > 0 && b.length <= 80 && !/[.\/#$\[\]~*]/.test(b); };
@@ -363,12 +408,13 @@
     if (!catBill(giaCua(don)).L && !don.bed160) return Promise.resolve({ soLuot: 0 });
     var bill = String(don.bill), rk = refKhach(p), rq = refKho(don.store), kq = null;
     return FS.runTransaction(function (tx) {
-      return Promise.all([tx.get(rk), tx.get(rq)]).then(function (ss) {
+      return Promise.all([tx.get(rk), tx.get(rq), tx.get(refCfg())]).then(function (ss) {
         var d = ss[0].exists ? ss[0].data() : {}, kho = ss[1].exists ? ss[1].data() : null, n = now();
+        var chan = laChan(p, ss[2].exists ? ss[2].data() : null);
         var cu = luotCua(d).filter(function (x) { return x.store === don.store && x.bill === bill; });
         if (cu.length) { kq = { soLuot: cu.length, trung: cu.filter(function (x) { return x.win; }).length, luot: cu, cu: true }; return; }
         if (!kho || !(Number(kho.tong) > 0)) { kq = { soLuot: 0, loi: 'chua-co-kho' }; return; }
-        var key = vnDay(n), v = khoV4(kho, key), r = bocThuan4(d, v, don, n, rand), at = new Date(n).toISOString(), luot = {}, qua = {}, list = [], ma = {};
+        var key = vnDay(n), v = khoV4(kho, key), r = bocThuan6({ ong: d.ong, daTrung: soDaTrung(d), chan: chan }, v, don, n, rand), at = new Date(n).toISOString(), luot = {}, qua = {}, list = [], ma = {};
         var daCo = (d.qua || {}), maKho = kho.ma || {}, thang = 0;
         r.luot.forEach(function (x, i) {
           var id = don.store + '_' + bill + '_' + i, code = null;
@@ -379,7 +425,7 @@
             if (daCo[code] || qua[code] || maKho[code]) code = 'GAU' + ('00000' + (Object.keys(maKho).length + i + 1).toString(36).toUpperCase()).slice(-5);
             qua[code] = { store: don.store, bill: bill, luot: id, at: at, used: false }; }
           luot[id] = { store: don.store, bill: bill, at: at, ly: r.soLy, tienNuoc: Number(don.tienNuoc) || 0,
-            k: x.k || '', w: key, win: x.win, code: code || '', opened: false, v: 4 };
+            k: x.k || '', w: key, win: x.win, code: code || '', opened: false, v: 6 };
           if (x.noel) luot[id].noel = true;
           if (code) ma[code] = { sdt: p, bill: bill, at: at, used: false };
           list.push(Object.assign({ id: id }, luot[id]));
@@ -419,13 +465,16 @@
         // [v4] nhịp đông khách: chỉ lượt QUAY TẠI QUẦY, bill đã trượt, N−1 bill liền trước trong 10 phút cũng trượt hết → chắc trúng
         if (!taiQuay || x.win || !CFG.nhip[x.store] || !dangMua()) { tx.update(r, u); return; }
         var rq = refKho(x.store);
-        return tx.get(rq).then(function (sq) {
-          var kho = sq.exists ? sq.data() : null, v = kho && kho.v4;
+        return Promise.all([tx.get(rq), tx.get(refCfg())]).then(function (sv) {
+          var sq = sv[0], kho = sq.exists ? sq.data() : null, v = kho && kho.v4;
           if (!v || !duocNhip(v, x.store, x.bill)) { tx.update(r, u); return; }
+          // [v6] SĐT bị chặn / đã có từ 3 con → không được nhịp đông khách
+          if (laChan(p, sv[1].exists ? sv[1].data() : null) || soDaTrung(d) >= CFG.tranDaTrung) { tx.update(r, u); return; }
           var noel = laNoelNgay(vnDay());
           if (noel ? !(v.noel > 0) : !(v.thuong > 0)) { tx.update(r, u); return; }
           var daCo = d.qua || {}, maKho = kho.ma || {}, code = null, thu = 0;
           do { code = maNhan(Math.random); thu++; } while ((daCo[code] || maKho[code]) && thu < 60);
+          u.ong = Math.round((Number(d.ong) || 0) / 2);   // [v6] trúng → ống chia đôi
           u['luot.' + x.id + '.win'] = true; u['luot.' + x.id + '.code'] = code; u['luot.' + x.id + '.k'] = 'nhip';
           u['qua.' + code] = { store: x.store, bill: x.bill, luot: x.id, at: at, used: false };
           tx.update(r, u);
@@ -551,6 +600,93 @@
       });
     }).then(function () { if (err) throw new Error(err); return true; });
   }
+  /** [v6] Bớt n gấu khỏi TỔNG kho của quán. Gấu đã phát giữ nguyên; gấu còn = tổng mới − đã phát, chia lại 80% ngày thường / 20% cho 23–25/12
+   *  (từ 23/12: toàn bộ vào phần Noel); «gấu của ngày» hôm nay tính lại ngay. Không bớt quá số còn. */
+  function giamKho(store, n) {
+    if (!hopLeQuan(store)) return Promise.reject(new Error('quan'));
+    n = Math.round(Number(n) || 0);
+    if (!(n > 0)) return Promise.reject(new Error('so'));
+    var rq = refKho(store), err = null;
+    return FS.runTransaction(function (tx) {
+      return tx.get(rq).then(function (s) {
+        var k = s.exists ? s.data() : null;
+        if (!k || !(Number(k.tong) > 0)) { err = 'chua-co-kho'; return; }
+        var tong = Number(k.tong) || 0, phat = Number(k.phat) || 0, con = Math.max(0, tong - phat);
+        if (n > con) { err = 'qua-so'; return; }
+        var key = vnDay(), conMoi = con - n, u = { tong: tong - n };
+        if (k.v4) {
+          var noel = laNoelNgay(key) ? conMoi : Math.round(conMoi * CFG.phanNoel);
+          u['v4.thuong'] = conMoi - noel; u['v4.noel'] = noel;
+          if (k.v4.hom && k.v4.hom.key === key) {
+            var conNgay = laNoelNgay(key) ? soNgay(key, CFG.noel[2]) + 1 : soNgay(key, CFG.noel[0]);
+            var g = conNgay > 0 ? (laNoelNgay(key) ? noel : conMoi - noel) / conNgay : 0;
+            u['v4.hom.gauHom'] = g; u['v4.rho6'] = k.v4.dtTB > 0 ? g * CFG.giaGau / k.v4.dtTB : null;
+          }
+        }
+        u['giamLog.' + new Date(now()).toISOString().replace(/[.:\-]/g, '')] = n;   // nhật ký bớt (thời điểm → số con)
+        tx.update(rq, u);
+      });
+    }).then(function () { if (err) throw new Error(err); return true; });
+  }
+  /** [v6] Chặn 1 SĐT: từ nay vẫn có lượt quay nhưng KHÔNG trúng gì (cấp cao nhất — kể cả bill trên 8 ly, nhịp, 6 ly, bed).
+   *  Lượt CHƯA QUAY đang có kết quả trúng → thành lượt chưa quay không trúng (khách vẫn quay được, ra «chưa trúng»),
+   *  mã gấu của lượt đó bị huỷ, gấu trả về kho đang chạy của quán. Lượt đã quay / gấu đã nhận giữ nguyên. Trả { traVe }. */
+  function chanSdt(sdt, nv) {
+    var p = normPhone(sdt);
+    if (!FS || p.length < 9) return Promise.reject(new Error('sdt'));
+    var rk = refKhach(p), kq = { traVe: 0 };
+    return FS.runTransaction(function (tx) {
+      return tx.get(rk).then(function (sk) {
+        var d = sk.exists ? sk.data() : {};
+        var thu = luotCua(d).filter(function (x) { return x.win && !x.opened && !x.huy && x.code && !(((d.qua || {})[x.code] || {}).used); });
+        var quan = {}; thu.forEach(function (x) { (quan[x.store] = quan[x.store] || []).push(x); });
+        var ids = Object.keys(quan);
+        return Promise.all(ids.map(function (q) { return tx.get(refKho(q)); })).then(function (sq) {
+          var at = new Date(now()).toISOString(), u = {};
+          if (sk.exists) {
+            thu.forEach(function (x) {
+              u['luot.' + x.id + '.win'] = false; u['luot.' + x.id + '.code'] = ''; u['luot.' + x.id + '.k'] = '';
+              u['luot.' + x.id + '.chan'] = true; u['qua.' + x.code] = FV.delete();
+            });
+            u.ong = 0;
+            tx.update(rk, u);
+          }
+          ids.forEach(function (q, i) {
+            if (!sq[i].exists) return;
+            var k = sq[i].data(), ku = { phat: Math.max(0, (Number(k.phat) || 0) - quan[q].length) }, vNoel = 0, vThuong = 0;
+            quan[q].forEach(function (x) { ku['ma.' + x.code] = FV.delete(); if (x.noel || laNoelNgay(vnDay())) vNoel++; else vThuong++; });
+            if (k.v4) {
+              ku['v4.noel'] = (Number(k.v4.noel) || 0) + vNoel; ku['v4.thuong'] = (Number(k.v4.thuong) || 0) + vThuong;
+              var hn = k.v4.hom && k.v4.hom.key === vnDay(); if (hn) ku['v4.hom.phat'] = Math.max(0, (Number(k.v4.hom.phat) || 0) - quan[q].filter(function (x) { return x.w === vnDay(); }).length);
+            }
+            tx.update(refKho(q), ku);
+            kq.traVe += quan[q].length;
+          });
+          var c = {}; c[p] = { at: at, by: String(nv || ''), traVe: kq.traVe };
+          tx.set(refCfg(), { chan: c }, { merge: true });
+        });
+      });
+    }).then(function () { if (CFG_DOC) { CFG_DOC.chan = CFG_DOC.chan || {}; CFG_DOC.chan[p] = { at: new Date(now()).toISOString(), by: String(nv || ''), traVe: kq.traVe }; } return kq; });
+  }
+  /** [v6] Tắt cờ «Nghi ngờ» của 1 SĐT: ghi số trúng / đã nhận lúc bấm vào _cfg.boNghi — cờ hiện lại khi khách trúng / nhận thêm. */
+  function boQuaNghi(sdt, trung, nhan) {
+    var p = normPhone(sdt);
+    if (!FS || p.length < 9) return Promise.reject(new Error('sdt'));
+    var b = {}; b[p] = { trung: Number(trung) || 0, nhan: Number(nhan) || 0, at: new Date(now()).toISOString() };
+    return refCfg().set({ boNghi: b }, { merge: true }).then(function () { if (CFG_DOC) { CFG_DOC.boNghi = CFG_DOC.boNghi || {}; CFG_DOC.boNghi[p] = b[p]; } return true; });
+  }
+  /** [v6] Quản lý đã xem cảnh báo «bill đã xoá có gấu đã nhận» → đưa bộ đếm về 0 (không đổi kho / lượt). */
+  function xoaCanhBao(store) {
+    if (!hopLeQuan(store)) return Promise.reject(new Error('quan'));
+    return refKho(store).update({ canhBao: 0, canhBaoXem: new Date(now()).toISOString() });
+  }
+  /** [v6] Bỏ chặn: từ bill sau SĐT quay lại luật thường (gấu đã thu hồi không trả lại). */
+  function boChan(sdt) {
+    var p = normPhone(sdt);
+    if (!FS || p.length < 9) return Promise.reject(new Error('sdt'));
+    var u = {}; u['chan.' + p] = FV.delete();
+    return refCfg().update(u).then(function () { if (CFG_DOC && CFG_DOC.chan) delete CFG_DOC.chan[p]; return true; });
+  }
   /** Tên khách (hồ sơ tích điểm dùng chung) cho danh sách đang hiện — chỉ đọc đúng các SĐT truyền vào. */
   function tenKhach(sdts) {
     var out = {};
@@ -599,16 +735,22 @@
       q.tong = Number(k.tong) || 0; q.phat = Number(k.phat) || 0; q.con = Math.max(0, q.tong - q.phat); q.canhBao = Number(k.canhBao) || 0; q.kho = k;
     });
     (ds || []).forEach(function (row) {
-      var d = row.data || {}, kh = { sdt: row.id, luot: 0, chuaQuay: 0, trung: 0, nhan: 0, cho: 0, quan: {}, luotQuan: {}, lanCuoi: '', gan: String(d.lastAt || ''), ong: Math.min(1, (Number(d.ong) || 0) / CFG.giaGau), theoNgay: {}, nghi: [] };
+      var d = row.data || {}, kh = { sdt: row.id, luot: 0, luotMo: 0, chuaQuay: 0, trung: 0, nhan: 0, cho: 0, quan: {}, luotQuan: {}, lanCuoi: '', gan: String(d.lastAt || ''), ong: Math.min(1, (Number(d.ong) || 0) / CFG.giaGau), theoNgay: {}, nghi: [] };
+      // [v6] KHÔNG lộ kết quả lượt chưa quay: trúng / chờ nhận / nghi ngờ / ống chỉ tính theo lượt khách ĐÃ quay
+      var moRoi = {};
       luotCua(d).forEach(function (x) {
         if (x.huy) return;
-        var q = Q(x.store); q.luot++; kh.luot++; kh.luotQuan[x.store] = (kh.luotQuan[x.store] || 0) + 1; if (!x.opened) kh.chuaQuay++;
+        var q = Q(x.store); q.luot++; kh.luot++; kh.luotQuan[x.store] = (kh.luotQuan[x.store] || 0) + 1;
+        if (!x.opened) { kh.chuaQuay++; return; }
+        moRoi[x.id] = true; kh.luotMo++;
         if (String(x.openedAt || '') > kh.gan) kh.gan = String(x.openedAt);
-        if (ngayCua(x.at) === hom) q.luotHom++;
-        if (x.win) { q.trung++; kh.trung++; if (ngayCua(x.at) === hom) q.trungHom++; }
+        if (ngayCua(x.openedAt || x.at) === hom) q.luotHom++;
+        if (x.win) { q.trung++; kh.trung++; if (ngayCua(x.openedAt || x.at) === hom) q.trungHom++; }
       });
+      if (kh.chuaQuay) kh.ong = null;   // còn lượt chưa quay → ống đã đổi theo kết quả chưa mở → không hiện
       quaCua(d).forEach(function (g) {
         if (g.huy) return;
+        if (g.luot && !moRoi[g.luot] && !g.used) return;   // gấu của lượt chưa quay: chưa ai biết
         var q = Q(g.store);
         kh.quan[g.store] = (kh.quan[g.store] || 0) + 1;
         if (g.used) {
@@ -623,8 +765,11 @@
       if (kh.nhan >= NGHI.nhan) kh.nghi.push('nhận ' + kh.nhan + ' con');
       var maxNgay = 0; Object.keys(kh.theoNgay).forEach(function (n) { if (kh.theoNgay[n] > maxNgay) maxNgay = kh.theoNgay[n]; });
       if (maxNgay >= NGHI.ngay) kh.nghi.push(maxNgay + ' con trong 1 ngày');
-      if (kh.luot >= NGHI.tiLeLuot && kh.trung / kh.luot >= NGHI.tiLe) kh.nghi.push('trúng ' + kh.trung + '/' + kh.luot + ' lượt');
+      if (kh.luotMo >= NGHI.tiLeLuot && kh.trung / kh.luotMo >= NGHI.tiLe) kh.nghi.push('trúng ' + kh.trung + '/' + kh.luotMo + ' lượt');
       if ((Number(d.streak) || 0) > kh.luot + 2) kh.nghi.push('chuỗi trượt lạ (' + d.streak + ')');   // hồ sơ bị sửa tay
+      // [v6] quản lý bấm «Bỏ qua» → tắt cờ tới khi khách trúng / nhận thêm gấu sau lúc bấm
+      var bq = ((CFG_DOC && CFG_DOC.boNghi) || {})[row.id];
+      if (kh.nghi.length && bq && kh.trung <= (Number(bq.trung) || 0) && kh.nhan <= (Number(bq.nhan) || 0)) { kh.boQua = kh.nghi; kh.nghi = []; }
       delete kh.theoNgay;
       khach.push(kh);
     });
@@ -679,7 +824,8 @@
     soLuot: soLuot, bandOf: bandOf, pTurn: pTurn, nguongLai: nguongLai, chacTrung: chacTrung, laiDon: laiDon,
     conKho: conKho, heSoKho: heSoKho, heSoNgayGio: heSoNgayGio, bocThuan: bocThuan, maNhan: maNhan, normPhone: normPhone,
     stateOf: stateOf, init: init, boc: boc, load: load, mo: mo, quaTaiQuan: quaTaiQuan, doi: doi, huyBill: huyBill,
-    catBill: catBill, congNgay: cong, khoV4: khoV4, sangNgay: sangNgay, bocThuan4: bocThuan4, duocNhip: duocNhip, ghiNhip: ghiNhip, tuanCua: tuanCua, datKho: datKho, napThem: napThem, tenKhach: tenKhach,
+    catBill: catBill, congNgay: cong, khoV4: khoV4, sangNgay: sangNgay, bocThuan6: bocThuan6, soDaTrung: soDaTrung, duocNhip: duocNhip,
+    giamKho: giamKho, xoaCanhBao: xoaCanhBao, boQuaNghi: boQuaNghi, chanSdt: chanSdt, boChan: boChan, laChan: laChan, dsChan: dsChan, ghiNhip: ghiNhip, tuanCua: tuanCua, datKho: datKho, napThem: napThem, tenKhach: tenKhach,
     docKhach: function (p) { return refKhach(p); },
     luuKho: luuKho, docKho: docKho, NGHI: NGHI, tongHop: tongHop, khoKichBan: khoKichBan, dashboard: dashboard, thongKe: thongKe, xoaHet: xoaHet,
     _coFS: function () { return !!FS; },
@@ -1225,7 +1371,8 @@
           dong('Đã nhận · chờ nhận', '<b>' + doi + ' · ' + Math.max(0, phat - doi) + '</b>') +
           (v ? dong('Còn ngày thường · phần 23–25/12', '<b>' + Math.max(0, v.thuong) + ' · ' + Math.max(0, v.noel) + '</b>') : '') +
           dong('Nạp thêm', '<span><input type="number" min="1" data-nap-so="1" value="" aria-label="Nạp thêm ' + esc(G.tenQuan(id)) + '"> <button class="gn-btn gn-g" data-nap="1" type="button">Nạp</button></span>') +
-          (k.canhBao ? '<div class="gd-warn">⚠️ ' + k.canhBao + ' bill đã xoá có gấu đã nhận</div>' : '');
+          dong('Bớt gấu', '<span><input type="number" min="1" data-bot-so="1" value="" aria-label="Bớt gấu ' + esc(G.tenQuan(id)) + '"> <button class="gn-btn" data-bot="1" type="button">Bớt</button></span>') +
+          (k.canhBao ? '<div class="gd-warn">⚠️ ' + k.canhBao + ' bill đã xoá có gấu đã nhận <button class="gn-btn gn-x" data-xemcb="1" type="button" style="margin-left:6px">Đã xem, ẩn cảnh báo</button></div>' : '');
       }
       return h + '<div data-msg="1" class="gd4-note"></div></div>';
     }
@@ -1271,7 +1418,7 @@
         '#mgr-c-gaunoel .gd4-k{--c:#475569;border-radius:20px;border:1px solid color-mix(in srgb,var(--c) 16%,#fff);background:color-mix(in srgb,var(--c) 4%,#fff);padding:14px 16px;display:flex;flex-direction:column;gap:10px}' +
         '#mgr-c-gaunoel .gd4-k h5{margin:0;font-size:14.5px;font-weight:900;color:var(--c)}#mgr-c-gaunoel .gd4-l{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#4b5563}' +
         '#mgr-c-gaunoel .gd4-l b{color:#14251f;font-size:14px}#mgr-c-gaunoel .gd4-l input{width:80px;padding:6px 8px;border-radius:10px;border:1.5px solid #e5e7eb;font-weight:800;text-align:right;font-family:inherit}' +
-        '#mgr-c-gaunoel #gn-kho-card{border-radius:24px;border:1px solid #e5e7eb;background:#fff;padding:16px 18px}#mgr-c-gaunoel #gn-kho-card h4{margin:0 0 10px;font-size:15px;font-weight:900;color:#14251f}' +
+        '#mgr-c-gaunoel #gn-kho-card,#mgr-c-gaunoel #gn-chan-card{border-radius:24px;border:1px solid #e5e7eb;background:#fff;padding:16px 18px}#mgr-c-gaunoel #gn-kho-card h4,#mgr-c-gaunoel #gn-chan-card h4{margin:0 0 10px;font-size:15px;font-weight:900;color:#14251f}' +
         '#mgr-c-gaunoel .gd-warn{font-size:11.5px;font-weight:800;color:#b91c1c}' +
         '@media(max-width:760px){#gn-dash .gd-hero{grid-template-columns:1fr}#gn-dash .gd-big{font-size:44px}}';
       document.head.appendChild(c);
@@ -1293,11 +1440,12 @@
       var v4 = function (q) { var k = D.quan[q] && D.quan[q].kho; return k && k.v4 ? k.v4 : null; };
       var homCua = function (v) { return v && v.hom && v.hom.key === D.hom ? v.hom : null; };
       var duHom = 0; ids.forEach(function (q) { var hh = homCua(v4(q)); if (hh) duHom += Number(hh.du) || 0; });
-      var wkNay = G.tuanCua(D.hom), x2 = ids.filter(function (q) { var v = v4(q); return v && v.boost && v.boost[wkNay]; });
+      var wkNay = G.tuanCua(D.hom), qua4 = D.hom > G.congNgay(wkNay, 2);
+      var x2 = qua4 ? [] : ids.filter(function (q) { var v = v4(q); return v && v.boost && v.boost[wkNay] && !((v.boostCon || {})[wkNay] <= 0); });   // [v6] hết Thứ 4 / đã bù đủ → ẩn
       var h = '<div class="gd-head"><b>📊 Dashboard Gấu Noel</b><small>' + D.hom.split('-').reverse().join('/') + ' · cập nhật ' + new Date(dashLuc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) +
         '</small><button class="gn-btn gn-x" data-dash="lai">↻ Làm mới</button></div>';
       // hệ thống
-      h += '<div class="gd-hero"><div><div class="gd-eb">🧸 Hôm nay đã tặng (trúng)</div><div class="gd-big">' + he.trungHom + '<span>gấu</span></div>' +
+      h += '<div class="gd-hero"><div><div class="gd-eb">🧸 Hôm nay khách quay trúng</div><div class="gd-big">' + he.trungHom + '<span>gấu</span></div>' +
         '<div class="gd-sub">Đã nhận hôm nay <b>' + he.nhanHom + '</b> · lượt quay hôm nay <b>' + he.luotHom + '</b> · dự kiến theo doanh thu hôm nay <b>' + String(so1(duHom)).replace('.', ',') + '</b>' + (D.nghi ? ' · <b style="color:#b91c1c">' + D.nghi + ' SĐT cần xem lại</b>' : '') + '</div></div>' +
         '<div><div class="gd-row"><span>Cả đợt đã phát</span><strong>' + he.phat + ' / ' + he.tong + '</strong></div><div class="gd-track"><i style="width:' + pcPhat + '%"></i></div>' +
         '<div class="gd-mini"><div><span>Còn trong kho</span><b>' + he.con + '</b></div><div><span>Đã nhận</span><b>' + he.nhan + '</b></div><div><span>Chờ nhận</span><b>' + he.cho + '</b></div></div></div></div>';
@@ -1307,8 +1455,10 @@
         var tenX2 = x2.map(function (q) { return G.tenQuan(q); }).join(' và ');
         var loi = '🎄 Thứ 2 (' + dm(t2) + ') & Thứ 4 (' + dm(t4) + ') tuần này: tỉ lệ trúng gấu Noel ×2 tại ' + tenX2 + '! Mua từ 2 ly, đọc SĐT tích điểm để nhận lượt quay.';
         h += '<div class="gd-hero" style="--c:#e2541c"><div><div class="gd-eb">📣 Tuần này ' + dm(wkNay) + ' – ' + dm(G.congNgay(wkNay, 6)) + '</div><div class="gd-big">×2<span>Thứ 2 &amp; Thứ 4</span></div>' +
-          '<div class="gd-sub">Tuần trước phát ít hơn dự kiến theo doanh thu: ' + x2.map(function (q) { var t = v4(q).tuanTruoc || {}; return '<b>' + esc(G.tenQuan(q)) + ' ' + Math.max(0, Math.round((t.du || 0) - (t.phat || 0))) + ' gấu</b>'; }).join(' · ') +
-          '. Số này được phát bù vào Thứ 2 và Thứ 4.</div></div>' +
+          '<div class="gd-sub">Tuần trước (' + dm(G.congNgay(wkNay, -7)) + ' – ' + dm(G.congNgay(wkNay, -1)) + ') phát ít hơn dự kiến theo doanh thu: ' + x2.map(function (q) {
+            var v = v4(q), t = v.tuanTruoc || {}, thieu = Math.max(0, Math.round((t.du || 0) - (t.phat || 0))), con = (v.boostCon || {})[wkNay];
+            return '<b>' + esc(G.tenQuan(q)) + ' thiếu ' + thieu + ' gấu</b>' + (con != null ? ' (còn bù ' + con + ')' : '');
+          }).join(' · ') + '. ×2 chỉ chạy tới khi bù đủ số thiếu, rồi tự tắt.</div></div>' +
           '<div><div class="gd-eb" style="font-size:12.5px">Lời thông báo gợi ý (fanpage, bảng quầy)</div><div class="gd4-txt" data-x2txt="1">' + esc(loi) + '</div>' +
           '<div style="margin-top:10px"><button class="gn-btn" type="button" data-dash="chep" style="background:#e2541c">Chép lời thông báo</button></div></div></div>';
       }
@@ -1316,24 +1466,24 @@
       h += '<div class="gd-ws">' + ids.map(function (q) {
         var x = D.quan[q] || { trungHom: 0, nhanHom: 0, trung: 0, nhan: 0, cho: 0, tong: 0, phat: 0, con: 0, canhBao: 0 }, pc = x.tong ? Math.min(100, Math.round(x.phat * 100 / x.tong)) : 0;
         return '<div class="gd-w" style="--c:' + mau(q) + '"><div class="gd-wh"><div class="gd-mk">' + esc(chuQ(q)) + '</div><div><h3>' + esc(G.tenQuan(q)) + '</h3><p>' + (x.tong ? 'Kho ' + x.tong + ' con' : 'Chưa nhập kho') + '</p></div></div>' +
-          '<div class="gd-wm"><span>Hôm nay tặng</span><b>' + x.trungHom + '<small>gấu</small></b></div>' +
+          '<div class="gd-wm"><span>Hôm nay quay trúng</span><b>' + x.trungHom + '<small>gấu</small></b></div>' +
           '<div class="gd-row"><span>Đã phát cả đợt</span><strong style="font-size:15px">' + x.phat + ' / ' + x.tong + '</strong></div><div class="gd-track"><i style="width:' + pc + '%"></i></div>' +
           '<div class="gd-met"><div><span>Nhận hôm nay</span><b>' + x.nhanHom + '</b></div><div><span>Chờ nhận</span><b>' + x.cho + '</b></div><div><span>Còn kho</span><b>' + x.con + '</b></div></div>' +
           (x.canhBao ? '<div class="gd-warn">⚠️ ' + x.canhBao + ' bill đã xoá có gấu đã nhận</div>' : '') + '</div>';
       }).join('') + '</div>';
       // [v4] phát theo doanh thu (thay bảng «Kho từng kịch bản»)
-      h += '<div class="gd-card"><h4>Phát theo doanh thu</h4><div style="overflow-x:auto"><table><tr><th>Quán</th><th>Lãi nước hôm nay</th><th>Hôm nay (đã phát / dự kiến)</th><th>Tuần này (đã phát / dự kiến)</th><th>Tỉ lệ hiện tại</th><th>Phần 23–25/12</th></tr>' +
+      h += '<div class="gd-card"><h4>Phát theo doanh thu</h4><div style="overflow-x:auto"><table><tr><th>Quán</th><th>Doanh thu nước hôm nay</th><th>Hôm nay (đã phát / dự kiến)</th><th>Tuần này (đã phát / dự kiến)</th><th>Gấu của ngày</th><th>Phần 23–25/12</th></tr>' +
         ids.filter(function (q) { return D.quan[q] && D.quan[q].tong; }).map(function (q) {
           var v = v4(q), hh = homCua(v);
           if (!v) return '<tr><td><b style="color:' + mau(q) + '">' + esc(G.tenQuan(q)) + '</b></td><td colspan="5" style="text-align:left;color:#6b7280">Chưa có bill nào từ khi đổi bản mới</td></tr>';
           var tuan = v.tuan && v.tuan.wk === wkNay ? v.tuan : { du: 0, phat: 0 };
           return '<tr style="--c:' + mau(q) + '"><td><b style="color:' + mau(q) + '">' + esc(G.tenQuan(q)) + '</b></td>' +
-            '<td>' + Math.round(hh ? hh.lai : 0).toLocaleString('vi-VN') + 'đ</td>' +
+            '<td>' + Math.round(hh ? (hh.dt != null ? hh.dt : hh.lai) : 0).toLocaleString('vi-VN') + 'đ</td>' +
             '<td>' + o2([hh ? hh.phat : 0, so1(hh ? hh.du : 0)], 1) + '</td><td>' + o2([tuan.phat || 0, so1(tuan.du || 0)], 1) + '</td>' +
-            '<td>' + (v.rho > 0 ? '1 gấu / ~' + Math.round(G.CFG.giaGau / v.rho / 1000) + 'K lãi' : '–') + (hh && hh.x2 ? ' <b style="color:#e2541c">×2 hôm nay</b>' : '') + '</td>' +
+            '<td>' + (hh && hh.gauHom != null ? String(so1(hh.gauHom)).replace('.', ',') + ' con' + (v.rho6 > 0 ? ' · 1 gấu / ~' + Math.round(G.CFG.giaGau / v.rho6 / 1000) + 'K doanh thu' : '') : '–') + (hh && hh.x2 ? ' <b style="color:#e2541c">×2 hôm nay</b>' : '') + '</td>' +
             '<td>' + Math.max(0, v.noel) + ' con' + (v.quy2 ? ' · ' + v.quy2 + ' nhường cho bill 2 ly' : '') + '</td></tr>';
         }).join('') + '</table></div>' +
-        '<div class="gd4-note" style="margin-top:8px">Dự kiến = lãi nước của ngày × tỉ lệ hiện tại. Tỉ lệ tự chỉnh chậm (tối đa ±' + Math.round(G.CFG.rhoBuoc * 100) + '%/ngày) theo số gấu còn và doanh thu trung bình.</div></div>';
+        '<div class="gd4-note" style="margin-top:8px">Gấu của ngày = gấu còn ÷ số ngày còn. Mỗi cặp ly (ly giá cao nhất + ly giá thấp nhất) được phần gấu theo giá cặp trên doanh thu nước của ngày; ' + Math.round(G.CFG.phanRand * 100) + '% phần đó quay ngẫu nhiên. Khách đã trúng 1 con còn ' + Math.round(G.CFG.heSoDaTrung[1] * 100) + '%, 2 con còn ' + Math.round(G.CFG.heSoDaTrung[2] * 100) + '%, từ 3 con không trúng (trừ bill trên ' + G.CFG.lyTuDong + ' ly). «Đã phát» gồm cả lượt khách chưa quay.</div></div>';
       // [v4] khách: 15 gần nhất / đã trúng / chưa trúng · lọc thời gian, quán, tên / SĐT
       var tu7 = G.congNgay(D.hom, -6), loc = String(locSdt || '').trim().toLowerCase(), locSo = G.normPhone(locSdt);
       var base = D.khach.filter(function (k) {
@@ -1355,12 +1505,14 @@
         '<input id="gd-loc" placeholder="Tìm tên / SĐT…" value="' + esc(locSdt) + '"></div>' +
         '<div style="overflow-x:auto"><table><tr><th class="l">Khách</th><th>Lượt</th><th>Chưa quay</th><th>Trúng</th><th>Đã nhận</th><th>Chờ nhận</th><th class="l">Quán</th><th class="l">Ống may mắn</th><th>Gần nhất</th></tr>' +
         (hien.length ? hien.map(function (k) {
-          var ten = tenCache[k.sdt], pc = Math.round(k.ong * 100);
+          var ten = tenCache[k.sdt], pc = k.ong == null ? null : Math.round(k.ong * 100), bi = G.laChan(k.sdt);
           return '<tr class="' + (k.nghi.length ? 'nghi' : '') + '"><td class="l"><div class="gd4-ten">' + (ten ? esc(ten) : '<span style="color:#9ca3af">' + (ten === '' ? 'Chưa có tên' : '…') + '</span>') + '<small>' + esc(k.sdt) + '</small></div>' +
-            (k.nghi.length ? '<span class="gd-flag" title="' + esc(k.nghi.join(' · ')) + '">Nghi ngờ</span><div style="font-size:11px;color:#b91c1c;margin-top:2px">' + esc(k.nghi.join(' · ')) + '</div>' : '') + '</td>' +
+            (k.nghi.length ? '<span class="gd-flag" title="' + esc(k.nghi.join(' · ')) + '">Nghi ngờ</span><div style="font-size:11px;color:#b91c1c;margin-top:2px">' + esc(k.nghi.join(' · ')) + '</div>' +
+              '<div style="display:flex;gap:6px;margin-top:4px"><button class="gn-btn gn-x" type="button" data-boqua="' + esc(k.sdt) + '" data-t="' + k.trung + '" data-n="' + k.nhan + '" style="padding:4px 10px;font-size:11px">Bỏ qua</button>' +
+              (bi ? '' : '<button class="gn-btn" type="button" data-chan1="' + esc(k.sdt) + '" style="padding:4px 10px;font-size:11px">Chặn SĐT</button>') + '</div>' : '') + '</td>' +
             '<td>' + k.luot + '</td><td>' + k.chuaQuay + '</td><td>' + k.trung + '</td><td><b>' + k.nhan + '</b></td><td>' + k.cho + '</td><td class="l">' +
             Object.keys(k.luotQuan).map(function (q) { return '<span class="gd-q" style="background:' + mau(q) + '">' + esc(chuQ(q)) + ' ×' + k.luotQuan[q] + '</span>'; }).join('') + '</td>' +
-            '<td class="l gd4-ong"><span class="gd-cell"><span class="gd-bar"><i style="width:' + pc + '%"></i></span>' + pc + '%</span></td>' +
+            '<td class="l gd4-ong">' + (bi ? '<b style="color:#b91c1c">Đã chặn</b>' : pc == null ? '<span style="color:#9ca3af" title="Còn lượt chưa quay">…</span>' : '<span class="gd-cell"><span class="gd-bar"><i style="width:' + pc + '%"></i></span>' + pc + '%</span>') + '</td>' +
             '<td>' + (k.gan ? esc(new Date(k.gan).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : '–') + '</td></tr>';
         }).join('') : '<tr><td colspan="9" style="text-align:center;color:#9ca3af;padding:16px">Không có khách khớp bộ lọc</td></tr>') + '</table></div>' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"><small style="color:#6b7280">' +
@@ -1370,6 +1522,24 @@
       box.innerHTML = h;
       var bl = box.querySelector('[data-dash=lai]'); if (bl) bl.onclick = function () { veDash(box, true); };
       var bt = box.querySelector('[data-dash=them]'); if (bt) bt.onclick = function () { dsHien += 15; veDashData(box, D); };
+      Array.prototype.forEach.call(box.querySelectorAll('[data-boqua]'), function (b) {   // [v6] tắt cờ nghi ngờ
+        b.onclick = function () {
+          var p = b.getAttribute('data-boqua'); b.disabled = true;
+          G.boQuaNghi(p, b.getAttribute('data-t'), b.getAttribute('data-n')).then(function () { toast('✅ Đã bỏ qua cờ nghi ngờ · ' + p); veDash(box, true); })
+            .catch(function (e) { b.disabled = false; toast('❌ Lỗi: ' + e.message); });
+        };
+      });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-chan1]'), function (b) {   // [v6] chặn ngay từ dòng nghi ngờ
+        b.onclick = function () {
+          var p = b.getAttribute('data-chan1');
+          hoi('Chặn ' + p + '? Khách vẫn có lượt quay nhưng KHÔNG trúng gì nữa. Lượt chưa quay đang trúng sẽ bị thu hồi (gấu trả về kho).').then(function (ok) {
+            if (!ok) return;
+            b.disabled = true;
+            G.chanSdt(p, 'quanly').then(function (kq) { toast('✅ Đã chặn ' + p + (kq.traVe ? ' · thu hồi ' + kq.traVe + ' gấu chưa quay' : '')); dashCache = null; ve(true); })
+              .catch(function (e) { b.disabled = false; toast('❌ Lỗi: ' + e.message); });
+          });
+        };
+      });
       Array.prototype.forEach.call(box.querySelectorAll('[data-loai]'), function (b) { b.onclick = function () { dsLoai = b.getAttribute('data-loai'); dsHien = 15; veDashData(box, D); }; });
       Array.prototype.forEach.call(box.querySelectorAll('select[data-loc]'), function (sl) { sl.onchange = function () { if (sl.getAttribute('data-loc') === 'tg') dsTg = sl.value; else dsQ = sl.value; dsHien = 15; veDashData(box, D); }; });
       var bc = box.querySelector('[data-dash=chep]'); if (bc) bc.onclick = function () {
@@ -1393,7 +1563,12 @@
         '<div id="gn-dash"></div>' +
         '<div class="gd-card" id="gn-kho-card"><h4>Kho gấu từng quán</h4><div id="gn-kho" class="gd4-kho">Đang tải…</div>' +
         '<div class="gd4-note" style="margin-top:10px">Gấu phát theo doanh thu từng ngày tới hết 25/12. Giữ ' + Math.round(C.phanNoel * 100) + '% kho cho 23–25/12; trong 3 ngày đó cứ ' + C.noelChia +
-        ' bill từ ' + C.lyChacNoel + ' ly thì 1 bill nhường gấu cho khách mua 2 ly. Nạp thêm cộng vào phần đang chạy, tỉ lệ tự lên từ hôm sau.</div></div>' +
+        ' bill từ ' + C.lyChacNoel + ' ly thì 1 bill nhường gấu cho khách mua 2 ly. Nạp thêm cộng vào phần đang chạy, tỉ lệ tự lên từ hôm sau. Bớt gấu trừ vào tổng kho, gấu đã phát giữ nguyên.</div></div>' +
+        '<div class="gd-card" id="gn-chan-card"><h4>SĐT không trúng nữa</h4>' +
+        '<div class="gd4-note" style="margin-bottom:10px">Khách vẫn được lượt quay nhưng không trúng gì nữa (ưu tiên cao nhất, kể cả bill trên ' + C.lyTuDong + ' ly). Lượt chưa quay đang có kết quả trúng sẽ thành lượt chưa quay không trúng; gấu trả về kho quán. Lượt đã quay, gấu đã nhận giữ nguyên.</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="gn-chan-sdt" inputmode="tel" placeholder="SĐT khách" style="padding:8px 12px;border-radius:12px;border:1.5px solid #e5e7eb;font-weight:700;min-width:0;flex:1;max-width:220px"> ' +
+        '<button class="gn-btn" id="gn-chan-btn" type="button">Chặn</button><span id="gn-chan-msg" class="gd4-note"></span></div>' +
+        '<div id="gn-chan-ds" style="margin-top:10px"></div></div>' +
         '<div style="display:flex;gap:10px;align-items:center;margin-top:6px;"><button class="gn-btn gn-x" id="gn-tk-btn">Tải thống kê</button><span id="gn-tk" style="font-size:13px;color:#374151;"></span></div>' +
         '<div style="margin-top:10px;padding:16px;border-radius:16px;border:1.5px dashed #fca5a5;background:#fff5f5;">' +
         '<div style="font-weight:900;color:#b91c1c;">Xoá toàn bộ dữ liệu Gấu Noel (khi hết đợt)</div>' +
@@ -1414,6 +1589,37 @@
         var v = pane.querySelector('#gn-bd').value;
         G.datCfg({ batDau: v, by: 'pos' }).then(function () { toast('✅ Ngày bắt đầu: ' + v.split('-').reverse().join('/')); ve(); })
           .catch(function () { toast('⚠️ Ngày không hợp lệ (phải trước 23/12)'); });
+      };
+      var veChan = function () {
+        var el = pane.querySelector('#gn-chan-ds'); if (!el) return;
+        var ds = G.dsChan();
+        el.innerHTML = ds.length ? ds.map(function (x) {
+          return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f3f4f6"><b style="flex:1">' + esc(x.sdt) + '</b>' +
+            '<small style="color:#6b7280">' + (x.at ? esc(new Date(x.at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : '') + (x.traVe ? ' · thu hồi ' + Number(x.traVe) + ' gấu' : '') + '</small>' +
+            '<button class="gn-btn gn-x" type="button" data-bochan="' + esc(x.sdt) + '">Bỏ chặn</button></div>';
+        }).join('') : '<div class="gd4-note">Chưa chặn SĐT nào.</div>';
+        Array.prototype.forEach.call(el.querySelectorAll('[data-bochan]'), function (b) {
+          b.onclick = function () {
+            var p = b.getAttribute('data-bochan');
+            hoi('Bỏ chặn ' + p + '? Từ bill sau khách quay theo luật thường (gấu đã thu hồi không trả lại).').then(function (ok) {
+              if (!ok) return;
+              b.disabled = true;
+              G.boChan(p).then(function () { toast('✅ Đã bỏ chặn ' + p); dashCache = null; ve(true); }).catch(function (e) { b.disabled = false; toast('❌ Lỗi: ' + e.message); });
+            });
+          };
+        });
+      };
+      veChan();
+      pane.querySelector('#gn-chan-btn').onclick = function () {
+        var inp = pane.querySelector('#gn-chan-sdt'), m = pane.querySelector('#gn-chan-msg'), p = G.normPhone(inp.value);
+        if (p.length < 10) { m.textContent = '⚠️ Nhập đủ SĐT'; return; }
+        if (G.laChan(p)) { m.textContent = 'SĐT này đã bị chặn'; return; }
+        hoi('Chặn ' + p + '? Khách vẫn có lượt quay nhưng KHÔNG trúng gì nữa. Lượt chưa quay đang trúng sẽ bị thu hồi (gấu trả về kho).').then(function (ok) {
+          if (!ok) return;
+          m.textContent = 'Đang lưu…';
+          G.chanSdt(p, 'quanly').then(function (kq) { toast('✅ Đã chặn ' + p + (kq.traVe ? ' · thu hồi ' + kq.traVe + ' gấu chưa quay' : '')); inp.value = ''; dashCache = null; ve(true); })
+            .catch(function (e) { m.textContent = '❌ Lỗi: ' + e.message; });
+        });
       };
       pane.querySelector('#gn-tk-btn').onclick = function () {
         var out = pane.querySelector('#gn-tk'); out.textContent = 'Đang tải…';
@@ -1438,16 +1644,25 @@
       G.docKho().then(function (all) {
         var ids = ['tc33', 'xofa', 'gg01']; Object.keys(all).forEach(function (k) { if (ids.indexOf(k) < 0) ids.push(k); });
         var box = pane.querySelector('#gn-kho'); box.innerHTML = ids.map(function (id) { return veKho(id, all[id] || {}); }).join('');
-        Array.prototype.forEach.call(box.querySelectorAll('[data-nap],[data-dat]'), function (b) {
+        Array.prototype.forEach.call(box.querySelectorAll('[data-xemcb]'), function (b) {   // [v6] ẩn cảnh báo bill xoá (chỉ đưa bộ đếm về 0)
+          b.onclick = function () {
+            var id = b.closest('[data-quan]').getAttribute('data-quan'); b.disabled = true;
+            G.xoaCanhBao(id).then(function () { toast('✅ Đã ẩn cảnh báo · ' + G.tenQuan(id)); dashCache = null; ve(true); }).catch(function (e) { b.disabled = false; toast('❌ Lỗi: ' + e.message); });
+          };
+        });
+        Array.prototype.forEach.call(box.querySelectorAll('[data-nap],[data-dat],[data-bot]'), function (b) {
           b.onclick = function () {
             var card = b.closest('[data-quan]'), id = card.getAttribute('data-quan'), m = card.querySelector('[data-msg]');
-            var dat = b.hasAttribute('data-dat'), inp = card.querySelector(dat ? '[data-tong]' : '[data-nap-so]'), so = Math.round(Number(inp && inp.value) || 0);
+            var loai = b.hasAttribute('data-dat') ? 'dat' : b.hasAttribute('data-bot') ? 'bot' : 'nap';
+            var inp = card.querySelector({ dat: '[data-tong]', nap: '[data-nap-so]', bot: '[data-bot-so]' }[loai]), so = Math.round(Number(inp && inp.value) || 0);
             if (!(so > 0)) { m.textContent = '⚠️ Nhập số gấu lớn hơn 0'; return; }
-            hoi((dat ? 'Nhập kho ' : 'Nạp thêm ') + so + ' gấu cho ' + G.tenQuan(id) + '?').then(function (ok) {
+            var ten = { dat: 'Nhập kho ', nap: 'Nạp thêm ', bot: 'Bớt ' }[loai];
+            hoi(ten + so + ' gấu ' + (loai === 'bot' ? 'khỏi tổng kho của ' : 'cho ') + G.tenQuan(id) + '?' +
+              (loai === 'bot' ? '\n\nGấu đã phát giữ nguyên; gấu còn chia lại ' + Math.round((1 - G.CFG.phanNoel) * 100) + '% ngày thường / ' + Math.round(G.CFG.phanNoel * 100) + '% cho 23–25/12, tỉ lệ đổi ngay.' : '')).then(function (ok) {
               if (!ok) return;
               m.textContent = 'Đang lưu…'; b.disabled = true;
-              (dat ? G.datKho(id, so) : G.napThem(id, so)).then(function () { toast('✅ ' + (dat ? 'Đã nhập kho ' : 'Đã nạp thêm ') + so + ' gấu · ' + G.tenQuan(id)); dashCache = null; ve(true); })
-                .catch(function (e) { b.disabled = false; m.textContent = '❌ ' + ({ 'da-co-kho': 'Quán đã có kho, dùng Nạp thêm', 'chua-co-kho': 'Quán chưa nhập kho' }[e.message] || e.message); });
+              ({ dat: G.datKho, nap: G.napThem, bot: G.giamKho }[loai])(id, so).then(function () { toast('✅ ' + { dat: 'Đã nhập kho ', nap: 'Đã nạp thêm ', bot: 'Đã bớt ' }[loai] + so + ' gấu · ' + G.tenQuan(id)); dashCache = null; ve(true); })
+                .catch(function (e) { b.disabled = false; m.textContent = '❌ ' + ({ 'da-co-kho': 'Quán đã có kho, dùng Nạp thêm', 'chua-co-kho': 'Quán chưa nhập kho', 'qua-so': 'Không bớt quá số gấu còn trong kho' }[e.message] || e.message); });
             });
           };
         });
