@@ -15,6 +15,32 @@ Chủ dự án chốt 28/11 (sau khi v5 chạy: XOFA trúng quá nhiều, khách
 
 Dữ liệu thêm: `v4.dtTB` (doanh thu TB; lần đầu = lãi TB × 1,6), `v4.hom.dt` / `gauHom`, `v4.rho6` (để xem), `v4.boostCon`, `giamLog`, lượt `v: 6`, lượt bị thu hồi `chan: true`. Tham số trong `CFG` (heSoDaTrung, tranDaTrung, lyTuDong, ongMoiLuot, tranRand…). Test `tests/gau_noel_v6.test.js`.
 
+### Cấp ưu tiên xét trúng / không trúng của 1 SĐT (v6 — theo đúng thứ tự trong `boc` → `bocThuan6`, nhịp ở `mo`)
+
+Mỗi bill xét lần lượt từng lượt (tối đa 3 cặp). `n` = số gấu SĐT đã trúng trong đợt (chưa huỷ, gồm v3–v5) + số đã trúng ở các lượt trước của chính bill này. Dừng ở cấp đầu tiên khớp.
+
+**Cấp 0 — Có được lượt không** (không có lượt = không ghi gì): chương trình BẬT và trong ngày của đợt; SĐT đủ 10 số; không phải đơn bán qua app; quán đã nhập kho; có ít nhất 1 cặp ly nước tính tiền (hoặc bed 160K ở The cafe 33). Cùng bill gọi lại → trả kết quả cũ, không bốc lại.
+
+**Cấp 1 — SĐT bị chặn** (thẻ «SĐT không trúng nữa»): vẫn có lượt, **không trúng gì** — đè lên mọi cấp dưới (cả bill trên 8 ly, bed, 6 ly, ống đầy, nhịp). Ống đứng yên.
+
+**Cấp 2 — Đã có từ 3 con** (`n ≥ 3`): không trúng gì, **trừ** bill **trên 8 ly** (≥ 9 ly nước) → lượt cuối tự trúng 1 con (`big8`), chỉ khi bill chưa trúng lượt nào. Không bed, không ống, không 6 ly, không ngẫu nhiên, không nhịp. Ống đứng yên.
+
+**Cấp 3 — Chắc trúng** (`n < 3`), xét theo thứ tự:
+1. **Bed trên 160K** (The cafe 33, bill vào bed): lượt đầu trúng (`bed`).
+2. **Ống may mắn đầy**: ống + 10% của lượt này ≥ 100% (tức lượt thứ 10 liên tiếp trượt) → trúng (`pity`), ống về 0.
+3. **Bill 6 ly** (23–25/12: từ 4 ly): lượt cuối, nếu bill chưa trúng lượt nào → trúng (`big`). 23–25/12: cứ 5 bill như vậy thì 1 bill nhường gấu vào quỹ cho bill 2 ly (bill đó xuống cấp 4).
+
+**Cấp 4 — Quay ngẫu nhiên** (`n < 3`, chưa trúng ở cấp 3):
+- Xác suất = 40% × (gấu của ngày × giá cặp ÷ doanh thu nước của ngày) × hệ số đã trúng × (×2 nếu Thứ 2 / Thứ 4 còn đang bù thiếu), tối đa 25%.
+- Hệ số đã trúng: `n` = 0 → 100% · 1 → 40% · 2 → 20%.
+- 23–25/12, bill đúng 2 ly trượt mà quỹ nhường còn gấu → quay thêm 1 lần 35% × hệ số đã trúng (`q2`).
+
+**Cấp 5 — Kho quán**: mọi cấp trúng ở trên đều phải lấy được 1 gấu từ kho đang chạy (ngày thường / phần 23–25/12). Kho hết → lượt đó **không trúng** (ống giữ sát đầy để lượt sau thử lại).
+
+**Cấp 6 — Nhịp đông khách** (xét lúc MỞ lượt, chỉ «Quay tại quầy», XOFA / Gieo Gieo): lượt đã trượt, N−1 bill liền trước trong 10 phút đều trượt (XOFA 5 / Gieo 4 bill) → đổi thành trúng (`nhip`). Không áp cho SĐT bị chặn hoặc đã có từ 3 con; cần kho còn gấu.
+
+**Sau khi xét:** trúng nhờ ống → ống 0; trúng cách khác → ống chia đôi; trượt (khi `n < 3`, không bị chặn) → ống +10%. Huỷ bill có gấu chưa nhận → gấu về kho. Chặn SĐT sau khi bốc → lượt CHƯA QUAY đang trúng bị thu hồi (thành lượt chưa quay không trúng), gấu về kho.
+
 ## Bản trước: `gau_noel_giangsinh.v5.js` (19/11, đã chạy thật)
 
 v4 đã deploy → v5 = v4 + **đúng 1 thay đổi** (chủ dự án chốt 19/11): phần quay **ngẫu nhiên cố định 40%** tỉ lệ gấu / lãi của quán, phần chắc trúng (ống may mắn, bill 6 ly, bed 160K, nhịp đông khách) dùng ~60% còn lại. Xác suất 1 lượt = `rho × CFG.phanRand (0,4) × lãi cặp ÷ 17K` (trần 60%). v4: `max(20%, 1 − gEst) × rho` — bắt đầu 60% rồi tụt về 20% khi chắc trúng nhiều. `gEst` vẫn được tính (không còn dùng để bốc). Dữ liệu (`kho.v4`, lượt `v: 4`) giữ nguyên — v5 chạy tiếp số liệu v4. Test `tests/gau_noel_v5.test.js`.
