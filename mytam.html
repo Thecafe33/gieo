@@ -777,7 +777,7 @@ mark{background:none;color:var(--rose);font-style:italic}
   background:#fff;color:#14070d;box-shadow:0 18px 40px -18px rgba(255,61,132,.55);transition:opacity .3s,transform .3s var(--spring)}
 #v-setlist .vao:disabled{opacity:.28;pointer-events:none}
 #v-setlist .vao:active{transform:scale(.97)}
-#v-setlist .dem{overflow:hidden;touch-action:none}
+#v-setlist .dem{overflow:hidden;overflow:clip;touch-action:none}
 #v-setlist .hd{position:relative;z-index:4;padding:calc(38px + env(safe-area-inset-top)) 22px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #v-setlist .cho{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 13px 0 6px;border-radius:999px;font-size:11px;font-weight:400;letter-spacing:.04em}
 #v-setlist .cho i{width:18px;height:18px;border-radius:7px;background:var(--zc)}
@@ -859,7 +859,7 @@ mark{background:none;color:var(--rose);font-style:italic}
 /* ── gắn vào web: lớp riêng trên nền, chừa chỗ cho thanh điều hướng ── */
 #v-setlist{position:fixed;inset:0;z-index:5;isolation:isolate;font-family:var(--f);color:var(--tx);animation:none}
 #v-setlist .scr{bottom:calc(74px + env(safe-area-inset-bottom))}
-@media(min-width:700px){#v-setlist .scr.dem{bottom:0}}
+#v-setlist .scr.dem{bottom:0}                                   /* núm chạy liền xuống đáy, thanh điều hướng nổi trên núm (cả điện thoại lẫn máy tính) */
 #v-setlist .dem{overflow:hidden}
 #v-setlist .giua{pointer-events:auto;cursor:pointer}
 #v-setlist.sl-ngang .vong{z-index:4}
@@ -3041,8 +3041,8 @@ function dung(){
   G.dv = Math.round(clamp(H * .34, H < 700 ? 175 : 230, 330)) + DOCK;
   let nutM = 0;
   if (mob) {                                                        // điện thoại: xếp từ dưới lên — nút ▶ sát thanh điều hướng, trên nó dòng tên bài, rồi vòng số
-    const dk = document.querySelector('.dock'), demT = $('#sl-dem').getBoundingClientRect().top;
-    const day = dk && dk.offsetParent ? Math.min(H, dk.getBoundingClientRect().top - demT) : H;
+    const dk = document.querySelector('.dock'), demT = innerHeight - H;   // khung bám đáy màn hình (không đo rect: lúc trượt vào khung đang dịch)
+    const day = dk && getComputedStyle(dk).display !== 'none' ? Math.min(H, dk.getBoundingClientRect().top - demT) : H;
     nutM = Math.round(day - 60 - 18);
     G.dv = Math.round(H - (nutM - 64 - 74));                         // (64: khối «Bài x / 40»; 74: từ mép núm tới khối đó)
   }                     // phần núm lộ ra
