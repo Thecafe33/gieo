@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Setlist Day 2 — mẫu v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&family=Noto+Serif+Display:ital,wght@0,200;0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+/* MẪU v2 tab «Setlist Day 2»: (1) chọn hạng vé trên sơ đồ khán phòng → (2) dòng thời gian lượn sóng của đêm diễn, nhìn từ chỗ đã chọn.
+   Dữ liệu setlist là MẪU. Sơ đồ vẽ lại theo sơ đồ chính thức, không có giá vé. */
+:root{
+  --bg:#08070a;--tx:#f6f2f4;--tx2:rgba(246,242,244,.72);--tx3:rgba(246,242,244,.46);--tx4:rgba(246,242,244,.26);
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--rose:#ff5f95;
+  --disp:"Noto Serif Display",Georgia,serif;--sans:"Be Vietnam Pro",system-ui,sans-serif;
+  --ease:cubic-bezier(.22,.8,.24,1);--spring:cubic-bezier(.34,1.45,.5,1);
+  --c:#ff5f95;--c2:#7a2bff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mau{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:50;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#1a0910;background:#ffd36b;padding:4px 9px;border-radius:999px}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;transition:opacity .7s var(--ease),transform .9s var(--ease),filter .7s}
+.scr.an{opacity:0;pointer-events:none;transform:scale(1.06);filter:blur(8px)}
+.scr.an.lui{transform:scale(.94)}
+
+/* ══════════ 1. Chọn hạng vé ══════════ */
+.ve{background:radial-gradient(90% 60% at 50% 0%,rgba(160,40,110,.35),transparent 65%),radial-gradient(70% 50% at 50% 100%,rgba(90,30,170,.25),transparent 70%),var(--bg);
+  padding:calc(44px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));align-items:center;justify-content:center;overflow:auto}
+.ve-h{text-align:center;max-width:520px}
+.ve-h small{font-size:10px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--tx3)}
+.ve-h h1{font-family:var(--disp);font-weight:300;font-size:clamp(30px,7.6vw,48px);line-height:1.08;letter-spacing:-.02em;margin:10px 0 6px}
+.ve-h h1 em{font-style:italic;color:#ff9cc0}
+.ve-h p{font-size:13.5px;color:var(--tx2)}
+.so{width:min(100%,520px);margin:18px 0 8px;flex:none}
+.so svg{width:100%;height:auto;display:block;overflow:visible}
+.z{cursor:pointer;transition:opacity .45s var(--ease)}
+.z .k{transition:filter .45s,stroke-width .3s;stroke:rgba(255,255,255,.18);stroke-width:1}
+.z text{pointer-events:none;font-family:var(--sans);font-weight:700;fill:#fff;letter-spacing:.02em}
+.z .phu{font-weight:500;font-size:5.5px;fill:rgba(255,255,255,.7);letter-spacing:.12em}
+.so.co .z{opacity:.28}
+.so.co .z.on{opacity:1}
+.z.on .k{stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 0 8px var(--zc))}
+.z:hover .k{filter:brightness(1.15)}
+.san{fill:url(#gSan)}
+.tim{fill:#ff3d84;filter:drop-shadow(0 0 6px #ff3d84)}
+.so text.lb{font-family:var(--sans);font-weight:600;letter-spacing:.3em;fill:rgba(255,255,255,.75)}
+.chon{width:min(100%,520px);margin-top:14px}
+.the{min-height:86px;border-radius:20px;padding:14px 16px;background:rgba(255,255,255,.04);border:1px solid var(--line2);display:flex;align-items:center;gap:14px;transition:border-color .4s}
+.the .dot{width:42px;height:42px;border-radius:14px;flex:none;background:var(--zc,#2a2830);box-shadow:0 8px 22px -8px var(--zc,transparent);transition:background .4s,box-shadow .4s}
+.the b{display:block;font-family:var(--disp);font-weight:300;font-size:24px;line-height:1.1}
+.the span{display:block;font-size:12px;color:var(--tx3);margin-top:3px}
+.the.trong b{font-size:17px;color:var(--tx2)}
+.vao{margin-top:12px;width:100%;height:54px;border-radius:999px;background:#fff;color:#14070d;font-weight:600;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px;transition:opacity .3s,transform .3s var(--spring)}
+.vao:disabled{opacity:.3;pointer-events:none}
+.vao:active{transform:scale(.97)}
+
+/* ══════════ 2. Đêm diễn ══════════ */
+.dem{isolation:isolate}
+.stage{position:absolute;inset:0;z-index:-1;overflow:hidden;
+  background:radial-gradient(120% 70% at 50% 108%,color-mix(in srgb,var(--c) 30%,transparent),transparent 60%),
+             radial-gradient(80% 60% at 50% -10%,color-mix(in srgb,var(--c2) 28%,transparent),transparent 70%),var(--bg);transition:background 1.2s var(--ease)}
+.beam{position:absolute;top:-30%;width:34vmax;height:150%;left:50%;transform-origin:50% 0;opacity:.14;mix-blend-mode:screen;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 90%,#fff),transparent 78%);clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);filter:blur(6px);animation:quet 9s ease-in-out infinite alternate}
+.beam:nth-child(1){--a:-34deg;margin-left:-28vw}.beam:nth-child(2){--a:-12deg;margin-left:-10vw;animation-delay:-3s}
+.beam:nth-child(3){--a:12deg;margin-left:-6vw;animation-delay:-5s}.beam:nth-child(4){--a:34deg;margin-left:12vw;animation-delay:-1.5s}
+@keyframes quet{from{transform:translateX(-50%) rotate(calc(var(--a) - 9deg))}to{transform:translateX(-50%) rotate(calc(var(--a) + 9deg))}}
+.stage::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 55% at 50% 45%,transparent,rgba(5,4,6,.78))}
+.dem.flash .stage{animation:loe .9s var(--ease)}
+@keyframes loe{30%{filter:brightness(1.6) saturate(1.2)}}
+.hd{padding:calc(36px + env(safe-area-inset-top)) 22px 0;display:grid;grid-template-columns:1fr auto;align-items:end;gap:10px}
+.cho{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px 0 6px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line2);font-size:11px;font-weight:600;letter-spacing:.06em}
+.cho i{width:16px;height:16px;border-radius:6px;background:var(--zc)}
+.cho u{text-decoration:none;color:var(--tx3);font-weight:500}
+.now{margin-top:12px;min-height:80px}
+.now .seg{font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,#fff);transition:color 1s}
+.now .song{font-family:var(--disp);font-weight:300;font-size:clamp(30px,7.4vw,58px);line-height:1.04;letter-spacing:-.02em;margin-top:6px}
+.now .song span{display:inline-block}
+.now .song.doi span{animation:hien .55s var(--ease)}
+@keyframes hien{from{opacity:0;transform:translateY(12px);filter:blur(6px)}}
+.clock{text-align:right}
+.clock b{display:block;font-family:var(--disp);font-weight:200;font-size:clamp(44px,11vw,96px);line-height:.9;letter-spacing:-.03em;font-feature-settings:"lnum","tnum"}
+.clock small{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--tx3)}
+.tlw{position:relative;flex:1;min-height:260px}
+.tl{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.tl::-webkit-scrollbar{display:none}
+.tl.keo{cursor:grabbing}
+.rail{position:relative;height:100%}
+.wave{position:absolute;left:0;top:0;height:100%;pointer-events:none;overflow:visible}
+.wave .duong{fill:none;stroke:rgba(255,255,255,.16);stroke-width:1.2}
+.wave .vet{fill:none;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 0 6px currentColor)}
+.band{position:absolute;height:22px;display:flex;align-items:center;padding:0 10px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap;overflow:hidden;
+  color:color-mix(in srgb,var(--m) 75%,#fff);background:color-mix(in srgb,var(--m) 14%,transparent);border:1px solid color-mix(in srgb,var(--m) 30%,transparent)}
+.card{position:absolute;border-radius:20px;padding:16px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;transform-origin:50% 100%;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--m) 26%,#141217),#0f0d11 70%);border:1px solid var(--line2);box-shadow:0 20px 40px -24px rgba(0,0,0,.9);
+  transform:translateY(var(--y,0px)) rotate(var(--r,0deg));transition:transform .5s var(--spring),border-color .4s,box-shadow .5s,opacity .5s;opacity:.5}
+.card::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 70% at 100% 0%,color-mix(in srgb,var(--m) 40%,transparent),transparent 60%);opacity:.6}
+.card>*{position:relative}
+.card .no{font-family:var(--disp);font-size:13px;color:var(--tx3)}
+.card .t{font-family:var(--disp);font-weight:300;font-size:25px;line-height:1.08;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .m{font-size:10.5px;letter-spacing:.06em;color:var(--tx3);display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.card .src{font-size:8.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--tx2)}
+.card .src.d2{background:color-mix(in srgb,var(--m) 30%,transparent);color:#fff}
+.card .pg{position:absolute;left:0;bottom:0;height:3px;width:calc(var(--p,0) * 100%);background:color-mix(in srgb,var(--m) 80%,#fff);box-shadow:0 0 12px var(--m)}
+.card.on{opacity:1;transform:translateY(calc(var(--y,0px) - 12px)) rotate(var(--r,0deg)) scale(1.04);border-color:color-mix(in srgb,var(--m) 60%,transparent);box-shadow:0 26px 50px -20px color-mix(in srgb,var(--m) 55%,transparent)}
+.tick{position:absolute;width:1px;height:7px;margin-top:-3px;background:rgba(255,255,255,.22)}
+.tick.lon{height:13px;margin-top:-6px;background:rgba(255,255,255,.38)}
+.tick span{position:absolute;top:18px;left:0;transform:translateX(-50%);font-size:10px;color:var(--tx3);font-feature-settings:"tnum";white-space:nowrap}
+.mo{position:absolute;transform:translate(-7px,-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:11px;color:var(--tx2)}
+.mo i{width:14px;height:14px;flex:none;transform:rotate(45deg);border-radius:3px;border:1px solid color-mix(in srgb,var(--m) 70%,#fff);background:#0d0b0f}
+.mo.on i{background:var(--m);box-shadow:0 0 14px var(--m)}
+.mo.on{color:#fff}
+.head{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;pointer-events:none;z-index:2;
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--c) 60%,transparent) 25%,transparent 96%);transition:background 1s}
+.dau{position:absolute;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;z-index:3;pointer-events:none;
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 40%,transparent),0 0 22px var(--c);transition:box-shadow 1s}
+.ctl{padding:8px 18px calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+.nb{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);background:rgba(255,255,255,.04);transition:transform .3s var(--spring)}
+.nb:active{transform:scale(.9)}
+.play{height:50px;border-radius:999px;background:#fff;color:#14070d;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 16px 34px -14px color-mix(in srgb,var(--c) 80%,transparent);transition:box-shadow 1s,transform .3s var(--spring)}
+.play:active{transform:scale(.97)}
+.play.dang{background:color-mix(in srgb,var(--c) 85%,#fff);color:#fff}
+.map{grid-column:1/-1;position:relative;height:22px;cursor:pointer;touch-action:none}
+.map .bar{position:absolute;left:0;right:0;top:9px;height:4px;border-radius:4px;display:flex;overflow:hidden;gap:2px}
+.map .bar i{display:block;height:100%;background:var(--m);opacity:.55}
+.map .kim{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 50%,transparent),0 4px 10px rgba(0,0,0,.6)}
+@media(min-width:900px){
+  .hd{padding:40px 56px 0}
+  .ctl{max-width:760px;width:100%;margin:0 auto}
+  .card .t{font-size:30px}
+}
+@media(prefers-reduced-motion:reduce){.beam{animation:none}.dem.flash .stage{animation:none}}
+</style>
+</head>
+<body>
+<span class="mau">Mẫu v2 · setlist giả</span>
+
+<!-- ══ 1. Chọn hạng vé ══ -->
+<section class="scr ve" id="ve">
+  <div class="ve-h">
+    <small>See The Light · Day 2 · 21.11.2026</small>
+    <h1>Đêm ấy, bạn đứng <em>ở đâu?</em></h1>
+    <p>Chọn khu vực của bạn để sống lại đêm diễn từ đúng chỗ đó.</p>
+  </div>
+  <div class="so" id="so">
+    <svg viewBox="0 0 400 254" aria-label="Sơ đồ khán phòng">
+      <defs><linearGradient id="gSan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e4ec"/><stop offset="1" stop-color="#a9a2b0"/></linearGradient></defs>
+      <!-- sân khấu chữ T + đường catwalk + trái tim -->
+      <rect x="140" y="6" width="120" height="24" rx="3" class="san"/>
+      <rect x="191" y="30" width="18" height="72" class="san"/>
+      <path class="tim" d="M200 122c-9-6-15-11-15-18 0-5 4-8 8-8 3 0 5 2 7 4 2-2 4-4 7-4 4 0 8 3 8 8 0 7-6 12-15 18z"/>
+      <text x="200" y="22" text-anchor="middle" class="lb" font-size="8" fill="#3a3340" style="fill:#3a3340">STAGE</text>
+      <rect x="104" y="12" width="22" height="9" rx="2" fill="#bdb6c4"/><text x="115" y="18.6" text-anchor="middle" font-size="4.6" font-weight="700" fill="#3a3340" font-family="Be Vietnam Pro">LED</text>
+      <rect x="274" y="12" width="22" height="9" rx="2" fill="#bdb6c4"/><text x="285" y="18.6" text-anchor="middle" font-size="4.6" font-weight="700" fill="#3a3340" font-family="Be Vietnam Pro">LED</text>
+      <g id="zones"></g>
+      <rect x="191" y="206" width="18" height="24" rx="2" fill="#4a4652"/><text x="200" y="220.5" text-anchor="middle" font-size="5" font-weight="700" fill="#cfc9d6" font-family="Be Vietnam Pro">FOH</text>
+    </svg>
+  </div>
+  <div class="chon">
+    <div class="the trong" id="the"><span class="dot"></span><div><b>Chạm vào khu vực của bạn</b><span>Khu đứng hay ngồi đều được</span></div></div>
+    <button class="vao" id="vao" disabled>Vào khán phòng <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</section>
+
+<!-- ══ 2. Đêm diễn ══ -->
+<section class="scr dem an lui" id="dem">
+  <div class="stage"><i class="beam"></i><i class="beam"></i><i class="beam"></i><i class="beam"></i></div>
+  <header class="hd">
+    <div>
+      <button class="cho" id="cho"><i></i><span id="choTen">—</span><u>· đổi chỗ</u></button>
+      <div class="now"><div class="seg" id="seg">—</div><div class="song" id="song"><span>—</span></div></div>
+    </div>
+    <div class="clock"><b id="clock">19:25</b><small>giờ đêm diễn</small></div>
+  </header>
+  <div class="tlw">
+    <div class="tl" id="tl"><div class="rail" id="rail"></div></div>
+    <div class="head"></div><span class="dau" id="dau"></span>
+  </div>
+  <div class="ctl">
+    <button class="nb" id="lui" aria-label="Bài trước"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="play" id="play"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span>Trải nghiệm lại đêm diễn</span></button>
+    <button class="nb" id="toi" aria-label="Bài sau"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    <div class="map" id="map"><div class="bar" id="mapbar"></div><span class="kim" id="kim"></span></div>
+  </div>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+/* ════════════ 1. Sơ đồ khán phòng (vẽ lại, không giá vé) ════════════
+   d: hình khu (rect [x,y,w,h] hoặc path), xa: độ xa sân khấu (0 gần → 1 xa), lech: nhìn từ bên hông (-1 trái … 1 phải) */
+const MAU = { GA: '#f6a3c6', FANZONE: '#e8355f', SVIP: '#f39a3d', VVIP: '#f2c84b', VIP: '#79a2ff', CAT: '#8d45e6' };
+const KHU = [
+  { ten: 'FANZONE 1', loai: 'FANZONE', dung: 1, r: [122, 36, 64, 62], xa: 0, lech: -.15, ghi: 'Sát sân khấu, ngay cạnh đường catwalk' },
+  { ten: 'FANZONE 2', loai: 'FANZONE', dung: 1, r: [214, 36, 64, 62], xa: 0, lech: .15, ghi: 'Sát sân khấu, ngay cạnh đường catwalk' },
+  { ten: 'GA 1', loai: 'GA', dung: 1, r: [98, 36, 20, 56], xa: .15, lech: -.45, ghi: 'Khu đứng bên trái sân khấu' },
+  { ten: 'GA 2', loai: 'GA', dung: 1, r: [282, 36, 20, 56], xa: .15, lech: .45, ghi: 'Khu đứng bên phải sân khấu' },
+  { ten: 'SVIP 1', loai: 'SVIP', r: [130, 108, 56, 22], xa: .3, lech: -.12, ghi: 'Ghế ngồi ngay sau Fanzone, nhìn thẳng trái tim' },
+  { ten: 'SVIP 2', loai: 'SVIP', r: [214, 108, 56, 22], xa: .3, lech: .12, ghi: 'Ghế ngồi ngay sau Fanzone, nhìn thẳng trái tim' },
+  { ten: 'VVIP 1', loai: 'VVIP', r: [122, 136, 64, 28], xa: .42, lech: -.12, ghi: 'Giữa khán phòng, trọn sân khấu trong tầm mắt' },
+  { ten: 'VVIP 2', loai: 'VVIP', r: [214, 136, 64, 28], xa: .42, lech: .12, ghi: 'Giữa khán phòng, trọn sân khấu trong tầm mắt' },
+  { ten: 'VIP 1A', loai: 'VIP', r: [96, 176, 90, 30], xa: .62, lech: -.18, ghi: 'Khán đài phía trước, nhìn bao quát' },
+  { ten: 'VIP 2A', loai: 'VIP', r: [214, 176, 90, 30], xa: .62, lech: .18, ghi: 'Khán đài phía trước, nhìn bao quát' },
+  { ten: 'CAT 1A', loai: 'CAT', r: [80, 214, 106, 34], xa: .82, lech: -.2, ghi: 'Khán đài cuối, cả biển lightstick trước mặt' },
+  { ten: 'CAT 2A', loai: 'CAT', r: [214, 214, 106, 34], xa: .82, lech: .2, ghi: 'Khán đài cuối, cả biển lightstick trước mặt' },
+  { ten: 'VIP 1B', loai: 'VIP', p: 'M52 40 L90 46 L90 150 L52 158 Z', c: [71, 100], xa: .5, lech: -.9, ghi: 'Khán đài bên trái, nhìn nghiêng sân khấu' },
+  { ten: 'CAT 1B', loai: 'CAT', p: 'M12 34 L50 40 L50 158 L12 166 Z', c: [31, 102], xa: .75, lech: -1, ghi: 'Khán đài bên trái ngoài cùng' },
+  { ten: 'VIP 2B', loai: 'VIP', p: 'M310 46 L348 40 L348 158 L310 150 Z', c: [329, 100], xa: .5, lech: .9, ghi: 'Khán đài bên phải, nhìn nghiêng sân khấu' },
+  { ten: 'CAT 2B', loai: 'CAT', p: 'M350 40 L388 34 L388 166 L350 158 Z', c: [369, 102], xa: .75, lech: 1, ghi: 'Khán đài bên phải ngoài cùng' }
+];
+const zones = $('#zones');
+zones.innerHTML = KHU.map((k, i) => {
+  const c = MAU[k.loai], doc = !!k.p;
+  const [cx, cy] = k.p ? k.c : [k.r[0] + k.r[2] / 2, k.r[1] + k.r[3] / 2];
+  const shape = k.p ? `<path class="k" d="${k.p}" fill="${c}"/>` : `<rect class="k" x="${k.r[0]}" y="${k.r[1]}" width="${k.r[2]}" height="${k.r[3]}" rx="4" fill="${c}"/>`;
+  const fs = k.p ? 6.2 : k.r[2] < 30 ? 5.4 : 7;
+  const txt = doc ? `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="${fs}" transform="rotate(-90 ${cx} ${cy})">${k.ten}<tspan class="phu" x="${cx}" dy="8">${k.dung ? 'ĐỨNG' : 'NGỒI'}</tspan></text>`
+    : k.r[2] < 30 ? `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="${fs}" transform="rotate(-90 ${cx} ${cy})">${k.ten}</text>`
+    : `<text x="${cx}" y="${cy - 1}" text-anchor="middle" font-size="${fs}">${k.ten}<tspan class="phu" x="${cx}" dy="8">${k.dung ? 'ĐỨNG' : 'NGỒI'}</tspan></text>`;
+  return `<g class="z" data-i="${i}" style="--zc:${c}">${shape}${txt}</g>`;
+}).join('');
+let khu = null;
+try { const l = JSON.parse(localStorage.getItem('mt_khu') || 'null'); if (l != null && KHU[l]) khu = KHU[l]; } catch (e) {}
+function chonKhu(k){
+  khu = k; try { localStorage.setItem('mt_khu', KHU.indexOf(k)); } catch (e) {}
+  $('#so').classList.add('co');
+  zones.querySelectorAll('.z').forEach((g, i) => g.classList.toggle('on', KHU[i] === k));
+  const t = $('#the'); t.classList.remove('trong'); t.style.setProperty('--zc', MAU[k.loai]);
+  t.innerHTML = `<span class="dot"></span><div><b>${k.ten}</b><span>${k.dung ? 'Khu đứng' : 'Khu ngồi'} · ${k.ghi}</span></div>`;
+  $('#vao').disabled = false;
+}
+zones.addEventListener('click', e => { const g = e.target.closest('.z'); if (g) chonKhu(KHU[+g.dataset.i]); });
+if (khu) chonKhu(khu);
+$('#vao').onclick = () => {
+  const dem = $('#dem');
+  $('#ve').classList.add('an'); dem.classList.remove('an', 'lui');
+  const c = MAU[khu.loai]; $('#cho').style.setProperty('--zc', c); $('#choTen').textContent = khu.ten;
+  requestAnimationFrame(() => { dung(); if (!daVao) { tl.scrollLeft = (ph('19:39') - T0) * PPM; daVao = true; } capNhat(true); });
+};
+$('#cho').onclick = () => { dungAuto(); $('#dem').classList.add('an', 'lui'); $('#ve').classList.remove('an'); };
+
+/* ════════════ 2. Đêm diễn — DỮ LIỆU MẪU (chỉ «19:40 · Hào quang» là thật) ════════════ */
+const MAN = [
+  { ten: 'Mở màn', tu: '19:25', mau: '#c9a4ff', mau2: '#3b1a7a' },
+  { ten: 'Màn 1 · Hào quang', tu: '19:40', mau: '#ff5f95', mau2: '#7a2bff' },
+  { ten: 'Màn 2 · Ký ức', tu: '20:22', mau: '#ffb35c', mau2: '#a8124f' },
+  { ten: 'Màn 3 · Tri âm', tu: '21:02', mau: '#6fa8ff', mau2: '#2a1a8a' },
+  { ten: 'Encore', tu: '21:44', mau: '#ff3d84', mau2: '#ffd36b' }
+];
+const BAI = [
+  ['19:40', 4, 'Hào quang', 'd2'], ['19:45', 5, 'Đừng hỏi em', 'yt'], ['19:51', 4, 'Họa mi tóc nâu', 'yt'], ['19:59', 5, 'Ước gì', 'yt'],
+  ['20:05', 4, 'Tóc ngắn', 'yt'], ['20:11', 6, 'Hẹn ước từ hư vô', 'loi'],
+  ['20:22', 5, 'Đâu chỉ riêng em', 'yt'], ['20:28', 4, 'Cây đàn sinh viên', 'yt'], ['20:36', 5, 'Người hãy quên em đi', 'd2'], ['20:43', 4, 'Hãy về đây bên anh', 'yt'], ['20:50', 6, 'Mãi yêu', 'yt'],
+  ['21:02', 5, 'Nơi mình dừng chân', 'yt'], ['21:08', 4, 'Rồi mai thức giấc', 'loi'], ['21:15', 5, 'Như một giấc mơ', 'yt'], ['21:24', 6, 'Gửi tình yêu của em', 'd2'], ['21:31', 5, 'Ước mơ của mẹ', 'yt'],
+  ['21:44', 5, 'See The Light', 'd2'], ['21:50', 6, 'Tri âm (liên khúc)', 'yt']
+];
+const KHOANH = [['19:25', 'Đèn tắt'], ['19:34', 'VCR mở màn'], ['20:17', 'Mỹ Tâm trò chuyện'], ['20:57', 'Khách mời'], ['21:38', 'Tạm biệt… rồi trở lại'], ['22:00', 'Lá thư gửi Tri Âm'], ['22:06', 'Hạ màn']];
+const NGUON = { d2: 'Video Day 2', yt: 'Bản gốc', loi: 'Chỉ lời' };
+const ph = s => { const [h, m] = s.split(':'); return +h * 60 + +m; };
+const hm = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const T0 = ph('19:25'), T1 = ph('22:10');
+const man = MAN.map((m, i) => ({ ...m, a: ph(m.tu), b: i < MAN.length - 1 ? ph(MAN[i + 1].tu) : T1 }));
+const manAt = t => man.findLast(m => t >= m.a) || man[0];
+const bai = BAI.map(([tu, d, ten, src], i) => { const a = ph(tu); return { i, a, b: a + d, ten, src, m: manAt(a) }; });
+const kh = KHOANH.map(([tu, ten]) => ({ a: ph(tu), ten, m: manAt(ph(tu)) }));
+
+/* Dòng thời gian lượn sóng: y(x) = đường cơ sở + biên độ·sin(2πx/bước sóng) */
+const tl = $('#tl'), rail = $('#rail');
+let PPM, PAD, H, Y0, A, LAM, CARD_H, daVao = false;
+const X = t => PAD + (t - T0) * PPM;
+const Y = x => Y0 + A * Math.sin(x * 2 * Math.PI / LAM);
+const dY = x => A * 2 * Math.PI / LAM * Math.cos(x * 2 * Math.PI / LAM);
+function dung(){
+  const mob = innerWidth < 600;
+  PPM = mob ? 40 : innerWidth < 900 ? 44 : 52; PAD = tl.clientWidth / 2; H = tl.clientHeight;
+  A = mob ? 16 : 22; LAM = mob ? 900 : 1500; Y0 = H - (mob ? 74 : 80); CARD_H = Math.min(mob ? 300 : 290, H - 175);
+  const W = PAD * 2 + (T1 - T0) * PPM;
+  rail.style.width = W + 'px';
+  let d = ''; for (let x = 0; x <= W; x += 12) d += (x ? 'L' : 'M') + x + ' ' + Y(x).toFixed(1);
+  let h = `<svg class="wave" width="${W}" height="${H}"><path class="duong" d="${d}"/><path class="vet" id="vet" d=""/></svg>`;
+  h += man.map(m => { const x = X(m.a) + 2; return `<div class="band" style="left:${x}px;top:${Y(x) - CARD_H - 72}px;width:${(m.b - m.a) * PPM - 6}px;--m:${m.mau}">${m.ten}</div>`; }).join('');
+  h += bai.map(s => { const w = Math.max(150, (s.b - s.a) * PPM - 6), x = X(s.a) + 3, cx = x + w / 2;
+    return `<button class="card" data-i="${s.i}" style="left:${x}px;top:${Y(cx) - CARD_H - 22}px;width:${w}px;height:${CARD_H}px;--r:${(Math.atan(dY(cx)) * 180 / Math.PI * .6).toFixed(2)}deg;--m:${s.m.mau}">
+      <span class="no">${String(s.i + 1).padStart(2, '0')}</span><span class="t">${s.ten}</span>
+      <span class="m">${hm(s.a)} · ${s.b - s.a}′ <span class="src ${s.src}">${NGUON[s.src]}</span></span><i class="pg"></i></button>`; }).join('');
+  for (let t = Math.ceil(T0 / 5) * 5; t <= T1; t += 5) { const x = X(t); h += `<i class="tick${t % 15 ? '' : ' lon'}" style="left:${x}px;top:${Y(x)}px;transform:rotate(${Math.atan(dY(x))}rad)">${t % 15 ? '' : `<span>${hm(t)}</span>`}</i>`; }
+  h += kh.map((k, j) => { const x = X(k.a); return `<button class="mo" data-k="${j}" style="left:${x}px;top:${Y(x) + 44}px;--m:${k.m.mau}"><i></i>${k.ten}</button>`; }).join('');
+  rail.innerHTML = h;
+  $('#mapbar').innerHTML = man.map(m => `<i style="flex:${m.b - m.a};--m:${m.mau}"></i>`).join('');
+}
+
+const dem = $('#dem');
+let tNow = T0, curSong = -2, curMan = null, curK = -1;
+function capNhat(ep){
+  tNow = Math.min(T1, Math.max(T0, T0 + tl.scrollLeft / PPM));
+  $('#clock').textContent = hm(tNow);
+  const xc = tl.scrollLeft + PAD;                                  // điểm đang xem trên đường sóng
+  $('#dau').style.top = Y(xc) + 'px';
+  const m = manAt(tNow);
+  if (m !== curMan || ep) {
+    curMan = m; dem.style.setProperty('--c', m.mau); dem.style.setProperty('--c2', m.mau2); $('#seg').textContent = m.ten;
+    if (!ep) { dem.classList.remove('flash'); void dem.offsetWidth; dem.classList.add('flash'); }
+  }
+  const vet = $('#vet');                                           // đoạn sóng đã đi qua trong màn hiện tại sáng màu
+  if (vet) { const x0 = X(m.a); let d = ''; for (let x = x0; x <= xc; x += 8) d += (x === x0 ? 'M' : 'L') + x + ' ' + Y(x).toFixed(1); vet.setAttribute('d', d); vet.style.stroke = m.mau; vet.style.color = m.mau; }
+  const s = bai.find(b => tNow >= b.a && tNow < b.b), k = kh.findLastIndex(x => tNow >= x.a && tNow < x.a + 3), id = s ? s.i : -1;
+  if (id !== curSong || k !== curK || ep) {
+    curSong = id; curK = k;
+    const el = $('#song'); el.classList.remove('doi'); void el.offsetWidth; el.classList.add('doi');
+    el.innerHTML = `<span>${s ? s.ten : k >= 0 ? kh[k].ten : 'Giữa các tiết mục'}</span>`;
+    rail.querySelectorAll('.card').forEach((c, j) => c.classList.toggle('on', j === id));
+    rail.querySelectorAll('.mo').forEach((c, j) => c.classList.toggle('on', j === k));
+  }
+  if (s) rail.querySelectorAll('.card')[s.i].style.setProperty('--p', ((tNow - s.a) / (s.b - s.a)).toFixed(3));
+  $('#kim').style.left = ((tNow - T0) / (T1 - T0) * 100) + '%';
+}
+let rafU = 0;
+tl.addEventListener('scroll', () => { if (!rafU) rafU = requestAnimationFrame(() => { rafU = 0; capNhat(); }); }, { passive: true });
+
+/* Cuộn mượt */
+let anim = 0;
+function toi(t, ms){
+  cancelAnimationFrame(anim);
+  const x0 = tl.scrollLeft, x1 = (t - T0) * PPM, t0 = performance.now(), d = ms || Math.min(1400, 450 + Math.abs(x1 - x0) * .35);
+  const e = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  const st = now => { const p = Math.min(1, (now - t0) / d); tl.scrollLeft = x0 + (x1 - x0) * e(p); if (p < 1) anim = requestAnimationFrame(st); };
+  anim = requestAnimationFrame(st);
+}
+let wT = null;
+tl.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  e.preventDefault(); dungAuto(); if (wT === null) wT = tl.scrollLeft;
+  wT = Math.max(0, Math.min(tl.scrollWidth - tl.clientWidth, wT + e.deltaY * 1.1)); cancelAnimationFrame(anim);
+  const st = () => { const d = wT - tl.scrollLeft; tl.scrollLeft += d * .16; if (Math.abs(d) > .5) anim = requestAnimationFrame(st); else wT = null; };
+  anim = requestAnimationFrame(st);
+}, { passive: false });
+let keo = null, moved = 0;
+tl.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; dungAuto(); cancelAnimationFrame(anim); keo = { x: e.clientX, s: tl.scrollLeft, v: 0, lx: e.clientX, lt: performance.now() }; moved = 0; });
+addEventListener('pointermove', e => { if (!keo) return; const dx = e.clientX - keo.x; moved = Math.max(moved, Math.abs(dx)); if (moved > 4) tl.classList.add('keo');
+  tl.scrollLeft = keo.s - dx; const now = performance.now(); keo.v = (e.clientX - keo.lx) / Math.max(1, now - keo.lt); keo.lx = e.clientX; keo.lt = now; });
+addEventListener('pointerup', () => { if (!keo) return; let v = -keo.v * 16; keo = null; tl.classList.remove('keo');
+  const st = () => { tl.scrollLeft += v; v *= .93; if (Math.abs(v) > .3) anim = requestAnimationFrame(st); }; anim = requestAnimationFrame(st); });
+tl.addEventListener('touchstart', () => { dungAuto(); cancelAnimationFrame(anim); }, { passive: true });
+const sau = () => { const n = bai.find(b => b.a > tNow + .2); toi(n ? n.a + .05 : T1); };
+const truoc = () => { const c = bai.findLast(b => b.a < tNow - .6); toi(c ? c.a + .05 : T0); };
+$('#toi').onclick = () => { dungAuto(); sau(); }; $('#lui').onclick = () => { dungAuto(); truoc(); };
+addEventListener('keydown', e => { if ($('#dem').classList.contains('an')) return; if (e.key === 'ArrowRight') { dungAuto(); sau(); } if (e.key === 'ArrowLeft') { dungAuto(); truoc(); } });
+const map = $('#map');
+const mapTo = e => { const r = map.getBoundingClientRect(); dungAuto(); cancelAnimationFrame(anim); tl.scrollLeft = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (T1 - T0) * PPM; };
+map.addEventListener('pointerdown', e => { map.setPointerCapture(e.pointerId); mapTo(e); map.onpointermove = mapTo; });
+map.addEventListener('pointerup', () => { map.onpointermove = null; });
+rail.addEventListener('click', e => { const m = e.target.closest('.mo'); if (m && moved <= 4) { dungAuto(); toi(kh[+m.dataset.k].a); } });
+
+/* «Trải nghiệm lại»: mẫu mỗi bài ~7 giây; bản thật chạy theo video */
+let auto = null;
+function dungAuto(){ if (!auto) return; cancelAnimationFrame(auto.raf); auto = null; $('#play').classList.remove('dang'); $('#play span').textContent = 'Trải nghiệm lại đêm diễn'; }
+$('#play').onclick = () => {
+  if (auto) return dungAuto();
+  if (tNow >= T1 - 1) tl.scrollLeft = 0;
+  $('#play').classList.add('dang'); $('#play span').textContent = 'Đang diễn lại… chạm để dừng';
+  auto = { last: performance.now() };
+  const st = now => { if (!auto) return; const dt = (now - auto.last) / 1000; auto.last = now;
+    const s = bai.find(b => tNow >= b.a && tNow < b.b); tl.scrollLeft += (s ? (s.b - s.a) / 7 : 1.6) * dt * PPM;
+    if (tNow >= T1 - .05) return dungAuto(); auto.raf = requestAnimationFrame(st); };
+  auto.raf = requestAnimationFrame(st);
+};
+addEventListener('resize', () => { if ($('#dem').classList.contains('an')) return; const t = tNow; dung(); tl.scrollLeft = (t - T0) * PPM; capNhat(true); });
+</script>
+</body>
+</html>
