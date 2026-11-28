@@ -1,3 +1,11 @@
+# 19/11 — quanlygieo: GỢI Ý ĐẶT HÀNG (Kho ▸ Đặt hàng) — chủ dự án duyệt mẫu v5 — CHƯA deploy (chủ dự án xác nhận 19/11)
+
+- Một widget `[GỢI-Ý-ĐẶT]` đầu tab Kho ▸ Đặt hàng ▸ Đơn đặt hàng, chỉ hai nhóm **Cần mua** / **Đủ, không cần mua**; nút **Đơn thứ Hai** (đặt mỗi thứ Hai, đủ dùng thứ Hai → hết Chủ nhật) / **Đặt lẻ hôm nay** (món không đủ dùng tới thứ Hai; thứ Hai chỉ có đơn tuần). Mẫu duyệt `docs/mau/mau_goi_y_dat_hang_v5.html` (v1–v4 = các vòng góp ý).
+- Chủ dự án chốt: **đặt ngày nào hàng về ngày đó**; không chia theo nhà cung cấp; dự trữ dựa trên Engine 2.
+- Tính (`gydTinh`, hàm thuần): dùng = sổ kho 28 ngày qua `_ledgerRangeRows` (bán + nấu BTP `CONSUMPTION` + `WASTE`), trung bình theo TỪNG THỨ, chỉ ngày có dùng; hôm nay = trung bình thứ − đã dùng. Dự trữ = Engine 2 `models/current` (`high` × lượng dùng) + dao động bán 90%; đơn tuần ≥ `minStock`. Có = `currentStock` + phần còn chờ của đơn `pending`/`partial`. Làm tròn lên theo đơn vị lần đặt gần nhất → đơn vị đếm kho → đơn vị gốc. Bỏ qua món ngừng dùng / không quản tồn / không dùng mà không khai tồn tối thiểu.
+- CHỈ ĐỌC. «Tạo đơn» điền `poDraftLines` rồi mở `poOpenDraft` (form cũ); «Chép gửi Zalo». Cache 5 phút / quán.
+- Kiểm: `tests/goi_y_dat_hang.test.js` (15), `tools/ql_giao_dien/e2e_goi_y_dat_hang.js` (22, 1366 / 390, chỉ đọc). Gói `giao_file/dot_19-11_goi_y_dat_hang/` (quanlygieo + _thu bản Giáng sinh, chỉ thêm so với gói 16/11).
+
 # 16/11 — manage.html: bảng «Chọn điểm bán» — TC33 / XOFA thành nút chọn (chủ dự án yêu cầu) — CHƯA deploy
 
 The cafe 33 và XOFA mỗi thương hiệu chỉ một điểm → không dựng nhóm + dòng nữa, hiện thành hai nút cùng hàng «Tất cả» / «Toàn bộ Gieo» (nút đang chọn được tô màu thương hiệu). Chỉ Gieo Gieo (nhiều điểm) giữ nhóm + dòng. Ô tìm chỉ hiện khi Gieo có > 6 điểm; tìm kiếm lọc cả nút lẫn danh sách; Enter chọn mục khớp đầu tiên. Ở Chấm công / Lương / Lịch bảng chỉ còn các nút. `setStore` và phạm vi từng tab không đổi. Kiểm: `e2e_store_dropdown.js` 38/38. Gói gộp đã dựng lại.
@@ -63,6 +71,12 @@ Mẫu duyệt: `docs/mau/mau_quanly_tc33_bento_v3.html` (v1 / v2 giữ để so)
 # 08/11 — manage: tab «Điểm khách hàng» (sửa điểm / tem 1 khách + dọn điểm khách lâu không đến) — CHƯA deploy
 
 `manage.html` (+ 3 bản `ban_deploy/*/manage.html`), test `tests/manage_diem_khach.test.js`. Ghi thẳng giá trị các trường có sẵn của `customers` (`total_points`, `stamp_count`, `free_drink_available` + mảng `stamp_prices` / `free_drink_caps` cho khớp posgieo), không đổi cấu trúc. Mỗi lần sửa ghi 1 dòng `customer_adjust_logs_gieogieo` (số trước + giờ; sửa 1 khách có thêm số sau). Dọn hàng loạt: lọc theo số tháng không ghé + tick loại (Point / Tem / Ly free), khách vừa ghé lại sau lúc xem danh sách bị bỏ qua. Tab không tự đọc cả bảng khách: tìm SĐT = 1 lượt đọc, «Tải danh sách khách» ≈ 1 lần đọc cả bảng. Lưu ý: gợi ý SĐT của POS (`customer_ac_cache_gieogieo`) giữ `total_points` cũ tới lần làm mới kế tiếp. Khi TĂNG tem / ly: phần thêm xếp CUỐI danh sách (đổi sau tem / ly thật của khách), có ô nhập giá tem thêm (mặc định 16K) / trần ly thêm (mặc định 19K); giảm thì bỏ phần cũ nhất như POS. Trần ly thật của khách = trung bình 6 giá tem + 3K (19K chỉ là mức cho tem không có giá). Chưa có nút khôi phục từ lịch sử.
+
+# 28/11 — Gấu Noel v6 — CHƯA deploy (v5 đang chạy thật)
+Chủ dự án chốt 28/11 (luật chi tiết: `docs/HUONG_DAN_GAU_NOEL.md`): cặp ly cao–thấp, phần gấu của cặp = gấu của ngày × giá cặp ÷ doanh thu ngày (40% ngẫu nhiên), SĐT đã trúng 1 / 2 con còn 40% / 20%, từ 3 con không trúng (trừ bill trên 8 ly), ống +10% mỗi lượt trượt (lượt 10 chắc trúng), trúng → ống chia đôi, ×2 chỉ bù đúng số thiếu, Bớt gấu, SĐT không trúng nữa (thu hồi lượt chưa quay đang trúng), Bỏ qua cờ nghi ngờ, ẩn cảnh báo bill xoá, bảng khách không lộ kết quả lượt chưa quay; màn hình phụ XOFA: vòng quay thành lớp phủ, không còn rơi xuống khi kiosk đổi khung «xong» / QR (e2e K6d–K6e). Test `tests/gau_noel_v6.test.js`; e2e `e2e_gau` 88/88, `e2e_manage_gau` 0 FAIL. Giao `giao_file/dot_28-11_gau_noel_v6/` (8 file Hosting).
+
+# 19/11 — Gấu Noel v5: phần ngẫu nhiên cố định 40% — đã chạy thật (chủ dự án báo 28/11)
+Khách không trúng gấu ngẫu nhiên 3 ngày sau khi lên v4. Dashboard: tỉ lệ TC33 / XOFA = đúng 6% (`rhoDau`, ngày đầu), tuần này dự kiến 0,1, Gieo «chưa có bill nào từ khi đổi bản mới» → máy quầy gần như chưa chạy v4 (trang cũ / v3 đã hết suất ngẫu nhiên theo chặng); phần gắn 3 POS không lỗi. **Chủ dự án chốt 1 thay đổi duy nhất → `gau_noel_giangsinh.v5.js`**: phần ngẫu nhiên cố định 40% tỉ lệ (`CFG.phanRand`), chắc trúng ~60% (v4: 60% → tụt 20% theo `gEst`). 5 app + index Giáng sinh trỏ v5; dữ liệu v4 giữ nguyên. Test `tests/gau_noel_v5.test.js`; e2e `e2e_gau` 86/86, `e2e_manage_gau` 0 FAIL. Giao: `giao_file/dot_19-11_gau_noel_v5/` (8 file Hosting, dựa trên gói 16/11). Sau deploy: tắt hẳn / xoá bộ nhớ đệm cả 3 POS.
 
 # 16/11 — Gấu Noel v4: phát theo doanh thu, nhận tiếp số liệu v3 — CHƯA deploy
 
@@ -337,6 +351,7 @@ Chủ quán chốt hướng lõi điều hành mới `unit_engine2_v1.js`: sự 
 
 | Việc | Ghi chú |
 |---|---|
+| **Gợi ý đặt hàng quanlygieo — CHƯA deploy (chủ dự án xác nhận 19/11)** | Gói `giao_file/dot_19-11_goi_y_dat_hang/` (quanlygieo.html + quanlygieo_thu.html bản Giáng sinh, chỉ Hosting, chỉ thêm so với gói 16/11). Sửa tiếp quanlygieo trước khi deploy → dựng lại gói này từ `ban_deploy/giangsinh/`. Chi tiết: mục 19/11 đầu file |
 | Màn **Doanh thu** của POS vẫn hiện số tiền | Chủ quán chưa quyết có ẩn không (pill target chỉ hiện %) |
 | **Tối ưu lượt đọc T0 → T6** (vượt 50K lượt đọc ngày 04/10) | `docs/KE_HOACH_TOI_UU_DOC.md` — ưu tiên hơn đa cửa hàng. T0: 4/6 index đã có từ trước (không phải nguyên nhân), còn 2 index `_histLoad`. T1: công cụ `tools/dem_luot_doc.js` + **bản đo** `posgieo_dem.html` / `quanlygieo_dem.html` (sinh bằng `tools/tao_ban_dem.js`, dữ liệu thật, nút 📊) — đã đo 05/10 (QL 22.880 lượt/13 phút, 83% sổ gốc; POS ~990 lượt `customers` mỗi lần mở app). **T3 + T2 đã làm 05/10 (chưa deploy)** — xem mục T2/T3 của kế hoạch. Bản đo đã gỡ khỏi repo — xoá `*_dem.html`, `dem_luot_doc.v1.js` khỏi thư mục deploy |
 | **Đa cửa hàng Bước 1 — ĐÃ LÀM 05/10 (chưa deploy)** | `data_access.v1.js` + `tools/check_paths.js` + test `da_cua_hang_b1`; quán hiện tại giữ nguyên mọi đường dẫn. Deploy cùng T2/T3 được (đều không đổi hành vi). |
