@@ -50,8 +50,19 @@ h2.muc{font:200 26px var(--serif);margin:22px 0 0;color:var(--tx)}
 .tren p{margin:12px 0 0;font:300 12px var(--f);letter-spacing:.02em;color:var(--tx3)}
 .cu{position:absolute;z-index:5;right:14px;bottom:100px;display:flex;flex-direction:column;gap:8px}
 .cu button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line2);background:rgba(10,10,11,.6);color:var(--tx);font:300 18px/1 var(--f);cursor:pointer;backdrop-filter:blur(10px)}
-.goi-y{position:absolute;z-index:5;left:16px;bottom:104px;font:300 11px var(--f);color:var(--tx3);pointer-events:none;transition:opacity .6s}
-.pc .cu{bottom:22px;right:22px}.pc .goi-y{bottom:28px;left:24px}
+.nhac{position:absolute;z-index:6;left:14px;bottom:100px;display:flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 6px;border-radius:99px;border:1px solid var(--line2);background:rgba(10,10,11,.62);color:var(--tx);font:400 11.5px var(--f);cursor:pointer;backdrop-filter:blur(10px)}
+.nhac .dia{width:28px;height:28px;border-radius:50%;flex:none;background:#1c1c1f center/cover;box-shadow:0 0 0 1px var(--line2);animation:quayDia 7s linear infinite;animation-play-state:paused}
+.nhac.phat .dia{animation-play-state:running}
+@keyframes quayDia{to{transform:rotate(360deg)}}
+.nhac .song{display:flex;align-items:flex-end;gap:2px;height:12px}
+.nhac .song i{width:2px;height:3px;border-radius:1px;background:var(--rose)}
+.nhac.phat .song i{animation:song 1s ease-in-out infinite}
+.nhac.phat .song i:nth-child(2){animation-delay:-.4s}.nhac.phat .song i:nth-child(3){animation-delay:-.7s}
+@keyframes song{50%{height:12px}}
+.nhac b{font-weight:400;white-space:nowrap}.nhac small{color:var(--tx3);margin-left:-4px}
+.pc .nhac{bottom:22px;left:22px}
+.goi-y{position:absolute;z-index:5;left:16px;bottom:150px;font:300 11px var(--f);color:var(--tx3);pointer-events:none;transition:opacity .6s}
+.pc .cu{bottom:22px;right:22px}.pc .goi-y{bottom:74px;left:24px}
 
 /* lá thư mở ra từ chiếc ghim */
 .man{position:absolute;inset:0;z-index:8;background:rgba(5,5,6,0);backdrop-filter:blur(0px);transition:background .45s,backdrop-filter .45s;pointer-events:none}
@@ -152,12 +163,38 @@ function toOng(n){
   return out.map(([q, r]) => [Math.sqrt(3) * (q + r / 2), 1.5 * r]);
 }
 
+/* ── Nhạc nền: «See The Light» — bản nghe thử Apple Music (30 giây, lặp lại êm) ──
+   Web thật: lấy đúng bản nghe thử mà tab Bài hát đã có (S.songs → preview); ở mẫu này tra qua iTunes. */
+const NHAC = (() => {
+  const au = new Audio(); au.preload = 'none'; au.crossOrigin = 'anonymous'; let nguon = null, muonPhat = true, dangPhat = false, fadeT = 0, nuts = [];
+  const tim = () => nguon || (nguon = new Promise(ok => {
+    const cb = 'stl' + Date.now(), sc = document.createElement('script'), het = setTimeout(() => ok(null), 7000);
+    window[cb] = d => { clearTimeout(het); const rs = (d.results || []).filter(r => /m[ỹy] t[âa]m/i.test(r.artistName || '') && /see the light/i.test(r.trackName || '') && r.previewUrl);
+      const r = rs.find(x => !/live|remix|beat|karaoke/i.test(x.trackName + x.collectionName)) || rs[0]; ok(r ? { url: r.previewUrl, art: (r.artworkUrl100 || '').replace('100x100', '200x200') } : null); };
+    sc.onerror = () => ok(null);
+    sc.src = 'https://itunes.apple.com/search?country=vn&entity=song&limit=15&term=' + encodeURIComponent('Mỹ Tâm See The Light') + '&callback=' + cb; document.head.appendChild(sc); }));
+  const am = (v, ms, xong) => { cancelAnimationFrame(fadeT); const a = au.volume, t0 = performance.now(); const b = t => { const k = Math.min(1, (t - t0) / ms); au.volume = a + (v - a) * k; if (k < 1) fadeT = requestAnimationFrame(b); else xong && xong(); }; fadeT = requestAnimationFrame(b); };
+  const ve = () => nuts.forEach(n => n.classList.toggle('phat', dangPhat));
+  async function bat(){ const n = await tim(); if (!n) { nuts.forEach(b => { b.querySelector('b').textContent = 'Nhạc phát trên web thật'; }); return; }
+    nuts.forEach(b => b.querySelector('.dia').style.backgroundImage = `url("${n.art}")`);
+    if (au.src !== n.url) au.src = n.url; au.volume = 0; try { await au.play(); dangPhat = true; ve(); am(.5, 2200); } catch (e) {} }
+  function tat(){ dangPhat = false; ve(); am(0, 700, () => au.pause()); }
+  // gần hết 30 giây: giảm dần rồi phát lại từ đầu, tăng dần — nghe như một vòng liền
+  au.addEventListener('timeupdate', () => { if (dangPhat && au.duration && au.currentTime > au.duration - 2.2 && !au._lap) { au._lap = 1; am(0, 1800, () => { au.currentTime = 0; au._lap = 0; if (dangPhat) { au.play(); am(.5, 2000); } }); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && dangPhat) au.pause(); else if (!document.hidden && dangPhat) au.play().catch(() => {}); });
+  return { gan(root){ const n = root.querySelector('.nhac'); nuts.push(n);
+      n.onclick = e => { e.stopPropagation(); muonPhat = !dangPhat; dangPhat ? tat() : bat(); };
+      // trình duyệt chỉ cho phát sau thao tác đầu tiên: chạm vào tường là nhạc lên
+      root.addEventListener('pointerdown', () => { if (muonPhat && !dangPhat) bat(); }, { once: false }); } };
+})();
+
 function tuong(root, opt = {}){
   const D = opt.d || 92, GAP = D * 1.42 / Math.sqrt(3);      // khoảng cách tâm–tâm ≈ 1.42 D — thoáng, không dày đặc
   root.innerHTML = `<div class="san"></div>
     <div class="tren"><small>Memories wall · Day 2</small><h1>Kỷ niệm <em>Tri Âm</em></h1><p>${KN.length} khoảnh khắc đêm 21.11 — Tri Âm kể cho nhau nghe</p></div>
     <div class="goi-y">Kéo để lướt · chụm để phóng to · chạm để đọc</div>
-    <div class="cu"><button class="cong" aria-label="Phóng to">+</button><button class="tru" aria-label="Thu nhỏ">−</button><button class="ngau" aria-label="Ngẫu nhiên">✦</button></div>
+    <button class="nhac" aria-label="Bật / tắt nhạc nền"><span class="dia"></span><span class="song"><i></i><i></i><i></i></span><b>See The Light</b><small>· Mỹ Tâm</small></button>
+    <div class="cu"><button class="ngau" aria-label="Ngẫu nhiên">✦</button></div>
     <div class="man"></div><div class="dieu"><button class="lui">← Trước</button><button class="toi">Kế tiếp →</button></div>
     <div class="dock"><span>⌂</span><span>☰</span><span class="on"><em>✦</em> Memories</span><span>♪</span><span>◎</span></div>`;
   const lech = i => { const h = Math.sin(i * 127.1) * 43758.5453; return h - Math.floor(h); };
@@ -209,8 +246,6 @@ function tuong(root, opt = {}){
   root.addEventListener('pointerup', tha); root.addEventListener('pointercancel', tha);
   root.addEventListener('wheel', e => { if (thu || xem.classList.contains('mo')) { if (!e.target.closest('.thu .cuon')) e.preventDefault(); return; } e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.5 && !e.shiftKey && opt.pc) { cam.z = clamp(cam.z * Math.exp(-e.deltaY * .0015), .55, 2.2); }
     else { cam.x += e.deltaX / cam.z; cam.y += e.deltaY / cam.z; gioiHan(); } ve1(); }, { passive: false });
-  root.querySelector('.cong').onclick = () => bay(cam.x, cam.y, clamp(cam.z * 1.35, .55, 2.2), 380);
-  root.querySelector('.tru').onclick = () => bay(cam.x, cam.y, clamp(cam.z / 1.35, .55, 2.2), 380);
   root.querySelector('.ngau').onclick = () => { const i = Math.floor(Math.random() * KN.length); bay(P[i][0], P[i][1], Math.max(cam.z, 1.1), 800, () => moThu(i)); };
 
   /* lá thư: nở ra từ ghim (FLIP), thu về đúng ghim khi đóng */
@@ -225,25 +260,36 @@ function tuong(root, opt = {}){
     const f = () => h.style.opacity = c.scrollTop + c.clientHeight >= c.scrollHeight - 4 ? 0 : 1; c.onscroll = f; f(); thu.querySelector('.dong').onclick = dongThu;
     const nut = thu.querySelector('[data-xem]'); if (nut) nut.onclick = () => { xem.querySelector('img').src = nut.querySelector('img').src; xem.classList.add('mo'); }; }
   function hcn(el){ const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }; }
+  const EZ = 'cubic-bezier(.22,1,.36,1)', T = 620;
+  // trái tim (lớp .xoay) bay giữa chỗ của nó và chỗ tờ thư
+  function timBay(p, r, ra){                       // ra=true: tim → tờ thư (mở); false: tờ thư → tim (đóng)
+    const x = p.querySelector('.xoay'), g = hcn(p.querySelector('.giay')), ps = g.w / D;
+    const dx = (r.x + r.w / 2 - (g.x + g.w / 2)) / ps, dy = (r.y + r.h / 2 - (g.y + g.h / 2)) / ps, k = Math.min(r.w, r.h) / g.w * 1.05;
+    const xa = `translate(${dx}px,${dy}px) scale(${k}) rotate(var(--r))`, goc = 'rotate(var(--r))';
+    p.style.visibility = ''; x.style.transition = 'none'; x.style.transform = ra ? goc : xa; x.style.opacity = ra ? 1 : 0; x.getBoundingClientRect();
+    x.style.transition = `transform ${T}ms ${EZ},opacity ${ra ? 260 : 380}ms ease ${ra ? 60 : 140}ms`; x.style.transform = ra ? xa : goc; x.style.opacity = ra ? 0 : 1;
+    setTimeout(() => { x.style.transition = x.style.transform = x.style.opacity = ''; if (ra && dang === +p.dataset.i && thu) p.style.visibility = 'hidden'; }, T + 40);
+  }
   function moThu(i){
     if (thu) return doiThu(i);
     dang = i; const k = KN[i], p = pins[i];
-    thu = document.createElement('div'); thu.className = 'thu an'; thu.style.setProperty('--c1', k.mau[0]); thu.style.setProperty('--c2', k.mau[1]);
-    thu.innerHTML = noiDung(i); root.appendChild(thu); gan();
+    thu = document.createElement('div'); thu.className = 'thu an'; thu.innerHTML = noiDung(i); root.appendChild(thu); gan();
     const w = thu.offsetWidth, h = thu.offsetHeight, x = (W - w) / 2, y = Math.max(opt.pc ? 30 : 56, (H - h) / 2 - (opt.pc ? 10 : 40));
-    const s = hcn(p.querySelector('.giay'));
-    thu.style.opacity = '0';
-    thu.style.transform = `translate(${s.x}px,${s.y}px) scale(${s.w / w},${s.h / h})`; p.style.visibility = 'hidden';
-    thu.getBoundingClientRect();
-    thu.style.transition = 'transform .6s cubic-bezier(.2,.8,.2,1),opacity .3s ease';
-    thu.style.transform = `translate(${x}px,${y}px) scale(1,1)`; thu.style.opacity = '1';
-    man.classList.add('mo'); setTimeout(() => thu && thu.classList.remove('an'), 380);
+    const g = hcn(p.querySelector('.giay'));
+    thu.style.transition = 'none'; thu.style.opacity = '0'; thu.style.borderRadius = '50%';
+    thu.style.transform = `translate(${g.x}px,${g.y}px) scale(${g.w / w},${g.h / h})`; thu.getBoundingClientRect();
+    thu.style.transition = `transform ${T}ms ${EZ},opacity 300ms ease 80ms,border-radius ${T}ms ${EZ}`;
+    thu.style.transform = `translate(${x}px,${y}px) scale(1,1)`; thu.style.opacity = '1'; thu.style.borderRadius = '';
+    timBay(p, { x, y, w, h }, true);
+    man.classList.add('mo'); setTimeout(() => thu && thu.classList.remove('an'), 340);
   }
-  function dongThu(){ if (!thu) return; const t = thu, p = pins[dang], w = t.offsetWidth, h = t.offsetHeight; thu = null;
+  function dongThu(){ if (!thu) return; const t = thu, p = pins[dang], w = t.offsetWidth, h = t.offsetHeight, r = hcn(t); thu = null;
     t.classList.add('an'); man.classList.remove('mo');
-    setTimeout(() => { const s = hcn(p.querySelector('.giay')); p.style.visibility = 'hidden';
-      t.style.transition = 'transform .55s cubic-bezier(.4,0,.2,1),opacity .4s ease .15s'; t.style.transform = `translate(${s.x}px,${s.y}px) scale(${s.w / w},${s.h / h})`; t.style.opacity = '0'; }, 120);
-    setTimeout(() => { t.remove(); p.style.visibility = ''; }, 120 + 640); }
+    const g = hcn(p.querySelector('.giay'));
+    t.style.transition = `transform ${T}ms ${EZ},opacity 360ms ease 120ms,border-radius ${T}ms ${EZ}`;
+    t.style.transform = `translate(${g.x}px,${g.y}px) scale(${g.w / w},${g.h / h})`; t.style.opacity = '0'; t.style.borderRadius = '50%';
+    timBay(p, r, false);
+    setTimeout(() => t.remove(), T + 60); }
   function doiThu(i){ const old = dang; dang = i; pins[old].style.visibility = '';
     thu.classList.add('an'); bay(P[i][0], P[i][1], cam.z, 600);
     setTimeout(() => { if (!thu) return; const k = KN[i]; thu.style.setProperty('--c1', k.mau[0]); thu.style.setProperty('--c2', k.mau[1]); thu.innerHTML = noiDung(i);
@@ -252,6 +298,7 @@ function tuong(root, opt = {}){
   // «kỷ niệm khác»: ghim gần nhất chưa đọc theo thứ tự xoắn ốc
   root.querySelector('.toi').onclick = () => moThu((dang + 1) % KN.length);
   root.querySelector('.lui').onclick = () => moThu((dang - 1 + KN.length) % KN.length);
+  NHAC.gan(root);
   ve();
   return { moThu };
 }
