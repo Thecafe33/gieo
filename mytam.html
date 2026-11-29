@@ -872,6 +872,9 @@ mark{background:none;color:var(--rose);font-style:italic}
 #v-setlist .card.doc .md .yt{background:#000}
 #v-setlist .md .tac{position:absolute;z-index:2;left:12px;top:12px;padding:4px 10px;border-radius:99px;background:rgba(10,10,11,.6);backdrop-filter:blur(8px);font:500 10px var(--f);letter-spacing:.08em;color:rgba(255,255,255,.85);opacity:0;transition:opacity .4s}
 #v-setlist .card.doc .md .tac{opacity:1}
+#v-setlist .card.phat .md{pointer-events:auto}
+#v-setlist .card.doc .md .tag{opacity:0}
+@media(min-width:700px){#v-setlist.sl-doc #sl-giua{opacity:0;pointer-events:none}}
 #v-setlist .card.doc .t,#v-setlist .card.doc .ft,#v-setlist .card.doc .md .pg{opacity:0;pointer-events:none;transition:opacity .3s}
 #v-setlist .md.co::before,#v-setlist .md.co::after{display:none}
 #v-setlist .card .anh.img{background-position:center;background-size:cover}
@@ -3192,6 +3195,7 @@ function dung(){
   dial.style.cssText = `width:${G.DR * 2}px;height:${G.DR * 2}px;margin-left:${-G.DR}px;top:${G.dialTop}px`;
   $('#sl-nut').style.top = (mob ? Math.max(nutM, G.dialTop + 132) : H - DOCK - 76) + 'px';
   G.giuaTop = mob ? G.dialTop + 74 : Math.min(G.dialTop + 64, H - DOCK - 76 - 58);
+  if (!mob) { G.hd = Math.round(Math.min(860, H - DOCK - 76 - 18 - (hdB + 12))); G.wd = Math.round((G.hd - 16) * 9 / 16 + 16); }   // máy tính: video dọc cao tới sát nút ▶ (dòng «Bài x / 40» tạm ẩn)
   $('#sl-giua').style.top = G.giuaTop + 'px';
   veVong();
   if (!cards.length) dungThe();
@@ -3225,6 +3229,7 @@ function kichThuoc(c){
   const i = +c.dataset.i, ng = !!(phat && phat.i === i), doc = ng && phat.tt;
   const w = doc ? G.wd : ng ? G.wn : G.cw, h = doc ? G.hd : ng ? G.hn : G.ch;
   c.classList.toggle('ngang', ng); c.classList.toggle('doc', !!doc);
+  if (doc) root.classList.add('sl-doc'); else if (!cards.some(x => x.classList.contains('doc'))) root.classList.remove('sl-doc');
   c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.marginLeft = (-w / 2) + 'px';
   const T = ng ? G.hdB + 12 : G.top + (G.ch - h) / 2;
   c.style.top = T + 'px'; c.style.transformOrigin = `50% ${G.top + G.R - T}px`;
@@ -3336,14 +3341,17 @@ function batTikTok(i){
   const f = document.createElement('iframe');
   f.src = 'https://www.tiktok.com/player/v1/' + encodeURIComponent(v.tt) + '?autoplay=1&loop=0&music_info=0&description=0&rel=0&closed_caption=0&fullscreen_button=0&timestamp=0';
   f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.title = 'Video TikTok' + (v.tac ? ' — @' + v.tac : '');
-  host.appendChild(f);
-  const gui = type => { try { f.contentWindow.postMessage({ type, 'x-tiktok-player': true }, '*'); } catch (x) {} };
+  host.appendChild(f); f.onload = () => setTimeout(batTieng, 600);
+  const gui = (type, value) => { try { f.contentWindow.postMessage(value === undefined ? { type, 'x-tiktok-player': true } : { type, value, 'x-tiktok-player': true }, '*'); } catch (x) {} };
+  let moTieng = 0; const batTieng = () => { if (moTieng++ < 3) { gui('unMute'); gui('play'); } };
   const me = phat = { i, tt: true, dang: true, pl: { pauseVideo: () => { gui('pause'); me.dang = false; $('#sl-icPlay').innerHTML = IC_PLAY; }, playVideo: () => { gui('play'); me.dang = true; $('#sl-icPlay').innerHTML = IC_DUNG; }, destroy: () => f.remove() } };
   me.nghe = e => {
     if (e.source !== f.contentWindow || phat !== me) return;
     let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } }
     if (!d || !d['x-tiktok-player']) return;
-    if (d.type === 'onStateChange') { if (d.value === 0) keTiep(i); else if (d.value === 1) { me.dang = true; $('#sl-icPlay').innerHTML = IC_DUNG; } else if (d.value === 2) { me.dang = false; $('#sl-icPlay').innerHTML = IC_PLAY; } }
+    if (d.type === 'onPlayerReady') batTieng();
+    if (d.type === 'onMute' && d.value === true && moTieng < 3) batTieng();
+    if (d.type === 'onStateChange') { if (d.value === 1 && moTieng < 2) batTieng(); if (d.value === 0) keTiep(i); else if (d.value === 1) { me.dang = true; $('#sl-icPlay').innerHTML = IC_DUNG; } else if (d.value === 2) { me.dang = false; $('#sl-icPlay').innerHTML = IC_PLAY; } }
     if (d.type === 'onCurrentTime' && d.value && d.value.duration) c.style.setProperty('--p', (d.value.currentTime / d.value.duration).toFixed(3));
     if (d.type === 'onError') { toast('Video TikTok này không phát được — chuyển bài'); keTiep(i); }
   };
