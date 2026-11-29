@@ -56,18 +56,32 @@ h2.muc{font:200 26px var(--serif);margin:22px 0 0;color:var(--tx)}
 /* lá thư mở ra từ chiếc ghim */
 .man{position:absolute;inset:0;z-index:8;background:rgba(5,5,6,0);backdrop-filter:blur(0px);transition:background .45s,backdrop-filter .45s;pointer-events:none}
 .man.mo{background:rgba(5,5,6,.72);backdrop-filter:blur(10px);pointer-events:auto}
-.thu{position:absolute;z-index:9;left:0;top:0;width:min(360px,88%);transform-origin:0 0;background:#121214;color:var(--tx);border-radius:4px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 40px 90px rgba(0,0,0,.7),0 0 0 1px var(--line2);will-change:transform,opacity}
-  box-shadow:0 40px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.35);will-change:transform,opacity}
-.thu .cuon{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
-.thu .anh{position:relative;margin:0 22px;aspect-ratio:4/3;overflow:hidden;background:#1c1c1f}
+.thu{position:absolute;z-index:9;left:0;top:0;width:min(360px,88%);transform-origin:0 0;background:#121214;color:var(--tx);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 40px 90px rgba(0,0,0,.7),0 0 0 1px var(--line2);will-change:transform,opacity}
+.thu .cuon{touch-action:pan-y;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.thu .anh{position:relative;display:block;width:calc(100% - 36px);margin:0 18px;padding:0;border:0;aspect-ratio:4/3;overflow:hidden;background:#1c1c1f;border-radius:20px;cursor:zoom-in}
+/* lời dài: ảnh thu thành con tem răng cưa đính ở góc, bấm để xem lớn */
+.thu .tem{float:right;position:relative;width:86px;margin:2px -4px 12px 16px;padding:6px 6px 16px;border:0;background:#f3efe9;transform:rotate(3.5deg);cursor:zoom-in;
+  box-shadow:0 8px 18px rgba(0,0,0,.45)}
+.thu .tem::before{content:"";position:absolute;inset:-4px;pointer-events:none;
+  background:radial-gradient(circle,#121214 2.3px,transparent 2.8px) 0 0/8px 8px repeat-x,radial-gradient(circle,#121214 2.3px,transparent 2.8px) 0 100%/8px 8px repeat-x,
+    radial-gradient(circle,#121214 2.3px,transparent 2.8px) 0 0/8px 8px repeat-y,radial-gradient(circle,#121214 2.3px,transparent 2.8px) 100% 0/8px 8px repeat-y}
+.thu .tem img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:3px}
+.thu .tem small{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:italic 300 10px var(--serif);color:#7d6a60}
+.thu .tem i,.thu .anh i{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:50%;background:rgba(10,10,11,.6);color:#fff;font:400 12px/24px var(--f);font-style:normal;text-align:center;backdrop-filter:blur(6px)}
+.thu .tem i{right:9px;top:9px;width:20px;height:20px;line-height:20px;font-size:10px}
+/* xem ảnh riêng */
+.xem-anh{position:absolute;inset:0;z-index:12;display:grid;place-items:center;padding:24px;background:rgba(5,5,6,.92);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .35s;cursor:zoom-out}
+.xem-anh.mo{opacity:1;pointer-events:auto}
+.xem-anh img{max-width:100%;max-height:100%;border-radius:22px;box-shadow:0 30px 70px rgba(0,0,0,.6);transform:scale(.94);transition:transform .45s var(--ease, cubic-bezier(.22,1,.36,1))}
+.xem-anh.mo img{transform:none}
 .thu .anh img{width:100%;height:100%;object-fit:cover;display:block}
-.thu .noi{padding:20px 24px 28px;position:relative}
+.thu .noi{padding:20px 26px 30px;position:relative}
 .thu .so{font:500 10px var(--f);letter-spacing:.3em;text-transform:uppercase;color:var(--rose)}
 .thu p{margin:14px 0 0;font:300 15px/1.85 var(--sans);color:rgba(244,242,243,.86);white-space:pre-line}
 .thu .ky{margin-top:22px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-top:1px solid var(--line2);padding-top:14px}
 .thu .ky b{font:italic 300 24px var(--serif);color:var(--tx)}
 .thu .ky small{font:500 10px var(--f);letter-spacing:.24em;text-transform:uppercase;color:var(--tx3)}
-.thu .dau-thu{display:flex;align-items:flex-end;justify-content:space-between;padding:20px 16px 18px 24px}
+.thu .dau-thu{display:flex;align-items:flex-end;justify-content:space-between;padding:22px 18px 18px 26px}
 .thu .dau-thu span{font:200 34px/1 var(--serif);letter-spacing:-.01em;color:var(--tx)}
 .thu .dong{width:38px;height:38px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--tx);font:300 18px/1 var(--f);cursor:pointer}
 .thu .tim-nho{display:none}
@@ -91,7 +105,7 @@ h2.muc{font:200 26px var(--serif);margin:22px 0 0;color:var(--tx)}
 
 <div class="nhan-mau">Mẫu duyệt v5 · Memories Wall — trái tim giấy ngà, đinh kim loại, cùng tông các tab · lời nhắn & ảnh là minh hoạ</div>
 <div class="khung">
-  <p class="chu-y"><b>v5 — cùng ngôn ngữ với các tab khác:</b> nền đen tuyền như tab Đĩa nhạc / Bài hát (chỉ một quầng sáng trung tính rất nhẹ), tiêu đề «Kỷ niệm <i>Tri Âm</i>» chữ Noto Serif mảnh + nhãn hồng chữ hoa giãn rộng, số «№ 07» dưới mỗi trái tim. Trái tim cắt từ <b>giấy ngà dày</b> (ảnh in bên trong) — kỷ niệm không ảnh là <b>tim giấy đen</b> chữ trắng. <b>Đinh ghim kim loại champagne</b> đầu phẳng, có kim và bóng đổ thật. Lá thư mở ra là tờ tối viền mảnh, số № lớn, chữ dễ đọc, cuộn được cho lời nhắn dài.</p>
+  <p class="chu-y"><b>v5 — cùng ngôn ngữ với các tab khác:</b> nền đen tuyền như tab Đĩa nhạc / Bài hát (chỉ một quầng sáng trung tính rất nhẹ), tiêu đề «Kỷ niệm <i>Tri Âm</i>» chữ Noto Serif mảnh + nhãn hồng chữ hoa giãn rộng, số «№ 07» dưới mỗi trái tim. Trái tim cắt từ <b>giấy ngà dày</b> (ảnh in bên trong) — kỷ niệm không ảnh là <b>tim giấy đen</b> chữ trắng. <b>Đinh ghim kim loại champagne</b> đầu phẳng, có kim và bóng đổ thật. Lá thư mở ra là tờ tối bo tròn, số № lớn; đang mở thư thì tường đứng yên, chỉ tờ thư cuộn. Lời dài: ảnh thu thành <b>con tem răng cưa</b> đính góc phải (bấm tem để xem ảnh lớn); lời ngắn: ảnh lớn bo góc, cũng bấm để phóng to.</p>
   <div class="hai-dt">
     <div class="dt"><div class="tuong" id="w1"></div><div class="cap">Điện thoại · thử kéo, chụm, chạm ghim</div></div>
     <div class="dt"><div class="tuong" id="w2"></div><div class="cap">Điện thoại · đã phóng to (tên dưới mỗi trái tim)</div></div>
@@ -178,7 +192,7 @@ function tuong(root, opt = {}){
     dich = requestAnimationFrame(b); }
   // kéo + quán tính, chụm 2 ngón
   const tro = new Map(); let keo = null, chum = null, dk = 0;
-  root.addEventListener('pointerdown', e => { if (e.target.closest('.cu,.dieu,.thu,.man')) return; root.setPointerCapture(e.pointerId); tro.set(e.pointerId, [e.clientX, e.clientY]);
+  root.addEventListener('pointerdown', e => { if (thu || e.target.closest('.cu,.dieu,.thu,.man,.xem-anh')) return; root.setPointerCapture(e.pointerId); tro.set(e.pointerId, [e.clientX, e.clientY]);
     cancelAnimationFrame(dich); vt.x = vt.y = 0; dk = 0;
     if (tro.size === 2) { const [a, b] = [...tro.values()]; chum = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; keo = null; }
     else keo = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -193,7 +207,7 @@ function tuong(root, opt = {}){
     if (pin && root.contains(pin)) return moThu(+pin.dataset.i);
     const qt = () => { vt.x *= .93; vt.y *= .93; cam.x += vt.x; cam.y += vt.y; gioiHan(); ve(); if (Math.abs(vt.x) + Math.abs(vt.y) > .05) dich = requestAnimationFrame(qt); }; dich = requestAnimationFrame(qt); };
   root.addEventListener('pointerup', tha); root.addEventListener('pointercancel', tha);
-  root.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.5 && !e.shiftKey && opt.pc) { cam.z = clamp(cam.z * Math.exp(-e.deltaY * .0015), .55, 2.2); }
+  root.addEventListener('wheel', e => { if (thu || xem.classList.contains('mo')) { if (!e.target.closest('.thu .cuon')) e.preventDefault(); return; } e.preventDefault(); if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.5 && !e.shiftKey && opt.pc) { cam.z = clamp(cam.z * Math.exp(-e.deltaY * .0015), .55, 2.2); }
     else { cam.x += e.deltaX / cam.z; cam.y += e.deltaY / cam.z; gioiHan(); } ve1(); }, { passive: false });
   root.querySelector('.cong').onclick = () => bay(cam.x, cam.y, clamp(cam.z * 1.35, .55, 2.2), 380);
   root.querySelector('.tru').onclick = () => bay(cam.x, cam.y, clamp(cam.z / 1.35, .55, 2.2), 380);
@@ -201,13 +215,15 @@ function tuong(root, opt = {}){
 
   /* lá thư: nở ra từ ghim (FLIP), thu về đúng ghim khi đóng */
   const man = root.querySelector('.man'); let thu = null, dang = -1;
-  function noiDung(i){ const k = KN[i];
+  const xem = document.createElement('div'); xem.className = 'xem-anh'; xem.innerHTML = '<img alt="">'; root.appendChild(xem); xem.onclick = () => xem.classList.remove('mo');
+  function noiDung(i){ const k = KN[i], dai = k.loi.length > 220;
     return `<div class="dau-thu"><span>№ ${String(i + 1).padStart(2, '0')}</span><button class="dong" aria-label="Đóng">×</button></div>
-      <div class="cuon">${k.anh ? `<div class="anh"><img src="${ANH[k.anh]}" alt=""></div>` : ''}
-      <div class="noi"><div class="so">${esc(k.khu)} · 21.11.2026</div><p>${esc(k.loi)}</p>
+      <div class="cuon">${k.anh && !dai ? `<button class="anh" data-xem aria-label="Xem ảnh lớn"><img src="${ANH[k.anh]}" alt=""><i>⤢</i></button>` : ''}
+      <div class="noi"><div class="so">${esc(k.khu)} · 21.11.2026</div>${k.anh && dai ? `<button class="tem" data-xem aria-label="Xem ảnh lớn"><img src="${ANH[k.anh]}" alt=""><i>⤢</i><small>21.11</small></button>` : ''}<p>${esc(k.loi)}</p>
       <div class="ky"><b>${esc(k.ten)}</b><small>${esc(k.noi)}</small></div></div></div><div class="hint"></div>`; }
   function gan(){ const c = thu.querySelector('.cuon'), h = thu.querySelector('.hint'); c.style.maxHeight = (H - (opt.pc ? 190 : 330)) + 'px';
-    const f = () => h.style.opacity = c.scrollTop + c.clientHeight >= c.scrollHeight - 4 ? 0 : 1; c.onscroll = f; f(); thu.querySelector('.dong').onclick = dongThu; }
+    const f = () => h.style.opacity = c.scrollTop + c.clientHeight >= c.scrollHeight - 4 ? 0 : 1; c.onscroll = f; f(); thu.querySelector('.dong').onclick = dongThu;
+    const nut = thu.querySelector('[data-xem]'); if (nut) nut.onclick = () => { xem.querySelector('img').src = nut.querySelector('img').src; xem.classList.add('mo'); }; }
   function hcn(el){ const a = el.getBoundingClientRect(), b = root.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }; }
   function moThu(i){
     if (thu) return doiThu(i);
