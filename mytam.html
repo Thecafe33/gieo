@@ -805,6 +805,14 @@ mark{background:none;color:var(--rose);font-style:italic}
 #v-setlist .clock b{display:block;font-weight:200;font-size:clamp(40px,10vw,76px);line-height:.9;letter-spacing:-.04em;font-feature-settings:"tnum"}
 #v-setlist .clock small{white-space:nowrap;font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx3)}
 #v-setlist .vong{position:absolute;inset:0;z-index:2;cursor:grab}
+/* Đèn theo bài khi đang phát: quầng sáng toả từ thẻ (bản mờ của ảnh outfit) + lightstick vẫy (canvas), cùng MỘT tông màu của bài */
+#v-setlist .den-ls{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.2s}
+#v-setlist .den-halo{position:absolute;left:0;top:0;z-index:1;pointer-events:none;opacity:0;transition:opacity 1.4s}
+#v-setlist.sl-den .den-ls,#v-setlist.sl-den .den-halo{opacity:1}
+#v-setlist .den-halo i{position:absolute;inset:6px;border-radius:32px;background-size:cover;background-position:center;filter:blur(44px) saturate(1.8) brightness(1.1);opacity:0;transform:scale(1.1);transition:opacity 1.4s}
+#v-setlist .den-halo i.on{opacity:.68;animation:denTho 4.2s ease-in-out infinite}
+@keyframes denTho{0%,100%{transform:scale(1.08)}50%{transform:scale(1.16)}}
+@media(prefers-reduced-motion:reduce){#v-setlist .den-halo i.on{animation:none}}
 #v-setlist .vong.keo{cursor:grabbing}
 #v-setlist .card{position:absolute;left:50%;top:0;border-radius:38px;padding:20px 20px 18px;text-align:left;display:flex;flex-direction:column;overflow:hidden;will-change:transform,opacity;backface-visibility:hidden;contain:layout paint;
   background:var(--kinh);box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 40px 70px -36px rgba(0,0,24,.85);
@@ -873,7 +881,7 @@ mark{background:none;color:var(--rose);font-style:italic}
 #v-setlist{position:fixed;inset:0;z-index:5;isolation:isolate;font-family:var(--f);color:var(--tx);animation:none}
 #v-setlist .scr{bottom:calc(74px + env(safe-area-inset-bottom))}
 #v-setlist .scr.dem{bottom:0}                                   /* núm chạy liền xuống đáy, thanh điều hướng nổi trên núm (cả điện thoại lẫn máy tính) */
-#v-setlist .dem{overflow:hidden}
+#v-setlist .dem{overflow:hidden;overflow:clip}
 #v-setlist .giua{pointer-events:auto;cursor:pointer}
 #v-setlist.sl-ngang .vong{z-index:4}
 #v-setlist .card:not(.ngang) .t{font-size:clamp(17px,calc(var(--cw,300px) * .115),34px)}
@@ -3459,7 +3467,7 @@ function batTikTok(i){
     if (d.type === 'onError') { toast('Video TikTok này không phát được — chuyển bài'); keTiep(i); }
   };
   addEventListener('message', me.nghe);
-  kichThuoc(c);
+  kichThuoc(c); denBat(i);
 }
 function batPhat(){
   if (dungTT(curI)) return batTikTok(curI);
@@ -3470,7 +3478,7 @@ function batPhat(){
   host.className = 'yt'; md.insertBefore(host, md.firstChild); md.classList.add('co');
   c.classList.add('phat'); $('#sl-icPlay').innerHTML = IC_DUNG;
   phat = { i, dang: true, pl: null };
-  const me = phat; kichThuoc(c);
+  const me = phat; kichThuoc(c); denBat(i);
   loadYtApi().then(() => {
     if (phat !== me) return;
     me.pl = new window.YT.Player(host, { videoId: vid, width: '100%', height: '100%',
@@ -3489,6 +3497,65 @@ function batPhat(){
     me.raf = requestAnimationFrame(tien);
   }, e => { toast(e.message); dungPhat(); });
 }
+/* ── Đèn theo bài (khi đang phát) ── */
+const denCv = document.createElement('canvas'), denHalo = document.createElement('div');
+denCv.className = 'den-ls'; denHalo.className = 'den-halo'; denHalo.innerHTML = '<i></i><i></i>';
+$('#sl-dem').insertBefore(denCv, $('#sl-vong')); $('#sl-dem').insertBefore(denHalo, $('#sl-vong'));
+const denCx = denCv.getContext('2d'), denMau = {}, DEN_SO = 100;
+const denR = (i => () => (i = (i * 16807) % 2147483647) / 2147483647)(7);
+const DEN = []; for (let n = 0; n < DEN_SO; n++) { let x, y; do { x = denR(); y = .18 + denR() * .82; } while (Math.abs(x - .5) < .18 && y < .75);
+  DEN.push({ x, y, s: 5 + denR() * 8 * (y + .15), k: n % 3, g: .18 + denR() * .28, l: .9 + denR() * .9, d: .9 + denR() * 1.8, p: denR() * 6.3, q: denR() * 6.3 }); }
+let denSpr = [], denSprM = [], denI = -1, denRaf = 0, denLop = 0, denSong = -1, denSongT = 0;
+// bảng màu: MỘT tông chủ đạo của ảnh outfit → 3 sắc độ (đậm / tươi / sáng)
+function denTong(src){
+  if (denMau[src]) return denMau[src];
+  return denMau[src] = new Promise(ok => { const im = new Image(); im.onload = () => {
+    const c = document.createElement('canvas'); c.width = 36; c.height = 48; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 36, 48);
+    const d = x.getImageData(0, 0, 36, 48).data, bin = Array.from({ length: 24 }, () => ({ w: 0, h: 0 }));
+    for (let j = 0; j < d.length; j += 4) { const r = d[j] / 255, g = d[j + 1] / 255, b = d[j + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn;
+      if (dl < .12 || l < .12 || l > .9) continue; const sa = dl / (1 - Math.abs(2 * l - 1));
+      let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h = (h * 60 + 360) % 360;
+      const w = sa * sa * (1 - Math.abs(l - .5)), k = Math.floor(h / 15); bin[k].w += w; bin[k].h += h * w; }
+    const top = bin.filter(v => v.w > 0).sort((a, b) => b.w - a.w)[0], h = top ? Math.round(top.h / top.w) : 335;
+    ok([`hsl(${h - 6} 92% 52%)`, `hsl(${h} 96% 64%)`, `hsl(${h + 6} 100% 78%)`]); }; im.onerror = () => ok(['hsl(329 92% 52%)', 'hsl(335 96% 64%)', 'hsl(341 100% 78%)']); im.src = src; });
+}
+function denThanh(c, nhoe){                             // một thanh lightstick phát sáng (nhoe: bản mờ cho đèn nằm sau núm xoay)
+  const w = 56, h = 84, o = document.createElement('canvas'); o.width = w; o.height = h; const g = o.getContext('2d');
+  if (nhoe) { const q = denThanh(c); g.filter = 'blur(7px)'; g.globalAlpha = .9; g.drawImage(q, 0, 0); return o; }
+  const tron = (x, y, ww, hh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + ww, y, x + ww, y + hh, r); g.arcTo(x + ww, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + ww, y, r); g.closePath(); };
+  g.filter = 'blur(2px)'; g.shadowColor = c; g.shadowBlur = 20; g.fillStyle = c.replace('hsl(', 'hsla(').replace(')', ' / .9)'); tron(w / 2 - 9, 18, 18, h - 36, 9); g.fill();
+  g.shadowBlur = 10; g.fillStyle = 'rgba(255,255,255,.7)'; tron(w / 2 - 4, 24, 8, h - 48, 4); g.fill();
+  return o;
+}
+function denVe(t){
+  denRaf = requestAnimationFrame(denVe); const dem = $('#sl-dem'), W = dem.clientWidth, H = dem.clientHeight;
+  const dpr = Math.min(2, devicePixelRatio || 1); if (denCv.width !== Math.round(W * dpr) || denCv.height !== Math.round(H * dpr)) { denCv.width = Math.round(W * dpr); denCv.height = Math.round(H * dpr); denCx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  // quầng sáng bám đúng khung thẻ đang phát
+  const c = denI >= 0 && cards[denI]; if (c) { const a = c.getBoundingClientRect(), b = dem.getBoundingClientRect(); denHalo.style.transform = `translate(${(a.left - b.left).toFixed(1)}px,${(a.top - b.top).toFixed(1)}px)`; denHalo.style.width = a.width + 'px'; denHalo.style.height = a.height + 'px'; }
+  denCx.clearRect(0, 0, W, H); if (!denSpr.length) return;
+  t /= 1000; if (t - denSongT > 9) { denSongT = t; denSong = t; }
+  denCx.globalCompositeOperation = 'lighter';
+  const dr = dial.getBoundingClientRect(), db = dem.getBoundingClientRect(), dcx = dr.left - db.left + dr.width / 2, dcy = dr.top - db.top + dr.height / 2, drr = dr.width / 2;   // vùng núm xoay (nằm trên đèn)
+  for (const o of DEN) {
+    const goc = o.g * Math.sin(t * 2 * Math.PI / o.l + o.p), cang = o.s * 7;
+    const x = o.x * W + Math.sin(goc) * cang, y = o.y * H + (1 - Math.cos(goc)) * cang;
+    let bb = .35 + .65 * Math.pow(.5 + .5 * Math.sin(t * 2 * Math.PI / o.d + o.q), 2);
+    if (denSong >= 0) { const dx = (t - denSong) * .9 - o.x; if (dx > -.12 && dx < .12) bb = Math.max(bb, 1 - Math.abs(dx) / .12); }
+    const sau = Math.hypot(x - dcx, y - dcy) < drr - 4;   // sau núm xoay → nhoè hơn, to & dịu hơn (như nhìn qua kính mờ)
+    denCx.globalAlpha = Math.min(1, bb * (sau ? .7 : .85)); const sw = o.s * (sau ? 3.4 : 2.4), sh = sw * 1.5;
+    denCx.save(); denCx.translate(x, y); denCx.rotate(goc * 1.15); denCx.drawImage((sau ? denSprM : denSpr)[o.k], -sw / 2, -sh / 2, sw, sh); denCx.restore();
+  }
+  if (denSong >= 0 && t - denSong > 1.6) denSong = -1;
+}
+function denBat(i){
+  const s = bai[i], src = ANH_DAY2[i + 1] || (s.song && songArt(s.song)) || ''; if (!src) return;
+  denI = i; denLop ^= 1; const h = denHalo.children; h[denLop].style.backgroundImage = `url("${src}")`; h[denLop].classList.add('on'); h[denLop ^ 1].classList.remove('on');
+  denTong(src).then(m => { if (denI !== i) return; denSpr = m.map(c => denThanh(c)); denSprM = m.map(c => denThanh(c, true)); root.classList.add('sl-den'); if (!denRaf) denRaf = requestAnimationFrame(denVe); });
+}
+function denTat(){
+  denI = -1; root.classList.remove('sl-den');
+  setTimeout(() => { if (denI < 0) { cancelAnimationFrame(denRaf); denRaf = 0; denCx.clearRect(0, 0, denCv.width, denCv.height); [...denHalo.children].forEach(x => x.classList.remove('on')); } }, 1300);
+}
 /* Dừng ở một thẻ 2 giây → tự phát video của thẻ (TikTok Day 2 hoặc YouTube); bài chỉ có lời thì không tự mở */
 let tuPhatT = 0;
 function henTuPhat(i){
@@ -3500,7 +3567,7 @@ function henTuPhat(i){
 }
 function keTiep(i){ dungPhat(); if (i < N - 1) { toi(i + 1, 700); setTimeout(() => { if (curI === i + 1 && !root.hidden) batPhat(); }, 760); } }
 function dungPhat(){
-  if (!phat) return; const me = phat; phat = null; cancelAnimationFrame(me.raf); if (me.nghe) removeEventListener('message', me.nghe);
+  if (!phat) return; const me = phat; phat = null; cancelAnimationFrame(me.raf); if (me.nghe) removeEventListener('message', me.nghe); denTat();
   try { me.pl && me.pl.destroy(); } catch (x) {}
   const c = cards[me.i]; if (c) { c.classList.remove('phat'); c.style.setProperty('--p', 0); const md = c.querySelector('.md'); md.classList.remove('co'); md.querySelectorAll('.yt,iframe').forEach(x => x.remove()); kichThuoc(c); }
   $('#sl-icPlay').innerHTML = IC_PLAY;
