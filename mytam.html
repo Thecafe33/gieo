@@ -3662,8 +3662,7 @@ function denVe(t){
   if (denSong >= 0 && t - denSong > 1.6) denSong = -1;
 }
 // nút bật/tắt đèn (nhớ theo máy); máy yếu hoặc đã bật «giảm chuyển động» → mặc định tắt
-let denMo = (() => { try { const v = localStorage.getItem('mt_den'); if (v != null) return v === '1'; } catch (e) {}
-  return !(matchMedia('(prefers-reduced-motion: reduce)').matches || (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)); })();
+let denMo = (() => { try { return localStorage.getItem('mt_den') === '1'; } catch (e) { return false; } })();   // mặc định TẮT (đỡ nóng máy yếu); ai bấm bật thì nhớ cho lần sau
 const denNut = $('#sl-denNut'); denNut.setAttribute('aria-pressed', denMo);
 denNut.onclick = e => { e.stopPropagation(); denMo = !denMo; denNut.setAttribute('aria-pressed', denMo); try { localStorage.setItem('mt_den', denMo ? '1' : '0'); } catch (x) {}
   if (denMo && phat) denBat(phat.i); else if (!denMo) denTat(); };
