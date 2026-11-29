@@ -869,6 +869,10 @@ mark{background:none;color:var(--rose);font-style:italic}
 #v-setlist .giua b::after{content:" · Xem lời ›";color:var(--tx3);font-size:11px}
 #v-setlist .md .yt{position:absolute;inset:0;z-index:1}
 #v-setlist .md .yt iframe{width:100%;height:100%;border:0;display:block}
+#v-setlist .card.doc .md .yt{background:#000}
+#v-setlist .md .tac{position:absolute;z-index:2;left:12px;top:12px;padding:4px 10px;border-radius:99px;background:rgba(10,10,11,.6);backdrop-filter:blur(8px);font:500 10px var(--f);letter-spacing:.08em;color:rgba(255,255,255,.85);opacity:0;transition:opacity .4s}
+#v-setlist .card.doc .md .tac{opacity:1}
+#v-setlist .card.doc .t,#v-setlist .card.doc .ft,#v-setlist .card.doc .md .pg{opacity:0;pointer-events:none;transition:opacity .3s}
 #v-setlist .md.co::before,#v-setlist .md.co::after{display:none}
 #v-setlist .card .anh.img{background-position:center;background-size:cover}
 
@@ -3118,7 +3122,9 @@ const hm = t => { t = Math.round(t) % 1440; return String(Math.floor(t / 60)).pa
 /* ════════════ Vòng xoay: thẻ bài trên cung tròn + núm xoay có khấc ════════════
    pos = vị trí (số thực, đơn vị = bài). Thẻ i lệch góc (i − pos)·STEP quanh tâm dưới màn hình.
    Núm xoay quay −pos·DSTEP; mỗi lần qua một bài → tiếng «tách» + rung nhẹ. */
-const VD = {};      // video Day 2 (chờ tư liệu)
+const VD = {};      // video TikTok fan quay đêm Day 2 — từ form «Video TikTok setlist»: { số thứ tự bài − 1: { tt: mã video, tac: người quay, uu: dùng thay YouTube } }
+// TikTok chỉ dùng khi bài chưa có YouTube, hoặc chủ dự án chọn thay YouTube (bản YouTube không ổn)
+const dungTT = i => { const v = VD[i], s = bai[i]; return !!(v && v.tt && (v.uu || !(s.song && ytOf(s.song)))); };
 const vong = $('#sl-vong'), dial = $('#sl-dial'), mats = [...root.querySelectorAll('.mat')];
 const N = bai.length, DSTEP = 12, TAM = Math.ceil(N / 3);   // tuần tự: vạch chỉ có từ bài 1 → bài 40, trước bài 1 & sau bài 40 để trống (không nối vòng)                                  // độ trên núm cho mỗi bài
 let pos = 0, G = {}, cards = [], daVao = false, khac = 0, phat = null;
@@ -3172,6 +3178,7 @@ function dung(){
   // thẻ ngang (video ngang): luôn đúng 16:9 (trừ viền 8px) theo chỗ còn trống — màn hình thấp thì thu cả bề ngang
   G.hdB = hdB; const chuaN = G.dialTop + (mob ? 74 : Math.min(74, (G.dv - DOCK) * .24)) - 10 - (hdB + 12);      // khi phát: lấn xuống mép trên núm, dừng trên dòng «Bài x / 40»
   G.hn = Math.round(Math.min(chuaN, (Math.min(W - 36, mob ? 560 : 860) - 16) * 9 / 16 + 16)); G.wn = Math.round((G.hn - 16) * 16 / 9 + 16);
+  G.hd = Math.round(Math.min(chuaN, mob ? 640 : 720)); G.wd = Math.round(Math.min(W - 36, (G.hd - 16) * 9 / 16 + 16)); G.hd = Math.round((G.wd - 16) * 16 / 9 + 16);   // thẻ dọc 9:16 cho video TikTok
   G.top = Math.round(hdB + (G.dialTop - hdB - G.ch) / 2 - 6);
   if (mob) { G.r = G.cw * 2.3; G.R = G.ch / 2 + G.r; }              // điện thoại: tâm quay riêng dưới thẻ (đã duyệt)
   else {                                                            // máy tính: quay quanh đúng tâm núm → thẻ chạy vòng ngoài mép núm, không đè núm
@@ -3195,7 +3202,7 @@ function dungThe(){
   vong.innerHTML = bai.map(s => {
     const bp = ['20% 20%', '60% 35%', '45% 70%', '80% 15%', '30% 55%'], h0 = s.i * 7, vd = VD[s.i];
     return `<button class="card vien" data-i="${s.i}" style="--m:#ff6fa6">
-      <span class="md"><span class="tag">${vd ? 'Video' : NGUON[s.src]}</span><span class="pg"><i></i></span></span>
+      <span class="md"><span class="tag">${dungTT(s.i) ? 'Video Day 2' : NGUON[s.src]}</span>${vd && vd.tac ? `<span class="tac">@${esc(vd.tac)}</span>` : ''}<span class="pg"><i></i></span></span>
       <span class="anh" style="--bp:${bp[h0 % 5]};--bs:${[130, 170, 210, 150, 240][s.i % 5]}%"${s.song && !ANH_DAY2[s.i + 1] ? ` data-art="${esc(s.song.id)}"` : ''}></span>
       <span class="ft"><span class="src ${s.src}">${NGUON[s.src]}</span><span class="gio">${s.that ? '' : '≈ '}${hm(s.t)}</span></span><span class="t">${s.ten}</span></button>`; }).join('');
   cards = [...vong.children];
@@ -3215,9 +3222,9 @@ function noiKho(){
   if (doi && cards.length) { vong.innerHTML = ''; cards = []; }
 }
 function kichThuoc(c){
-  const i = +c.dataset.i, ng = (VD[i] === 'ngang' && Math.round(pos) === i) || (phat && phat.i === i);
-  const w = ng ? G.wn : G.cw, h = ng ? G.hn : G.ch;
-  c.classList.toggle('ngang', ng);
+  const i = +c.dataset.i, ng = !!(phat && phat.i === i), doc = ng && phat.tt;
+  const w = doc ? G.wd : ng ? G.wn : G.cw, h = doc ? G.hd : ng ? G.hn : G.ch;
+  c.classList.toggle('ngang', ng); c.classList.toggle('doc', !!doc);
   c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.marginLeft = (-w / 2) + 'px';
   const T = ng ? G.hdB + 12 : G.top + (G.ch - h) / 2;
   c.style.top = T + 'px'; c.style.transformOrigin = `50% ${G.top + G.R - T}px`;
@@ -3320,7 +3327,31 @@ $('#sl-lui').onclick = () => toi(Math.round(pos) - 1);
 
 /* Phát trong thẻ: bản YouTube của bài (trong kho); thẻ nằm ngang khi đang phát; hết bài → tự xoay sang bài kế và phát tiếp */
 const IC_PLAY = '<path d="M7 4l13 8-13 8z"/>', IC_DUNG = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+/* TikTok: trình phát nhúng chính thức (player/v1), điều khiển qua postMessage */
+function batTikTok(i){
+  dungPhat();
+  const v = VD[i], c = cards[i], md = c.querySelector('.md'), host = document.createElement('div');
+  host.className = 'yt'; md.insertBefore(host, md.firstChild); md.classList.add('co');
+  c.classList.add('phat'); $('#sl-icPlay').innerHTML = IC_DUNG;
+  const f = document.createElement('iframe');
+  f.src = 'https://www.tiktok.com/player/v1/' + encodeURIComponent(v.tt) + '?autoplay=1&loop=0&music_info=0&description=0&rel=0&closed_caption=0&fullscreen_button=0&timestamp=0';
+  f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; f.title = 'Video TikTok' + (v.tac ? ' — @' + v.tac : '');
+  host.appendChild(f);
+  const gui = type => { try { f.contentWindow.postMessage({ type, 'x-tiktok-player': true }, '*'); } catch (x) {} };
+  const me = phat = { i, tt: true, dang: true, pl: { pauseVideo: () => { gui('pause'); me.dang = false; $('#sl-icPlay').innerHTML = IC_PLAY; }, playVideo: () => { gui('play'); me.dang = true; $('#sl-icPlay').innerHTML = IC_DUNG; }, destroy: () => f.remove() } };
+  me.nghe = e => {
+    if (e.source !== f.contentWindow || phat !== me) return;
+    let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } }
+    if (!d || !d['x-tiktok-player']) return;
+    if (d.type === 'onStateChange') { if (d.value === 0) keTiep(i); else if (d.value === 1) { me.dang = true; $('#sl-icPlay').innerHTML = IC_DUNG; } else if (d.value === 2) { me.dang = false; $('#sl-icPlay').innerHTML = IC_PLAY; } }
+    if (d.type === 'onCurrentTime' && d.value && d.value.duration) c.style.setProperty('--p', (d.value.currentTime / d.value.duration).toFixed(3));
+    if (d.type === 'onError') { toast('Video TikTok này không phát được — chuyển bài'); keTiep(i); }
+  };
+  addEventListener('message', me.nghe);
+  kichThuoc(c);
+}
 function batPhat(){
+  if (dungTT(curI)) return batTikTok(curI);
   const i = curI, s = bai[i], vid = s.song && ytOf(s.song);
   if (!vid) { if (s.song) { toast('Bài này chưa có bản nghe — mở lời'); openLyr(s.song.id); } else toast('Bài này chưa có trong kho'); return; }
   dungPhat();
@@ -3349,7 +3380,7 @@ function batPhat(){
 }
 function keTiep(i){ dungPhat(); if (i < N - 1) { toi(i + 1, 700); setTimeout(() => { if (curI === i + 1 && !root.hidden) batPhat(); }, 760); } }
 function dungPhat(){
-  if (!phat) return; const me = phat; phat = null; cancelAnimationFrame(me.raf);
+  if (!phat) return; const me = phat; phat = null; cancelAnimationFrame(me.raf); if (me.nghe) removeEventListener('message', me.nghe);
   try { me.pl && me.pl.destroy(); } catch (x) {}
   const c = cards[me.i]; if (c) { c.classList.remove('phat'); c.style.setProperty('--p', 0); const md = c.querySelector('.md'); md.classList.remove('co'); md.querySelectorAll('.yt,iframe').forEach(x => x.remove()); kichThuoc(c); }
   $('#sl-icPlay').innerHTML = IC_PLAY;
