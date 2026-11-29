@@ -3195,7 +3195,8 @@ function dung(){
   dial.style.cssText = `width:${G.DR * 2}px;height:${G.DR * 2}px;margin-left:${-G.DR}px;top:${G.dialTop}px`;
   $('#sl-nut').style.top = (mob ? Math.max(nutM, G.dialTop + 132) : H - DOCK - 76) + 'px';
   G.giuaTop = mob ? G.dialTop + 74 : Math.min(G.dialTop + 64, H - DOCK - 76 - 58);
-  if (!mob) { G.hd = Math.round(Math.min(860, H - DOCK - 76 - 18 - (hdB + 12))); G.wd = Math.round((G.hd - 16) * 9 / 16 + 16); }   // máy tính: video dọc cao tới sát nút ▶ (dòng «Bài x / 40» tạm ẩn)
+  G.td = hdB + 12;
+  if (!mob) { G.td = 14; G.hd = Math.round(Math.min(900, H - DOCK - 76 - 14 - G.td)); G.wd = Math.round((G.hd - 16) * 9 / 16 + 16); }   // máy tính: video dọc từ sát mép trên tới sát nút ▶ (dòng «Bài x / 40» tạm ẩn)
   $('#sl-giua').style.top = G.giuaTop + 'px';
   veVong();
   if (!cards.length) dungThe();
@@ -3231,7 +3232,7 @@ function kichThuoc(c){
   c.classList.toggle('ngang', ng); c.classList.toggle('doc', !!doc);
   if (doc) root.classList.add('sl-doc'); else if (!cards.some(x => x.classList.contains('doc'))) root.classList.remove('sl-doc');
   c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.marginLeft = (-w / 2) + 'px';
-  const T = ng ? G.hdB + 12 : G.top + (G.ch - h) / 2;
+  const T = doc ? G.td : ng ? G.hdB + 12 : G.top + (G.ch - h) / 2;
   c.style.top = T + 'px'; c.style.transformOrigin = `50% ${G.top + G.R - T}px`;
   if (ng) root.classList.add('sl-ngang'); else if (!cards.some(x => x.classList.contains('ngang'))) root.classList.remove('sl-ngang');
 }
@@ -3277,6 +3278,7 @@ function khung(){
   if (ri !== curI) {
     const cu = curI;
     if (cu >= 0) { tach(); cards[cu].classList.remove('on'); if (phat && phat.i !== ri) dungPhat(); }
+    henTuPhat(ri);
     curI = ri; cards[ri].classList.add('on');
     cards.forEach((c, i) => { c.style.zIndex = 100 - Math.abs(i - ri); });
     if (cu >= 0) kichThuoc(cards[cu]); kichThuoc(cards[ri]);
@@ -3386,6 +3388,15 @@ function batPhat(){
     me.raf = requestAnimationFrame(tien);
   }, e => { toast(e.message); dungPhat(); });
 }
+/* Dừng ở một thẻ 2 giây → tự phát video của thẻ (TikTok Day 2 hoặc YouTube); bài chỉ có lời thì không tự mở */
+let tuPhatT = 0;
+function henTuPhat(i){
+  clearTimeout(tuPhatT);
+  tuPhatT = setTimeout(() => {
+    const s = bai[i]; if (!s || curI !== i || phat || keo || Math.abs(pos - i) > .02 || root.hidden || document.body.dataset.view !== 'setlist' || $('#sl-dem').classList.contains('an')) return;
+    if (dungTT(i) || (s.song && ytOf(s.song))) batPhat();
+  }, 2000);
+}
 function keTiep(i){ dungPhat(); if (i < N - 1) { toi(i + 1, 700); setTimeout(() => { if (curI === i + 1 && !root.hidden) batPhat(); }, 760); } }
 function dungPhat(){
   if (!phat) return; const me = phat; phat = null; cancelAnimationFrame(me.raf); if (me.nghe) removeEventListener('message', me.nghe);
@@ -3408,7 +3419,7 @@ window.slMo = () => {
   if (!$('#sl-dem').classList.contains('an')) dung();
   else if (khu && !daVao) $('#sl-vao').click();
 };
-window.slRoi = () => dungPhat();
+window.slRoi = () => { clearTimeout(tuPhatT); dungPhat(); };
 
 })();
 </script>
