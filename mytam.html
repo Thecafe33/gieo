@@ -2942,7 +2942,7 @@ function ipPhat(){
     if (s2 !== 1 && s2 !== 3) { try { yt.player.mute(); yt.player.playVideo(); } catch (e) {} toast('Trình duyệt chặn phát có tiếng — bấm 🔈 để bật tiếng'); }
   }, 1600);
 }
-$('#ip-phat').onclick = ipPhat;
+$('#ip-phat').onclick = () => { if (ipDsMo()) { if (!ip.lap) ipDsBuoc(1); return; } ipPhat(); };
 
 /* Bánh xe: xoay để chọn bài */
 function ipVeDs(){
@@ -2958,12 +2958,27 @@ function ipVeDs(){
 const ipDsMo = () => $('#ip-chon').classList.contains('mo');
 function ipMoDs(menu){
   ip.menu = menu; ip.chon = Math.max(0, ipDs().indexOf(cur && cur.id));
-  $('#ip-hd').textContent = menu ? 'Xoay hoặc vuốt để chọn · bấm nút giữa để phát' : 'Xoay để chọn · nhả tay để phát';
+  $('#ip-hd').textContent = menu ? 'MENU ▲ · ⏯ ▼ · nút giữa để phát · MENU 2 lần để quay lại' : 'Xoay để chọn · nhả tay để phát';
   $('#ip-chon').classList.add('mo'); $('#lyr').classList.add('ipchon'); ipMoMau(false); ipVeDs();
 }
 function ipDongDs(){ clearTimeout(ip.hen); $('#ip-chon').classList.remove('mo'); $('#lyr').classList.remove('ipchon'); ip.chon = -1; ip.menu = false; }
 function ipDsBuoc(b){ const n = Math.max(0, Math.min(ipDs().length - 1, ip.chon + b)); if (n !== ip.chon) { ip.chon = n; ipVeDs(); } }
-$('#ip-menu').onclick = () => ipDsMo() ? ipDongDs() : ipMoDs(true);
+/* Danh sách đang mở: MENU = lên, ⏯ = xuống (giữ để lướt liên tục), bấm MENU 2 lần = quay lại */
+$('#ip-menu').onclick = () => {
+  if (!ipDsMo()) { ipMoDs(true); ip.menuT = 0; return; }
+  const n = performance.now();
+  if (n - ip.menuT < 380) { ip.menuT = 0; ipDongDs(); return; }
+  ip.menuT = n; if (!ip.lap) ipDsBuoc(-1);
+};
+(function(){   // giữ MENU / ⏯ để lướt liên tục như máy cơ
+  let hen = 0, lap = 0;
+  const dung = () => { clearTimeout(hen); clearInterval(lap); setTimeout(() => { ip.lap = false; }, 0); };
+  [['#ip-menu', -1], ['#ip-phat', 1]].forEach(([sel, b]) => {
+    const el = $(sel);
+    el.addEventListener('pointerdown', () => { if (!ipDsMo()) return; dung(); hen = setTimeout(() => { ip.lap = true; ip.menuT = 0; lap = setInterval(() => ipDsBuoc(b), 110); }, 420); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => el.addEventListener(ev, dung));
+  });
+})();
 (function(){   // vuốt lên / xuống trên danh sách, lăn chuột
   const el = $('#ip-chon'); let y = null, du = 0;
   el.addEventListener('pointerdown', e => { y = e.clientY; du = 0; });
