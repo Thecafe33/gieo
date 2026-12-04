@@ -795,6 +795,33 @@ mark{background:none;color:var(--rose);font-style:italic}
   .ip-top{height:28px}
 }
 
+/* Chọn kiểu nghe (hiện một lần khi mở trang lời lần đầu) */
+#kn{position:absolute;inset:0;z-index:12;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,3,5,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#kn[hidden]{display:none}
+@media(min-width:700px){#kn{align-items:center}}
+.kn-in{width:min(460px,100%);padding:20px 16px calc(18px + env(safe-area-inset-bottom));border-radius:30px 30px 0 0;color:#f6f4f5;
+  background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 40%,rgba(255,255,255,.05)),rgba(20,16,19,.86);
+  backdrop-filter:blur(26px) saturate(1.6);-webkit-backdrop-filter:blur(26px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 -20px 60px -20px rgba(0,0,0,.7);animation:knLen .5s var(--ease)}
+@media(min-width:700px){.kn-in{border-radius:30px}}
+@keyframes knLen{from{transform:translateY(30px);opacity:0}}
+.kn-in h3{margin:0 6px 4px;font-family:var(--disp);font-weight:400;font-size:22px}
+.kn-in>p{margin:0 6px 14px;font-size:12px;color:rgba(244,242,243,.55)}
+.kn-c{display:flex;align-items:center;gap:14px;width:100%;padding:12px;margin-top:8px;border-radius:20px;text-align:left;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:transform .3s var(--spring),background .3s}
+.kn-c:active{transform:scale(.97)}
+.kn-c:hover{background:rgba(255,255,255,.08)}
+.kn-c .h{flex:none;width:58px;height:58px;border-radius:14px;overflow:hidden;position:relative}
+.kn-c div{flex:1;min-width:0}
+.kn-c b{display:block;font-size:14.5px;font-weight:600}
+.kn-c small{display:block;margin-top:3px;font-size:11.5px;line-height:1.5;color:rgba(244,242,243,.58)}
+.kn-c em{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;font-style:normal;font-size:9.5px;font-weight:700;background:var(--rose);color:#fff;vertical-align:2px}
+.kn-c.goiy{box-shadow:inset 0 0 0 1.5px rgba(255,95,149,.6);background:rgba(255,95,149,.08)}
+.kn-c>svg{flex:none;opacity:.4}
+.kn-h1{background:#000;padding:12px 9px}
+.kn-h1 i{display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.25);margin-bottom:6px}
+.kn-h1 i.on{background:#fff;height:6px}
+.kn-h2{background:radial-gradient(circle,#ff5f95 0 1px,transparent 1.4px) 0 0/5px 5px,#1a0a10}
+.kn-h2::before{content:"";position:absolute;left:0;right:0;top:0;height:38%;background:linear-gradient(160deg,#5b1730,#1a0910);border-radius:0 0 8px 8px}
+.kn-h2::after{content:"";position:absolute;left:17px;top:27px;width:24px;height:24px;border-radius:50%;background:rgba(20,8,13,.92);box-shadow:inset 0 0 0 8px rgba(20,8,13,.92),inset 0 0 0 12px #6e2440}
 /* ═══════════ Ngẫu nhiên (toàn màn hình) ═══════════ */
 .pg-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:calc(30px + env(safe-area-inset-top)) 0 26px}
 
@@ -1646,6 +1673,12 @@ body:has(#v-setlist.sl-den) .dock .bar{-webkit-backdrop-filter:none;backdrop-fil
     <div class="aa-pop" id="aa-pop" hidden><button id="fs-dn" aria-label="Chữ nhỏ hơn">A−</button><span id="fs-v">24</span><button id="fs-up" aria-label="Chữ to hơn">A+</button></div>
     <span class="vh" id="ctl-mode"></span>
   </div>
+  <div id="kn" hidden role="dialog" aria-label="Chọn kiểu nghe">
+    <div class="kn-in"><h3>Chọn kiểu nghe</h3><p>Chọn một kiểu làm mặc định — đổi lại bằng nút iPod trên thanh lời.</p>
+      <button class="kn-c" data-kn="0"><span class="h kn-h1"><i></i><i class="on"></i><i style="width:70%"></i><i style="width:55%"></i></span><div><b>Xem lời</b><small>Lời to rõ, chạy theo nhịp bài, kèm video YouTube.</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="kn-c" data-kn="1"><span class="h kn-h2"></span><div><b>Chế độ iPod<em hidden>Hợp với máy bạn</em></b><small id="kn-ip">Video vuông, lời bên cạnh, xoay bánh xe để chọn bài.</small></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
   <!-- Chế độ iPod -->
   <div id="ipod" hidden>
     <canvas id="ip-htc" aria-hidden="true"></canvas>
@@ -2038,7 +2071,7 @@ function khoaCuon(on){
 function openSheet(id){
   const el = $('#' + id); if (!el.hidden) return;
   el.hidden = false; stack.push(id); khoaCuon(true);
-  if (id === 'lyr') ipCapNhat();
+  if (id === 'lyr') { ipCapNhat(); if (!S.prefs.knXong) knMo(); }
   if (id === 'tim') { setTimeout(() => $('#q').focus(), 60); renderSearch(); updIdx(); }
   if (location.hash !== '#' + id) history.pushState({ s: id }, '', location.pathname + location.search + '#' + id);
 }
@@ -3041,6 +3074,18 @@ function ipCapNhat(){
   if (on) { ipApMau(); ipNap(); ip.cam = null; ipTick(); ip.tick = setInterval(ipTick, 250); requestAnimationFrame(ipKhung); }
   else { cancelAnimationFrame(ip.raf); ip.raf = 0; ipMoMau(false); $('#ip-chon').classList.remove('mo'); $('#lyr').classList.remove('ipchon'); }
 }
+
+/* Chọn kiểu nghe: hiện một lần khi mở trang lời lần đầu; chọn kiểu nào thì kiểu đó thành mặc định.
+   Màn gần vuông (máy gập, Pura X, tablet nhỏ) → gợi ý iPod; Galaxy Fold nhận ra qua mã máy SM-F9… trong UA. */
+function knMo(){
+  const w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height), vuong = w / h > .62 && w < 900;
+  const fold = /SM-F9\d\d/i.test(navigator.userAgent), goi = vuong || fold;
+  $('.kn-c[data-kn="1"]').classList.toggle('goiy', goi); $('.kn-c[data-kn="1"] em').hidden = !goi;
+  $('#kn-ip').textContent = goi ? `Bạn đang dùng ${fold ? 'Galaxy Z Fold' : 'màn hình gần vuông'} — bật iPod để nghe chill hơn nhé!` : 'Video vuông, lời bên cạnh, xoay bánh xe để chọn bài.';
+  $('#kn').hidden = false;
+}
+function knChon(v){ S.prefs.knXong = 1; $('#kn').hidden = true; if (v != null) ipBat(v); else savePrefs(); }
+$('#kn').onclick = e => { const c = e.target.closest('[data-kn]'); if (c) knChon(+c.dataset.kn === 1); else if (!e.target.closest('.kn-in')) knChon(null); };
 function ipBat(on){ S.prefs.ipod = !!on; savePrefs(); ipCapNhat(); }
 $('#lh-ipod').onclick = () => ipBat(true);
 $('#ip-thoat').onclick = () => ipBat(false);
