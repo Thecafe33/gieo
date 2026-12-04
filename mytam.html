@@ -637,6 +637,161 @@ mark{background:none;color:var(--rose);font-style:italic}
 .aa-pop button:hover{background:var(--card)}
 .aa-pop span{min-width:30px;text-align:center;font-size:11px;font-weight:500;color:var(--fg2);font-feature-settings:"tnum"}
 
+/* ═══════════ Chế độ iPod (trong trang lời): màn hình trên + bánh xe xoay chọn bài ═══════════ */
+#ipod{--nen:#1d1e22;--banh:#2a2b31;--chu:#e8e8ee;--tam:#73757d;--soc:rgba(0,0,0,.3);
+  position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;color:#fff;background:var(--nen);transition:background .5s;overflow:hidden}
+#ipod[hidden]{display:none}
+#ipod.soc:not(.ht){background:
+  repeating-linear-gradient(0deg,var(--soc) 0 1px,transparent 1px 3px) 0 0/50% 50% no-repeat,
+  repeating-linear-gradient(90deg,var(--soc) 0 1px,transparent 1px 3px) 100% 0/50% 50% no-repeat,
+  repeating-linear-gradient(90deg,var(--soc) 0 1px,transparent 1px 3px) 0 100%/50% 50% no-repeat,
+  repeating-linear-gradient(0deg,var(--soc) 0 1px,transparent 1px 3px) 100% 100%/50% 50% no-repeat,var(--nen)}
+#ip-htc{position:absolute;inset:0;width:100%;height:100%;display:none}
+#ipod.ht #ip-htc{display:block}
+#ipod>.ip-mh,#ipod>.ip-duoi{position:relative;z-index:1}
+.ip-mh{width:100%;max-width:520px;border-radius:0 0 34px 34px;overflow:hidden;flex:none;padding:calc(12px + env(safe-area-inset-top)) 18px 20px;background:#160a10;box-shadow:0 26px 50px -24px rgba(0,0,0,.8)}
+.ip-bd{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(40px) saturate(1.3);opacity:.85;pointer-events:none}
+.ip-mh::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.5));pointer-events:none}
+.ip-mh>*:not(.ip-bd):not(.ip-chon){position:relative;z-index:1}
+.ip-top{display:flex;align-items:center;gap:4px;height:34px;font-size:10.5px;color:rgba(255,255,255,.66);letter-spacing:.04em;min-width:0}
+.ip-top span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ip-top span:first-of-type{flex:none;margin-right:10px}
+.ip-top i{flex:1}
+.ip-top button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.ip-giua{display:flex;gap:14px;margin-top:12px;height:clamp(170px,26vh,230px)}
+.ip-trai{flex:0 0 54%;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ip-vid{position:relative;width:100%;aspect-ratio:16/9;flex:none;border-radius:10px;overflow:hidden;background:#000 center/cover;box-shadow:0 18px 30px -18px rgba(0,0,0,.9)}
+.ip-vid button{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px 0 10px;border-radius:999px;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:11px;font-weight:500;white-space:nowrap;color:#fff}
+.ip-vid button svg{color:#ff3d3d}
+.ip-nho{font-size:11px;color:rgba(255,255,255,.6);line-height:1.5;min-width:0}
+.ip-nho b{display:block;color:#fff;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-phai{flex:1;min-width:0;display:flex;flex-direction:column}
+.ip-tt b{font-family:var(--disp);font-weight:400;font-size:21px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ip-tt small{display:block;margin-top:3px;font-size:11.5px;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-loi{margin-top:8px;flex:1;min-height:0;overflow:hidden;-webkit-mask:linear-gradient(#000 55%,transparent);mask:linear-gradient(#000 55%,transparent);cursor:pointer}
+.ip-loi>div{transition:transform .6s var(--ease)}
+.ip-loi p{margin:0 0 5px;font-size:12px;line-height:16px;color:rgba(255,255,255,.5);font-weight:500;transition:color .4s}
+.ip-loi p.on{color:#fff;font-weight:700;font-size:13.5px;line-height:18px}
+.ip-loi .rong{color:rgba(255,255,255,.55);font-size:12px;line-height:1.5}
+.ip-hang{display:flex;align-items:center;gap:2px;margin-top:14px}
+.ip-hang .brand{flex:1;display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;letter-spacing:.08em;min-width:0;white-space:nowrap}
+.ip-hang button{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;color:#fff;transition:transform .3s var(--spring)}
+.ip-hang button:active{transform:scale(.88)}
+.ip-hang button.on{color:var(--rose)}
+.ip-tg{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.66);font-feature-settings:"tnum";margin-top:2px}
+.ip-bar{position:relative;height:20px;display:flex;align-items:center}
+.ip-bar input{-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:0;background:none;cursor:pointer}
+.ip-bar input::-webkit-slider-runnable-track{height:3px;border-radius:9px;background:linear-gradient(90deg,#fff var(--p,0%),rgba(255,255,255,.22) var(--p,0%))}
+.ip-bar input::-moz-range-track{height:3px;border-radius:9px;background:linear-gradient(90deg,#fff var(--p,0%),rgba(255,255,255,.22) var(--p,0%))}
+.ip-bar input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-4px;border-radius:50%;background:#fff;opacity:0;transition:opacity .2s}
+.ip-bar input::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff;opacity:0}
+.ip-bar:hover input::-webkit-slider-thumb,.ip-bar input:active::-webkit-slider-thumb{opacity:1}
+
+/* Danh sách bài khi xoay bánh xe: che kín màn hình, chữ to */
+.ip-chon{position:absolute;inset:0;z-index:5;background:#0c0a0c;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;opacity:0;pointer-events:none;transition:opacity .2s}
+.ip-chon.mo{opacity:1;pointer-events:auto}
+.ip-chon .cap2{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5);padding:6px 6px 12px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:8px}
+.ip-chon ol{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.ip-chon li{height:50px;flex:none;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:12px;font-size:16px;color:rgba(255,255,255,.62);cursor:pointer}
+.ip-chon li em{font-style:normal;font-size:12px;width:26px;color:rgba(255,255,255,.38);font-feature-settings:"tnum"}
+.ip-chon li i{width:34px;height:34px;border-radius:6px;flex:none;background:#2a0f19 center/cover}
+.ip-chon li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-chon li.on{background:#fff;color:#111;font-weight:700;font-size:17px;height:58px}
+.ip-chon li.on em{color:#999}
+.ip-chon li.on::after{content:"›";font-size:22px;color:#999}
+.ip-chon li.xa{opacity:.45}
+
+/* Bánh xe */
+.ip-duoi{flex:1;width:100%;display:grid;place-items:center;min-height:0;min-width:0;padding:10px 0 calc(14px + env(safe-area-inset-bottom));container-type:size}
+.ip-banh{--d:max(150px,min(86cqmin,340px));position:relative;width:var(--d);aspect-ratio:1;border-radius:50%;background:var(--banh);color:var(--chu);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),0 14px 30px -14px rgba(0,0,0,.55);touch-action:none;user-select:none;-webkit-user-select:none;transition:background .5s,color .5s}
+.ip-banh .nut{position:absolute;display:grid;place-items:center;width:30%;height:30%;color:inherit;border-radius:50%}
+.ip-banh .n-menu{left:35%;top:0;font-size:14px;font-weight:700;letter-spacing:.06em}
+.ip-banh .n-lui{left:0;top:35%}
+.ip-banh .n-toi{right:0;top:35%}
+.ip-banh .n-phat{left:35%;bottom:0}
+.ip-banh .nut:active{opacity:.6}
+.ip-banh .tam{position:absolute;left:34%;top:34%;width:32%;height:32%;border-radius:50%;background:var(--tam);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 8px rgba(0,0,0,.25);transition:transform .15s,background .5s}
+.ip-banh .tam:active{transform:scale(.95)}
+.ip-banh .vet{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from var(--g,0deg),rgba(255,255,255,.16),transparent 14%);opacity:0;transition:opacity .3s}
+.ip-banh.xoay .vet{opacity:1}
+.ip-tim{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;color:var(--rose);pointer-events:none;opacity:0}
+.ip-tim.no{animation:ipTim .9s var(--ease)}
+@keyframes ipTim{0%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(1.15)}45%{transform:scale(.95)}70%{opacity:1;transform:translateY(-18px) scale(1)}100%{opacity:0;transform:translateY(-40px) scale(.9)}}
+
+/* Bảng màu: kính lỏng, bo lớn */
+.ip-mau{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9;width:min(400px,calc(100% - 24px));padding:18px 16px 14px;border-radius:34px;color:#fff;
+  background:linear-gradient(155deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 42%,rgba(255,255,255,.08)),rgba(16,16,20,.42);
+  backdrop-filter:blur(28px) saturate(1.9) brightness(.92);-webkit-backdrop-filter:blur(28px) saturate(1.9) brightness(.92);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),inset 1px 0 0 rgba(255,255,255,.18),inset -1px 0 0 rgba(255,255,255,.1),
+    inset 0 0 26px rgba(255,255,255,.08),0 30px 70px -20px rgba(0,0,0,.65),0 0 0 .5px rgba(0,0,0,.25);
+  transform:translate(-50%,30px) scale(.94);transform-origin:50% 100%;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .3s,transform .55s cubic-bezier(.34,1.45,.5,1),visibility 0s .55s}
+.ip-mau::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.35),transparent 55%),radial-gradient(80% 50% at 110% 120%,rgba(255,255,255,.14),transparent 60%);mix-blend-mode:screen;opacity:.7}
+.ip-mau.mo{opacity:1;pointer-events:auto;visibility:visible;transform:translate(-50%,0) scale(1);transition:opacity .3s,transform .55s cubic-bezier(.34,1.45,.5,1)}
+.ip-mau>*{position:relative}
+.ip-mau .dau{display:flex;align-items:center;justify-content:space-between;margin:0 4px 12px}
+.ip-mau .dau b{font-family:var(--disp);font-weight:400;font-size:20px;letter-spacing:-.01em}
+.ip-mau .dau button{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.ip-mau .cap2{font-size:9.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.62);margin:4px 6px 9px}
+.ip-mau .ht{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ip-mau .ht button{position:relative;aspect-ratio:1.25;border-radius:20px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:transform .35s var(--spring)}
+.ip-mau .ht button:active,.ip-mau .o button:active{transform:scale(.94)}
+.ip-mau .ht canvas{position:absolute;inset:0;width:100%;height:100%}
+.ip-mau .ht span{position:absolute;left:7px;bottom:7px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:600;color:#fff;background:rgba(0,0,0,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.ip-mau .ht button.on{box-shadow:inset 0 0 0 2px #fff,0 6px 16px -6px rgba(0,0,0,.5)}
+.ip-mau .ht button.on::after{content:"";position:absolute;right:8px;top:8px;width:16px;height:16px;border-radius:50%;background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4.5 8.2l2.3 2.3 4.7-5" fill="none" stroke="%23111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>') center/100%}
+.ip-mau .o{display:flex;gap:9px;flex-wrap:wrap;padding:0 4px}
+.ip-mau .o button,.ip-mau .o label{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),inset 0 2px 4px rgba(255,255,255,.2);transition:transform .35s var(--spring)}
+.ip-mau .o button.on,.ip-mau .o label.on{box-shadow:0 0 0 2px rgba(0,0,0,.25),0 0 0 4px #fff}
+.ip-mau .o label{background:conic-gradient(from 90deg,#ff5f95,#ffb340,#e9f46a,#4fd69c,#47c6ff,#7a6cff,#ff5f95);position:relative;overflow:hidden;cursor:pointer}
+.ip-mau .o label input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ip-mau hr{border:0;height:1px;background:rgba(255,255,255,.14);margin:14px 6px}
+.ip-mau .seg{position:relative;display:flex;height:38px;border-radius:999px;padding:3px;background:rgba(0,0,0,.22);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);margin-top:12px;transition:opacity .3s}
+.ip-mau .seg i{position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:999px;background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .45s var(--spring)}
+.ip-mau .seg.soc i{transform:translateX(100%)}
+.ip-mau .seg button{position:relative;flex:1;font-size:12.5px;text-transform:none;letter-spacing:0;font-weight:500;color:rgba(255,255,255,.8);transition:color .3s}
+.ip-mau .seg:not(.soc) button[data-k=tron],.ip-mau .seg.soc button[data-k=soc]{color:#111}
+.ip-mau .seg.tat{opacity:.35;pointer-events:none}
+
+/* Video YouTube (#ytp) đặt đúng vào khung video của màn hình iPod — không tạo lại iframe */
+#lyr.ipod #ytp{position:absolute;left:var(--vx);top:var(--vy);width:var(--vw);height:var(--vh);bottom:auto;right:auto;transform:none;z-index:8;border:0;border-radius:10px;animation:none;box-shadow:none}
+#lyr.ipod .ytp-hd{display:none}
+#lyr.ipod.ipchon #ytp{visibility:hidden}
+#lyr.ipod .ytp-v{height:100%}
+#lyr.ipod .ytp-note{font-size:10px;padding:8px}
+
+/* Màn rộng dọc (mặt trước máy gập, máy vuông, tablet dọc) */
+@media (orientation:portrait) and (min-aspect-ratio:10/16){
+  .ip-mh{max-width:none}
+  .ip-giua{height:clamp(190px,30vh,320px)}
+  .ip-tt b{font-size:clamp(21px,3.4vw,30px)}
+  .ip-loi p{font-size:clamp(12px,2vw,15px);line-height:1.35}
+  .ip-loi p.on{font-size:clamp(13.5px,2.3vw,17px);line-height:1.3}
+}
+/* Màn ngang: màn hình trái, bánh xe phải */
+@media (orientation:landscape){
+  #ipod{flex-direction:row;align-items:stretch}
+  .ip-mh{width:min(64%,900px);max-width:none;height:100%;display:flex;flex-direction:column;border-radius:0 34px 34px 0;
+    padding:calc(10px + env(safe-area-inset-top)) 22px calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left))}
+  .ip-giua{flex:1;height:auto;min-height:0;margin-top:6px;container-type:size}
+  .ip-trai{flex:0 0 min(60cqw,124cqh)}
+  .ip-nho{font-size:clamp(11px,1.2vw,14px)}
+  .ip-nho b{font-size:clamp(12px,1.4vw,16px)}
+  .ip-hang{margin-top:8px}
+  .ip-tt b{font-size:clamp(20px,2.4vw,30px)}
+  .ip-loi p{font-size:clamp(12px,1.3vw,15px);line-height:1.35}
+  .ip-loi p.on{font-size:clamp(13.5px,1.5vw,17px);line-height:1.3}
+  .ip-duoi{padding:12px calc(12px + env(safe-area-inset-right)) 12px 12px}
+  .ip-mau{left:auto;right:calc(14px + env(safe-area-inset-right));transform:translateY(30px) scale(.94);transform-origin:100% 100%;width:min(380px,40%)}
+  .ip-mau.mo{transform:none}
+}
+@media (orientation:landscape) and (max-height:430px){
+  .ip-nho{display:none}
+  .ip-top{height:28px}
+}
+
 /* ═══════════ Ngẫu nhiên (toàn màn hình) ═══════════ */
 .pg-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:calc(30px + env(safe-area-inset-top)) 0 26px}
 
@@ -1462,6 +1617,7 @@ body:has(#v-setlist.sl-den) .dock .bar{-webkit-backdrop-filter:none;backdrop-fil
     <div class="lh-art" id="lh-art"></div>
     <div class="lt-mid"><b id="lh-t"></b><small id="lh-by"></small></div>
     <div class="lt-acts">
+      <button class="ib" id="lh-ipod" aria-label="Chế độ iPod"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="2.5" width="13" height="19" rx="3"/><rect x="8" y="5" width="8" height="5" rx="1"/><circle cx="12" cy="15.5" r="3.2"/><circle cx="12" cy="15.5" r=".9" fill="currentColor"/></svg></button>
       <button class="ib" id="lh-fav" aria-label="Yêu thích"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-9.2C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.4 4.2 6.8C19 15.6 12 20 12 20z"/></svg><span class="vh"></span></button>
       <button class="ib" id="lyr-theme" aria-label="Đổi nền sáng / tối"></button>
       <button class="ib" id="lh-sua" aria-label="Sửa lời / thông tin"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
@@ -1486,6 +1642,50 @@ body:has(#v-setlist.sl-den) .dock .bar{-webkit-backdrop-filter:none;backdrop-fil
     <button class="ib aa" id="ctl-aa" aria-label="Cỡ chữ">Aa</button>
     <div class="aa-pop" id="aa-pop" hidden><button id="fs-dn" aria-label="Chữ nhỏ hơn">A−</button><span id="fs-v">24</span><button id="fs-up" aria-label="Chữ to hơn">A+</button></div>
     <span class="vh" id="ctl-mode"></span>
+  </div>
+  <!-- Chế độ iPod -->
+  <div id="ipod" hidden>
+    <canvas id="ip-htc" aria-hidden="true"></canvas>
+    <div class="ip-mh">
+      <div class="ip-bd" id="ip-bd"></div>
+      <div class="ip-top"><button data-dong="lyr" aria-label="Đóng"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        <span>Đang phát</span><span id="ip-vt"></span><i></i>
+        <button id="ip-thoat" aria-label="Về giao diện lời"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button></div>
+      <div class="ip-giua">
+        <div class="ip-trai"><div class="ip-vid" id="ip-vid"><button id="ip-yt" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.6 2.6 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.6 2.6 0 0 0 2.4 7.2 27 27 0 0 0 2 12a27 27 0 0 0 .4 4.8 2.6 2.6 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.6 2.6 0 0 0 1.8-1.8A27 27 0 0 0 22 12a27 27 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg><span></span></button></div>
+          <div class="ip-nho" id="ip-nho"></div></div>
+        <div class="ip-phai"><div class="ip-tt"><b id="ip-t"></b><small id="ip-by"></small></div>
+          <div class="ip-loi" id="ip-loi" title="Chạm để về giao diện lời"><div id="ip-loi-in"></div></div></div>
+      </div>
+      <div class="ip-hang"><span class="brand"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>SEE THE LIGHT</span>
+        <button id="ip-fav" aria-label="Yêu thích"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-9.2C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.4 4.2 6.8C19 15.6 12 20 12 20z"/></svg></button>
+        <button id="ip-tiep" aria-label="Bài tiếp"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 6l8 6-8 6zM12 6l8 6-8 6z"/></svg></button>
+        <button id="ip-nutmau" aria-label="Đổi màu nền"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2-1 2-2 0-1.3-1-1.6-1-2.8 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10" cy="7" r="1.2" fill="currentColor"/><circle cx="15" cy="7" r="1.2" fill="currentColor"/></svg></button>
+        <button id="ip-loa" aria-label="Tắt tiếng"></button></div>
+      <div class="ip-tg"><span id="ip-t0">0:00</span><span id="ip-t1">-0:00</span></div>
+      <div class="ip-bar"><input type="range" id="ip-r" min="0" max="1000" value="0" aria-label="Tua bài"></div>
+      <div class="ip-chon" id="ip-chon"><div class="cap2"><span>Xoay để chọn · nhả tay để phát</span><span id="ip-dem"></span></div><ol id="ip-ds"></ol></div>
+    </div>
+    <div class="ip-duoi">
+      <div class="ip-banh" id="ip-banh">
+        <i class="vet"></i>
+        <button class="nut n-menu" id="ip-menu" aria-label="Menu — đổi màu nền">MENU</button>
+        <button class="nut n-lui" id="ip-lui" aria-label="Bài trước"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h2.5v14H4zM20 5v14l-6-7zM13 5v14l-6-7z"/></svg></button>
+        <button class="nut n-toi" id="ip-toi" aria-label="Bài tiếp"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 5H20v14h-2.5zM4 5v14l6-7zM11 5v14l6-7z"/></svg></button>
+        <button class="nut n-phat" id="ip-phat" aria-label="Phát / dừng"><svg width="24" height="20" viewBox="0 0 28 20" fill="currentColor"><path d="M2 3v14l10-7z"/><rect x="15" y="3" width="3.4" height="14" rx=".6"/><rect x="21" y="3" width="3.4" height="14" rx=".6"/></svg></button>
+        <button class="tam" id="ip-tam" aria-label="Chọn · chạm 2 lần để yêu thích"></button>
+        <svg class="ip-tim" id="ip-tim" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-9-9.2C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.4 4.2 6.8C19 15.6 12 20 12 20z"/></svg>
+      </div>
+    </div>
+    <div class="ip-mau" id="ip-mau" role="dialog" aria-label="Màu nền">
+      <div class="dau"><b>Màu nền</b><button id="ip-maux" aria-label="Xong"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="cap2">Halftone chuyển động</div>
+      <div class="ht" id="ip-htds"></div>
+      <hr>
+      <div class="cap2">Màu trơn</div>
+      <div class="o" id="ip-o"></div>
+      <div class="seg" id="ip-seg"><i></i><button data-k="tron">Trơn</button><button data-k="soc">Sọc kẻ</button></div>
+    </div>
   </div>
 </section>
 
@@ -1818,7 +2018,7 @@ document.addEventListener('click', e => {
   const den = e.target.closest('[data-den]'); if (den) { goView(den.dataset.den); return; }
   const mo = e.target.closest('[data-mo]'); if (mo) { openSheet(mo.dataset.mo); return; }
   const dong = e.target.closest('[data-dong]'); if (dong) { closeSheet(dong.dataset.dong); return; }
-  const sg = e.target.closest('[data-song]'); if (sg) { openLyr(sg.dataset.song, sg.dataset.line != null ? +sg.dataset.line : null); return; }
+  const sg = e.target.closest('[data-song]'); if (sg) { ipHangDoi(sg); openLyr(sg.dataset.song, sg.dataset.line != null ? +sg.dataset.line : null); return; }
   const al = e.target.closest('[data-album]'); if (al) { openAlbum(al.dataset.album); return; }
   if (!e.target.closest('#poster-menu,#btn-poster')) $('#poster-menu').hidden = true;
 });
@@ -1835,6 +2035,7 @@ function khoaCuon(on){
 function openSheet(id){
   const el = $('#' + id); if (!el.hidden) return;
   el.hidden = false; stack.push(id); khoaCuon(true);
+  if (id === 'lyr') ipCapNhat();
   if (id === 'tim') { setTimeout(() => $('#q').focus(), 60); renderSearch(); updIdx(); }
   if (location.hash !== '#' + id) history.pushState({ s: id }, '', location.pathname + location.search + '#' + id);
 }
@@ -1842,7 +2043,7 @@ function closeSheet(id, fromPop){
   const el = $('#' + id); if (el.hidden) return;
   el.hidden = true; const i = stack.lastIndexOf(id); if (i >= 0) stack.splice(i, 1);
   if (!stack.length) khoaCuon(false);
-  if (id === 'lyr') stopAuto();
+  if (id === 'lyr') { stopAuto(); ipCapNhat(); }
   if (id === 'alb' && crate.pulled) { crate.pulled.classList.remove('pull'); crate.pulled = null; crateFrame(); }
   if (!fromPop && history.state && history.state.s === id) { skipPop++; history.back(); }
 }
@@ -2159,6 +2360,7 @@ async function openLyr(id, line){
   $('#lh-by').textContent = (composerOf(s) ? 'Sáng tác ' + composerOf(s) : ARTIST) + (al ? ' · ' + al : '') + (a && a.year && a.kind !== 'tong' ? ' · ' + a.year : '');
   updFav();
   if (ytOf(s) && !S.prefs.chiLoi) ytShow(ytOf(s)); else ytHide();
+  if (ipOn()) ipNap();
   $('#lyr-scroll').scrollTop = 0; $('#lyr-top').classList.remove('scrolled');
   openSheet('lyr');
   if (location.hash !== '#bai=' + s.id) history.replaceState(history.state, '', location.pathname + location.search + '#bai=' + s.id);
@@ -2179,6 +2381,7 @@ function showEmpty(kind, msg){
   $('#e-retry').onclick = async () => { delete S.lyr[cur.id]; openLyr(cur.id); };
   $('#e-paste').onclick = openEdit;
   $('#ctl').hidden = true;
+  if (ipOn()) ipLoiDung();
 }
 function showLines(focus){
   parsed = parseLyr(lyrOf(cur.id));
@@ -2193,6 +2396,7 @@ function showLines(focus){
   $('#ctl').hidden = false;
   $('#ctl-mode').textContent = parsed.synced ? 'Chạy theo nhịp bài' : 'Tự cuộn lời';
   auto.t = 0; setActive(-1);
+  if (ipOn()) ipLoiDung();
   if (focus != null) {
     const p = box.querySelector(`p[data-i="${focus}"]`);
     if (p) { requestAnimationFrame(() => { const sc = $('#lyr-scroll'); sc.scrollTop = p.offsetTop - sc.clientHeight * 0.35; p.classList.add('flash'); if (parsed.synced) { auto.t = L[focus].t; setActive(focus); } }); }
@@ -2202,6 +2406,7 @@ let activeI = -1;
 function setActive(i){
   if (i === activeI) return; activeI = i;
   for (const p of $$('#lyr-body p[data-i]')) { const k = +p.dataset.i; p.classList.toggle('on', k === i); p.classList.toggle('past', i >= 0 && k < i); }
+  ipLoi(i);
 }
 $('#lyr-body').addEventListener('click', e => {
   const p = e.target.closest('.lines.synced p[data-i]'); if (!p || !parsed) return;
@@ -2275,7 +2480,7 @@ $('#ctl-play').onclick = toggleAuto;
 ['wheel','touchstart','touchmove'].forEach(ev => $('#lyr-scroll').addEventListener(ev, () => { auto.hold = performance.now() + 1500; auto.acc = $('#lyr-scroll').scrollTop; }, { passive: true }));
 $('#lyr-scroll').addEventListener('scroll', () => { $('#lyr-top').classList.toggle('scrolled', $('#lyr-scroll').scrollTop > 110); if (performance.now() < auto.hold) auto.acc = $('#lyr-scroll').scrollTop; }, { passive: true });
 
-function updFav(){ const on = S.fav.has(cur.id); $('#lh-fav').classList.toggle('on', on); $('#lh-fav svg').setAttribute('fill', on ? 'currentColor' : 'none'); $('#lh-fav').setAttribute('aria-label', on ? 'Bỏ yêu thích' : 'Yêu thích'); $('#lh-fav span').textContent = on ? 'Đã thích' : 'Yêu thích'; }
+function updFav(){ const on = S.fav.has(cur.id); $('#lh-fav').classList.toggle('on', on); $('#lh-fav svg').setAttribute('fill', on ? 'currentColor' : 'none'); $('#lh-fav').setAttribute('aria-label', on ? 'Bỏ yêu thích' : 'Yêu thích'); $('#lh-fav span').textContent = on ? 'Đã thích' : 'Yêu thích'; ipFav(); }
 $('#lh-fav').onclick = () => { if (S.fav.has(cur.id)) S.fav.delete(cur.id); else S.fav.add(cur.id); save('mt_fav', [...S.fav]); updFav(); renderHome(); renderSongs(); };
 
 /* ════════════ Sửa lời / thông tin ════════════ */
@@ -2447,13 +2652,14 @@ function ytState(e){
   const P = window.YT.PlayerState; yt.playing = e.data === P.PLAYING;
   if (e.data === P.PLAYING) { applySpeed(); loopOn(); }
   else if (e.data === P.PAUSED || e.data === P.ENDED) loopOff();
+  if (e.data === P.ENDED && ipOn()) ipBuoc(1);   // iPod: hết bài tự sang bài kế
 }
 async function ytShow(vid){
   $('#ytp').hidden = false; $('#lyr').classList.add('has-yt'); updYt();
   if (location.protocol === 'file:') { $('#yt-note').hidden = false; return; }
   $('#yt-note').hidden = true;
   try { await loadYtApi(); } catch (e) { toast(e.message); return; }
-  if (yt.player) { if (yt.vid !== vid) { yt.vid = vid; if (yt.ready) yt.player.cueVideoById(vid); } return; }
+  if (yt.player) { if (yt.vid !== vid) { yt.vid = vid; if (yt.ready) { if (ip.tuPhat) yt.player.loadVideoById(vid); else yt.player.cueVideoById(vid); } } return; }
   yt.vid = vid;
   yt.player = new window.YT.Player('yt-player', {
     videoId: vid, width: '100%', height: '100%',
@@ -2475,6 +2681,7 @@ function updYt(){
   $('#yt-chip').hidden = has && shown;
   $('#yt-chip span').textContent = has ? 'Mở video YouTube' : 'Nghe kèm YouTube';
   const o = ytOff(); $('#yo-v').textContent = (o > 0 ? '+' : '') + o.toFixed(1) + 's';
+  if (ipOn()) ipYt();
 }
 function openYtAdd(){
   const v = ytOf(cur); $('#yt-in').value = v ? 'https://youtu.be/' + v : ''; $('#yt-del').hidden = !v;
@@ -2511,6 +2718,282 @@ $('#yt-del').onclick = () => {
   if (!Object.keys(m).length) delete S.meta[cur.id];
   save('mt_meta', S.meta); closeSheet('ytadd'); ytHide();
 };
+
+
+/* ════════════ Chế độ iPod (trong trang lời) ════════════
+   Màn hình trên: video YouTube (#ytp được đặt đè đúng vào khung, không tạo lại iframe) + lời chạy theo nhạc.
+   Bánh xe: xoay để chọn bài (mỗi 30° một bài), ⏮ ⏭ ⏯, MENU = bảng màu, chạm 2 lần nút giữa = yêu thích.
+   Nhớ trên máy: S.prefs.ipod (bật/tắt), S.prefs.ipMau ('ht:<k>' | 'm:<i>' | '#rrggbb'), S.prefs.ipSoc (nền sọc). */
+const IP_MAU = [
+  { n:'#1d1e22', b:'#2a2b31', c:'#e8e8ee', t:'#73757d', s:'rgba(0,0,0,.3)' },
+  { n:'#a9b97c', b:'#d3ddb0', c:'#3c4a26', t:'#c3cf9c', s:'rgba(40,52,20,.55)' },
+  { n:'#e9a9bd', b:'#f7d3de', c:'#7a2443', t:'#efbccb', s:'rgba(120,30,60,.35)' },
+  { n:'#c5c7cc', b:'#eceef1', c:'#3a3c42', t:'#d6d8dc', s:'rgba(0,0,0,.22)' },
+  { n:'#1f3a5f', b:'#2c4d78', c:'#e3ecf8', t:'#5f7da6', s:'rgba(0,0,0,.35)' },
+  { n:'#5b1428', b:'#73203a', c:'#fbe3ea', t:'#a14d67', s:'rgba(0,0,0,.35)' },
+  { n:'#e8dcc6', b:'#f6efe2', c:'#5a4a30', t:'#ece2cf', s:'rgba(90,70,40,.25)' }];
+const IP_HT = [
+  { k:'dem',    ten:'Night',         toi:1, bg:'#08090C', ram:['#0F1218','#1F3FFF','#47C6FF','#D9FBFF'], banh:'rgba(13,15,22,.86)', chu:'#d9fbff', tam:'#25307a' },
+  { k:'cyan',   ten:'Cyan',          toi:0, bg:'#FFFFFF', ram:['#EEF6FF','#00A3D9','#0B3D91'], nen2:'radial-gradient(60% 30% at 70% 0%,rgba(255,92,174,.28),transparent 70%)', banh:'rgba(255,255,255,.88)', chu:'#0b3d91', tam:'#d6ecfa' },
+  { k:'hong',   ten:'See the Light', toi:1, bg:'#0B0609', ram:['#2A0F19','#E8457C','#FF5F95','#FFD6E4'], banh:'rgba(20,8,13,.86)', chu:'#ffd6e4', tam:'#6e2440' },
+  { k:'cherry', ten:'Cherry',        toi:1, bg:'#0A0405', ram:['#2A070C','#A3001B','#E0193A','#FFC2C8'], banh:'rgba(20,5,8,.86)', chu:'#ffc2c8', tam:'#5e0b15' },
+  { k:'xanh',   ten:'Xanh lá',       toi:0, bg:'#FBFDF6', ram:['#EAF6DC','#4FB84A','#1D5C2A'], nen2:'radial-gradient(60% 30% at 20% 100%,rgba(201,240,107,.4),transparent 70%)', banh:'rgba(255,255,255,.88)', chu:'#1d5c2a', tam:'#dcefc8' },
+  { k:'vang',   ten:'Vàng',          toi:0, bg:'#FFFDF3', ram:['#FFF4CC','#FFC21A','#B36B00'], nen2:'radial-gradient(60% 30% at 80% 100%,rgba(255,122,61,.28),transparent 70%)', banh:'rgba(255,255,255,.88)', chu:'#8a5200', tam:'#fff0bf' }];
+const ICON_LOA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const ICON_CAM = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
+const ip = { n: 0, q: [], chon: -1, xoay: false, hen: 0, tick: 0, raf: 0, last: 0, sp: null, cham: 0, tuPhat: false, keo: false };
+const ipOn = () => !!S.prefs.ipod && !$('#lyr').hidden;
+
+/* Hàng đợi = danh sách bài đang mở (album, danh sách bài…); không có thì cả kho. */
+function ipHangDoi(el){
+  let n = el;
+  while (n && n !== document.body) { const ids = [...new Set($$('[data-song]', n).map(x => x.dataset.song))]; if (ids.length > 1) { ip.q = ids.filter(id => S.songs.has(id)); return; } if (n.classList.contains('sheet') || n.classList.contains('view')) break; n = n.parentElement; }
+  ip.q = [];
+}
+const ipDs = () => { const q = ip.q.length && cur && ip.q.includes(cur.id) ? ip.q : [...S.songs.keys()]; return q; };
+
+/* Halftone: lưới chấm xoay 45°, cỡ chấm theo trường "mây" chuyển động; gom chấm theo 16 mức màu → 16 lần tô mỗi khung */
+const ipHex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+function ipRamp(r, v){ const n = r.length - 1, x = Math.min(n - 1e-6, Math.max(0, v * n)), i = Math.floor(x), f = x - i, a = ipHex(r[i]), b = ipHex(r[i + 1]); return `rgb(${a.map((q, k) => Math.round(q + (b[k] - q) * f)).join(',')})`; }
+/* Trường "mây": 2 đám mây trôi + dải sóng chéo − 1 vùng trống. Mọi số hạng đều tách được theo cột (x) và hàng (y)
+   → mỗi khung chỉ tính exp/sin theo cột + hàng, mỗi chấm chỉ còn nhân cộng + bảng tra. Chấm vẽ bằng ảnh mẫu (16 mức) dựng sẵn. */
+const IP_N = 16, IP_LUT = new Float32Array(512).map((_, i) => 1 - Math.exp(-1.7 * i / 256));
+function ipMau16(sp, c, dpr){
+  const k = c + '|' + dpr; if (sp._mau && sp._mau.k === k) return sp._mau;
+  const ds = [];
+  for (let q = 0; q < IP_N; q++) {
+    const v = (q + .5) / IP_N, r = c * .62 * Math.pow(v, .9), d = Math.ceil(2 * r * dpr) + 2, cv = document.createElement('canvas');
+    cv.width = cv.height = d; const g = cv.getContext('2d'); g.fillStyle = ipRamp(sp.ram, v); g.beginPath(); g.arc(d / 2, d / 2, r * dpr, 0, 6.283); g.fill();
+    ds.push({ cv, n: d / dpr, r });
+  }
+  return sp._mau = { k, ds };
+}
+function ipVeHT(cv, sp, t, cell, tu){
+  const dpr = Math.min(1.25, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const x0 = tu ? tu.x : 0, y0 = tu ? tu.y : 0; g.clearRect(x0, y0, w - x0, h - y0);
+  const c = cell || Math.max(9, Math.min(13, Math.min(w, h) / 36)), M = ipMau16(sp, c, dpr).ds;
+  const s1 = .55 + .3 * Math.sin(t * .21), s2 = .2 + .25 * Math.cos(t * .13), sl = .75 - .2 * Math.sin(t * .11),
+        r1 = .3 + .18 * Math.cos(t * .17), r2 = .78 + .14 * Math.sin(t * .19);
+  const cot = off => { const X = [], A1 = [], A2 = [], AL = [], SA = [], CA = [];
+    for (let x = off; x < w + c; x += c) { const u = x / w; X.push(x); A1.push(Math.exp(-((u - s1) ** 2) / .16)); A2.push(Math.exp(-((u - s2) ** 2) / .12)); AL.push(Math.exp(-((u - sl) ** 2) / .05)); SA.push(Math.sin(u * 3.6)); CA.push(Math.cos(u * 3.6)); }
+    return { X, A1, A2, AL, SA, CA }; };
+  const C = [cot(0), cot(c / 2)];
+  for (let j = 0, y = c / 2; y < h + c; j++, y += c * .866) {
+    if (y < y0 - c) continue;
+    const v = y / h, B1 = .62 * Math.exp(-(((v - r1) * 1.3) ** 2) / .16), B2 = .5 * Math.exp(-(((v - r2) * 1.3) ** 2) / .12), BL = .55 * Math.exp(-(((v - .55) * 1.4) ** 2) / .05),
+          B = -v * 2.6 + t * .32 + Math.sin(v * 2.2 + t * .21) * 1.6, SB = .19 * Math.sin(B), CB = .19 * Math.cos(B), K = C[j & 1];
+    for (let i = 0; i < K.X.length; i++) {
+      const x = K.X[i]; if (x < x0 - c) continue;
+      const z = .29 + B1 * K.A1[i] + B2 * K.A2[i] + K.SA[i] * CB + K.CA[i] * SB - BL * K.AL[i];
+      if (z <= 0) continue;
+      const f = IP_LUT[Math.min(511, (z * 256) | 0)], q = Math.min(IP_N - 1, (f * IP_N) | 0), m = M[q];
+      if (m.r < .4) continue;
+      g.drawImage(m.cv, x - m.n / 2, y - m.n / 2, m.n, m.n);
+    }
+  }
+}
+function ipHTLoop(now){
+  ip.raf = requestAnimationFrame(ipHTLoop);
+  if (document.hidden || now - ip.last < 48) return;   // ~20 khung/giây — mây trôi chậm nên vẫn mượt
+  ip.last = now; ipVeHT($('#ip-htc'), ip.sp, now / 1000, 0, ip.tu);
+}
+/* Phần nền bị màn hình che thì không vẽ (chừa góc bo 40px) */
+function ipVung(){ const a = $('#ipod').getBoundingClientRect(), m = $('#ipod .ip-mh').getBoundingClientRect(), ngang = innerWidth > innerHeight;
+  ip.tu = ngang ? { x: Math.max(0, m.right - a.left - 40), y: 0 } : { x: 0, y: Math.max(0, m.bottom - a.top - 40) }; }
+function ipHTChay(){
+  cancelAnimationFrame(ip.raf); ip.raf = 0;
+  if (!ip.sp || !ipOn()) return;
+  ipVung();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { requestAnimationFrame(() => ipVeHT($('#ip-htc'), ip.sp, 8)); return; }
+  ip.raf = requestAnimationFrame(ipHTLoop);
+}
+
+/* Màu nền */
+function ipDatMau(m){ const el = $('#ipod'); el.style.setProperty('--nen', m.n); el.style.setProperty('--banh', m.b); el.style.setProperty('--chu', m.c); el.style.setProperty('--tam', m.t); el.style.setProperty('--soc', m.s); }
+function ipMauTu(v){ const [r, g, b] = ipHex(v), sang = (r * 299 + g * 587 + b * 114) / 1000 > 140;
+  return { n: v, b: `color-mix(in srgb,${v} 62%,#fff)`, c: sang ? `color-mix(in srgb,${v} 30%,#000)` : '#f2f2f5', t: `color-mix(in srgb,${v} 80%,#fff)`, s: sang ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.35)' }; }
+function ipApMau(){
+  const k = S.prefs.ipMau || 'm:0', el = $('#ipod');
+  const sp = k.startsWith('ht:') ? IP_HT.find(x => 'ht:' + x.k === k) : null;
+  ip.sp = sp; el.classList.toggle('ht', !!sp); el.style.backgroundImage = sp && sp.nen2 ? sp.nen2 : '';
+  if (sp) ipDatMau({ n: sp.bg, b: sp.banh, c: sp.chu, t: sp.tam, s: 'transparent' });
+  else if (/^#[0-9a-f]{6}$/i.test(k)) ipDatMau(ipMauTu(k));
+  else ipDatMau(IP_MAU[+k.slice(2)] || IP_MAU[0]);
+  el.classList.toggle('soc', S.prefs.ipSoc !== false);
+  $('#ip-seg').classList.toggle('soc', S.prefs.ipSoc !== false); $('#ip-seg').classList.toggle('tat', !!sp);
+  $$('#ip-htds button').forEach(b => b.classList.toggle('on', 'ht:' + b.dataset.k === k));
+  $$('#ip-o button').forEach(b => b.classList.toggle('on', 'm:' + b.dataset.i === k));
+  $('#ip-o label').classList.toggle('on', k.startsWith('#'));
+  ipHTChay();
+}
+$('#ip-htds').innerHTML = IP_HT.map(sp => `<button data-k="${sp.k}" style="background:${sp.bg}" aria-label="Nền ${sp.ten}"><canvas></canvas><span>${sp.ten}</span></button>`).join('');
+$('#ip-o').innerHTML = IP_MAU.map((m, i) => `<button data-i="${i}" style="background:${m.n}" aria-label="Màu nền ${i + 1}"></button>`).join('') + '<label aria-label="Màu tự chọn"><input type="color" id="ip-tu" value="#ff5f95"></label>';
+$('#ip-htds').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.prefs.ipMau = 'ht:' + b.dataset.k; savePrefs(); ipApMau(); };
+$('#ip-o').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.prefs.ipMau = 'm:' + b.dataset.i; savePrefs(); ipApMau(); };
+$('#ip-tu').oninput = e => { S.prefs.ipMau = e.target.value; ipApMau(); };
+$('#ip-tu').onchange = () => savePrefs();
+$('#ip-seg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.prefs.ipSoc = b.dataset.k === 'soc'; savePrefs(); ipApMau(); };
+function ipMoMau(on){
+  const m = $('#ip-mau'); on = on == null ? !m.classList.contains('mo') : on; m.classList.toggle('mo', on);
+  if (on && !m.dataset.ve) { m.dataset.ve = 1; requestAnimationFrame(() => $$('#ip-htds button').forEach((b, i) => ipVeHT(b.querySelector('canvas'), IP_HT[i], 6 + i, 6))); }
+}
+$('#ip-menu').onclick = $('#ip-nutmau').onclick = () => ipMoMau();
+$('#ip-maux').onclick = () => ipMoMau(false);
+$('#ipod').addEventListener('pointerdown', e => { if ($('#ip-mau').classList.contains('mo') && !e.target.closest('#ip-mau,#ip-menu,#ip-nutmau')) ipMoMau(false); });
+
+/* Đặt khung video YouTube (#ytp) đè đúng vào ô video của màn hình iPod */
+function ipKhung(){
+  const L = $('#lyr'); if (!ipOn()) return;
+  const r = $('#ip-vid').getBoundingClientRect(), o = L.getBoundingClientRect();   // #ytp tuyệt đối theo #lyr → trừ toạ độ #lyr (kể cả lúc bảng đang trượt lên)
+  L.style.setProperty('--vx', (r.left - o.left) + 'px'); L.style.setProperty('--vy', (r.top - o.top) + 'px'); L.style.setProperty('--vw', r.width + 'px'); L.style.setProperty('--vh', r.height + 'px');
+}
+if (window.ResizeObserver) new ResizeObserver(() => ipKhung()).observe($('#ip-vid'));
+window.addEventListener('resize', () => requestAnimationFrame(() => { ipKhung(); if (ipOn()) ipVung(); }));
+
+/* Nạp thông tin bài vào màn hình iPod */
+function ipNap(){
+  if (!cur) return;
+  const s = cur, u = songArt(s), ds = ipDs(), k = ds.indexOf(s.id), al = albumOf(s), a = S.albums.get(s.albumId);
+  $('#ip-bd').style.backgroundImage = artCss(u, s.id);
+  $('#ip-vid').style.backgroundImage = artCss(u, s.id);
+  $('#ip-t').textContent = s.title;
+  $('#ip-by').textContent = ARTIST + (al ? ' · ' + al : '');
+  $('#ip-vt').textContent = (k >= 0 ? `Bài ${k + 1} / ${ds.length}` : '') + (al ? ' · ' + al : '');
+  $('#ip-nho').innerHTML = al ? `<b>${esc(al)}</b>${a && a.year && a.kind !== 'tong' ? a.year + ' · ' : ''}${composerOf(s) ? 'Sáng tác ' + esc(composerOf(s)) : ''}` : (composerOf(s) ? 'Sáng tác ' + esc(composerOf(s)) : '');
+  ipFav(); ipYt(); ipLoiDung();
+}
+function ipFav(){ if (!cur) return; const on = S.fav.has(cur.id), b = $('#ip-fav'); b.classList.toggle('on', on); $('svg', b).setAttribute('fill', on ? 'currentColor' : 'none'); b.setAttribute('aria-label', on ? 'Bỏ yêu thích' : 'Yêu thích'); }
+function ipYt(){
+  if (!cur) return;
+  const has = !!ytOf(cur), shown = !$('#ytp').hidden, b = $('#ip-yt');
+  b.hidden = shown; $('span', b).textContent = has ? 'Mở video' : 'Nghe kèm YouTube';
+  ipKhung();
+}
+$('#ip-yt').onclick = () => $('#yt-chip').click();
+
+/* Lời trên màn hình iPod: bản sao gọn của lời đang hiện, dòng đang hát ở trên cùng */
+function ipLoiDung(){
+  const box = $('#ip-loi-in'); box.style.transform = '';
+  if (!parsed || !parsed.lines.length) { box.innerHTML = `<div class="rong">${$('#lyr-body .lyr-empty') ? 'Chưa có lời bài này' : 'Đang tải lời…'}</div>`; return; }
+  box.innerHTML = parsed.lines.map((l, i) => l.x ? `<p data-i="${i}">${esc(l.x)}</p>` : '').join('');
+  ipLoi(activeI);
+}
+function ipLoi(i){
+  if (!ipOn()) return;
+  const box = $('#ip-loi-in'); let p = i >= 0 ? $(`p[data-i="${i}"]`, box) : null;
+  $$('p.on', box).forEach(x => x.classList.remove('on'));
+  if (!p && i >= 0) { for (let k = i; k >= 0 && !p; k--) p = $(`p[data-i="${k}"]`, box); }
+  if (p) p.classList.add('on');
+  const prev = p && p.previousElementSibling;
+  box.style.transform = `translateY(${-(prev ? prev.offsetTop : (p ? p.offsetTop : 0))}px)`;
+}
+$('#ip-loi').onclick = () => ipBat(false);
+
+/* Thời gian + thanh tua + chỉ số lời khi lời không có mốc thời gian */
+const ipGio = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function ipTick(){
+  if (!ipOn() || !cur) return;
+  if (++ip.n % 8 === 0) { const ds = ipDs(), k = ds.indexOf(cur.id), al = albumOf(cur); $('#ip-vt').textContent = (k >= 0 ? `Bài ${k + 1} / ${ds.length}` : '') + (al ? ' · ' + al : ''); }
+  let t = 0, d = 0;
+  if (ytActive()) { try { t = yt.player.getCurrentTime() || 0; d = yt.player.getDuration() || 0; } catch (e) {} }
+  else if (parsed && parsed.synced && parsed.lines.length) { t = auto.t; d = parsed.lines[parsed.lines.length - 1].t + 6; }
+  if (!ip.keo) { const r = $('#ip-r'), p = d ? Math.min(1, t / d) : 0; r.value = Math.round(p * 1000); r.style.setProperty('--p', p * 100 + '%'); }
+  $('#ip-t0').textContent = ipGio(t); $('#ip-t1').textContent = '-' + ipGio(d - t);
+  if (parsed && !parsed.synced) {   // lời thường: lấy dòng ở giữa vùng đang cuộn
+    const sc = $('#lyr-scroll'), y = sc.scrollTop + sc.clientHeight * .38; let i = -1;
+    for (const p of $$('#lyr-body p[data-i]')) { if (p.offsetTop <= y) i = +p.dataset.i; else break; }
+    if (i !== ip.loiI) { ip.loiI = i; ipLoi(i); }
+  }
+  const m = ytActive() && yt.player.isMuted ? yt.player.isMuted() : false;
+  if (ip.cam !== m) { ip.cam = m; $('#ip-loa').innerHTML = m ? ICON_CAM : ICON_LOA; $('#ip-loa').setAttribute('aria-label', m ? 'Bật tiếng' : 'Tắt tiếng'); }
+}
+$('#ip-r').addEventListener('input', e => { ip.keo = true; e.target.style.setProperty('--p', e.target.value / 10 + '%'); });
+$('#ip-r').addEventListener('change', e => {
+  ip.keo = false; const p = e.target.value / 1000;
+  if (ytActive()) { try { yt.player.seekTo(p * (yt.player.getDuration() || 0), true); } catch (er) {} }
+  else if (parsed && parsed.synced && parsed.lines.length) { auto.t = p * (parsed.lines[parsed.lines.length - 1].t + 6); }
+});
+$('#ip-loa').onclick = () => { if (!ytActive()) return toast('Chưa mở video YouTube'); try { yt.player.isMuted() ? yt.player.unMute() : yt.player.mute(); } catch (e) {} ip.cam = null; ipTick(); };
+
+/* Chuyển bài */
+function ipToiBai(id){
+  if (!id || (cur && id === cur.id)) return;
+  ip.tuPhat = true; openLyr(id);
+  setTimeout(() => { ip.tuPhat = false; }, 1500);
+  if (!ytOf(S.songs.get(id)) || S.prefs.chiLoi) { setTimeout(() => { if (ipOn() && !ytActive()) startAuto(); }, 400); }   // không có video: tự chạy lời
+}
+function ipBuoc(d){ const ds = ipDs(), k = ds.indexOf(cur && cur.id); ipToiBai(ds[(k + d + ds.length) % ds.length]); }
+$('#ip-toi').onclick = $('#ip-tiep').onclick = () => ipBuoc(1);
+$('#ip-lui').onclick = () => {
+  let t = 0; if (ytActive()) { try { t = yt.player.getCurrentTime(); } catch (e) {} }
+  if (t > 4) { try { yt.player.seekTo(0, true); } catch (e) {} } else ipBuoc(-1);
+};
+$('#ip-phat').onclick = () => { if (ytActive()) { let st = -1; try { st = yt.player.getPlayerState(); } catch (e) {} st === 1 ? stopAuto() : startAuto(); } else toggleAuto(); };
+
+/* Bánh xe: xoay để chọn bài */
+function ipVeDs(){
+  const ds = ipDs(), a = Math.max(0, Math.min(ds.length - 7, ip.chon - 3));
+  $('#ip-ds').innerHTML = ds.slice(a, a + 7).map((id, k) => {
+    const i = a + k, s = S.songs.get(id), d = Math.abs(i - ip.chon);
+    return `<li data-id="${esc(id)}" class="${i === ip.chon ? 'on' : d >= 3 ? 'xa' : ''}"><em>${i + 1}</em><i style='background-image:${artCss(songArt(s), s.id).replace(/'/g, '%27')}'></i><span>${esc(s.title)}</span></li>`;
+  }).join('');
+  $('#ip-dem').textContent = (ip.chon + 1) + ' / ' + ds.length;
+}
+function ipChonXong(){ clearTimeout(ip.hen); $('#ip-chon').classList.remove('mo'); $('#lyr').classList.remove('ipchon'); const id = ipDs()[ip.chon]; ip.chon = -1; ipToiBai(id); }
+$('#ip-ds').onclick = e => { const li = e.target.closest('li'); if (!li) return; ip.chon = ipDs().indexOf(li.dataset.id); ipChonXong(); };
+(function(){
+  const banh = $('#ip-banh'); let goc = null, tich = 0, id = null;
+  const gocCua = e => { const r = banh.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; };
+  banh.addEventListener('pointerdown', e => {
+    if (e.target.closest('.tam')) return;
+    const r = banh.getBoundingClientRect(); if (Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width * .17) return;
+    goc = gocCua(e); tich = 0; id = e.pointerId; ip.xoay = false;
+  });
+  banh.addEventListener('pointermove', e => {
+    if (goc == null || e.pointerId !== id) return;
+    const g = gocCua(e); let d = g - goc; if (d > 180) d -= 360; if (d < -180) d += 360; goc = g; tich += d;
+    if (!ip.xoay && Math.abs(tich) < 14) return;
+    if (!ip.xoay) { ip.xoay = true; try { banh.setPointerCapture(id); } catch (er) {} banh.classList.add('xoay'); tich = 0; if (ip.chon < 0) ip.chon = Math.max(0, ipDs().indexOf(cur && cur.id)); $('#ip-chon').classList.add('mo'); $('#lyr').classList.add('ipchon'); ipVeDs(); clearTimeout(ip.hen); }
+    banh.style.setProperty('--g', (g + 65) + 'deg');
+    if (Math.abs(tich) >= 30) {
+      const b = Math.trunc(tich / 30); tich -= b * 30;
+      const n = Math.max(0, Math.min(ipDs().length - 1, ip.chon + b));
+      if (n !== ip.chon) { ip.chon = n; ipVeDs(); if (navigator.vibrate) try { navigator.vibrate(6); } catch (er) {} }
+    }
+  });
+  const tha = e => {
+    if (goc == null || (e && e.pointerId !== id)) return;
+    goc = null; banh.classList.remove('xoay');
+    if (ip.xoay) { clearTimeout(ip.hen); ip.hen = setTimeout(ipChonXong, 650); }
+  };
+  banh.addEventListener('pointerup', tha); banh.addEventListener('pointercancel', tha);
+  /* Chặn bấm nút khi vừa xoay xong (tay nhả trên nút) */
+  banh.addEventListener('click', e => { if (ip.xoay && e.target.closest('.nut')) { e.stopPropagation(); e.preventDefault(); } ip.xoay = false; }, true);
+})();
+/* Nút giữa: 1 chạm = phát bài đang chọn; 2 chạm = yêu thích */
+$('#ip-tam').onclick = () => {
+  if ($('#ip-chon').classList.contains('mo')) { ipChonXong(); return; }
+  const n = performance.now();
+  if (n - ip.cham < 350) { ip.cham = 0; $('#lh-fav').click(); const t = $('#ip-tim'); t.classList.remove('no'); void t.getBoundingClientRect(); if (S.fav.has(cur.id)) t.classList.add('no'); else toast('Đã bỏ yêu thích'); }
+  else ip.cham = n;
+};
+$('#ip-fav').onclick = () => $('#lh-fav').click();
+
+/* Bật / tắt chế độ */
+function ipCapNhat(){
+  const on = ipOn();
+  $('#ipod').hidden = !on; $('#lyr').classList.toggle('ipod', on);
+  $('#lh-ipod').classList.toggle('on', !!S.prefs.ipod);
+  clearInterval(ip.tick);
+  if (on) { ipApMau(); ipNap(); ip.cam = null; ipTick(); ip.tick = setInterval(ipTick, 250); requestAnimationFrame(ipKhung); }
+  else { cancelAnimationFrame(ip.raf); ip.raf = 0; ipMoMau(false); $('#ip-chon').classList.remove('mo'); $('#lyr').classList.remove('ipchon'); }
+}
+function ipBat(on){ S.prefs.ipod = !!on; savePrefs(); ipCapNhat(); }
+$('#lh-ipod').onclick = () => ipBat(true);
+$('#ip-thoat').onclick = () => ipBat(false);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ipHTChay(); });
 
 /* ════════════ Lời gắn cố định ════════════
    LYR_GOC: mã bài → lời (thường hoặc LRC). LYR_TEN: mã bài → tên, cho bài có thể chưa có trong danh sách.
