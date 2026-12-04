@@ -5,6 +5,7 @@ Chép TẤT CẢ file dưới đây vào thư mục deploy (public/ — ghi đè
 Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn bản HTML cũ trong bộ nhớ đệm vẫn xin chúng).
 
   PosX.html
+  bed_no_nhom.v1.js
   bill_live.v1.js
   cham_cong.v1.js
   cham_cong.v2.js

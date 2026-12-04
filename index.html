@@ -14,6 +14,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+  <script src="bed_no_nhom.v1.js"></script><!-- [NỢ NHÓM 04/12] nợ phí bed gắn cho cả nhóm người đặt ↔ người đi cùng -->
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
 
@@ -2623,8 +2624,9 @@ function showDashboard(phone) {
             if (bookCName) bookCName.value = cName;
             if (bookCPhone) bookCPhone.value = cPhone;
 
-            // Cập nhật card nợ phí
+            // Cập nhật card nợ phí (+ [NỢ NHÓM] nợ phí bed của người từng đặt / đi cùng — sẽ cộng vào lần đặt này)
             _renderDebtCard(userData);
+            if (window.BedNoNhom) BedNoNhom.noNhom(fstore, userData.phone || phone).then(function(nhom) { if (nhom.length) _renderDebtCard(userData, nhom); }).catch(function() {});
 
             // ── Cập nhật stamp To Go (từ Xolifa) ──
             if (typeof renderToGoStamps === 'function') {
@@ -2638,10 +2640,11 @@ function showDashboard(phone) {
 }
 
 // ── CARD NỢ PHÍ — HIỂN THỊ TRONG TAB ĐẶT BED ─────────────────
-function _renderDebtCard(data) {
+function _renderDebtCard(data, nhom) {
     var card = document.getElementById('debt-card');
     if (!card) return;
     var fees = [];
+    var _escN = function(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
     var pending = parseInt(data.pendingFee) || 0;
     var reason  = (data.pendingFeeReason || '').trim();
     if (pending > 0) {
@@ -2668,6 +2671,13 @@ function _renderDebtCard(data) {
     if (parseInt(data.pendingCancelFee) > 0) {
         fees.push({ icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', label: 'Phí hủy muộn', note: 'Từ lần đặt trước', amount: parseInt(data.pendingCancelFee), color: '#065f46' });
     }
+    // [NỢ NHÓM 04/12] nợ phí bed của người đi cùng (cùng nhóm đặt bed) — tính vào lần đặt / thanh toán này
+    (nhom || []).forEach(function(n) {
+        var ai = _escN(n.ten || 'Người đi cùng') + ' · ' + _escN(String(n.sdt).slice(0, 4) + '…' + String(n.sdt).slice(-3));
+        n.fees.forEach(function(f) {
+            fees.push({ icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>', label: _escN(f.ten) + ' (người đi cùng)', note: 'Nợ của ' + ai + ' — tính vào lần đặt bed này', amount: f.amount, color: '#b45309' });
+        });
+    });
     if (fees.length === 0) { card.style.display = 'none'; return; }
     var total = fees.reduce(function(s, f) { return s + f.amount; }, 0);
     var badge = document.getElementById('debt-total-badge');
@@ -3641,6 +3651,8 @@ function handleBooking() {
                                 })
                             );
                         }
+                        // [NỢ NHÓM 04/12] nối người đặt ↔ người đi cùng (nợ phí bed về sau gắn cho cả nhóm)
+                        if (cPhone && window.BedNoNhom) writePromises.push(BedNoNhom.ghiNhom(fstore, curPhone, cPhone, dateStr));
                         if (finalPreferBedFee > 0) {
                             writePromises.push(
                                 fstore.collection('customers').doc(curPhone).get().then(function(cs) {
@@ -4430,6 +4442,7 @@ function showLateCancelModal(key, timeMsg) {
                 return alert("Lỗi: " + err.message);
             }
             _refundBedVoucherIfAny(_historyCache.find(function(x){return x.key===key;}));
+            (function(){ var _bkL = _historyCache.find(function(x){return x.key===key;}); if (_bkL && window.BedNoNhom) BedNoNhom.ghiNhom(fstore, _bkL.phone || phone, _bkL.compPhone, _bkL.date); })();   // [NỢ NHÓM] phí huỷ gắn cả người đi cùng
             // Ghi phí phạt vào hồ sơ khách → POS đọc khi check-in lần tới
             // Dùng pendingCancelFee riêng (không ghi đè pendingFee/phí vệ sinh)
             if (phone) {
@@ -4527,6 +4540,7 @@ function showPreorderCancelModal(key, timeMsg, booking) {
                     return alert("Lỗi: " + err.message);
                 }
                 _refundBedVoucherIfAny(booking);
+                if (booking && window.BedNoNhom) BedNoNhom.ghiNhom(fstore, booking.phone || phone, booking.compPhone, booking.date);   // [NỢ NHÓM]
                 // CHỈ ghi phí hủy muộn (10K) vào nợ — không ghi tiền pre-order vào nợ
                 if (phone) {
                     fstore.collection('customers').doc(normalizePhone(phone)).update({
