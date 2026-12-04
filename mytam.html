@@ -689,7 +689,7 @@ mark{background:none;color:var(--rose);font-style:italic}
 .ip-bar:hover input::-webkit-slider-thumb,.ip-bar input:active::-webkit-slider-thumb{opacity:1}
 
 /* Danh sách bài khi xoay bánh xe: che kín màn hình, chữ to */
-.ip-chon{position:absolute;inset:0;z-index:5;background:#0c0a0c;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;opacity:0;pointer-events:none;transition:opacity .2s}
+.ip-chon{position:absolute;inset:0;z-index:5;touch-action:none;background:#0c0a0c;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;opacity:0;pointer-events:none;transition:opacity .2s}
 .ip-chon.mo{opacity:1;pointer-events:auto}
 .ip-chon .cap2{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5);padding:6px 6px 12px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:8px}
 .ip-chon ol{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
@@ -1664,16 +1664,16 @@ body:has(#v-setlist.sl-den) .dock .bar{-webkit-backdrop-filter:none;backdrop-fil
         <button id="ip-loa" aria-label="Tắt tiếng"></button></div>
       <div class="ip-tg"><span id="ip-t0">0:00</span><span id="ip-t1">-0:00</span></div>
       <div class="ip-bar"><input type="range" id="ip-r" min="0" max="1000" value="0" aria-label="Tua bài"></div>
-      <div class="ip-chon" id="ip-chon"><div class="cap2"><span>Xoay để chọn · nhả tay để phát</span><span id="ip-dem"></span></div><ol id="ip-ds"></ol></div>
+      <div class="ip-chon" id="ip-chon"><div class="cap2"><span id="ip-hd">Xoay để chọn · nhả tay để phát</span><span id="ip-dem"></span></div><ol id="ip-ds"></ol></div>
     </div>
     <div class="ip-duoi">
       <div class="ip-banh" id="ip-banh">
         <i class="vet"></i>
-        <button class="nut n-menu" id="ip-menu" aria-label="Menu — đổi màu nền">MENU</button>
+        <button class="nut n-menu" id="ip-menu" aria-label="Menu — danh sách bài">MENU</button>
         <button class="nut n-lui" id="ip-lui" aria-label="Bài trước"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h2.5v14H4zM20 5v14l-6-7zM13 5v14l-6-7z"/></svg></button>
         <button class="nut n-toi" id="ip-toi" aria-label="Bài tiếp"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 5H20v14h-2.5zM4 5v14l6-7zM11 5v14l6-7z"/></svg></button>
         <button class="nut n-phat" id="ip-phat" aria-label="Phát / dừng"><svg width="24" height="20" viewBox="0 0 28 20" fill="currentColor"><path d="M2 3v14l10-7z"/><rect x="15" y="3" width="3.4" height="14" rx=".6"/><rect x="21" y="3" width="3.4" height="14" rx=".6"/></svg></button>
-        <button class="tam" id="ip-tam" aria-label="Chọn · chạm 2 lần để yêu thích"></button>
+        <button class="tam" id="ip-tam" aria-label="Phát / dừng · chạm 2 lần để yêu thích"></button>
         <svg class="ip-tim" id="ip-tim" viewBox="0 0 24 24" fill="currentColor"><path d="M12 20s-7-4.4-9-9.2C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.4 0 5.6 3.4 4.2 6.8C19 15.6 12 20 12 20z"/></svg>
       </div>
     </div>
@@ -2650,7 +2650,7 @@ function loadYtApi(){
 }
 function ytState(e){
   const P = window.YT.PlayerState; yt.playing = e.data === P.PLAYING;
-  if (e.data === P.PLAYING) { applySpeed(); loopOn(); }
+  if (e.data === P.PLAYING) { applySpeed(); loopOn(); clearTimeout(ip.chk); }
   else if (e.data === P.PAUSED || e.data === P.ENDED) loopOff();
   if (e.data === P.ENDED && ipOn()) ipBuoc(1);   // iPod: hết bài tự sang bài kế
 }
@@ -2660,12 +2660,12 @@ async function ytShow(vid){
   $('#yt-note').hidden = true;
   try { await loadYtApi(); } catch (e) { toast(e.message); return; }
   if (yt.player) { if (yt.vid !== vid) { yt.vid = vid; if (yt.ready) { if (ip.tuPhat) yt.player.loadVideoById(vid); else yt.player.cueVideoById(vid); } } return; }
-  yt.vid = vid;
+  yt.vid = vid; if (ip.tuPhat) yt.cho = true;
   yt.player = new window.YT.Player('yt-player', {
     videoId: vid, width: '100%', height: '100%',
     playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
     events: {
-      onReady: () => { yt.ready = true; if (yt.player.getVideoData && yt.player.getVideoData().video_id !== yt.vid) yt.player.cueVideoById(yt.vid); },
+      onReady: () => { yt.ready = true; if (yt.player.getVideoData && yt.player.getVideoData().video_id !== yt.vid) yt.player.cueVideoById(yt.vid); if (yt.cho) { yt.cho = false; try { yt.player.playVideo(); } catch (e) {} } },   // cho = đã bấm phát lúc video chưa sẵn sàng
       onStateChange: ytState,
       onError: e => toast('Video này không phát nhúng được (mã ' + e.data + ') — thử link khác')
     }
@@ -2741,7 +2741,7 @@ const IP_HT = [
   { k:'vang',   ten:'Vàng',          toi:0, bg:'#FFFDF3', ram:['#FFF4CC','#FFC21A','#B36B00'], nen2:'radial-gradient(60% 30% at 80% 100%,rgba(255,122,61,.28),transparent 70%)', banh:'rgba(255,255,255,.88)', chu:'#8a5200', tam:'#fff0bf' }];
 const ICON_LOA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const ICON_CAM = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg>';
-const ip = { n: 0, q: [], chon: -1, xoay: false, hen: 0, tick: 0, raf: 0, last: 0, sp: null, cham: 0, tuPhat: false, keo: false };
+const ip = { n: 0, chamT: 0, chk: 0, q: [], chon: -1, xoay: false, hen: 0, tick: 0, raf: 0, last: 0, sp: null, cham: 0, tuPhat: false, keo: false };
 const ipOn = () => !!S.prefs.ipod && !$('#lyr').hidden;
 
 /* Hàng đợi = danh sách bài đang mở (album, danh sách bài…); không có thì cả kho. */
@@ -2839,7 +2839,7 @@ function ipMoMau(on){
   const m = $('#ip-mau'); on = on == null ? !m.classList.contains('mo') : on; m.classList.toggle('mo', on);
   if (on && !m.dataset.ve) { m.dataset.ve = 1; requestAnimationFrame(() => $$('#ip-htds button').forEach((b, i) => ipVeHT(b.querySelector('canvas'), IP_HT[i], 6 + i, 6))); }
 }
-$('#ip-menu').onclick = $('#ip-nutmau').onclick = () => ipMoMau();
+$('#ip-nutmau').onclick = () => ipMoMau();
 $('#ip-maux').onclick = () => ipMoMau(false);
 $('#ipod').addEventListener('pointerdown', e => { if ($('#ip-mau').classList.contains('mo') && !e.target.closest('#ip-mau,#ip-menu,#ip-nutmau')) ipMoMau(false); });
 
@@ -2930,7 +2930,19 @@ $('#ip-lui').onclick = () => {
   let t = 0; if (ytActive()) { try { t = yt.player.getCurrentTime(); } catch (e) {} }
   if (t > 4) { try { yt.player.seekTo(0, true); } catch (e) {} } else ipBuoc(-1);
 };
-$('#ip-phat').onclick = () => { if (ytActive()) { let st = -1; try { st = yt.player.getPlayerState(); } catch (e) {} st === 1 ? stopAuto() : startAuto(); } else toggleAuto(); };
+/* Phát / dừng. Video đang hiện nhưng YouTube chưa nạp xong → ghi nhớ, nạp xong tự phát (không bắt bấm lại). */
+function ipPhat(){
+  if (!$('#ytp').hidden && !ytActive() && location.protocol !== 'file:') { yt.cho = !yt.cho; if (yt.cho) toast('Đang tải video…'); return; }
+  if (!ytActive()) { toggleAuto(); return; }
+  let st = -1; try { st = yt.player.getPlayerState(); } catch (e) {}
+  if (st === 1 || st === 3) { stopAuto(); return; }
+  startAuto();
+  clearTimeout(ip.chk); ip.chk = setTimeout(() => {   // trình duyệt chặn tự phát có tiếng (iPhone) → phát tắt tiếng, báo bấm loa để bật
+    let s2 = -1; try { s2 = yt.player.getPlayerState(); } catch (e) {}
+    if (s2 !== 1 && s2 !== 3) { try { yt.player.mute(); yt.player.playVideo(); } catch (e) {} toast('Trình duyệt chặn phát có tiếng — bấm 🔈 để bật tiếng'); }
+  }, 1600);
+}
+$('#ip-phat').onclick = ipPhat;
 
 /* Bánh xe: xoay để chọn bài */
 function ipVeDs(){
@@ -2941,8 +2953,27 @@ function ipVeDs(){
   }).join('');
   $('#ip-dem').textContent = (ip.chon + 1) + ' / ' + ds.length;
 }
-function ipChonXong(){ clearTimeout(ip.hen); $('#ip-chon').classList.remove('mo'); $('#lyr').classList.remove('ipchon'); const id = ipDs()[ip.chon]; ip.chon = -1; ipToiBai(id); }
-$('#ip-ds').onclick = e => { const li = e.target.closest('li'); if (!li) return; ip.chon = ipDs().indexOf(li.dataset.id); ipChonXong(); };
+/* Danh sách bài: mở bằng MENU (xoay / vuốt để chọn, bấm nút giữa hoặc chạm tên bài để phát, MENU lần nữa để đóng)
+   hoặc tự mở khi xoay bánh xe (nhả tay 0,6 giây là phát) */
+const ipDsMo = () => $('#ip-chon').classList.contains('mo');
+function ipMoDs(menu){
+  ip.menu = menu; ip.chon = Math.max(0, ipDs().indexOf(cur && cur.id));
+  $('#ip-hd').textContent = menu ? 'Xoay hoặc vuốt để chọn · bấm nút giữa để phát' : 'Xoay để chọn · nhả tay để phát';
+  $('#ip-chon').classList.add('mo'); $('#lyr').classList.add('ipchon'); ipMoMau(false); ipVeDs();
+}
+function ipDongDs(){ clearTimeout(ip.hen); $('#ip-chon').classList.remove('mo'); $('#lyr').classList.remove('ipchon'); ip.chon = -1; ip.menu = false; }
+function ipDsBuoc(b){ const n = Math.max(0, Math.min(ipDs().length - 1, ip.chon + b)); if (n !== ip.chon) { ip.chon = n; ipVeDs(); } }
+$('#ip-menu').onclick = () => ipDsMo() ? ipDongDs() : ipMoDs(true);
+(function(){   // vuốt lên / xuống trên danh sách, lăn chuột
+  const el = $('#ip-chon'); let y = null, du = 0;
+  el.addEventListener('pointerdown', e => { y = e.clientY; du = 0; });
+  el.addEventListener('pointermove', e => { if (y == null) return; du += y - e.clientY; y = e.clientY; const b = Math.trunc(du / 44); if (b) { du -= b * 44; ipDsBuoc(b); el.dataset.keo = 1; } });
+  const tha = () => { y = null; setTimeout(() => { delete el.dataset.keo; }, 0); };
+  el.addEventListener('pointerup', tha); el.addEventListener('pointercancel', tha);
+  el.addEventListener('wheel', e => { e.preventDefault(); du += e.deltaY; const b = Math.trunc(du / 60); if (b) { du -= b * 60; ipDsBuoc(b); } }, { passive: false });
+})();
+function ipChonXong(){ const id = ipDs()[ip.chon]; ipDongDs(); ipToiBai(id); }
+$('#ip-ds').onclick = e => { const li = e.target.closest('li'); if (!li || $('#ip-chon').dataset.keo) return; ip.chon = ipDs().indexOf(li.dataset.id); ipChonXong(); };
 (function(){
   const banh = $('#ip-banh'); let goc = null, tich = 0, id = null;
   const gocCua = e => { const r = banh.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; };
@@ -2955,7 +2986,7 @@ $('#ip-ds').onclick = e => { const li = e.target.closest('li'); if (!li) return;
     if (goc == null || e.pointerId !== id) return;
     const g = gocCua(e); let d = g - goc; if (d > 180) d -= 360; if (d < -180) d += 360; goc = g; tich += d;
     if (!ip.xoay && Math.abs(tich) < 14) return;
-    if (!ip.xoay) { ip.xoay = true; try { banh.setPointerCapture(id); } catch (er) {} banh.classList.add('xoay'); tich = 0; if (ip.chon < 0) ip.chon = Math.max(0, ipDs().indexOf(cur && cur.id)); $('#ip-chon').classList.add('mo'); $('#lyr').classList.add('ipchon'); ipVeDs(); clearTimeout(ip.hen); }
+    if (!ip.xoay) { ip.xoay = true; try { banh.setPointerCapture(id); } catch (er) {} banh.classList.add('xoay'); tich = 0; if (!ipDsMo()) ipMoDs(false); clearTimeout(ip.hen); }
     banh.style.setProperty('--g', (g + 65) + 'deg');
     if (Math.abs(tich) >= 30) {
       const b = Math.trunc(tich / 30); tich -= b * 30;
@@ -2966,7 +2997,7 @@ $('#ip-ds').onclick = e => { const li = e.target.closest('li'); if (!li) return;
   const tha = e => {
     if (goc == null || (e && e.pointerId !== id)) return;
     goc = null; banh.classList.remove('xoay');
-    if (ip.xoay) { clearTimeout(ip.hen); ip.hen = setTimeout(ipChonXong, 650); }
+    if (ip.xoay && !ip.menu) { clearTimeout(ip.hen); ip.hen = setTimeout(ipChonXong, 650); }   // mở bằng MENU thì chờ bấm nút giữa
   };
   banh.addEventListener('pointerup', tha); banh.addEventListener('pointercancel', tha);
   /* Chặn bấm nút khi vừa xoay xong (tay nhả trên nút) */
@@ -2975,9 +3006,9 @@ $('#ip-ds').onclick = e => { const li = e.target.closest('li'); if (!li) return;
 /* Nút giữa: 1 chạm = phát bài đang chọn; 2 chạm = yêu thích */
 $('#ip-tam').onclick = () => {
   if ($('#ip-chon').classList.contains('mo')) { ipChonXong(); return; }
-  const n = performance.now();
-  if (n - ip.cham < 350) { ip.cham = 0; $('#lh-fav').click(); const t = $('#ip-tim'); t.classList.remove('no'); void t.getBoundingClientRect(); if (S.fav.has(cur.id)) t.classList.add('no'); else toast('Đã bỏ yêu thích'); }
-  else ip.cham = n;
+  /* 1 chạm = phát / dừng; 2 chạm nhanh = yêu thích (chờ 260ms xem có chạm thứ 2 không) */
+  if (ip.chamT) { clearTimeout(ip.chamT); ip.chamT = 0; $('#lh-fav').click(); const t = $('#ip-tim'); t.classList.remove('no'); void t.getBoundingClientRect(); if (S.fav.has(cur.id)) t.classList.add('no'); else toast('Đã bỏ yêu thích'); return; }
+  ip.chamT = setTimeout(() => { ip.chamT = 0; ipPhat(); }, 260);
 };
 $('#ip-fav').onclick = () => $('#lh-fav').click();
 
