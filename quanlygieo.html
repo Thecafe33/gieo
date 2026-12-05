@@ -16752,6 +16752,8 @@ async function computeLedgerRealMetrics(startDate, endDate){
       if(dung >= 0) consumptionCount++;
     }
     else if(t.type==='ADJUSTMENT'){
+      // [ĐẾM = TỒN TỔNG] Lần đếm ĐẦU của món không tem chỉ đặt số gốc — không phải lệch dư/thiếu thật.
+      if(t.varianceFirstBase === true) return;
       adjustmentValue += val; adjustmentCount++;
       if(Number(t.qty) < 0) adjShortValue += val; else adjSurplusValue += val;
     }
@@ -22463,6 +22465,8 @@ function _expSummarizeStockTx(txs){
     out[d][it] = out[d][it] || { CONSUMPTION:0, WASTE:0, ADJUSTMENT:0, RECEIVING:0, TRANSFER:0, khac:0, soDong:0, net:0 };
     const b = out[d][it];
     const q = Number(tx.qty)||0;
+    // LOC_SET: qty là SỐ ĐẾM đặt cho một vị trí, không phải biến động — tồn tổng không đổi → không cộng vào khac / net.
+    if(tx.type === 'LOC_SET'){ b.soDong++; b.locSet = (b.locSet||0) + 1; return; }
     if(b[tx.type] !== undefined) b[tx.type] += q; else b.khac += q;
     b.soDong++; b.net += q;
   });
