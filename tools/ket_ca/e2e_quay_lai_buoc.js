@@ -95,8 +95,8 @@ async function chay(b, base, mode, quayLai) {
       const v1 = path.join(ROOT, 'js/posgieo/pos_shift_closing.v1.js');
       fs.copyFileSync(v1, path.join(tam, 'js/posgieo/pos_shift_closing.v1.js'));
       const h = path.join(tam, 'posgieo.html'); const t = fs.readFileSync(h, 'utf8');
-      if (!t.includes('js/posgieo/pos_shift_closing.v2.js')) throw new Error('tự kiểm: posgieo.html không trỏ pos_shift_closing.v2.js');
-      fs.writeFileSync(h, t.split('js/posgieo/pos_shift_closing.v2.js').join('js/posgieo/pos_shift_closing.v1.js'));
+      if (!t.includes('js/posgieo/pos_shift_closing.v3.js')) throw new Error('tự kiểm: posgieo.html không trỏ pos_shift_closing.v3.js');
+      fs.writeFileSync(h, t.split('js/posgieo/pos_shift_closing.v3.js').join('js/posgieo/pos_shift_closing.v1.js'));
       const sv1 = await phucVu(tam);
       try {
         const k = await chay(b, sv1.base, 'active', true);

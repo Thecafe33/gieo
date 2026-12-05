@@ -515,7 +515,8 @@ const KICH_BAN = {
   caMoCaDayDu: {
     mo: 'ca', gioCo: HAN_T, caMo: true, caDayDu: true, khongGiuGio: true,   // khongGiuGio: bridge Engine 2 v2 (đợt 2, khác mốc có chủ đích) gọi thêm loadEmployeeShiftsTodayCache → posDateKey() lúc mở ca → đồng hồ giả nhích 1 ms; dữ liệu ghi giống hệt
     chay: async () => window.KB_CA('mocaFull'),
-    bang: ["daily_openings_gieogieo", "shift_inventory_counts_gieogieo", "shift_segments_gieogieo", "shift_workflows_gieogieo", "staff_target_days_gieogieo"],
+    // pos_shift_closing.v3: món KHÔNG tem đếm đầu ca → số đếm thành tồn tổng (ADJUSTMENT) → thêm inventory_items + stock_transactions (chủ đích, chủ dự án chốt 05/12)
+    bang: ["daily_openings_gieogieo", "inventory_items_gieogieo", "shift_inventory_counts_gieogieo", "shift_segments_gieogieo", "shift_workflows_gieogieo", "staff_target_days_gieogieo", "stock_transactions_gieogieo"],
     kiem: (n) => { const op = n.ghi.find(x => x.op === 'set' && /daily_openings_gieogieo[^/]*\/2026-10-26$/.test(x.p) && x.d && x.d.openingCash); const kk = n.ghi.find(x => /shift_inventory_counts_gieogieo[^/]*\/2026-10-26_open$/.test(duongGhi(x))); return [
       [!!op && op.d.openingCash === 1200000 && op.d.staffEmployeeId === 'e1', 'mở ca 1.200.000 do e1 (PIN thật qua resolveStaffPinAndCheckin) — ' + JSON.stringify(op && op.d)],
       [!!kk && kk.d.lines.length === 1 && kk.d.lines[0].itemId === 'tra' && kk.d.lines[0].countedQty === 900, 'phiếu kiểm kê đầu ca: Trà lài 900 — ' + JSON.stringify(kk && kk.d.lines)],
@@ -1606,11 +1607,11 @@ const lechMuc = (m, n) => SO.filter(p => JSON.stringify(m[p]) !== JSON.stringify
       { kb: 'doLy', file: 'pos_kho.v2.js', tim: /qty: -qtyUsed, txId/, thay: 'qty: -(qtyUsed + 1), txId', mo: 'đổi lượng trừ NL khi đổ ly' },
       { kb: 'hanGiaHan', file: 'pos_expiry.v1.js', tim: /const PREP_EXTEND_HOURS = 24;/, thay: 'const PREP_EXTEND_HOURS = 25;', mo: 'đổi số giờ gia hạn' },
       { kb: 'caCheckIn', file: 'pos_shift.v1.js', tim: /otThresholdHours: Number\(emp\.otThresholdHours\) \|\| 8,/, thay: 'otThresholdHours: Number(emp.otThresholdHours) || 9,', mo: 'đổi ngưỡng OT mặc định chụp vào ca' },
-      { kb: 'ketDoiSoatKhop', file: 'pos_shift_closing.v2.js', tim: /status: passed \? 'cash_passed'/, thay: "status: passed ? 'cash_ok'", mo: 'đổi trạng thái đối soát khớp' },
+      { kb: 'ketDoiSoatKhop', file: 'pos_shift_closing.v3.js', tim: /status: passed \? 'cash_passed'/, thay: "status: passed ? 'cash_ok'", mo: 'đổi trạng thái đối soát khớp' },
       { kb: 'ketCaTreo', file: 'pos_handover.v1.js', tim: /'Tự chốt ca bỏ quên từ ngày '/, thay: "'Tu chot ca '", mo: 'đổi lý do chốt hộ ca treo' },
-      { kb: 'caMoCaDayDu', file: 'pos_shift_closing.v2.js', tim: /if\(phase==='open'\)await _continueAfterShiftInventoryOpenPOS\(\);/, thay: "if(phase==='open'){await _continueAfterShiftInventoryOpenPOS();await _continueAfterShiftInventoryOpenPOS();}", mo: 'gọi bước tiếp sau kiểm kê đầu ca hai lần', muc: 'sau' },   // không thêm lượt ghi (giờ đã chuẩn hoá) — lộ ở số lần gọi cb
-      { kb: 'caMoCaDayDu', file: 'pos_shift_closing.v2.js', tim: /expectedQty:l\.expectedQty,countedQty:l\.counted,/, thay: 'expectedQty:l.expectedQty,countedQty:l.counted+1,', mo: 'lệch số kiểm kê đầu ca +1' },
-      { kb: 'ketDemBTP', file: 'pos_shift_closing.v2.js', tim: /await _continueAfterPrepCount\(\);(\n  \} catch \(err\) \{\n    console\.error\('submitPrepCount failed')/, thay: 'await _continueAfterPrepCount(); await _continueAfterPrepCount();$1', mo: 'gọi bước tiếp sau đếm BTP hai lần' },
+      { kb: 'caMoCaDayDu', file: 'pos_shift_closing.v3.js', tim: /if\(phase==='open'\)await _continueAfterShiftInventoryOpenPOS\(\);/, thay: "if(phase==='open'){await _continueAfterShiftInventoryOpenPOS();await _continueAfterShiftInventoryOpenPOS();}", mo: 'gọi bước tiếp sau kiểm kê đầu ca hai lần', muc: 'sau' },   // không thêm lượt ghi (giờ đã chuẩn hoá) — lộ ở số lần gọi cb
+      { kb: 'caMoCaDayDu', file: 'pos_shift_closing.v3.js', tim: /expectedQty:l\.expectedQty,countedQty:l\.counted,/, thay: 'expectedQty:l.expectedQty,countedQty:l.counted+1,', mo: 'lệch số kiểm kê đầu ca +1' },
+      { kb: 'ketDemBTP', file: 'pos_shift_closing.v3.js', tim: /await _continueAfterPrepCount\(\);(\n  \} catch \(err\) \{\n    console\.error\('submitPrepCount failed')/, thay: 'await _continueAfterPrepCount(); await _continueAfterPrepCount();$1', mo: 'gọi bước tiếp sau đếm BTP hai lần' },
       { kb: 'quyChiTieu', file: 'pos_cashfund.v1.js', tim: /const netAmount = takenOutTotal - changeTotal;/, thay: 'const netAmount = takenOutTotal - changeTotal + 1;', mo: 'lệch số tiền chi thực tế +1' },
       { kb: 'moKetPin', file: 'pos_cashfund.v1.js', tim: /await POSPrinter\.engine\.openDrawer\(\);/, thay: 'await POSPrinter.engine.openDrawer(); await POSPrinter.engine.openDrawer();', mo: 'gửi lệnh mở két hai lần', muc: 'sau' },
       { kb: 'moKet', file: 'pos_cashfund.v1.js', tim: /employeeId: emp\.id \|\| '', employeeName/, thay: "employeeId: 'x', employeeName", mo: 'đổi người mở két trong nhật ký' },

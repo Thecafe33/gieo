@@ -20863,10 +20863,20 @@ async function computeThangKetKhoExtra(startKey, endKey, items){
   const nhapTheoItem = {};      // itemId -> {qty, value}
   const dongTheoItem = L.items; // itemId có ít nhất 1 dòng sổ trong tháng
   const allTransactions=[];
+  const lechMap = {};           // itemId|nguyên nhân -> lệch đếm thực tế (ADJUSTMENT mang meta.countVariance)
   L.stock.forEach(t=>{
     allTransactions.push(t);
     if(!t.itemId) return;
     const cost = itemCostOn(t.itemId, t.businessDate);
+    // Lệch do NHÂN VIÊN ĐẾM THỰC TẾ (kèm nguyên nhân). Lần đếm đầu "lấy số đếm làm gốc" chỉ là khởi tạo, không tính.
+    if(t.type === 'ADJUSTMENT' && t.countVariance === true && t.varianceFirstBase !== true){
+      const key = t.itemId + '|' + (t.varianceCause || '');
+      const cur = lechMap[key] || (lechMap[key] = { itemId:t.itemId, cause:t.varianceCause||'', label:t.varianceCauseLabel||'(không rõ)',
+        times:0, qty:0, value:0, explained:t.varianceExplained===true });
+      const q = Number(t.qty)||0;
+      cur.times += 1; cur.qty += q; cur.value += q*cost;
+      if(t.varianceExplained !== true) cur.explained = false;
+    }
     if(t.type === 'RECEIVING'){
       const qty = Number(t.qty)||0;
       const cur = nhapTheoItem[t.itemId] || {qty:0, value:0};
@@ -20894,7 +20904,9 @@ async function computeThangKetKhoExtra(startKey, endKey, items){
     .catch(err=>{ console.warn('[Tổng kết tháng] chênh đếm BTP lỗi', err); return []; });
   const dutyCases = await UnitEngine.duty.listCases(startKey, endKey)
     .catch(err=>{ console.warn('[Tổng kết tháng] vụ lệch lỗi', err); return []; });
-  return { nhapList, tongNhap, tonLau,
+  const lechDem = Object.values(lechMap).map(x=>({ ...x, ten:(itemById[x.itemId]||{}).name || x.itemId, donVi:(itemById[x.itemId]||{}).unit || '' }))
+    .sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
+  return { nhapList, tongNhap, tonLau, lechDem,
     responsibility:thangKetTrachNhiemNL(allTransactions,items,itemCostOn,prepWasteTxs.concat(prepAdjTxs),dutyCases) };
 }
 
@@ -21829,6 +21841,11 @@ function thangKetRedraw(){
         ? d.khoExtra.tonLau.slice(0,20).map(x=>`<div class="row"><span class="rl">${escapeHtmlAttr(x.ten)}</span><span class="rv">${fmtNum(x.ton,1)} ${escapeHtmlAttr(x.donVi)} <span class="small-note">≈ ${fmt(x.giaTri)}</span></span></div>`).join('')
         : '<div class="empty-hint">Không có — mọi nguyên liệu đều có động tĩnh trong tháng.</div>'}
       </div>
+      <div class="sec-title">Lệch tồn theo nguyên nhân <span class="small-note">— nhân viên đếm thực tế khác sổ và đã ghi nguyên nhân</span></div>
+      ${(d.khoExtra.lechDem||[]).length ? `<div class="card" style="padding:6px 0"><div style="overflow-x:auto"><table class="kt" style="min-width:460px">
+        <thead><tr><th>Nguyên liệu</th><th>Nguyên nhân</th><th style="text-align:right">Lần</th><th style="text-align:right">Số lượng</th><th style="text-align:right">Giá trị</th></tr></thead>
+        <tbody>${d.khoExtra.lechDem.map(x=>`<tr><td>${escapeHtmlAttr(x.ten)}</td><td>${escapeHtmlAttr(x.label)}${x.explained?'':' <span class="small-note">· Engine 2 vẫn theo dõi</span>'}</td><td style="text-align:right">${x.times}</td><td style="text-align:right;color:${x.qty>0?'var(--ok)':(x.qty<0?'var(--bad)':'var(--gt)')}">${(x.qty>0?'+':'')+fmtNum(x.qty,1)} ${escapeHtmlAttr(x.donVi)}</td><td style="text-align:right">${fmt(Math.abs(x.value))}</td></tr>`).join('')}</tbody>
+      </table></div></div>` : '<div class="card"><div class="empty-hint">Không có lần đếm nào lệch trong tháng.</div></div>'}
     `;
   }
 
@@ -29431,7 +29448,8 @@ function _histRender(){
 
   const body = days.length ? days.map(d=>{
     const list = byDay[d];
-    const net = list.reduce((s,t)=>s+(Number(t.qty)||0),0);
+    // LOC_SET chỉ chia lại số theo vị trí — tổng tồn không đổi — nên không cộng vào biến động ròng của ngày.
+    const net = list.reduce((s,t)=>s+(String(t.type||'').toUpperCase()==='LOC_SET'?0:(Number(t.qty)||0)),0);
     const netTxt = (net>0?'+':'') + fmtNum(net,1) + ' ' + unit;
     return `
       <div class="sec-title" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px">
@@ -29444,9 +29462,12 @@ function _histRender(){
         // Dòng đã gộp là tổng của CẢ NGÀY — in giờ của lượt bán cuối cùng vào đó thì
         // trông như một giao dịch đơn lẻ lúc 15:33, sai hẳn ý nghĩa.
         const gio = t._grouped ? 'cả ngày' : fmtTimeVN(t.createdAt);
-        const con = t.resultingStock==null ? '' :
+        const isLoc = String(t.type||'').toUpperCase()==='LOC_SET';
+        const con = (t.resultingStock==null || isLoc) ? '' :
           `<div class="small-note">còn lại ${fmtNum(t.resultingStock,1)} ${unit}</div>`;
         const meta = [
+          isLoc ? `Đếm vị trí: sổ ${fmtNum(t.prevLocStock,1)} → đếm ${fmtNum(t.resultingLocStock,1)} (tồn tổng không đổi)` : '',
+          t.countVariance ? `Đếm thực tế: sổ ${fmtNum(t.varianceBook,1)} → đếm ${fmtNum(t.varianceCounted,1)} · ${escapeHtmlAttr(t.varianceCauseLabel||'')}${t.varianceNote?' ('+escapeHtmlAttr(t.varianceNote)+')':''}` : '',
           t._grouped ? `${t._count} lượt bán` : '',
           t.staff ? escapeHtmlAttr(t.staff) : '',
           t.note ? escapeHtmlAttr(t.note) : '',
@@ -29459,7 +29480,7 @@ function _histRender(){
             ${meta ? `<div>${meta}</div>` : ''}
           </div>
           <div class="li-r" style="text-align:right;display:block">
-            <div style="font-weight:800;color:${q>0?'var(--ok)':(q<0?'var(--bad)':'var(--gt)')}">${(q>0?'+':'')+fmtNum(q,1)} ${unit}</div>
+            <div style="font-weight:800;color:${isLoc?'var(--gt)':(q>0?'var(--ok)':(q<0?'var(--bad)':'var(--gt)'))}">${isLoc?'vị trí ':''}${(q>0?'+':'')+fmtNum(q,1)} ${unit}</div>
             ${con}
           </div>
         </div>`;
