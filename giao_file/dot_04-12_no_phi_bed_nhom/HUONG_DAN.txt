@@ -1,0 +1,20 @@
+ĐỢT 04/12/2026 — The cafe 33: NỢ PHÍ BED GẮN CHO CẢ NHÓM (người đặt ↔ người đi cùng). CHỈ Hosting.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_04-12_no_phi_bed_nhom/
+   cp -r "/sdcard/Download/Giải nén codex/dot_04-12_no_phi_bed_nhom/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (3):
+ - bed_no_nhom.v1.js (MỚI) — nối nhóm + dò nợ nhóm + xoá nợ + dò lịch cũ một lần.
+ - pos.html — POS TC33: dò nợ cộng thêm nợ phí bed của cả nhóm; thanh toán xong xoá nợ ở hồ sơ người nợ.
+ - index.html — app khách (bản Giáng sinh): thẻ «nợ phí» hiện thêm nợ của người đi cùng; nối nhóm khi đặt / huỷ muộn.
+ (2 trang trên = bản v6 đã deploy + phần nợ nhóm, không khác gì khác.)
+
+LUẬT (chủ dự án chốt 04/12):
+ - Nhóm = người đặt ↔ từng người đi cùng của một lịch bed (SĐT người đi cùng vẫn KHÔNG bắt buộc), + «người đi cùng mặc định» trên hồ sơ khách.
+ - Gắn cho cả nhóm: phí huỷ muộn, phí vệ sinh, phí chọn ô bed. Ai trong nhóm đặt / thanh toán trước → nợ cả nhóm vào bill đó
+   (dòng «Nợ cũ: … (đi cùng …1234)»). Trả 1 lần là xong: xoá nợ ở hồ sơ người nợ. Nhân viên xoá dòng nợ khỏi bill → nợ đó giữ lại.
+ - Nợ phát sinh TRƯỚC bản này: POS tự dò lịch bed 120 ngày qua MỘT lần (khoảng 8 giây sau khi mở POS, chạy nền) để nối nhóm.
+Dữ liệu mới: Firestore bed_no_nhom/{sđt}.lien.{sđt khác} = ngày; bed_no_nhom/_quet (cờ đã dò). Không đổi cấu trúc customers.
+
+SAU DEPLOY: tắt hẳn rồi mở lại POS TC33 (để dò lịch cũ chạy). Thử: khách A đang nợ phí huỷ, B từng đi cùng A → nhập SĐT B ở POS → bill có dòng nợ của A.
+QUAY LUI: chép lại pos.html + index.html của gói dot_28-11_gau_noel_v6 rồi deploy (bed_no_nhom.v1.js để lại vô hại).
