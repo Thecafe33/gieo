@@ -1,6 +1,6 @@
 'use strict';
 const E=require('./shared/unit_engine2_v1');
-const {create}=require('./shared/unit_engine2_store_v5');   // v5 (11/11): v4 + bớt đọc lặp, công bố việc cân cho POS, báo việc hẹn cho nhịp (cổng tín hiệu)
+const {create}=require('./shared/unit_engine2_store_v6');   // v6 (05/12): v5 + xét lệch tồn khi nhân viên đếm thực tế (món không tem). v5 (11/11): bớt đọc lặp, công bố việc cân cho POS, cổng tín hiệu
 const {createEngine}=require('./engine');
 function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue}){
  const services=new Map();
@@ -24,6 +24,8 @@ function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue}){
    // [05/11 nhập sai] Dòng lệch vừa được đánh dấu «đã xác minh nhập sai» (POS / engine / Engine 2) → xét lại hồ sơ
    // (store chỉ xét dòng đã duyệt khi Engine 2 đã có hồ sơ của dòng đó).
    if(E.PREP_ROW.test(id)&&after&&after.entryErrorConfirmed===true&&before?.entryErrorConfirmed!==true){await service(store).enqueue('prep_review',id);return;}
+   // [v6] Nhân viên đếm thực tế (món không tem) vừa đặt lại tồn → Engine 2 xét nguyên nhân (store tự chặn ngày trước ngày áp dụng).
+   if(!before&&after?.countVariance===true&&after.type==='ADJUSTMENT'){await service(store).enqueue('count_review',id);return;}
    if(!/^finish_.+_WASTE$/.test(id)||![before,after].some(d=>d?.type==='WASTE'))return;
    await service(store).enqueue('finish',id);
   }else if(kind==='duty_cases'){

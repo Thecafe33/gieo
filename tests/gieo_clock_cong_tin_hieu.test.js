@@ -143,8 +143,8 @@ const strip=o=>JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='string'&&/^\d{4}-\
   assert(/createClock\(\{db,stores,engine2,queue,worker,rootPath,fleet\}\)/.test(ix)&&/await clock\.run\(\)/.test(ix),'nhịp đồng hồ chạy qua clock.run()');
   assert(/if\(job&&job\.queued\)await fleet\.poke\(store\)/.test(ix)&&/clock\.shiftSignal\(store,before,after\)/.test(ix)&&/onDue:store=>fleet\.poke\(store\)/.test(ix),'trigger gõ cửa: việc tự động hoá mới, việc lỗi, vào / ra ca');
   assert(!/for\(const store of stores\)for\(const \[name,run\]/.test(ix),'không còn vòng «mỗi quán mỗi nhịp»');
-  assert(/require\('\.\/shared\/unit_engine2_store_v5'\)/.test(e2),'worker dùng store v5');
-  assert.equal(fs.readFileSync(path.join(__dirname,'../functions/automation/shared/unit_engine2_store_v5.js'),'utf8'),fs.readFileSync(path.join(__dirname,'../unit_engine2_store_v5.js'),'utf8'),'bản shared của worker khớp file gốc (tools/automation/sync.js)');
+  assert(/require\('\.\/shared\/unit_engine2_store_v6'\)/.test(e2),'worker dùng store v6');
+  assert.equal(fs.readFileSync(path.join(__dirname,'../functions/automation/shared/unit_engine2_store_v6.js'),'utf8'),fs.readFileSync(path.join(__dirname,'../unit_engine2_store_v6.js'),'utf8'),'bản shared của worker khớp file gốc (tools/automation/sync.js)');
   const r=await run({pos:'v5',store:'v5'});
   assert.deepEqual({reads:r.tinHieu.banMotBill.reads,writes:r.tinHieu.banMotBill.writes},{reads:0,writes:0},'bán một bill: vẫn 0 đọc / 0 ghi');
   assert(r.motQuanMotNgay.khongViec.reads<400&&r.motQuanMotNgay.khongViec.writes<200,'một quán / ngày «không có việc» < 400 đọc / 200 ghi (v4: 1.205 / 384) — đo '+Math.round(r.motQuanMotNgay.khongViec.reads)+' / '+Math.round(r.motQuanMotNgay.khongViec.writes));

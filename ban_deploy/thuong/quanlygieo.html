@@ -14764,6 +14764,18 @@ async function renderAlertInboxLegacy(loadedList){
         ${isNew ? `<div class="ac-actions"><button onclick="markAlertStatus('${a.id}','resolved')">Đã xử lý</button></div>` : ''}
       </div>`;
     }
+    // [ENGINE2-ĐẾM] Engine 2 v6: lệch tồn khi nhân viên đếm thực tế (món không tem; số đếm đã đặt làm tồn). Chỉ để biết.
+    if(a.type==='count_variance'){
+      const d = Number(a.varianceQty)||0;
+      return `<div class="alert-card ${isNew?'':'resolved'}">
+        <div class="ac-title">${escapeHtmlAttr(a.title || 'Lệch tồn khi đếm')} ${isNew?'':'<span class="tier tier-green" style="margin-left:4px">Đã xem</span>'}</div>
+        <div class="ac-row">Ngày: ${a.businessDate || '—'}${a.staff?` · ${escapeHtmlAttr(a.staff)}`:''}${a.causeLabel?` · ${escapeHtmlAttr(a.causeLabel)}`:''}</div>
+        <div class="ac-row">Sổ: <b>${a.systemQty!=null?fmtNum(a.systemQty,1):'—'} ${escapeHtmlAttr(a.unit||'')}</b> · Đếm thực tế: <b>${a.countedQty!=null?fmtNum(a.countedQty,1):'—'} ${escapeHtmlAttr(a.unit||'')}</b></div>
+        <div class="ac-row" style="color:${d<0?'#c0392b':'#0062AD'};font-weight:700">Chênh lệch: ${d>0?'+':''}${fmtNum(d,1)} ${escapeHtmlAttr(a.unit||'')}</div>
+        ${a.note?`<div class="small-note" style="margin-top:2px">${escapeHtmlAttr(a.note)}</div>`:''}
+        ${isNew ? `<div class="ac-actions"><button onclick="markAlertStatus('${a.id}','seen')">Đã xem</button></div>` : ''}
+      </div>`;
+    }
     if(a.type==='pos_prep_blocked'){
       return `<div class="alert-card ${isNew?'':'resolved'}">
         <div class="ac-title">${escapeHtmlAttr(a.title || 'Đối chiếu NL khi nấu cần xử lý')} ${isNew?'':'<span class="tier tier-green" style="margin-left:4px">Đã xử lý</span>'}</div>

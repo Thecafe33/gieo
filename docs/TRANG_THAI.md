@@ -1,3 +1,12 @@
+# 05/12 — Kết ca: số đếm = TỒN TỔNG (món không tem) + Engine 2 v6 xét nguyên nhân lệch — CHƯA deploy (chủ dự án yêu cầu 05/12)
+
+- **POS** (`js/posgieo/pos_shift_closing.v3.js`, thay v2): giao diện cân đồng bộ ở bước 4 / 5 / 6 và đếm đầu ca; món KHÔNG tem (vd Bánh Flan, đơn vị «cái») — số nhân viên đếm LÀ tồn tổng (ADJUSTMENT `countVariance:true`, trước đây chỉ ghi `locationStock` nên tồn tổng sai / âm). Lần đếm ĐẦU của món = số gốc (không chuẩn hoá số cũ, không hỏi nguyên nhân). Lệch so với sổ → bắt buộc chọn nguyên nhân (`KC_VARIANCE_CAUSES`: khách không lấy / tặng / hỏng / hàng về chưa ghi / bán nhầm / khác có ghi chú); dòng sổ mang `varianceCause`, `varianceExplained`, `varianceBook`, `varianceCounted`, `varianceNote`.
+- **quanlygieo**: Tổng kết tháng có bảng «Lệch tồn theo nguyên nhân»; lịch sử kho không còn cộng dòng LOC_SET vào số ròng trong ngày, dòng đếm hiện «sổ → đếm · nguyên nhân».
+- **Engine 2 v6** (`unit_engine2_store_v6.js`, thay v5 phía Functions; POS vẫn nạp store v5 vì POS không xử lý hàng đợi): việc mới `count_review` (trigger `functions/automation/engine2.js` khi có dòng sổ `countVariance:true` mới). Gốc / sai số nhỏ / đã giải thích ≤ 25% sổ → chỉ ghi hồ sơ `…/count_reviews`; chưa giải thích («Khác», nguyên nhân ngược chiều) hoặc giải thích nhưng > 25% sổ → thêm THÔNG BÁO ĐỂ BIẾT (`alerts` type `count_variance`). Không đổi tồn, không quy trách nhiệm, không tạo vụ lệch. Chế độ thử chỉ ghi hồ sơ; trước `fromDate` không đụng. Cần deploy **Functions** (`firebase deploy --only functions:gieo-automation`) + Hosting.
+- Kiểm: `tests/dem_la_ton_tong.test.js` (8), `tests/unit_engine2_count_review.test.js` (10 nhóm).
+- quanlygieo vẽ thẻ riêng cho thông báo `count_variance` ([ENGINE2-ĐẾM], mục Cảnh báo ▸ «Để biết»).
+- Chưa làm: Kho cửa hàng 649 và khoảng lệch 25 trước 01/12 chưa giải thích được (cần lịch sử cũ).
+
 # 19/11 — quanlygieo: GỢI Ý ĐẶT HÀNG (Kho ▸ Đặt hàng) — chủ dự án duyệt mẫu v5 — CHƯA deploy (chủ dự án xác nhận 19/11)
 
 - Một widget `[GỢI-Ý-ĐẶT]` đầu tab Kho ▸ Đặt hàng ▸ Đơn đặt hàng, chỉ hai nhóm **Cần mua** / **Đủ, không cần mua**; nút **Đơn thứ Hai** (đặt mỗi thứ Hai, đủ dùng thứ Hai → hết Chủ nhật) / **Đặt lẻ hôm nay** (món không đủ dùng tới thứ Hai; thứ Hai chỉ có đơn tuần). Mẫu duyệt `docs/mau/mau_goi_y_dat_hang_v5.html` (v1–v4 = các vòng góp ý).

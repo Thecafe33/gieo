@@ -102,4 +102,5 @@ Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn
   unit_engine2_store_v3.js
   unit_engine2_store_v4.js
   unit_engine2_store_v5.js
+  unit_engine2_store_v6.js
   unit_engine2_v1.js
