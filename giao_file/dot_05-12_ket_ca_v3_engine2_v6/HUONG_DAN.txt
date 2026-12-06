@@ -1,0 +1,32 @@
+ĐỢT 05/12/2026 — KẾT CA: giao diện cân đồng bộ + SỐ ĐẾM = TỒN TỔNG (món không tem) + ENGINE 2 v6 (xét nguyên nhân lệch).
+KHÔNG gồm index.html (chủ dự án đã deploy). Giải nén vào: /sdcard/Download/Giải nén codex/dot_05-12_ket_ca_v3_engine2_v6/
+Cần CẢ Hosting lẫn Functions. Thứ tự: Hosting trước, Functions sau. Chưa gói nào gồm Engine 2 v6 → Functions BẮT BUỘC để Engine 2 xét nguyên nhân;
+không deploy Functions thì POS / quanlygieo vẫn chạy bình thường, chỉ thiếu bước Engine 2 xét + thông báo «Lệch tồn».
+
+1) HOSTING — chép đè rồi deploy:
+   cd "/sdcard/Download/Giải nén codex/dot_05-12_ket_ca_v3_engine2_v6/public"
+   cp posgieo.html posgieo_thu.html quanlygieo.html quanlygieo_thu.html DANH_SACH.txt unit_engine2_store_v6.js /sdcard/MyCafeWeb/public/
+   cp js/posgieo/pos_shift_closing.v3.js /sdcard/MyCafeWeb/public/js/posgieo/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+   (KHÔNG xoá pos_shift_closing.v1.js / v2.js trên máy — máy còn trang cũ vẫn xin.)
+
+   Chỉ nếu pos.html (POS TC33) CHƯA có bản «nợ phí bed gắn cho cả nhóm» (04/12): chép thêm 2 file đi cặp với index đã deploy:
+   cp pos.html bed_no_nhom.v1.js /sdcard/MyCafeWeb/public/
+
+2) FUNCTIONS — chép đè rồi deploy:
+   cd "/sdcard/Download/Giải nén codex/dot_05-12_ket_ca_v3_engine2_v6/functions/automation"
+   cp engine2.js ~/MyCafeWeb/gieo-automation/
+   cp shared/unit_engine2_store_v6.js ~/MyCafeWeb/gieo-automation/shared/
+   cd ~/MyCafeWeb && firebase deploy --only functions:gieo-automation
+   Không cần chỉ mục Firestore mới. Engine 2 mặc định TẮT — giữ nguyên; khi bật, dòng đếm mới của món không tem sẽ được xét.
+
+THAY ĐỔI:
+ - Kết ca (bước 4, 5, 6, đếm đầu ca): MỘT kiểu giao diện cân trừ bì; bước 6 thêm đúng MỘT bước «Quét tem xác nhận» trước khi cân; bỏ chữ giải thích.
+ - Món KHÔNG tem (vd Bánh Flan, đơn vị cái): số nhân viên đếm LÀ tồn tổng. Lần đếm ĐẦU = số gốc (không chuẩn hoá số cũ). Lệch → chọn nguyên nhân
+   (khách không lấy / tặng / hỏng / hàng về chưa ghi / bán nhầm / khác có ghi chú).
+ - quanlygieo: bảng «Lệch tồn theo nguyên nhân» trong Tổng kết tháng; lịch sử kho không còn cộng LOC_SET vào số ròng; xuất dữ liệu net đúng;
+   «Điều chỉnh kiểm kho» không tính lần đếm đầu; thẻ cảnh báo «Lệch tồn» (Engine 2).
+ - Engine 2 v6: ≤ 25% số sổ + đúng chiều → chỉ ghi hồ sơ; «Khác» / ngược chiều / > 25% → thông báo để biết. Không đổi tồn, không quy trách nhiệm.
+
+SAU DEPLOY: tắt hẳn rồi mở lại POS (APK Gieo: xoá bộ nhớ đệm app). Bánh Flan vẫn hiện -4 cho tới lần nhân viên đếm kế tiếp (số đếm đó thành tồn gốc).
+QUAY LUI: chép lại posgieo.html / posgieo_thu.html / quanlygieo.html / quanlygieo_thu.html từ bản trước rồi deploy (dữ liệu dùng chung, không mất gì).
