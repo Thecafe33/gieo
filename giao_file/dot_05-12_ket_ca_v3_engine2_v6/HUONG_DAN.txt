@@ -1,5 +1,5 @@
 ĐỢT 05/12/2026 — KẾT CA: giao diện cân đồng bộ + SỐ ĐẾM = TỒN TỔNG (món không tem) + ENGINE 2 v6 (xét nguyên nhân lệch).
-KHÔNG gồm index.html (chủ dự án đã deploy). Giải nén vào: /sdcard/Download/Giải nén codex/dot_05-12_ket_ca_v3_engine2_v6/
+KHÔNG gồm index.html / pos.html / bed_no_nhom.v1.js (cặp nợ phí bed nhóm — chủ dự án đã deploy). Giải nén vào: /sdcard/Download/Giải nén codex/dot_05-12_ket_ca_v3_engine2_v6/
 Cần CẢ Hosting lẫn Functions. Thứ tự: Hosting trước, Functions sau. Chưa gói nào gồm Engine 2 v6 → Functions BẮT BUỘC để Engine 2 xét nguyên nhân;
 không deploy Functions thì POS / quanlygieo vẫn chạy bình thường, chỉ thiếu bước Engine 2 xét + thông báo «Lệch tồn».
 
@@ -10,8 +10,6 @@ không deploy Functions thì POS / quanlygieo vẫn chạy bình thường, ch�
    cd /sdcard/MyCafeWeb && firebase deploy --only hosting
    (KHÔNG xoá pos_shift_closing.v1.js / v2.js trên máy — máy còn trang cũ vẫn xin.)
 
-   Chỉ nếu pos.html (POS TC33) CHƯA có bản «nợ phí bed gắn cho cả nhóm» (04/12): chép thêm 2 file đi cặp với index đã deploy:
-   cp pos.html bed_no_nhom.v1.js /sdcard/MyCafeWeb/public/
 
 2) FUNCTIONS — chép đè rồi deploy:
    cd "/sdcard/Download/Giải nén codex/dot_05-12_ket_ca_v3_engine2_v6/functions/automation"
