@@ -1,0 +1,7 @@
+ĐỢT 09/12/2026 — quanlygieo: nút «Chốt sổ» hiện lại ở Tổng kết tháng + lưu lương không còn mất âm thầm. CHỈ Hosting, 2 file.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_09-12_tong_ket_thang_chot_so_luong/
+   cd "/sdcard/Download/Giải nén codex/dot_09-12_tong_ket_thang_chot_so_luong/public"
+   cp quanlygieo.html quanlygieo_thu.html /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+SAU DEPLOY: tải lại cứng quanlygieo (Ctrl+Shift+R / xoá bộ nhớ đệm app).
+QUAY LUI: chép lại quanlygieo.html / quanlygieo_thu.html của gói dot_05-12_ket_ca_v3_engine2_v6 rồi deploy.

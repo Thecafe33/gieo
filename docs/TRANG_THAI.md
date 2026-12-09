@@ -1,3 +1,9 @@
+# 09/12 — quanlygieo › Tổng kết tháng: nút «Chốt sổ» hiện lại + lưu lương không còn «mất âm thầm» (chủ dự án báo 09/12) — CHƯA deploy
+
+- **Nút Chốt sổ**: trước đây chỉ nằm trong khối «Chi tiết kế toán» (thu gọn) của báo cáo điều hành → chủ dự án không thấy. Nay có `monthCloseBookHTML` ngay phần «Việc cần quyết định» khi xem trọn một tháng đã hết (đã chốt thì hiện «Mở lại»); chốt / mở lại xong tự làm mới Tổng kết tháng. Luật chốt không đổi (`chotSoThang` vẫn chặn khi còn khoản dự đoán / ca thiếu lịch).
+- **Lưu lương**: `thangKetSaveAdjust` — «Lương thực nhận» bị chặn khi tháng còn ca chấm công thiếu lịch (luật 01/10, GIỮ NGUYÊN) nhưng trước đây lỗi chỉ là toast thoáng qua và KHÔNG lưu gì (tải lại là mất thưởng / trừ lương). Nay thưởng / trừ lương vẫn được lưu; riêng lương thực nhận giữ giá trị đã lưu + hiện danh sách người · ngày cần xếp lịch (dùng lại `chotSoCaThieuLichHtml`, tham số `luongEmp`); lỗi khác hiện ở băng đỏ «CHƯA lưu được».
+- Kiểm: `tools/ql_giao_dien/e2e_luong_chot_so.js` (7 mục).
+
 # 05/12 — Kết ca: số đếm = TỒN TỔNG (món không tem) + Engine 2 v6 xét nguyên nhân lệch — CHƯA deploy (chủ dự án yêu cầu 05/12)
 
 - **POS** (`js/posgieo/pos_shift_closing.v3.js`, thay v2): giao diện cân đồng bộ ở bước 4 / 5 / 6 và đếm đầu ca; món KHÔNG tem (vd Bánh Flan, đơn vị «cái») — số nhân viên đếm LÀ tồn tổng (ADJUSTMENT `countVariance:true`, trước đây chỉ ghi `locationStock` nên tồn tổng sai / âm). Lần đếm ĐẦU của món = số gốc (không chuẩn hoá số cũ, không hỏi nguyên nhân). Lệch so với sổ → bắt buộc chọn nguyên nhân (`KC_VARIANCE_CAUSES`: khách không lấy / tặng / hỏng / hàng về chưa ghi / bán nhầm / khác có ghi chú); dòng sổ mang `varianceCause`, `varianceExplained`, `varianceBook`, `varianceCounted`, `varianceNote`.

@@ -9956,7 +9956,8 @@ function cacThangCanNhac(expList, closings){
 // Chốt sổ vẫn CHẶN (không lấy giờ chấm công thay lịch) — ở đây chỉ QUÉT LẠI cả tháng bằng chế độ liệt kê để lấy đủ danh sách
 // (lỗi chặt dừng ở ca đầu tiên) rồi hiện từng người · từng ngày, bấm là nhảy thẳng tới ngày đó trong Lịch làm việc.
 // Danh sách = PAY_SCHED_MISSING / payScheduleMissingList (cùng nguồn với thẻ «Cần bổ sung lịch» ở tab Lương).
-function chotSoCaThieuLichHtml(list, monthKey){
+function chotSoCaThieuLichHtml(list, monthKey, opts){
+  const luongEmp = opts && opts.luongEmp && /^[A-Za-z0-9_-]+$/.test(String(opts.luongEmp)) ? opts.luongEmp : '';
   const byEmp = new Map();
   (list||[]).forEach(x=>{ if(!byEmp.has(x.employeeId)) byEmp.set(x.employeeId, {name:x.name, id:x.employeeId, dates:[]}); byEmp.get(x.employeeId).dates.push(x.date); });
   const okId = v => /^[A-Za-z0-9_-]+$/.test(String(v||'')), okDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v||''));
@@ -9968,10 +9969,12 @@ function chotSoCaThieuLichHtml(list, monthKey){
         ? `<button class="btn outline sm" style="width:auto;padding:0 12px" onclick="chotSoMoLich('${e.id}','${d}')">${dm(d)} · Xếp lịch</button>`
         : `<span class="small-note">${escapeHtmlAttr(String(d))}</span>`).join('')}</div>
     </div>`).join('');
-  return `<div class="small-note" style="color:var(--bad);margin-bottom:8px"><b>Chưa chốt sổ được ${escapeHtmlAttr(monthLabelVN(monthKey))}.</b> Có ${(list||[]).length} ca chấm công chưa có lịch làm việc hợp lệ (thiếu lịch, hoặc giờ vào = giờ ra). Từ 01/10 giờ trả lương chặn theo lịch nên chưa thể chốt khi còn các ca này.</div>
+  return `<div class="small-note" style="color:var(--bad);margin-bottom:8px"><b>${luongEmp?'Chưa lưu được lương thực nhận':'Chưa chốt sổ được'} ${escapeHtmlAttr(monthLabelVN(monthKey))}.</b> Có ${(list||[]).length} ca chấm công chưa có lịch làm việc hợp lệ (thiếu lịch, hoặc giờ vào = giờ ra). Từ 01/10 giờ trả lương chặn theo lịch nên chưa thể ${luongEmp?'chốt lương':'chốt'} khi còn các ca này.${luongEmp?' Thưởng / trừ lương đã được lưu; riêng «Lương thực nhận» chưa lưu.':''}</div>
     ${rows}
     <div class="small-note" style="margin:10px 0 6px">Bấm từng ngày để mở đúng ngày đó trong Lịch làm việc. Nếu hôm đó người ấy thực sự nghỉ thì đánh dấu NGHỈ. Xếp xong quay lại bấm «Kiểm tra lại».</div>
-    <button class="btn" style="width:100%" onclick="chotSoKiemTraLai('${monthKey}')">Kiểm tra lại &amp; chốt sổ</button>`;
+    ${luongEmp
+      ? `<button class="btn" style="width:100%" onclick="closeEditSheet(true);thangKetSaveAdjust('${luongEmp}')">Kiểm tra lại &amp; lưu lương</button>`
+      : `<button class="btn" style="width:100%" onclick="chotSoKiemTraLai('${monthKey}')">Kiểm tra lại &amp; chốt sổ</button>`}`;
 }
 function chotSoMoLich(employeeId, date){
   closeEditSheet(true);
@@ -9981,13 +9984,13 @@ function chotSoMoLich(employeeId, date){
 }
 function chotSoKiemTraLai(monthKey){ closeEditSheet(true); chotSoThang(monthKey); }
 // Trả true nếu đã hiện danh sách (lỗi đã được xử lý); false nếu không tìm được ca nào (để nơi gọi báo lỗi thường).
-async function chotSoHienCaThieuLich(monthKey){
+async function chotSoHienCaThieuLich(monthKey, opts){
   const { start, end } = monthRangeOf(monthKey), a = dkey(start), b = dkey(end);
   [...PAY_SCHED_MISSING.keys()].forEach(k=>{ const v = PAY_SCHED_MISSING.get(k); if(v && v.date>=a && v.date<=b) PAY_SCHED_MISSING.delete(k); });   // bỏ dấu cũ của tháng này — quét lại cho đúng hiện tại
   await computeActualLaborCostByDate(a, b, {lenient:true});
   const list = payScheduleMissingList(a, b);
   if(!list.length) return false;
-  openEditSheet('Cần bổ sung lịch trước khi chốt sổ', chotSoCaThieuLichHtml(list, monthKey));
+  openEditSheet(opts && opts.luongEmp ? 'Cần bổ sung lịch trước khi lưu lương' : 'Cần bổ sung lịch trước khi chốt sổ', chotSoCaThieuLichHtml(list, monthKey, opts));
   return true;
 }
 async function chotSoThang(monthKey){
@@ -10014,6 +10017,7 @@ async function chotSoThang(monthKey){
     toast('✅ Đã chốt sổ ' + monthLabelVN(monthKey) + ' — ' + (tong.lai>=0?'lãi ':'lỗ ') + fmt(Math.abs(tong.lai)));
     if(curScreen==='today') renderToday();
     if(curScreen==='health') renderHealth();
+    if(curScreen==='thangket') renderThangKet(true);
   }catch(err){
     console.error('chotSoThang lỗi', err);
     if(err && err.code==='pay/schedule-missing'){
@@ -10038,6 +10042,7 @@ async function moLaiThang(monthKey){
     toast('Đã mở lại ' + monthLabelVN(monthKey));
     if(curScreen==='today') renderToday();
     if(curScreen==='health') renderHealth();
+    if(curScreen==='thangket') renderThangKet(true);
   }catch(err){ console.error(err); showError('Không mở lại được: '+(err.code||err.message||err)); }
 }
 
@@ -21291,14 +21296,28 @@ async function thangKetXuatPhieuTatCa(btn){
 async function thangKetSaveAdjust(empId){
   const a = thangKetAdjust[empId]; if(!a) return;
   try{
-    if(a.finalPay!=null){const range=monthRangeOf(thangKetMonth);await computeActualLaborBreakdownByEmployee(dkey(range.start),dkey(range.end));}
+    // [FIX 09/12] Lương thực nhận bị chặn khi tháng còn ca chấm công thiếu lịch (luật 01/10, giữ nguyên). Trước đây lỗi chỉ là một toast
+    // thoáng qua và KHÔNG lưu gì → chủ quán tưởng đã lưu, tải lại thì mất cả thưởng / trừ lương. Nay thưởng / trừ lương vẫn được lưu,
+    // riêng «Lương thực nhận» để nguyên giá trị đã lưu và hiện danh sách đúng người · ngày cần bổ sung.
+    let chan = null;
+    if(a.finalPay!=null){
+      try{ const range=monthRangeOf(thangKetMonth); await computeActualLaborBreakdownByEmployee(dkey(range.start),dkey(range.end)); }
+      catch(err){ if(err && err.code==='pay/schedule-missing') chan = err; else throw err; }
+    }
     await fstore.collection('payroll_month_adjustments_gieogieo').doc(a._docId).set({
       employeeId: empId, monthKey: thangKetMonth,
-      thuong: a.thuong, phat: a.phat, quanChiu: a.quanChiu||[], finalPay: a.finalPay,
+      thuong: a.thuong, phat: a.phat, quanChiu: a.quanChiu||[], ...(chan ? {} : {finalPay: a.finalPay}),
       updatedAt: vnDate().toISOString()
     }, {merge:true});
-    toast('✅ Đã lưu lương tháng '+thangKetMonth);
-  }catch(err){ toast('❌ '+(err.message||err)); }
+    if(!chan){ clearError(); toast('✅ Đã lưu lương tháng '+thangKetMonth); return; }
+    toast('⚠️ Đã lưu thưởng / trừ lương — «Lương thực nhận» CHƯA lưu (còn ca thiếu lịch)');
+    let daHien = false;
+    try{ daHien = await chotSoHienCaThieuLich(thangKetMonth, {luongEmp: empId}); }catch(e2){ console.warn('[Lưu lương] liệt kê ca thiếu lịch lỗi', e2); }
+    if(!daHien) showError('«Lương thực nhận» CHƯA lưu: '+(chan.message||chan.code));
+  }catch(err){
+    console.error('thangKetSaveAdjust lỗi', err);
+    showError('CHƯA lưu được lương tháng '+thangKetMonth+': '+(err.message||err.code||err));
+  }
 }
 
 function thangKetAdjustRowsHTML(empId, loai, nhan, mauSac){
@@ -21732,6 +21751,17 @@ function monthProfitBridgeHTML(d,m){
     ${m.profitMismatch?'<p class="month-profit-notes" role="alert"><b>Cần đối chiếu:</b> tổng các dòng chi phí chưa khớp số lãi đang hiển thị.</p>':''}
   </div>`;
 }
+// [FIX 09/12] Nút «Chốt sổ» của tháng đã hết — trước đây chỉ nằm trong khối «Chi tiết kế toán» (đang thu gọn) nên chủ quán không thấy.
+// Chỉ hiện khi xem trọn một tháng đã hết (d.plBook); chốt / mở lại vẫn qua chotSoThang / moLaiThang (tự chặn khi còn khoản dự đoán, ca thiếu lịch).
+function monthCloseBookHTML(d){
+  const b=d&&d.plBook; if(!b||!b.monthKey)return '';
+  if(b.chot){
+    return `<div class="month-close-book" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="small-note">${ic('check',15,'var(--ok)')} <b>Đã chốt sổ ${escapeHtmlAttr(b.nhan)}</b> — số đã chốt không tính lại.</div>
+      <button class="btn outline sm" style="width:auto;padding:0 14px;margin-top:8px" onclick="moLaiThang('${b.monthKey}')">Mở lại ${escapeHtmlAttr(b.nhan)}</button></div>`;
+  }
+  return `<div class="month-close-book" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><div class="small-note">Tháng đã hết. Chốt sổ để đóng băng lãi/lỗ — cần nhập hết số thật của các khoản chi dự đoán và xếp đủ lịch cho các ca chấm công.</div>
+    <button class="btn sm" style="width:auto;padding:0 16px;margin-top:8px" onclick="chotSoThang('${b.monthKey}')">Chốt sổ ${escapeHtmlAttr(b.nhan)}</button></div>`;
+}
 function monthOwnerSummaryHTML(d, m){
   const esc=escapeHtmlAttr;
   const card=(label,value,sub,cls='')=>`<div class="wkpi ${cls}"><b>${label}</b><strong>${reportMoneyHTML(value)}</strong><small>${sub}</small></div>`;
@@ -21750,7 +21780,7 @@ function monthOwnerSummaryHTML(d, m){
       <div class="month-report-actions"><button class="btn outline sm" onclick="downloadMonthOwnerReport()">${ic('download',16)} Tải báo cáo gửi sếp</button><button class="btn outline sm" onclick="copyMonthOwnerReport()">Sao chép tóm tắt</button></div>
     </div>
   </section>
-  <section class="wdg wdg-amber month-owner-actions"><div class="wdg-head">${wdgHeadHTML('check', 'Việc cần quyết định',m.actions.length?`${m.actions.length} việc cần rà trước khi chốt`:'Chưa phát hiện việc bổ sung từ các dữ liệu đã nạp')}</div><div class="wdg-body">${m.actions.length?`<ul>${m.actions.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p>Rà chứng từ, tồn cuối kỳ và khoản chi chưa ghi trả trước khi ký báo cáo. Không tự coi dữ liệu trống là đã đối soát xong.</p>'}</div></section>
+  <section class="wdg wdg-amber month-owner-actions"><div class="wdg-head">${wdgHeadHTML('check', 'Việc cần quyết định',m.actions.length?`${m.actions.length} việc cần rà trước khi chốt`:'Chưa phát hiện việc bổ sung từ các dữ liệu đã nạp')}</div><div class="wdg-body">${m.actions.length?`<ul>${m.actions.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p>Rà chứng từ, tồn cuối kỳ và khoản chi chưa ghi trả trước khi ký báo cáo. Không tự coi dữ liệu trống là đã đối soát xong.</p>'}${monthCloseBookHTML(d)}</div></section>
   <div class="month-owner-overviews">
     <section class="wdg wdg-blue"><div class="wdg-head">${wdgHeadHTML('coins','Kế toán','Giải thích tiền thu, chi và kết quả kinh doanh')}</div><div class="wdg-body">
       ${plRowHTML('Giá vốn hàng đã bán','−',m.pl.giaVon)}${plRowHTML('Chi phí lương trong P&L','−',m.pl.luong)}${plRowHTML('Chi phí vận hành phân bổ','−',(Number(m.pl.chiPhiCoDinh)||0)+(Number(m.pl.bienPhiKhac)||0))}${plRowHTML('Hao hụt & huỷ','−',m.pl.haoHut)}${plRowHTML('Khấu hao','−',m.pl.khauHao)}${plRowHTML('Kết quả trước khấu hao','',m.pl.laiTruocKhauHao)}
