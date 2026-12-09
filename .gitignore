@@ -1,2 +1,5 @@
 node_modules/
 inv_ast.json
+
+# Gói zip giao chủ dự án (dựng lại từ thư mục cùng tên trong giao_file/)
+giao_file/*.zip
