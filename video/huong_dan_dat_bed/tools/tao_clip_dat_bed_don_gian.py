@@ -199,6 +199,7 @@ JS = r"""
 DAT = dict(
     name='Hướng dẫn đặt bed — The cafe 33', file='dat_bed.html', dur=52.0,
     title='Đặt <em>bed</em>', nprog=9, first='#s-chat',
+    cover=('Hướng dẫn · 9 bước', 'Cách <b>đặt Cafe in Bed</b> qua app', 'Từ tin nhắn “Bed” tới vé đặt chỗ'),
     screens=CHAT_LOGIN + T.HOME + '\n' + BED_FORM, extra_css=EXTRA_CSS,
     modals=PO_SHEET + '\n' + M_BS,
     steps=[

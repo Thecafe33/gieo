@@ -283,9 +283,9 @@ JS_HELPERS = r"""
     tl.to('#notes', { opacity:0, duration:.4 }, at);
     tl.to(['#title', '#brand'], { opacity:0, duration:.4 }, at);
     tl.fromTo('#outro', { opacity:0, y:20 }, { opacity:1, y:0, duration:.6, ease:'power2.out', immediateRender:false }, at + .35);
-    tl.to('#root', { opacity:0, duration:.6, ease:'power1.in' }, dur - .6);
-  }
-  gsap.set(['.screen', '#dev', '#brand', '#title', '#prog'], { opacity:0 });
+    }
+  gsap.set('.screen', { opacity:0 });
+  stepOn = '#st0';  // khung đầu = ảnh bìa: tiêu đề + dòng mô tả + điện thoại hiện sẵn
 """
 
 
@@ -295,7 +295,9 @@ def build(cfg):
     def S(name, t, vol=0.4):
         sfx.append((name, t, vol))
 
-    steps_html = ''.join('<div class="step" id="st%d"><div class="k">%s</div><div class="t">%s</div><div class="s">%s</div></div>' % (i + 1, k, t, s)
+    ck, ct, cs = cfg['cover']
+    steps_html = '<div class="step" id="st0" style="opacity:1"><div class="k">%s</div><div class="t">%s</div><div class="s">%s</div></div>' % (ck, ct, cs)
+    steps_html += ''.join('<div class="step" id="st%d"><div class="k">%s</div><div class="t">%s</div><div class="s">%s</div></div>' % (i + 1, k, t, s)
                          for i, (k, t, s) in enumerate(cfg['steps']))
     prog = ''.join('<i><b id="pg%d"></b></i>' % (i + 1) for i in range(cfg['nprog']))
     notes = ''.join('<div class="nt" id="nt%d">%s<div><b>%s</b><span>%s</span></div></div>' % (i + 1, ic_svg(ic), b, s)
@@ -303,12 +305,7 @@ def build(cfg):
     D = cfg['dur']
     js = JS_HELPERS + "  gsap.set('%s', { opacity:1 });\n" % cfg.get('first', '#s-home')
     js += """
-  tl.fromTo('#brand', { opacity:0, y:-10 }, { opacity:1, y:0, duration:.5, ease:'power2.out', immediateRender:false }, .1);
-  tl.fromTo('#title', { opacity:0, y:16 }, { opacity:1, y:0, duration:.6, ease:'power2.out', immediateRender:false }, .25);
-  tl.to('#prog', { opacity:1, duration:.4 }, .6);
-  tl.fromTo('#dev', { opacity:0, y:50 }, { opacity:1, y:0, duration:.8, ease:'power3.out', immediateRender:false }, .5);
 """
-    S('chuyen.wav', .5, .35)
     js += cfg['js']
     js += "\n  outro(%s, %s);\n" % (cfg['outro'], D)
     S('chuyen.wav', cfg['outro'], .35)
@@ -373,6 +370,7 @@ M_RE = '''   <div class="mdl" id="m-re"><div class="x">✕</div>
 DOI = dict(
     name='Hướng dẫn đổi giờ bed — The cafe 33', file='doi_gio.html', dur=27.0,
     title='Đổi giờ <em>bed</em>', nprog=4,
+    cover=('Hướng dẫn · 4 bước', 'Cách <b>đổi giờ</b> lịch bed đã đặt', 'Mỗi lịch đổi được tối đa 2 lần'),
     steps=[
         ('Bước 1', 'Mở app, chọn tab <b>Đặt Bed</b>', 'the-cafe-33.web.app'),
         ('Bước 2', 'Ở thẻ <b>Lịch sắp tới</b>, bấm <b>Đổi giờ</b>', 'Lịch đã đặt luôn nằm đầu tab Đặt Bed'),
@@ -426,6 +424,7 @@ M_CX = '''   <div class="mdl" id="m-cf"><div class="o">the-cafe-33.web.app cho b
 HUY = dict(
     name='Hướng dẫn huỷ lịch bed — The cafe 33', file='huy_bed.html', dur=25.0,
     title='Huỷ lịch <em>bed</em>', nprog=3,
+    cover=('Hướng dẫn · 3 bước', 'Cách <b>huỷ lịch bed</b> đã đặt', 'Huỷ sớm hơn 5 phút thì miễn phí'),
     steps=[
         ('Bước 1', 'Mở app, chọn tab <b>Đặt Bed</b>', 'the-cafe-33.web.app'),
         ('Bước 2', 'Ở thẻ <b>Lịch sắp tới</b>, bấm <b>Huỷ lịch</b>', 'Lịch đã đặt luôn nằm đầu tab Đặt Bed'),
