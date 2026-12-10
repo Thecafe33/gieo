@@ -286,7 +286,6 @@ JS_HELPERS = r"""
     tl.to('#root', { opacity:0, duration:.6, ease:'power1.in' }, dur - .6);
   }
   gsap.set(['.screen', '#dev', '#brand', '#title', '#prog'], { opacity:0 });
-  gsap.set('#s-home', { opacity:1 });
 """
 
 
@@ -302,7 +301,7 @@ def build(cfg):
     notes = ''.join('<div class="nt" id="nt%d">%s<div><b>%s</b><span>%s</span></div></div>' % (i + 1, ic_svg(ic), b, s)
                     for i, (ic, b, s) in enumerate(cfg['notes']))
     D = cfg['dur']
-    js = JS_HELPERS
+    js = JS_HELPERS + "  gsap.set('%s', { opacity:1 });\n" % cfg.get('first', '#s-home')
     js += """
   tl.fromTo('#brand', { opacity:0, y:-10 }, { opacity:1, y:0, duration:.5, ease:'power2.out', immediateRender:false }, .1);
   tl.fromTo('#title', { opacity:0, y:16 }, { opacity:1, y:0, duration:.6, ease:'power2.out', immediateRender:false }, .25);
@@ -328,7 +327,7 @@ def build(cfg):
 <meta name="viewport" content="width=1080, height=1920">
 <title>%(name)s</title>
 <script src="assets/js/gsap.min.js"></script>
-<style>%(css)s</style>
+<style>%(css)s%(extra_css)s</style>
 </head>
 <body>
 <div id="root" data-composition-id="main" data-start="0" data-duration="%(dur)s" data-width="1080" data-height="1920">
@@ -339,8 +338,7 @@ def build(cfg):
   <div id="dev" data-layout-ignore><div id="phone"><div class="scr"><div class="vp" id="vp">
    <div class="island"></div>
    %(sbar)s
-   %(home)s
-   %(bed)s
+%(screens)s
    %(nav)s
    <div class="dim" id="dim"></div>
 %(modals)s
@@ -354,7 +352,8 @@ def build(cfg):
 </script>
 </body>
 </html>
-""" % dict(name=cfg['name'], css=CSS, dur=D, title=cfg['title'], prog=prog, steps=steps_html, sbar=SBAR, home=HOME, bed=BED,
+""" % dict(name=cfg['name'], css=CSS, dur=D, title=cfg['title'], prog=prog, steps=steps_html, sbar=SBAR, screens=cfg.get('screens', HOME + '\n' + BED),
+           extra_css=cfg.get('extra_css', ''),
            nav=NAV, modals=cfg['modals'], notes=notes, otitle=cfg['otitle'], osub=cfg['osub'], audio=audio, js=js)
     with open(os.path.join(ROOT, cfg['file']), 'w', encoding='utf-8') as f:
         f.write(html)

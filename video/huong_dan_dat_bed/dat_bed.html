@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, height=1920">
+<title>Hướng dẫn đặt bed — The cafe 33</title>
+<script src="assets/js/gsap.min.js"></script>
+<style>
+@font-face{font-family:'Cal Sans';src:url(assets/fonts/CalSans-Regular.ttf);font-weight:400 900}
+@font-face{font-family:'Be Vietnam Pro';src:url(assets/fonts/BeVietnamPro-300.ttf);font-weight:300}
+@font-face{font-family:'Be Vietnam Pro';src:url(assets/fonts/BeVietnamPro-400.ttf);font-weight:400}
+@font-face{font-family:'Be Vietnam Pro';src:url(assets/fonts/BeVietnamPro-500.ttf);font-weight:500}
+@font-face{font-family:'Be Vietnam Pro';src:url(assets/fonts/BeVietnamPro-600.ttf);font-weight:600}
+@font-face{font-family:'Inter';src:url(assets/fonts/Inter-500.ttf);font-weight:500}
+@font-face{font-family:'Inter';src:url(assets/fonts/Inter-600.ttf);font-weight:600}
+@font-face{font-family:'Inter';src:url(assets/fonts/Inter-700.ttf);font-weight:700}
+@font-face{font-family:'Inter';src:url(assets/fonts/Inter-800.ttf);font-weight:800}
+@font-face{font-family:'Inter';src:url(assets/fonts/Inter-900.ttf);font-weight:900}
+@font-face{font-family:'League Spartan';src:url(assets/fonts/LeagueSpartan-800.ttf);font-weight:700 900}
+:root{--g:#006241;--g2:#00a36c;--gd:#1e3932;--ink:#0c1410;--mute:#66706b;--disp:'Cal Sans',sans-serif;--thin:'Be Vietnam Pro',sans-serif}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#f4f6f5}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:var(--thin);color:var(--ink);
+  background:radial-gradient(ellipse 80% 50% at 50% 62%,#ffffff 0%,#f5f8f6 55%,#e8efeb 100%)}
+
+/* đầu trang */
+#brand{position:absolute;left:0;right:0;top:118px;display:flex;align-items:center;justify-content:center;gap:16px}
+#brand img{width:64px;height:64px;border-radius:50%;box-shadow:0 10px 24px -10px rgba(120,20,20,.45)}
+#brand b{font:600 38px/1 var(--disp);letter-spacing:-.01em}
+#brand span{margin-left:6px;padding:8px 18px;border-radius:999px;background:rgba(0,98,65,.09);color:var(--g);font:500 28px var(--thin)}
+#title{position:absolute;left:0;right:0;top:214px;text-align:center;font:600 108px/1.05 var(--disp);letter-spacing:-.025em}
+#title em{font-style:normal;color:var(--g)}
+#prog{position:absolute;left:50%;top:366px;display:flex;gap:12px;transform:translateX(-50%)}
+#prog i{display:block;width:96px;height:8px;border-radius:4px;background:rgba(0,98,65,.13);overflow:hidden}
+#prog i b{display:block;width:100%;height:100%;background:var(--g);transform-origin:0 50%;transform:scaleX(0)}
+.step{position:absolute;left:60px;right:60px;top:420px;height:200px;text-align:center;opacity:0}
+.step .k{display:inline-block;font:600 24px var(--thin);letter-spacing:.14em;text-transform:uppercase;color:var(--g);background:rgba(0,98,65,.08);padding:8px 20px;font-size:28px;border-radius:999px}
+.step .t{margin-top:18px;font:400 46px/1.3 var(--thin);color:var(--ink)}
+.step .t b{font-weight:600;color:var(--g)}
+.step .s{margin-top:8px;font:300 30px/1.4 var(--thin);color:var(--mute)}
+
+/* điện thoại (đứng yên) */
+#dev{position:absolute;left:254px;top:640px;width:621px;height:1302px;transform-origin:0 0;transform:scale(.92)}
+#phone{position:absolute;left:0;top:0;width:621px;height:1302px;border-radius:96px;background:#0d0f0e;padding:18px;
+  box-shadow:0 0 0 3px #2a2e2c inset,0 80px 140px -50px rgba(0,60,40,.45),0 40px 70px -40px rgba(0,0,0,.35)}
+#phone:before{content:'';position:absolute;inset:6px;border-radius:90px;border:1.5px solid #3b403d}
+.scr{position:relative;width:585px;height:1266px;border-radius:78px;overflow:hidden;background:#fff}
+.vp{position:absolute;left:0;top:0;width:390px;height:844px;transform:scale(1.5);transform-origin:0 0;overflow:hidden;font-family:'Inter',sans-serif}
+.island{position:absolute;left:50%;top:11px;width:118px;height:34px;margin-left:-59px;border-radius:20px;background:#000;z-index:95}
+.sbar{position:absolute;left:0;right:0;top:0;height:50px;z-index:94;display:flex;justify-content:space-between;align-items:center;padding:6px 34px 0 40px;font:600 15px 'Inter';color:#111}
+.sbar .ic{display:flex;gap:6px;align-items:center}
+.sbar .bat{width:24px;height:11px;border:1.5px solid currentColor;border-radius:4px;position:relative}
+.sbar .bat:after{content:'';position:absolute;left:1.5px;top:1.5px;bottom:1.5px;width:15px;background:currentColor;border-radius:1.5px}
+.screen{position:absolute;left:0;top:0;width:390px;height:844px;overflow:hidden;background:#f6f7f6}
+
+/* chạm */
+.rip{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(20,30,25,.22);box-shadow:0 0 0 2px rgba(255,255,255,.85);pointer-events:none;opacity:0;z-index:99}
+.ring{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2.5px solid rgba(0,163,108,.7);pointer-events:none;opacity:0;z-index:99}
+.hl{position:absolute;inset:-5px;border-radius:28px;border:2.5px solid #00a36c;box-shadow:0 0 0 6px rgba(0,163,108,.15);opacity:0;pointer-events:none}
+
+/* trang chủ */
+#s-home .hd{position:absolute;left:24px;right:24px;top:72px}
+#s-home .hi{font:500 13px 'Inter';color:#8b9892;letter-spacing:.12em;text-transform:uppercase}
+#s-home .nm{font:800 28px 'League Spartan';color:var(--gd);margin-top:4px}
+#s-home .card{position:absolute;left:24px;right:24px;top:150px;height:210px;border-radius:30px;background:linear-gradient(140deg,#1e3932 0%,#006241 60%,#00a36c 100%);color:#fff;padding:24px;box-shadow:0 20px 40px -18px rgba(0,98,65,.6)}
+#s-home .card .k{font:700 10px 'Inter';letter-spacing:.2em;opacity:.7}
+#s-home .card .b{font:800 26px 'League Spartan';margin-top:6px}
+#s-home .card .pt{position:absolute;right:24px;bottom:22px;font:900 44px 'League Spartan'}
+#s-home .card .pt small{font-size:16px;opacity:.7;margin-left:4px}
+#s-home .row{position:absolute;left:24px;right:24px;height:84px;border-radius:40px;background:#fff;border:1px solid #f0f1f0;display:flex;align-items:center;gap:14px;padding:0 20px}
+#s-home .row i{width:44px;height:44px;border-radius:50%;background:#e9f6ef;flex-shrink:0}
+#s-home .row b{display:block;font:800 13px 'Inter';color:var(--gd);letter-spacing:.06em;text-transform:uppercase}
+#s-home .row span{display:block;font:700 9.5px 'Inter';color:#9ca3af;margin-top:3px}
+
+/* thanh điều hướng */
+.nav{position:absolute;left:24px;right:24px;bottom:24px;height:80px;border-radius:40px;background:rgba(255,255,255,.97);box-shadow:0 10px 40px rgba(0,0,0,.1);display:flex;padding:8px;z-index:40}
+.nav .it{flex:1;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#9ca3af;position:relative;z-index:1}
+.nav .it svg{width:24px;height:24px}
+.nav .it span{font:700 10px 'Inter';letter-spacing:.1em;text-transform:uppercase}
+.nav .it.on{color:var(--g)}
+.nav .act{position:absolute;top:8px;bottom:8px;left:8px;width:calc((100% - 16px)/3);border-radius:32px;background:#fff;box-shadow:0 4px 15px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.05);border:1px solid rgba(243,244,246,.8)}
+
+/* tab Đặt Bed */
+#s-bed .sc{position:absolute;left:0;right:0;top:0;padding:72px 24px 160px}
+.note{border-radius:20px;padding:14px 18px;display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#1e3932 0%,#006241 60%,#00a36c 100%);box-shadow:0 6px 24px rgba(0,98,65,.28);margin-bottom:20px}
+.note .i{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.note .k{font:800 9px 'Inter';color:rgba(255,255,255,.6);letter-spacing:.18em;text-transform:uppercase}
+.note .v{font:800 14px/1.35 'League Spartan';color:#fff}
+.note .v span{color:#86efac}
+.bkw{position:relative;margin:-6px 0 18px}
+.bk-up{display:flex;gap:14px;align-items:stretch;background:#fff;border-radius:24px;padding:14px;text-align:left;border:1px solid rgba(0,98,65,.08);box-shadow:0 1px 2px rgba(0,0,0,.04),0 16px 34px -20px rgba(0,60,40,.35);position:relative}
+.bk-up .d{width:62px;flex-shrink:0;border-radius:18px;background:linear-gradient(160deg,#00a36c,#006241);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0}
+.bk-up .d small{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.bk-up .d b{font-size:24px;font-weight:900;line-height:1.1}
+.bk-up .m{flex:1;min-width:0;display:flex;flex-direction:column}
+.bk-up .k{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bk-up .k span:first-child{font-size:10px;font-weight:800;letter-spacing:.12em;color:#00a36c;text-transform:uppercase}
+.bk-up .chip{font-size:10.5px;font-weight:800;color:#92400e;background:#fff4e0;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.bk-up .tm{font-size:21px;font-weight:900;color:#1e3932;letter-spacing:-.01em;margin:4px 0 1px;font-variant-numeric:tabular-nums;position:relative;height:26px}
+.bk-up .tm span{position:absolute;left:0;top:0;white-space:nowrap}
+.bk-up .s{font-size:12px;font-weight:600;color:#8b9892}
+.bk-up .a{display:flex;gap:8px;margin-top:10px}
+.bk-up .a div{flex:1;height:36px;border-radius:999px;font-size:12.5px;font-weight:800;background:#f3f5f4;color:#1e3932;display:flex;align-items:center;justify-content:center;position:relative}
+.bk-up .a div.x{color:#dc2626}
+.h3{font:800 24px 'League Spartan';color:var(--g);margin:6px 0 16px}
+.form{background:#fff;border-radius:40px;padding:26px 22px;border:1px solid #f3f4f6;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lb{font:700 10px 'Inter';color:#9ca3af;letter-spacing:.14em;text-transform:uppercase;margin-left:6px}
+.chips2{display:flex;gap:8px;margin-top:10px}
+.bd{min-width:56px;padding:9px 8px;border-radius:16px;background:#fff;border:1.5px solid #e8ece9;text-align:center}
+.bd .t{font:800 10px 'Inter';color:#8b9892}
+.bd .n{font:900 18px/1.15 'Inter';color:#1e3932}
+.tmr{display:flex;gap:14px;margin-top:20px}
+.tmr>div{flex:1;text-align:center}
+.box{margin-top:4px;height:54px;border-radius:16px;background:#f9fafb;box-shadow:inset 0 2px 4px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;font:700 18px 'Inter';color:#1e3932;position:relative}
+.box .ph{color:#c4c9c6;font-weight:500}
+
+/* lớp tối + modal trong app */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:60;opacity:0}
+.mdl{position:absolute;left:24px;right:24px;z-index:70;background:#fff;border-radius:40px;box-shadow:0 30px 60px -20px rgba(0,0,0,.45);opacity:0}
+#m-re{top:190px;padding:28px}
+#m-re .x{position:absolute;top:16px;right:16px;width:40px;height:40px;border-radius:50%;background:#f3f4f6;color:#6b7280;display:flex;align-items:center;justify-content:center;font:600 16px 'Inter'}
+#m-re h4{font:800 25px 'League Spartan';color:var(--g)}
+#m-re .sub{font:700 10px 'Inter';color:#9ca3af;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
+#m-re .hint{font:700 12px 'Inter';color:var(--g);margin:4px 0 18px}
+#m-re .lb{margin-left:8px}
+#m-re .box{height:56px;margin-top:6px;font:700 17px 'Inter'}
+#m-re .box span{position:absolute}
+#m-re .row2{display:flex;gap:14px;margin-top:16px}
+#m-re .row2>div{flex:1}
+#m-re .ok{margin-top:28px;height:56px;border-radius:18px;background:var(--g);color:#fff;font:700 13px 'Inter';letter-spacing:.14em;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px -8px rgba(0,98,65,.5);position:relative}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff}
+.ap{top:250px;padding:32px 28px 28px;text-align:center}
+.ap .ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ap h4{font:800 25px 'League Spartan';color:var(--g);margin-bottom:10px}
+.ap p{font:800 17px/1.5 'League Spartan';color:#1e3932;margin-bottom:26px}
+.ap p span{display:block;font:700 12px 'Inter';margin-top:2px}
+.ap .ok{height:52px;border-radius:16px;background:var(--g);color:#fff;font:700 11px 'Inter';letter-spacing:.16em;display:flex;align-items:center;justify-content:center;position:relative}
+/* hộp xác nhận của trình duyệt (confirm) */
+#m-cf{left:34px;right:34px;top:300px;border-radius:28px;padding:24px 24px 14px;background:#f2f4f3}
+#m-cf .o{font:600 15px 'Inter';color:#1f2421}
+#m-cf p{font:500 15px/1.5 'Inter';color:#3c4440;margin-top:12px}
+#m-cf .b{display:flex;justify-content:flex-end;gap:6px;margin-top:18px}
+#m-cf .b div{padding:10px 18px;border-radius:999px;font:600 14px 'Inter';color:#0b6b4a;position:relative}
+.load{position:absolute;left:50%;top:400px;width:56px;height:56px;margin-left:-28px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;z-index:75;opacity:0}
+
+/* Cần nhớ */
+#notes{position:absolute;left:90px;right:90px;top:740px;opacity:0}
+.nt{display:flex;gap:28px;align-items:flex-start;padding:34px 36px;border-radius:40px;background:#fff;margin-bottom:24px;box-shadow:0 30px 60px -36px rgba(0,50,30,.4),0 0 0 1.5px rgba(0,98,65,.06);opacity:0}
+.nt .i{width:72px;height:72px;border-radius:24px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(0,98,65,.1)}
+.nt .i.w{background:rgba(217,119,6,.12)}
+.nt div b{display:block;font:600 38px/1.25 var(--thin);color:var(--ink)}
+.nt div span{display:block;font:300 29px/1.4 var(--thin);color:var(--mute);margin-top:6px}
+
+/* kết */
+#outro{position:absolute;left:0;right:0;top:640px;text-align:center;opacity:0}
+#outro img{width:132px;height:132px;border-radius:50%;box-shadow:0 24px 60px -18px rgba(120,20,20,.45)}
+#outro h2{margin-top:44px;font:600 112px/1.05 var(--disp);letter-spacing:-.025em}
+#outro h2 em{font-style:normal;color:var(--g)}
+#outro .url{display:inline-block;margin-top:50px;padding:22px 46px;border-radius:999px;background:var(--g);color:#fff;font:500 38px var(--thin);box-shadow:0 20px 50px -20px rgba(0,98,65,.7)}
+#outro p{margin-top:26px;font:300 32px/1.45 var(--thin);color:var(--mute)}
+/* Messenger */
+#s-chat .top{position:absolute;left:0;right:0;top:50px;height:56px;display:flex;align-items:center;padding:0 14px;gap:10px;background:#fff;z-index:3}
+#s-chat .top img{width:38px;height:38px;border-radius:50%}
+#s-chat .top .t{flex:1;font:500 19px 'Inter';color:#050505}
+#s-chat .center{position:absolute;left:0;right:0;top:260px;text-align:center}
+#s-chat .center img{width:110px;height:110px;border-radius:50%}
+#s-chat .center p{font:500 19px 'Inter';margin-top:8px;color:#050505}
+#s-chat .time{position:absolute;left:0;right:0;top:438px;text-align:center;font:400 13px 'Inter';color:#8a8d91}
+#s-chat .me{position:absolute;right:14px;top:466px;background:#0866ff;color:#fff;font:400 17px 'Inter';padding:9px 15px;border-radius:20px}
+#s-chat .typing{position:absolute;left:50px;top:530px;background:#f0f2f5;border-radius:18px;padding:12px 14px;display:flex;gap:4px}
+#s-chat .typing i{width:7px;height:7px;border-radius:50%;background:#9ca0a6}
+#s-chat .mini{position:absolute;left:12px;top:688px;width:30px;height:30px;border-radius:50%}
+#s-chat .rep{position:absolute;left:50px;top:526px;width:262px;background:#f0f2f5;border-radius:18px;padding:12px 12px 10px;font:400 16px/1.4 'Inter';color:#050505}
+#s-chat .rep .db{margin-top:12px;height:38px;border-radius:10px;background:#e2e5e9;display:flex;align-items:center;justify-content:center;font:500 16px 'Inter';position:relative}
+#s-chat .bar{position:absolute;left:0;right:0;bottom:0;height:86px;padding:10px 12px 30px;display:flex;align-items:center;gap:12px;background:#fff}
+#s-chat .bar .in{flex:1;height:40px;border-radius:20px;background:#f0f2f5;display:flex;align-items:center;padding:0 14px;font:400 16px 'Inter';color:#8a8d91;position:relative}
+#s-chat .bar .in .tx{color:#050505}
+.cur{display:inline-block;width:1.5px;height:19px;background:#0866ff;margin-left:1px;vertical-align:-3px}
+#s-chat .send{width:28px;height:28px;position:relative}
+#morph{position:absolute;left:0;top:0;z-index:70;background:#e2e5e9;opacity:0}
+
+/* Đăng nhập */
+#s-login{background:radial-gradient(ellipse 90% 60% at 50% 38%,#0f5a40 0%,#073a29 45%,#021710 100%);color:#f4fbef;text-align:center}
+#s-login .st{position:absolute;border-radius:50%;background:#eafff2;opacity:.35}
+#s-login .brand{position:absolute;top:70px;left:0;right:0;font:800 23px 'League Spartan';color:#fff;text-shadow:0 0 22px rgba(0,232,122,.35)}
+#s-login .n33{position:absolute;left:0;right:0;top:170px;font:800 200px/1 'League Spartan';letter-spacing:-16px;padding-right:16px;color:transparent;
+  background:linear-gradient(115deg,#d9f3c9 0%,#b7dac5 22%,#ffffff 30%,#9fd6b8 38%,#e9f7ee 52%,#7cc5a4 70%,#e7f9d8 88%);-webkit-background-clip:text;background-clip:text;opacity:.85}
+#s-login .orb{position:absolute;left:50%;top:268px;width:300px;height:300px;margin:-150px 0 0 -150px;transform:rotate(-24deg) scaleY(.32);border-radius:50%;border:2px solid rgba(215,243,220,.42)}
+#s-login .eb{position:absolute;left:0;right:0;top:420px;font:700 10px 'Inter';letter-spacing:2.6px;color:#bfe6cf}
+#s-login h3{position:absolute;left:0;right:0;top:442px;font:700 38px/1.08 'Inter';letter-spacing:-1.4px;color:#fffdf0}
+#s-login h3 span{color:#cdeba6}
+#s-login .capl{position:absolute;left:0;right:0;top:540px;font:400 12px 'Inter';color:#d3ebdc}
+#s-login .inp{position:absolute;left:28px;right:28px;top:584px;height:58px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(160,240,200,.28);display:flex;align-items:center;justify-content:center;font:600 18px 'Inter';letter-spacing:.5px}
+#s-login .inp .ph{color:rgba(255,255,255,.4);font-weight:500;letter-spacing:0}
+#s-login .inp .cur{background:#7dffb8;height:20px}
+#s-login .go{position:absolute;left:28px;right:28px;top:656px;height:58px;border-radius:999px;background:linear-gradient(135deg,rgba(0,163,108,.95),rgba(0,98,65,.98));border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font:800 15px 'Inter';letter-spacing:.1em;box-shadow:0 0 30px rgba(0,180,100,.3),0 6px 18px rgba(0,0,0,.35)}
+#s-login .reg{position:absolute;left:0;right:0;top:752px;font:500 13px 'Inter';color:rgba(255,255,255,.42)}
+#s-login .reg b{color:#7dffb8;font-weight:800;letter-spacing:.14em;margin-left:6px}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff}
+
+/* App */
+.app{background:#f6f7f6}
+#s-home .hd{position:absolute;left:24px;right:24px;top:72px}
+#s-home .hi{font:500 13px 'Inter';color:#8b9892;letter-spacing:.12em;text-transform:uppercase}
+#s-home .nm{font:800 28px 'League Spartan';color:var(--gd);margin-top:4px}
+#s-home .card{position:absolute;left:24px;right:24px;top:150px;height:210px;border-radius:30px;background:linear-gradient(140deg,#1e3932 0%,#006241 60%,#00a36c 100%);color:#fff;padding:24px;box-shadow:0 20px 40px -18px rgba(0,98,65,.6)}
+#s-home .card .k{font:700 10px 'Inter';letter-spacing:.2em;opacity:.7}
+#s-home .card .b{font:800 26px 'League Spartan';margin-top:6px}
+#s-home .card .pt{position:absolute;right:24px;bottom:22px;font:900 44px 'League Spartan'}
+#s-home .card .pt small{font-size:16px;opacity:.7;margin-left:4px}
+#s-home .tiles{position:absolute;left:24px;right:24px;top:384px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#s-home .tile{height:110px;border-radius:24px;background:#fff;border:1px solid #eef0ef;padding:16px;font:800 14px 'Inter';color:var(--gd)}
+#s-home .tile i{display:block;width:34px;height:34px;border-radius:12px;background:#e6f4ec;margin-bottom:12px}
+.nav{position:absolute;left:24px;right:24px;bottom:24px;height:80px;border-radius:40px;background:rgba(255,255,255,.96);box-shadow:0 10px 40px rgba(0,0,0,.1);display:flex;padding:8px;z-index:40}
+.nav .it{flex:1;border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#9ca3af;position:relative}
+.nav .it svg{width:24px;height:24px}
+.nav .it span{font:700 10px 'Inter';letter-spacing:.1em;text-transform:uppercase}
+.nav .act{position:absolute;top:8px;bottom:8px;left:8px;width:calc((100% - 16px)/3);border-radius:32px;background:#fff;box-shadow:inset 0 1px 2px #fff,0 4px 15px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.05);border:1px solid rgba(243,244,246,.8)}
+
+#s-bed .sc{position:absolute;left:0;right:0;top:0;padding:72px 24px 160px}
+.note{border-radius:20px;padding:14px 18px;display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#1e3932 0%,#006241 60%,#00a36c 100%);box-shadow:0 6px 24px rgba(0,98,65,.28)}
+.note .i{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.note .k{font:800 9px 'Inter';color:rgba(255,255,255,.6);letter-spacing:.18em}
+.note .v{font:800 14px/1.35 'League Spartan';color:#fff}
+.note .v span{color:#86efac}
+.h3{font:800 24px 'League Spartan';color:var(--g);margin:20px 0 16px}
+.form{background:#fff;border-radius:40px;padding:26px 22px;border:1px solid #f3f4f6;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lb{font:700 10px 'Inter';color:#9ca3af;letter-spacing:.14em;text-transform:uppercase;margin-left:6px}
+.chips2{display:flex;gap:8px;margin-top:10px}
+.bd{min-width:56px;padding:9px 8px;border-radius:16px;background:#fff;border:1.5px solid #e8ece9;text-align:center;position:relative}
+.bd .t{font:800 10px 'Inter';color:#8b9892;letter-spacing:.03em}
+.bd .n{font:900 18px/1.15 'Inter';color:#1e3932}
+.bd.on{background:#006241;border-color:#006241}.bd.on .t{color:rgba(255,255,255,.75)}.bd.on .n{color:#fff}
+.bdon{position:absolute;inset:-1.5px;border-radius:16px;background:#006241;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.bdon .t{color:rgba(255,255,255,.75)}.bdon .n{color:#fff}
+.tm{display:flex;gap:14px;margin-top:20px}
+.tm>div{flex:1;text-align:center}
+.tm .box{margin-top:4px;height:54px;border-radius:16px;background:#f9fafb;box-shadow:inset 0 2px 4px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;font:700 18px 'Inter';color:#1e3932;position:relative}
+.tm .box .ph{color:#c4c9c6;font-weight:500;position:absolute}
+.tm .box .v{position:absolute}
+.hrs{margin-top:14px;border-radius:20px;padding:12px 16px;text-align:center;background:linear-gradient(165deg,#fff,#f6f7f8);border:1px solid rgba(0,0,0,.05)}
+.hrs .k{font:700 10px 'Inter';color:#1e3932;opacity:.5;letter-spacing:.12em}
+.hrs .v{font:900 21px 'League Spartan';color:#006241;letter-spacing:.04em}
+.gs{display:flex;gap:10px;margin-top:10px}
+.gb{flex:1;height:50px;border-radius:999px;background:rgba(0,0,0,.035);color:#6b7280;font:800 15px 'Inter';display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.gb .on{position:absolute;inset:0;border-radius:999px;background:linear-gradient(135deg,#6EE7B7 0%,#00a36c 55%,#006241 100%);color:#fff;display:flex;align-items:center;justify-content:center}
+.comp{overflow:hidden;height:0}
+.fi{height:54px;border-radius:16px;background:#f9fafb;box-shadow:inset 0 2px 4px rgba(0,0,0,.06);display:flex;align-items:center;padding:0 16px;font:500 16px 'Inter';color:#111;margin-top:10px;position:relative}
+.fi .ph{color:#9ca3af;position:absolute;left:16px}
+.fi .cur{background:#006241;height:18px}
+.pick{margin-top:26px;border-radius:20px;background:#fff;border:1px solid rgba(0,0,0,.06);padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 20px -14px rgba(0,0,0,.15);position:relative}
+.ico{width:38px;height:38px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.pick .ttl{font:800 13px 'Inter';color:#1e3932}
+.pick .sub{font:600 10px 'Inter';color:#9ca3af;margin-top:2px}
+.panel{overflow:hidden;height:0}
+.panel .in{margin-top:10px;border-radius:20px;padding:16px;background:#fff;border:1px solid rgba(0,0,0,.05)}
+.fee{border-radius:16px;padding:12px 16px;background:linear-gradient(160deg,#fff,#f0fdf4);border:1px solid rgba(0,98,65,.14);font:700 11px/1.5 'Inter';color:#166534}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.cell{border-radius:24px;padding:20px 10px 16px;text-align:center;position:relative;background:linear-gradient(160deg,#fff,#f0fdf4);border:1.5px solid rgba(0,98,65,.15)}
+.cell .no{font:900 36px/1 'League Spartan';color:#1e3932;letter-spacing:-.03em}
+.cell .no small{font-size:14px;opacity:.55;margin-right:2px;vertical-align:middle}
+.cell .bg{display:inline-block;margin-top:10px;border-radius:99px;padding:3px 10px;font:800 8.5px 'Inter';letter-spacing:.04em;background:rgba(0,98,65,.1);color:#006241}
+.cell.busy{background:#f3f4f6;border-color:#e5e7eb;opacity:.6}.cell.busy .no{color:#9ca3af}
+.cell .sel{position:absolute;inset:-1.5px;border-radius:24px;background:linear-gradient(160deg,#00c97a,#006241);border:1.5px solid #004d33;padding:20px 10px 16px;opacity:0}
+.cell .sel .no{color:#fff}.cell .sel .bg{background:rgba(255,255,255,.18);color:#fff}
+.po{margin-top:20px;border-radius:24px;padding:18px 20px;background:linear-gradient(160deg,#fff 0%,#f3fbf7 100%);border:1.5px solid rgba(0,98,65,.12);position:relative}
+.po .r{display:flex;align-items:center;gap:10px}
+.po .ttl{font:900 12px 'Inter';color:#1e3932}
+.po .sub{font:700 10px 'Inter';color:#059669;margin-top:2px}
+.po .sub b{color:#006241}
+.po .done{margin-top:12px;border-radius:14px;background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 12px;font:700 11px/1.5 'Inter';color:#065f46;display:none}
+.rules{margin-top:22px}
+.rules .k{text-align:center;font:700 10px 'Inter';color:#9ca3af;letter-spacing:.14em}
+.thumbs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.th{aspect-ratio:1;border-radius:30px;border:1px solid #f3f4f6;overflow:hidden;background:linear-gradient(160deg,#fbf6ea,#efe2c4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px;text-align:center}
+.th b{font:800 15px 'League Spartan';color:#7a4b14}
+.th span{display:block;width:70%;height:4px;border-radius:2px;background:rgba(122,75,20,.18)}
+.agree{margin-top:16px;display:flex;gap:12px;align-items:flex-start;padding:20px;border-radius:30px;background:#f9fafb;border:1px solid #f3f4f6}
+.cb{width:26px;height:26px;border-radius:7px;border:2px solid #b7bdb9;background:#fff;flex-shrink:0;position:relative;margin-top:2px}
+.cb .on{position:absolute;inset:-2px;border-radius:7px;background:#006241;display:flex;align-items:center;justify-content:center;opacity:0}
+.agree p{font:italic 500 12px/1.6 'Inter';color:#4b5563}
+.agree p b{font:normal 800 13px 'League Spartan';color:#1e3932}
+.cta{margin-top:22px;height:66px;border-radius:24px;background:linear-gradient(135deg,#00a36c 0%,#006241 55%,#004d33 100%);box-shadow:0 10px 26px rgba(0,98,65,.32);display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;font:700 17px 'Inter';letter-spacing:.16em;position:relative}
+
+
+@font-face{font-family:'Source Serif 4';src:url(assets/fonts/SourceSerif4-500.ttf);font-weight:400 500}
+@font-face{font-family:'Source Serif 4';src:url(assets/fonts/SourceSerif4-600.ttf);font-weight:600 700}
+#prog{gap:10px}#prog i{width:74px}
+#s-chat{background:#fff}
+#s-chat .typing i{display:block}
+.topbar{position:absolute;left:0;right:0;top:0;height:58px;z-index:30;background:linear-gradient(180deg,#f6f7f6 0%,#f6f7f6 72%,rgba(246,247,246,0) 100%)}
+/* bảng Gọi món trước */
+#po-sh{position:absolute;left:0;right:0;bottom:0;height:640px;z-index:70;background:#fff;border-radius:30px 30px 0 0;overflow:hidden}
+#po-sh .top{padding:22px 22px 18px;background:linear-gradient(140deg,#1e3932 0%,#006241 60%,#00a36c 100%);color:#fff}
+#po-sh h2{font:800 26px 'League Spartan'}
+#po-sh .sub{font:600 11.5px 'Inter';opacity:.8;margin-top:4px}
+#po-sh .pg{display:flex;gap:6px;margin-top:14px}
+#po-sh .pg span{flex:1;height:28px;border-radius:999px;background:rgba(255,255,255,.14);font:700 10.5px/28px 'Inter';text-align:center;color:rgba(255,255,255,.7)}
+#po-sh .pg span.on{background:#fff;color:#006241}
+#po-sh .need{margin:14px 18px 4px;font:700 11px 'Inter';color:#92400e;background:#fff4e0;border-radius:12px;padding:9px 12px}
+#po-sh .li{display:flex;align-items:center;gap:12px;padding:11px 18px}
+#po-sh .li .pic{width:56px;height:56px;border-radius:16px;flex-shrink:0}
+#po-sh .li b{display:block;font:800 14px 'Inter';color:#1e3932}
+#po-sh .li span{display:block;font:500 11px 'Inter';color:#8b9892;margin-top:2px}
+#po-sh .add{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#006241;color:#fff;font:600 22px/36px 'Inter';text-align:center;position:relative;flex-shrink:0}
+#po-sh .add .q{position:absolute;inset:0;border-radius:50%;background:#1b1a17;font:800 15px/36px 'Inter';opacity:0}
+#po-sh .go{position:absolute;left:18px;right:18px;bottom:26px;height:54px;border-radius:18px;background:#006241;color:#fff;font:800 13px/54px 'Inter';letter-spacing:.14em;text-align:center}
+/* thẻ Đặt thành công */
+#m-bs{left:14px;right:14px;top:96px;border-radius:34px;overflow:hidden}
+#m-bs .tk{padding:16px 14px 4px}
+#m-bs .tk svg{display:block;width:100%;height:auto}
+#m-bs .bt{padding:12px 18px 18px}
+#m-bs .wn{display:flex;gap:10px;align-items:center;background:#fffbeb;border:1px solid #fde68a;border-radius:16px;padding:11px 14px;font:700 11.5px/1.45 'Inter';color:#b45309}
+#m-bs .wn i{width:22px;height:22px;border-radius:50%;border:2px solid #d97706;flex-shrink:0;position:relative}
+#m-bs .wn i:after{content:'';position:absolute;left:8px;top:3px;width:2px;height:7px;background:#d97706;box-shadow:3px 5px 0 -0px transparent}
+#m-bs .pk{margin-top:10px;border-radius:16px;border:1px solid #f0f1f0;overflow:hidden}
+#m-bs .pk p{background:#f9fafb;padding:8px 12px;font:900 10px 'Inter';color:#1e3932;letter-spacing:.08em;text-transform:uppercase}
+#m-bs .pk div{height:74px;background:linear-gradient(135deg,#e9efe9,#dfe8e2)}
+#m-bs .ok{margin-top:12px;height:52px;border-radius:16px;background:#006241;color:#fff;font:900 12.5px/52px 'Inter';letter-spacing:.14em;text-align:center;position:relative}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="52.0" data-width="1080" data-height="1920">
+  <div id="brand"><img src="assets/img/logo_tc33.png" alt=""><b>The cafe 33</b><span>Hướng dẫn</span></div>
+  <div id="title">Đặt <em>bed</em></div>
+  <div id="prog"><i><b id="pg1"></b></i><i><b id="pg2"></b></i><i><b id="pg3"></b></i><i><b id="pg4"></b></i><i><b id="pg5"></b></i><i><b id="pg6"></b></i><i><b id="pg7"></b></i><i><b id="pg8"></b></i><i><b id="pg9"></b></i></div>
+<div class="step" id="st1"><div class="k">Bước 1</div><div class="t">Nhắn <b>“Bed”</b> cho fanpage The cafe 33</div><div class="s">Trên Facebook Messenger</div></div><div class="step" id="st2"><div class="k">Bước 2</div><div class="t">Bấm nút <b>Đặt bed</b> trong tin trả lời</div><div class="s">Hoặc vào thẳng the-cafe-33.web.app</div></div><div class="step" id="st3"><div class="k">Bước 3</div><div class="t">Nhập <b>số điện thoại</b>, bấm Đăng nhập</div><div class="s">Chưa có tài khoản? Bấm Đăng ký bên dưới</div></div><div class="step" id="st4"><div class="k">Bước 4</div><div class="t">Chọn tab <b>Đặt Bed</b></div><div class="s">Ở thanh dưới cùng của app</div></div><div class="step" id="st5"><div class="k">Bước 5</div><div class="t">Chọn <b>ngày, giờ</b> và <b>số người</b></div><div class="s">Đi 2–3 người thì nhập tên người đi cùng</div></div><div class="step" id="st6"><div class="k">Bước 6 · Tuỳ chọn</div><div class="t">Chọn <b>ô bed yêu thích</b></div><div class="s">+25.000đ · bỏ qua thì quán tự xếp bed</div></div><div class="step" id="st7"><div class="k">Bước 7</div><div class="t">Gọi nước trước · <b>Pre-order</b></div><div class="s">Bắt buộc: mỗi khách ít nhất 1 nước</div></div><div class="step" id="st8"><div class="k">Bước 8</div><div class="t">Tick <b>đồng ý nội quy</b> của quán</div><div class="s">Nên xem Nội quy &amp; Miễn trừ trước nhé</div></div><div class="step" id="st9"><div class="k">Bước 9</div><div class="t">Bấm <b>Xác nhận đặt chỗ</b></div><div class="s">Vé đặt bed hiện ra ngay</div></div><div class="step" id="st10"><div class="k">Xong</div><div class="t">Bạn đã có <b>vé đặt bed</b>!</div><div class="s">Bấm Xong · Hẹn gặp bạn để đóng</div></div><div class="step" id="st11"><div class="k">Cần nhớ</div><div class="t">Vài điều nhỏ cho buổi bed trọn vẹn</div><div class="s"></div></div>
+  <div id="dev" data-layout-ignore><div id="phone"><div class="scr"><div class="vp" id="vp">
+   <div class="island"></div>
+   <div class="sbar"><span>9:41</span><span class="ic"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.5c2.2 0 4.2.8 5.7 2.2l1.2-1.3C13 1.6 10.6.6 8 .6S3 1.6 1.1 3.4l1.2 1.3C3.8 3.3 5.8 2.5 8 2.5zm0 3.6c1.2 0 2.3.4 3.2 1.2l1.2-1.3C11.2 4.9 9.7 4.3 8 4.3s-3.2.6-4.4 1.7l1.2 1.3C5.7 6.5 6.8 6.1 8 6.1zm0 3.6l2-2.1C9.4 7.2 8.7 7 8 7s-1.4.2-2 .6z"/></svg><span class="bat"></span></span></div>
+<!-- Messenger -->
+       <div class="screen" id="s-chat">
+        <div class="top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0866ff" stroke-width="2.6" stroke-linecap="round"><path d="M5 9l7 7 7-7"/></svg><img src="assets/img/logo_tc33.png" alt=""><div class="t">The cafe 33</div><svg width="24" height="24" viewBox="0 0 24 24" fill="#0866ff"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></div>
+        <div class="center"><img src="assets/img/logo_tc33.png" alt=""><p>The cafe 33</p></div>
+        <div class="time">5:15 CH</div>
+        <div class="me" id="c-me">Bed</div>
+        <img class="mini" id="c-mini" src="assets/img/logo_tc33.png" alt="">
+        <div class="typing" id="c-typing"><i></i><i></i><i></i></div>
+        <div class="rep" id="c-rep"><p>Nhấn nút đặt bed hoặc truy cập <u>https://the-cafe-33.web.app</u> để đặt bed</p><div class="db" id="t-db">Đặt bed</div></div>
+        <div class="bar">
+         <svg width="26" height="26" viewBox="0 0 24 24" fill="#0866ff"><path d="M9 3L7.2 5H4a2 2 0 00-2 2v11a2 2 0 002 2h16a2 2 0 002-2V7a2 2 0 00-2-2h-3.2L15 3H9zm3 14a4.5 4.5 0 110-9 4.5 4.5 0 010 9z"/></svg>
+         <svg width="26" height="26" viewBox="0 0 24 24" fill="#0866ff"><path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zM8.5 8a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM5 18l4-5 3 3.5 3-4 4 5.5H5z"/></svg>
+         <div class="in" id="t-in"><span class="ph" id="c-ph">Nhắn tin</span><span class="tx" id="c-tx"></span><span class="cur" id="c-cur" style="opacity:0"></span></div>
+         <div class="send" id="t-send"><svg id="c-like" width="28" height="28" viewBox="0 0 24 24" fill="#0866ff" style="position:absolute;left:0;top:0"><path d="M2 21h4V9H2v12zm20-11a2 2 0 00-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 1 6.6 7.6C6.2 8 6 8.5 6 9v10a2 2 0 002 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.2-.5.2-.7v-2z"/></svg><svg id="c-plane" width="28" height="28" viewBox="0 0 24 24" fill="#0866ff" style="position:absolute;left:0;top:0;opacity:0"><path d="M2.5 21l19.5-9L2.5 3 2.5 10l14 2-14 2z"/></svg></div>
+        </div>
+       </div>
+
+       <!-- Đăng nhập -->
+       <div class="screen" id="s-login">
+        <i class="st" style="left:40px;top:120px;width:2px;height:2px"></i><i class="st" style="left:320px;top:150px;width:3px;height:3px"></i><i class="st" style="left:90px;top:380px;width:2px;height:2px"></i><i class="st" style="left:350px;top:420px;width:2px;height:2px"></i><i class="st" style="left:200px;top:110px;width:2px;height:2px"></i><i class="st" style="left:30px;top:560px;width:3px;height:3px"></i><i class="st" style="left:370px;top:620px;width:2px;height:2px"></i>
+        <div class="brand">The cafe 33</div>
+        <div class="orb"></div>
+        <div class="n33">33</div>
+        <div class="eb">MỘT TÀI KHOẢN · BA CHỐN QUEN</div>
+        <h3>Chốn quen.<br><span>Đặc quyền riêng.</span></h3>
+        <div class="capl">Tích điểm &nbsp;•&nbsp; Đổi quà &nbsp;•&nbsp; Đặt Cafe in Bed</div>
+        <div class="inp" id="t-sdt"><span class="ph" id="l-ph">Số điện thoại của bạn...</span><span id="l-tx"></span><span class="cur" id="l-cur" style="opacity:0"></span></div>
+        <div class="go" id="t-go"><span id="l-go">ĐĂNG NHẬP</span><span class="spin" id="l-spin" style="position:absolute;opacity:0"></span></div>
+        <div class="reg">Chưa có tài khoản?<b>ĐĂNG KÝ</b></div>
+       </div>
+
+       <div class="screen" id="s-home">
+ <div class="hd"><div class="hi">Xin chào</div><div class="nm">Lan Anh</div></div>
+ <div class="card"><div class="k">MEMBER CARD</div><div class="b">The cafe 33</div><div class="pt">333<small>điểm</small></div></div>
+ <div class="row" style="top:388px"><i></i><div><b>Lịch sử đặt Bed</b><span>Xem lịch đặt, thay đổi giờ hoặc hủy lịch tại đây</span></div></div>
+ <div class="row" style="top:488px"><i style="background:#fdf3e2"></i><div><b>Kho quà của tôi</b><span>Quà đã đổi bằng điểm</span></div></div>
+</div>
+<!-- Tab Đặt bed -->
+       <div class="screen app" id="s-bed">
+        <div class="topbar"></div>
+        <div class="sc" id="b-sc">
+         <div class="note"><div class="i"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5V20M3 20H21M21 20V9.5M3 9.5C3 8.4 3.9 7.5 5 7.5H9C10.1 7.5 11 8.4 11 9.5V11H3V9.5ZM21 9.5C21 8.4 20.1 7.5 19 7.5H15C13.9 7.5 13 8.4 13 9.5V11H21V9.5Z"/><path d="M3 11H21V16H3V11Z"/></svg></div><div><div class="k">LƯU Ý QUAN TRỌNG</div><div class="v">☕ Cafe in Bed chỉ có tại <span>The cafe 33</span> — không có Bed ở XOFA!</div></div></div>
+         <div class="h3">Đặt chỗ Cafe in Bed</div>
+         <div class="form">
+          <div class="lb">Ngày bạn đến</div>
+          <div class="chips2" id="chips">
+           <div class="bd on"><div class="t">HÔM NAY</div><div class="n">10</div></div>
+           <div class="bd"><div class="t">T6</div><div class="n">11</div></div>
+           <div class="bd" id="t-d12"><div class="t">T7</div><div class="n">12</div><div class="bdon" id="d12on"><div class="t">T7</div><div class="n">12</div></div></div>
+           <div class="bd"><div class="t">CN</div><div class="n">13</div></div>
+           <div class="bd"><div class="t">NGÀY</div><div class="n" style="font-size:15px">khác</div></div>
+          </div>
+          <div class="tm" id="times">
+           <div><div class="lb" style="margin:0">Bắt đầu</div><div class="box" id="t-st"><span class="ph" id="st-ph">--:--</span><span class="v" id="st-v" style="opacity:0">14:00</span></div></div>
+           <div><div class="lb" style="margin:0">Kết thúc</div><div class="box" id="t-en"><span class="ph" id="en-ph">--:--</span><span class="v" id="en-v" style="opacity:0">16:00</span></div></div>
+          </div>
+          <div class="hrs"><div class="k">CAFE IN BED HOẠT ĐỘNG HÔM NAY</div><div class="v">08:00 – 20:50</div></div>
+          <div class="lb" style="margin-top:24px">Bạn đi mấy người? (tối đa 3 người/bed)</div>
+          <div class="gs" id="guests">
+           <div class="gb">1 người<div class="on" id="g1on">1 người</div></div>
+           <div class="gb" id="t-g2">2 người<div class="on" id="g2on" style="opacity:0">2 người</div></div>
+           <div class="gb">3 người</div>
+          </div>
+          <div class="comp" id="b-comp">
+           <div class="lb" style="margin-top:22px">Thông tin người đi cùng</div>
+           <div class="fi" id="t-cn"><span class="ph" id="cn-ph">Tên người đi cùng</span><span id="cn-tx"></span><span class="cur" id="cn-cur" style="opacity:0"></span></div>
+           <div class="fi"><span class="ph">Số điện thoại</span></div>
+          </div>
+          <div class="pick" id="t-pick"><div class="ico" style="background:linear-gradient(135deg,#6EE7B7,#00a36c)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M3 11V8a2 2 0 012-2h5v5"/><path d="M21 11V8a2 2 0 00-2-2h-5v5"/><path d="M3 15h18"/></svg></div><div style="flex:1"><div class="ttl">Chọn ô bed yêu thích</div><div class="sub">Tính năng nâng cao · +25.000đ</div></div><svg id="pk-chev" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="13" fill="#f3f4f6"/><path d="M9 11l4 4 4-4" fill="none" stroke="#9ca3af" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div class="panel" id="b-panel"><div class="in">
+           <div class="fee">Tính năng nâng cao · <b>+25.000đ</b> thanh toán khi đến quán. Bỏ qua để hệ thống tự xếp bed miễn phí.</div>
+           <div class="grid" id="grid">
+            <div class="cell busy"><div class="no"><small>BED</small>1</div><div class="bg" style="background:rgba(220,38,38,.1);color:#dc2626">Đang dùng đến 15:30</div></div>
+            <div class="cell"><div class="no"><small>BED</small>3</div><div class="bg">Còn trống</div><div class="sel" id="b3on"><div class="no"><small>BED</small>3</div><div class="bg">Đã chọn</div></div></div>
+            <div class="cell busy"><div class="no"><small>BED</small>2</div><div class="bg" style="background:rgba(217,119,6,.1);color:#d97706">Đã đặt trước</div></div>
+            <div class="cell"><div class="no"><small>BED</small>4</div><div class="bg">Còn trống</div></div>
+           </div>
+          </div></div>
+          <div class="po" id="t-po"><div class="r"><div class="ico" style="background:#006241"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg></div><div style="flex:1"><div class="ttl">Gọi món trước · Pre-order</div><div class="sub">Bắt buộc: mỗi khách gọi tối thiểu <b>1 nước</b> trước khi đặt bed!</div></div><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#006241" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></div>
+           <div class="done" id="po-done">✓ Đã gọi 2 nước: Bạc xỉu · Trà đào cam sả</div></div>
+          <div class="rules"><div class="k">NỘI QUY &amp; MIỄN TRỪ TRÁCH NHIỆM</div>
+           <div class="thumbs"><div class="th"><b>NỘI QUY</b><span></span><span></span><span style="width:50%"></span></div><div class="th"><b>MIỄN TRỪ</b><span></span><span></span><span style="width:50%"></span></div></div>
+           <div class="agree"><div class="cb" id="t-cb"><div class="on" id="cb-on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path id="cb-path" d="M5 12.5l4.5 4.5L19 7.5" stroke-dasharray="22" stroke-dashoffset="22"/></svg></div></div><p>Tôi cam kết đã đọc và tuân thủ toàn bộ nội quy của <b>The cafe 33</b>.</p></div>
+          </div>
+          <div class="cta" id="t-cta"><span id="cta-tx">XÁC NHẬN ĐẶT CHỖ</span><span class="spin" id="cta-spin" style="position:absolute;opacity:0"></span></div>
+         </div>
+        </div>
+       </div>
+
+       
+   <div class="nav" id="nav">
+ <div class="act" id="nav-act"></div>
+ <div class="it on" id="n1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21c0-1.4 0-2.1-.2-2.7a4 4 0 00-2.6-2.6c-.6-.2-1.3-.2-2.7-.2h-5c-1.4 0-2.1 0-2.7.2a4 4 0 00-2.6 2.6C4 18.9 4 19.6 4 21"/><circle cx="12" cy="7" r="4"/></svg><span>Tích điểm</span></div>
+ <div class="it" id="t-nbed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5V20M3 20H21M21 20V9.5M3 9.5C3 8.4 3.9 7.5 5 7.5H9C10.1 7.5 11 8.4 11 9.5V11H3V9.5ZM21 9.5C21 8.4 20.1 7.5 19 7.5H15C13.9 7.5 13 8.4 13 9.5V11H21V9.5Z"/><path d="M3 11H21V16H3V11Z"/></svg><span>Đặt Bed</span></div>
+ <div class="it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v10H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg><span>Đổi quà</span></div>
+</div>
+   <div class="dim" id="dim"></div>
+   <div id="po-sh"><div class="top"><h2>Gọi món trước</h2><div class="sub">Quán làm sẵn khi bạn tới · trả tiền tại quán</div>
+    <div class="pg"><span class="on">Chọn món</span><span>Chăn</span><span>Xác nhận</span></div></div>
+    <div class="need">Đi 2 người · cần ít nhất 2 nước</div>
+    <div class="li"><div class="pic" style="background:linear-gradient(160deg,#ecdcc4,#b98a5a)"></div><div><b>Bạc xỉu</b><span>Cà phê · sữa</span></div><div class="add" id="t-a1">+<div class="q" id="q1">1</div></div></div>
+    <div class="li"><div class="pic" style="background:linear-gradient(160deg,#ffe0bd,#f08a4b)"></div><div><b>Trà đào cam sả</b><span>Mát lạnh</span></div><div class="add" id="t-a2">+<div class="q" id="q2">1</div></div></div>
+    <div class="li"><div class="pic" style="background:linear-gradient(160deg,#dcefc9,#6aa84f)"></div><div><b>Matcha latte</b><span>Sữa tươi</span></div><div class="add">+</div></div>
+    <div class="li"><div class="pic" style="background:linear-gradient(160deg,#e4d6cc,#5b3a2a)"></div><div><b>Cacao</b><span>Nóng · đá</span></div><div class="add">+</div></div>
+    <div class="go" id="t-pogo">TIẾP TỤC</div>
+   </div>
+   <div class="mdl" id="m-bs"><div class="tk"><svg viewBox="0 0 340 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vé đặt bed T7, 12/12/2026 14:00 – 16:00"><defs><pattern id="bsTkPatS" patternUnits="userSpaceOnUse" width="112" height="84" patternTransform="rotate(-28)"><text x="6" y="24" font-family="'League Spartan', sans-serif" font-weight="800" font-size="19" fill="#85745a">33</text><text x="62" y="66" font-family="'League Spartan', sans-serif" font-weight="800" font-size="19" fill="#85745a">33</text></pattern><mask id="bsTkMaskS"><path d="M0 0 H256.5 A9.5 9.5 0 0 0 275.5 0 H340 V5.40 A4.6 4.6 0 0 0 340 14.60 V18.20 A4.6 4.6 0 0 0 340 27.40 V31.00 A4.6 4.6 0 0 0 340 40.20 V43.80 A4.6 4.6 0 0 0 340 53.00 V56.60 A4.6 4.6 0 0 0 340 65.80 V69.40 A4.6 4.6 0 0 0 340 78.60 V82.20 A4.6 4.6 0 0 0 340 91.40 V95.00 A4.6 4.6 0 0 0 340 104.20 V107.80 A4.6 4.6 0 0 0 340 117.00 V120.60 A4.6 4.6 0 0 0 340 129.80 V133.40 A4.6 4.6 0 0 0 340 142.60 V146.20 A4.6 4.6 0 0 0 340 155.40 V159.00 A4.6 4.6 0 0 0 340 168.20 V171.80 A4.6 4.6 0 0 0 340 181.00 V184.60 A4.6 4.6 0 0 0 340 193.80 V197.40 A4.6 4.6 0 0 0 340 206.60 V212 H275.5 A9.5 9.5 0 0 0 256.5 212 H0 V206.60 A4.6 4.6 0 0 0 0 197.40 V193.80 A4.6 4.6 0 0 0 0 184.60 V181.00 A4.6 4.6 0 0 0 0 171.80 V168.20 A4.6 4.6 0 0 0 0 159.00 V155.40 A4.6 4.6 0 0 0 0 146.20 V142.60 A4.6 4.6 0 0 0 0 133.40 V129.80 A4.6 4.6 0 0 0 0 120.60 V117.00 A4.6 4.6 0 0 0 0 107.80 V104.20 A4.6 4.6 0 0 0 0 95.00 V91.40 A4.6 4.6 0 0 0 0 82.20 V78.60 A4.6 4.6 0 0 0 0 69.40 V65.80 A4.6 4.6 0 0 0 0 56.60 V53.00 A4.6 4.6 0 0 0 0 43.80 V40.20 A4.6 4.6 0 0 0 0 31.00 V27.40 A4.6 4.6 0 0 0 0 18.20 V14.60 A4.6 4.6 0 0 0 0 5.40 Z" fill="#fff"/><circle cx="266" cy="24" r="2.4" fill="#000"/><circle cx="266" cy="36" r="2.4" fill="#000"/><circle cx="266" cy="48" r="2.4" fill="#000"/><circle cx="266" cy="60" r="2.4" fill="#000"/><circle cx="266" cy="72" r="2.4" fill="#000"/><circle cx="266" cy="84" r="2.4" fill="#000"/><circle cx="266" cy="96" r="2.4" fill="#000"/><circle cx="266" cy="108" r="2.4" fill="#000"/><circle cx="266" cy="120" r="2.4" fill="#000"/><circle cx="266" cy="132" r="2.4" fill="#000"/><circle cx="266" cy="144" r="2.4" fill="#000"/><circle cx="266" cy="156" r="2.4" fill="#000"/><circle cx="266" cy="168" r="2.4" fill="#000"/><circle cx="266" cy="180" r="2.4" fill="#000"/></mask></defs><rect x="0" y="0" width="340" height="212" fill="#ecd9ac" mask="url(#bsTkMaskS)"/><rect x="0" y="0" width="340" height="212" fill="url(#bsTkPatS)" opacity=".05" mask="url(#bsTkMaskS)"/><path d="M18 12 H252 A6 6 0 0 0 258 18 V194 A6 6 0 0 0 252 200 H18 A6 6 0 0 0 12 194 V18 A6 6 0 0 0 18 12 Z" fill="none" stroke="#9a8462" stroke-width="0.8"/><line x1="62" y1="12" x2="62" y2="200" stroke="#9a8462" stroke-width="0.7"/><text x="0" y="0" fill="#1c1a17" font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-weight="600" font-size="15" letter-spacing="3.2" text-anchor="middle" transform="translate(44 106) rotate(-90)">VÉ 2 KHÁCH</text><text x="76" y="39" fill="#1c1a17" font-family="'League Spartan', sans-serif" font-weight="800" letter-spacing="-0.15" font-size="14">The cafe 33</text><text x="75" y="66" fill="#1c1a17" font-family="'Source Serif 4', Georgia, 'Times New Roman', serif" font-weight="600" font-size="22">Cafe in Bed</text><text x="76" y="83" fill="#85745a" font-family="'Source Serif 4', Georgia, serif" font-size="9.5" font-style="italic">Lan Anh, Minh Khoa</text><text x="76" y="110" fill="#85745a" font-family="Inter, system-ui, sans-serif" font-size="6.4" font-weight="600" letter-spacing="1.3">NGÀY</text><text x="166" y="110" fill="#85745a" font-family="Inter, system-ui, sans-serif" font-size="6.4" font-weight="600" letter-spacing="1.3">GIỜ</text><text x="76" y="126" fill="#1c1a17" font-family="'Source Serif 4', Georgia, serif" font-size="11.5" font-weight="500">T7, 12/12/2026</text><text x="166" y="126" fill="#1c1a17" font-family="'Source Serif 4', Georgia, serif" font-size="11.5" font-weight="500">14:00 – 16:00</text><line x1="76" y1="141" x2="246" y2="141" stroke="#9a8462" stroke-width="0.7"/><text x="76" y="160" fill="#85745a" font-family="Inter, system-ui, sans-serif" font-size="6.4" font-weight="600" letter-spacing="1.3">BED</text><text x="166" y="160" fill="#85745a" font-family="Inter, system-ui, sans-serif" font-size="6.4" font-weight="600" letter-spacing="1.3">THỜI LƯỢNG</text><text x="76" y="176" fill="#1c1a17" font-family="'Source Serif 4', Georgia, serif" font-size="11.5" font-weight="500">Bed 03</text><text x="166" y="176" fill="#1c1a17" font-family="'Source Serif 4', Georgia, serif" font-size="11.5" font-weight="500">2 giờ</text><text x="0" y="0" fill="#1c1a17" font-family="'Source Serif 4', Georgia, serif" font-size="10" font-weight="600" letter-spacing="1.6" text-anchor="middle" transform="translate(300 106) rotate(90)">12.12.2026</text><text x="0" y="0" fill="#85745a" font-family="Inter, system-ui, sans-serif" font-size="6.4" font-weight="600" letter-spacing="1.3" text-anchor="middle" transform="translate(313 106) rotate(90)">VÀO LÚC 14:00</text></svg></div>
+    <div class="bt"><div class="wn"><i></i><span>Nhớ đi đúng giờ nhé! Sau <b>30 phút</b> không có mặt, lịch sẽ tự động hủy.</span></div>
+     <div class="pk"><p>Vị trí đậu xe Cafe in Bed</p><div></div></div>
+     <div class="ok" id="t-bsok">XONG · HẸN GẶP BẠN!</div></div>
+   </div>
+   <div class="load" id="load"></div>
+  </div></div></div></div>
+  <div id="notes"><div class="nt" id="nt1"><div class="i"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#006241" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><b>Đến đúng giờ</b><span>Sau 30 phút không có mặt, lịch tự huỷ</span></div></div><div class="nt" id="nt2"><div class="i"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#006241" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5V20M3 20H21M21 20V9.5M3 11H21V16H3V11Z"/><path d="M5 11V9.5C5 8.4 5.9 7.5 7 7.5h3c1.1 0 2 .9 2 2V11"/></svg></div><div><b>Mỗi bed tối đa 3 người</b><span>Đi cùng ai thì nhập tên người đó</span></div></div><div class="nt" id="nt3"><div class="i w"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1.5 12h-9z"/><path d="M5 8h14M9 4h6l1 4H8z"/></svg></div><div><b>Mỗi khách ít nhất 1 nước</b><span>Gọi trước ở mục Pre-order, trả tại quán</span></div></div><div class="nt" id="nt4"><div class="i"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#006241" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></div><div><b>Cần đổi giờ hay huỷ?</b><span>Ngay trên thẻ «Lịch sắp tới» ở tab Đặt Bed</span></div></div></div>
+  <div id="outro"><img src="assets/img/logo_tc33.png" alt=""><h2>Hẹn bạn <em>trên bed.</em></h2><div class="url">the-cafe-33.web.app</div><p>Cần hỗ trợ? Nhắn fanpage <b>The cafe 33</b></p></div>
+  <audio id="a-music" class="clip" data-start="0" data-duration="52.0" src="assets/sfx/nhac_nen.mp3" data-volume="0.4" data-fade-out="2"></audio>
+  <audio id="sfx01" class="clip" data-start="0.5" data-duration="0.55" src="assets/sfx/chuyen.wav" data-volume="0.35"></audio>
+  <audio id="sfx02" class="clip" data-start="2.5" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.4"></audio>
+  <audio id="sfx03" class="clip" data-start="2.8" data-duration="0.75" src="assets/sfx/go_3.wav" data-volume="0.4"></audio>
+  <audio id="sfx04" class="clip" data-start="3.9" data-duration="0.38" src="assets/sfx/gui.wav" data-volume="0.45"></audio>
+  <audio id="sfx05" class="clip" data-start="5.85" data-duration="0.89" src="assets/sfx/ting.wav" data-volume="0.5"></audio>
+  <audio id="sfx06" class="clip" data-start="8.2" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.5"></audio>
+  <audio id="sfx07" class="clip" data-start="8.45" data-duration="0.55" src="assets/sfx/chuyen.wav" data-volume="0.25"></audio>
+  <audio id="sfx08" class="clip" data-start="10.3" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.4"></audio>
+  <audio id="sfx09" class="clip" data-start="10.6" data-duration="1.75" src="assets/sfx/go_10.wav" data-volume="0.35"></audio>
+  <audio id="sfx10" class="clip" data-start="12.7" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.5"></audio>
+  <audio id="sfx11" class="clip" data-start="13.6" data-duration="0.55" src="assets/sfx/chuyen.wav" data-volume="0.25"></audio>
+  <audio id="sfx12" class="clip" data-start="15.6" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.5"></audio>
+  <audio id="sfx13" class="clip" data-start="15.8" data-duration="0.55" src="assets/sfx/chuyen.wav" data-volume="0.25"></audio>
+  <audio id="sfx14" class="clip" data-start="18.0" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx15" class="clip" data-start="18.9" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx16" class="clip" data-start="19.7" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx17" class="clip" data-start="21.2" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx18" class="clip" data-start="22.4" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.4"></audio>
+  <audio id="sfx19" class="clip" data-start="22.6" data-duration="1.19" src="assets/sfx/go_8.wav" data-volume="0.35"></audio>
+  <audio id="sfx20" class="clip" data-start="25.6" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx21" class="clip" data-start="27.6" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx22" class="clip" data-start="27.7" data-duration="0.5" src="assets/sfx/tick.wav" data-volume="0.4"></audio>
+  <audio id="sfx23" class="clip" data-start="30.1" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx24" class="clip" data-start="30.3" data-duration="0.12" src="assets/sfx/pop.wav" data-volume="0.4"></audio>
+  <audio id="sfx25" class="clip" data-start="31.5" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx26" class="clip" data-start="31.6" data-duration="0.5" src="assets/sfx/tick.wav" data-volume="0.35"></audio>
+  <audio id="sfx27" class="clip" data-start="32.2" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx28" class="clip" data-start="32.3" data-duration="0.5" src="assets/sfx/tick.wav" data-volume="0.35"></audio>
+  <audio id="sfx29" class="clip" data-start="33.2" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx30" class="clip" data-start="35.9" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx31" class="clip" data-start="36.0" data-duration="0.5" src="assets/sfx/tick.wav" data-volume="0.4"></audio>
+  <audio id="sfx32" class="clip" data-start="38.3" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.5"></audio>
+  <audio id="sfx33" class="clip" data-start="39.3" data-duration="2.1" src="assets/sfx/thanh_cong.wav" data-volume="0.55"></audio>
+  <audio id="sfx34" class="clip" data-start="42.6" data-duration="0.09" src="assets/sfx/cham.wav" data-volume="0.45"></audio>
+  <audio id="sfx35" class="clip" data-start="43.4" data-duration="0.55" src="assets/sfx/chuyen.wav" data-volume="0.3"></audio>
+  <audio id="sfx36" class="clip" data-start="43.85" data-duration="0.12" src="assets/sfx/pop.wav" data-volume="0.3"></audio>
+  <audio id="sfx37" class="clip" data-start="44.4" data-duration="0.12" src="assets/sfx/pop.wav" data-volume="0.3"></audio>
+  <audio id="sfx38" class="clip" data-start="44.95" data-duration="0.12" src="assets/sfx/pop.wav" data-volume="0.3"></audio>
+  <audio id="sfx39" class="clip" data-start="45.5" data-duration="0.12" src="assets/sfx/pop.wav" data-volume="0.3"></audio>
+  <audio id="sfx40" class="clip" data-start="48.6" data-duration="0.55" src="assets/sfx/chuyen.wav" data-volume="0.35"></audio>
+</div>
+<script>
+(function(){
+  var tl = gsap.timeline({ paused: true });
+  var Q = function(s){ return document.querySelector(s); };
+  function tap(sel, at, opt){
+    opt = opt || {};
+    var host = Q(sel); if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    var r = document.createElement('i'); r.className = 'rip';
+    var g = document.createElement('i'); g.className = 'ring';
+    [r, g].forEach(function(e){ e.style.left = (opt.x == null ? 50 : opt.x) + '%'; e.style.top = (opt.y == null ? 50 : opt.y) + '%'; host.appendChild(e); });
+    tl.fromTo(r, { scale:1.5, opacity:0 }, { scale:1, opacity:1, duration:.2, ease:'power2.out', immediateRender:false }, at - .2);
+    tl.to(r, { scale:.82, duration:.09, ease:'power2.in' }, at);
+    tl.to(r, { opacity:0, scale:1.05, duration:.35, ease:'power2.out' }, at + .2);
+    tl.fromTo(g, { scale:.6, opacity:.9 }, { scale:2.4, opacity:0, duration:.6, ease:'power2.out', immediateRender:false }, at + .03);
+    if (opt.press !== false) { tl.to(host, { scale:.96, duration:.09, ease:'power2.in' }, at); tl.to(host, { scale:1, duration:.3, ease:'power2.out' }, at + .09); }
+  }
+  var stepOn = null;
+  function step(id, at, n){
+    if (stepOn) tl.to(stepOn, { opacity:0, y:-12, duration:.3, ease:'power2.in' }, at - .3);
+    stepOn = id;
+    tl.fromTo(id, { opacity:0, y:16 }, { opacity:1, y:0, duration:.5, ease:'power2.out', immediateRender:false }, at);
+    if (n) tl.to('#pg' + n, { scaleX:1, duration:.6, ease:'power2.inOut' }, at);
+  }
+  function stepOff(at){ if (stepOn) tl.to(stepOn, { opacity:0, y:-12, duration:.3, ease:'power2.in' }, at); stepOn = null; }
+  function pop(id, at){ tl.fromTo(id, { opacity:0, scale:.94, y:10 }, { opacity:1, scale:1, y:0, duration:.35, ease:'back.out(1.6)', immediateRender:false }, at); }
+  function hide(id, at){ tl.to(id, { opacity:0, scale:.96, duration:.22, ease:'power2.in' }, at); }
+  function swap(a, b, at){ tl.to(a, { opacity:0, y:-6, duration:.2 }, at); tl.fromTo(b, { opacity:0, y:6 }, { opacity:1, y:0, duration:.25, immediateRender:false }, at + .12); }
+  function toBedTab(at){
+    tap('#t-nbed', at, { press:false });
+    tl.to('#nav-act', { x:(390 - 48 - 16) / 3, duration:.45, ease:'power2.inOut' }, at + .1);
+    tl.set('#n1', { className:'it' }, at + .2); tl.set('#t-nbed', { className:'it on' }, at + .2);
+    tl.to('#s-home', { opacity:0, duration:.3 }, at + .2);
+    tl.fromTo('#s-bed', { opacity:0, x:24 }, { opacity:1, x:0, duration:.4, ease:'power2.out', immediateRender:false }, at + .25);
+  }
+  function glow(at){ tl.fromTo('#hl', { opacity:0 }, { opacity:1, duration:.35, yoyo:true, repeat:3, ease:'sine.inOut', immediateRender:false }, at); }
+  function notes(at, n){
+    tl.to('#dev', { opacity:0, y:60, duration:.5, ease:'power2.in' }, at);
+    tl.to('#prog', { opacity:0, duration:.3 }, at);
+    tl.set('#notes', { opacity:1 }, at + .3);
+    for (var i = 1; i <= n; i++) tl.fromTo('#nt' + i, { opacity:0, y:24 }, { opacity:1, y:0, duration:.45, ease:'power2.out', immediateRender:false }, at + .45 + (i - 1) * .55);
+  }
+  function outro(at, dur){
+    stepOff(at);
+    tl.to('#notes', { opacity:0, duration:.4 }, at);
+    tl.to(['#title', '#brand'], { opacity:0, duration:.4 }, at);
+    tl.fromTo('#outro', { opacity:0, y:20 }, { opacity:1, y:0, duration:.6, ease:'power2.out', immediateRender:false }, at + .35);
+    tl.to('#root', { opacity:0, duration:.6, ease:'power1.in' }, dur - .6);
+  }
+  gsap.set(['.screen', '#dev', '#brand', '#title', '#prog'], { opacity:0 });
+  gsap.set('#s-chat', { opacity:1 });
+
+  tl.fromTo('#brand', { opacity:0, y:-10 }, { opacity:1, y:0, duration:.5, ease:'power2.out', immediateRender:false }, .1);
+  tl.fromTo('#title', { opacity:0, y:16 }, { opacity:1, y:0, duration:.6, ease:'power2.out', immediateRender:false }, .25);
+  tl.to('#prog', { opacity:1, duration:.4 }, .6);
+  tl.fromTo('#dev', { opacity:0, y:50 }, { opacity:1, y:0, duration:.8, ease:'power3.out', immediateRender:false }, .5);
+
+  /* cuộn form tab Đặt Bed: đưa phần tử lên cách mép trên `top` px (đo khi đã mở các khối theo st) */
+  function topIn(sel, st){
+    st = st || {}; var c = Q('#b-comp'), p = Q('#b-panel'), d = Q('#po-done');
+    c.style.height = st.comp ? '162px' : '0px'; p.style.height = st.panel ? '346px' : '0px'; d.style.display = st.po ? 'block' : 'none';
+    var el = Q(sel), y = 0; while (el && el.id !== 'b-sc') { y += el.offsetTop; el = el.offsetParent; }
+    c.style.height = '0px'; p.style.height = '0px'; d.style.display = 'none';
+    return y;
+  }
+  function scr(sel, at, st, top){ tl.to('#b-sc', { y:Math.min(0, -(topIn(sel, st) - (top == null ? 190 : top))), duration:.7, ease:'power2.inOut' }, at); }
+  function typeIn(sel, text, at, dur){ var el = Q(sel), o = { n:0 }; tl.fromTo(o, { n:0 }, { n:text.length, duration:dur, ease:'none', immediateRender:false, onUpdate:function(){ el.textContent = text.slice(0, Math.round(o.n)); } }, at); }
+  function blink(sel, a, b){ tl.set(sel, { opacity:1 }, a); for (var t = a + .45; t < b; t += .9) { tl.set(sel, { opacity:0 }, t); tl.set(sel, { opacity:1 }, t + .45); } tl.set(sel, { opacity:0 }, b); }
+
+  gsap.set('#nav', { opacity:0 }); gsap.set('#po-sh', { yPercent:101 });
+  gsap.set(['#c-me', '#c-typing', '#c-rep', '#c-mini'], { opacity:0 });
+
+  /* 1. Nhắn «Bed» */
+  step('#st1', 1.4, 1);
+  tap('#t-in', 2.5, { press:false });
+  tl.set('#c-ph', { opacity:0 }, 2.6);
+  blink('#c-cur', 2.6, 3.9);
+  typeIn('#c-tx', 'Bed', 2.8, .5);
+  tl.to('#c-like', { opacity:0, duration:.15 }, 3.0); tl.to('#c-plane', { opacity:1, duration:.15 }, 3.0);
+  tap('#t-send', 3.9);
+  typeIn('#c-tx', '', 4.0, .01); tl.set('#c-ph', { opacity:1 }, 4.0);
+  tl.to('#c-plane', { opacity:0, duration:.15 }, 4.0); tl.to('#c-like', { opacity:1, duration:.15 }, 4.0);
+  pop('#c-me', 4.0);
+  tl.to(['#c-typing', '#c-mini'], { opacity:1, duration:.25 }, 4.6);
+  tl.fromTo('#c-typing i', { y:0 }, { y:-4, duration:.25, stagger:.12, yoyo:true, repeat:3, ease:'sine.inOut', immediateRender:false }, 4.7);
+  tl.to('#c-typing', { opacity:0, duration:.15 }, 5.8);
+  pop('#c-rep', 5.85);
+
+  /* 2. Bấm Đặt bed */
+  step('#st2', 6.8, 2);
+  tap('#t-db', 8.2);
+  tl.to('#s-chat', { opacity:0, duration:.35 }, 8.45);
+  tl.fromTo('#s-login', { opacity:0 }, { opacity:1, duration:.45, immediateRender:false }, 8.5);
+  tl.to('.sbar', { color:'#fff', duration:.3 }, 8.5);
+
+  /* 3. Số điện thoại */
+  step('#st3', 9.2, 3);
+  tap('#t-sdt', 10.3, { press:false });
+  tl.set('#l-ph', { display:'none' }, 10.4);
+  blink('#l-cur', 10.4, 12.2);
+  typeIn('#l-tx', '0901 234 567', 10.6, 1.3);
+  tap('#t-go', 12.7);
+  tl.to('#l-go', { opacity:0, duration:.12 }, 12.8); tl.to('#l-spin', { opacity:1, duration:.12 }, 12.8);
+  tl.to('#l-spin', { rotation:720, duration:.8, ease:'none' }, 12.8);
+  tl.to('#s-login', { opacity:0, duration:.4 }, 13.6);
+  tl.to('#s-home', { opacity:1, duration:.4 }, 13.65);
+  tl.to('#nav', { opacity:1, duration:.4 }, 13.65);
+  tl.to('.sbar', { color:'#111', duration:.3 }, 13.6);
+
+  /* 4. Tab Đặt Bed */
+  step('#st4', 14.3, 4);
+  toBedTab(15.6);
+
+  /* 5. Ngày, giờ, số người */
+  step('#st5', 16.8, 5);
+  tap('#t-d12', 18.0); tl.to('#d12on', { opacity:1, duration:.2 }, 18.1);
+  tap('#t-st', 18.9); swap('#st-ph', '#st-v', 19.0);
+  tap('#t-en', 19.7); swap('#en-ph', '#en-v', 19.8);
+  scr('#guests', 20.2);
+  tap('#t-g2', 21.2); tl.to('#g2on', { opacity:1, duration:.2 }, 21.3); tl.to('#g1on', { opacity:0, duration:.2 }, 21.3);
+  tl.to('#b-comp', { height:162, duration:.45, ease:'power2.out' }, 21.5);
+  tap('#t-cn', 22.4, { press:false });
+  tl.set('#cn-ph', { opacity:0 }, 22.5);
+  blink('#cn-cur', 22.5, 23.9);
+  typeIn('#cn-tx', 'Minh Khoa', 22.6, 1.0);
+
+  /* 6. Chọn ô bed (tuỳ chọn) */
+  step('#st6', 24.3, 6);
+  scr('#t-pick', 24.4, { comp:1 }, 150);
+  tap('#t-pick', 25.6);
+  tl.to('#b-panel', { height:346, duration:.5, ease:'power2.out' }, 25.8);
+  tl.to('#pk-chev', { rotation:180, duration:.3 }, 25.8);
+  scr('#grid', 26.4, { comp:1, panel:1 }, 210);
+  tap('#grid .cell:nth-child(2)', 27.6); tl.to('#b3on', { opacity:1, duration:.25 }, 27.7);
+
+  /* 7. Pre-order */
+  step('#st7', 28.8, 7);
+  scr('#t-po', 29.0, { comp:1, panel:1 }, 330);
+  tap('#t-po', 30.1);
+  tl.to('#dim', { opacity:1, duration:.3 }, 30.3);
+  tl.to('#po-sh', { yPercent:0, duration:.5, ease:'power3.out' }, 30.3);
+  tap('#t-a1', 31.5); tl.to('#q1', { opacity:1, duration:.15 }, 31.6);
+  tap('#t-a2', 32.2); tl.to('#q2', { opacity:1, duration:.15 }, 32.3);
+  tap('#t-pogo', 33.2);
+  tl.to('#po-sh', { yPercent:101, duration:.45, ease:'power2.in' }, 33.4);
+  tl.to('#dim', { opacity:0, duration:.3 }, 33.6);
+  tl.set('#po-done', { display:'block' }, 33.8);
+
+  /* 8. Nội quy */
+  step('#st8', 34.6, 8);
+  scr('.agree', 34.7, { comp:1, panel:1, po:1 }, 380);
+  tap('#t-cb', 35.9);
+  tl.to('#cb-on', { opacity:1, duration:.15 }, 36.0); tl.to('#cb-path', { strokeDashoffset:0, duration:.3 }, 36.05);
+
+  /* 9. Xác nhận */
+  step('#st9', 37.0, 9);
+  scr('#t-cta', 37.1, { comp:1, panel:1, po:1 }, 470);
+  tap('#t-cta', 38.3);
+  tl.to('#cta-tx', { opacity:0, duration:.12 }, 38.4); tl.to('#cta-spin', { opacity:1, duration:.12 }, 38.4);
+  tl.to('#cta-spin', { rotation:720, duration:.8, ease:'none' }, 38.4);
+  tl.to('#dim', { opacity:1, duration:.3 }, 39.2);
+  pop('#m-bs', 39.3);
+  step('#st10', 39.9);
+  tap('#t-bsok', 42.6);
+  hide('#m-bs', 42.8); tl.to('#dim', { opacity:0, duration:.3 }, 42.8);
+
+  step('#st11', 43.4);
+  notes(43.4, 4);
+
+  outro(48.6, 52.0);
+  window.__timelines = window.__timelines || {};
+  window.__timelines['main'] = tl;
+})();
+</script>
+</body>
+</html>
