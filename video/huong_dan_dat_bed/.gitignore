@@ -3,3 +3,4 @@
 node_modules/
 .*.hf-transaction-*/
 work-*/
+__pycache__/
