@@ -17,7 +17,7 @@ RULES — BẮT BUỘC TRƯỚC KHI DÙNG (không có thì khách không đọc 
 
 LUẬT (chủ dự án chốt 16/12): bài ≤ 8 phút; mỗi SĐT 3 bài / 60 phút; tên bài + tên kênh chứa từ cấm (so đúng dấu:
  rap, drill, remix, đám cưới, mày, tao, các từ thô tục / thể loại không hợp quán chill…) → không cho gửi. Chỉ kiểm ở trang khách.
- Nền trắng hoặc đen theo chế độ sáng / tối của điện thoại khách.
+ Nền trắng hoặc đen theo chế độ sáng / tối của điện thoại khách. Giao diện đơn sắc, thẻ nổi mềm, phông Cal Sans toàn trang.
 
 CHƯA CÓ (bước 2, làm sau): phần PHÁT NHẠC trong manage.html (khung nhạc ở sidebar, List quán, Quảng cáo, từ cấm thêm, nút Chặn).
  Deploy bước 1 trước thì khách đã gửi được bài vào hàng chờ, nhưng chưa có máy nào phát.

@@ -92,6 +92,8 @@ const server = require('http').createServer((req, res) => {
       if (u.includes('firebasejs')) return r.fulfill({ contentType: 'application/javascript', body: '' });
       if (u.includes('youtube.com/iframe_api')) return r.fulfill({ contentType: 'application/javascript', body: YT });
       if (u.startsWith(base)) return r.continue();
+      // chụp ảnh (có thư mục ảnh) thì tải phông thật Cal Sans; chạy kiểm thường vẫn chặn mọi mạng ngoài
+      if (ANH && /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u)) return r.continue();
       return r.abort();
     });
     await p.goto(base + '/music33.html');

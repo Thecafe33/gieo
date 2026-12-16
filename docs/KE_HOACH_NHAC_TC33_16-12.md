@@ -22,7 +22,7 @@ Mẫu giao diện: `docs/mau/mau_nhac_tc33_v3.html` (v1, v2 bỏ). Kỹ thuật 
 | 11 | Không thanh âm lượng. Không quan tâm quảng cáo YouTube. |
 | 12 | Khung nhạc ở **nửa dưới sidebar** manage; mở rộng nhạc / mở rộng menu (nhạc thu thành thanh nhỏ). Video nhỏ để YouTube tự chọn chất lượng thấp. |
 | 13 | Chủ dự án mở quyền **chỉ đọc** nhánh nhạc mới cho người chưa đăng nhập (+ quyền tạo yêu cầu — mục 3). |
-| 14 | Trang khách nền **trắng hoặc đen** (làm: theo chế độ sáng / tối của máy khách). Lời nhắc ngắn, trung tính, không emoji; lỗi trên ô dán link, kết quả ở thanh trên cùng. |
+| 14 | Trang khách nền **trắng hoặc đen** (làm: theo chế độ sáng / tối của máy khách). Giao diện đơn sắc, thẻ nổi mềm, đĩa CD nhô khỏi thẻ «đang phát», hàng chờ kiểu Playlist (ảnh mẫu chủ dự án gửi 16/12); **phông Cal Sans cho toàn trang** (có bộ chữ tiếng Việt trên Google Fonts). Lời nhắc ngắn, trung tính, không emoji; lỗi trên ô dán link, kết quả ở thanh trên cùng. |
 | 15 | **Quảng cáo**: thẻ trượt trên trang + màn 5 giây không bỏ qua được sau khi bấm Gửi (bài vào hàng chờ sau màn này). Không có quảng cáo nào bật → gửi thẳng. |
 | 16 | **Từ cấm** (16/12): dán link → hiện tên bài → lọc tên bài + tên kênh theo từ cấm, **so đúng dấu** (Unicode NFC, không bỏ dấu, nguyên từ). Danh sách khởi đầu do chủ dự án đưa: rap, drill, remix, đám cưới, mày, tao + Claude thêm các từ thô tục / thể loại không hợp quán chill (xem `TU_CAM` trong `music33.html`). |
 
