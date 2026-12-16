@@ -1,7 +1,7 @@
 # Kế hoạch — Nhạc quán The cafe 33 (16/12/2026)
 
 Khách quét QR trên bàn → `nhac.html` → dán link YouTube → `manage.html` (Mi Pad 7, Cốc Cốc) phát trên loa quán.
-Mẫu giao diện: `docs/mau/mau_nhac_tc33_v2.html` (v1 bị chê xấu — bỏ). Kỹ thuật nhúng: tài liệu «Kỹ thuật nhúng YouTube (See The Light)» — IFrame Player API, một player, đổi bài bằng `loadVideoById`.
+Mẫu giao diện: `docs/mau/mau_nhac_tc33_v3.html` (v1, v2 bỏ). Nền trang khách chỉ **trắng hoặc đen**; lời nhắc ngắn, trung tính, không emoji; lỗi hiện trên ô dán link, kết quả hiện thanh trên cùng. Kỹ thuật nhúng: tài liệu «Kỹ thuật nhúng YouTube (See The Light)» — IFrame Player API, một player, đổi bài bằng `loadVideoById`.
 
 ## 1. Quyết định đã chốt (chủ dự án)
 
@@ -60,6 +60,6 @@ nhac_tc33/
 - QR in dán bàn: `https://the-cafe-33.web.app/nhac.html`.
 
 ## 7. Còn mở
-- Duyệt mẫu v2. v2 thêm: **quảng cáo** (thẻ trượt trên trang khách + màn 5 giây bắt buộc sau khi bấm Gửi; quản lý ở tab «Quảng cáo» trong hộp Nhạc quán: ảnh dọc, tiêu đề, mô tả, giá, bật/tắt — dữ liệu `nhac_tc33/quang_cao`, ảnh lên Firebase Storage); chỉ hỏi SĐT khi bấm Gửi lần đầu.
+- Duyệt mẫu v3 (v2 tạm duyệt bố cục). Chọn nền trắng hay đen. v2 thêm: **quảng cáo** (thẻ trượt trên trang khách + màn 5 giây bắt buộc sau khi bấm Gửi; quản lý ở tab «Quảng cáo» trong hộp Nhạc quán: ảnh dọc, tiêu đề, mô tả, giá, bật/tắt — dữ liệu `nhac_tc33/quang_cao`, ảnh lên Firebase Storage); chỉ hỏi SĐT khi bấm Gửi lần đầu.
 - Đề xuất chờ chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt.
 - Nhiều máy cùng mở manage: chỉ máy bật «Máy này phát nhạc» (lưu theo máy) mới phát; máy khác chỉ xem + chặn được. (chờ chủ dự án xác nhận)
