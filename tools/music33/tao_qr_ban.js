@@ -37,7 +37,7 @@ h1{position:relative;font-weight:400;font-size:calc(var(--s)*.128);line-height:.
 .mui{width:calc(var(--s)*.13);height:auto;margin-top:calc(var(--s)*.01)}
 .qr{width:calc(var(--s)*.47);height:calc(var(--s)*.47);background:#fff;border-radius:calc(var(--s)*.045);padding:calc(var(--s)*.022);flex-shrink:0}
 .qr svg{width:100%;height:100%;display:block}
-.cat{position:absolute;background:#c8c8c8}
+.vach{position:absolute;background:#5a5a5a;z-index:2}
 `;
 // khung: n cột × m hàng, cạnh S mm, khe g mm — canh giữa tờ
 function to(cot, hang, Smm, gmm) {
@@ -45,6 +45,9 @@ function to(cot, hang, Smm, gmm) {
   let h = '', vach = '';
   for (let r = 0; r < hang; r++) for (let c = 0; c < cot; c++) h += card(S, '%QR%', x0 + c * (S + g), y0 + r * (S + g));
   // vạch cắt mảnh giữa các khung (ngoài mép tờ)
+  // vạch cắt mảnh (xám) giữa các khung ghép sát — không khe trắng
+  for (let c = 1; c < cot; c++) h += `<i class="vach" style="left:${x0 + c * S - 1}px;top:${y0}px;width:2px;height:${th}px"></i>`;
+  for (let r = 1; r < hang; r++) h += `<i class="vach" style="left:${x0}px;top:${y0 + r * S - 1}px;width:${tw}px;height:2px"></i>`;
   return { html: h, x0, y0, S, g, tw, th };
 }
 (async () => {
@@ -52,7 +55,7 @@ function to(cot, hang, Smm, gmm) {
   fs.writeFileSync(path.join(OUT, 'qr_music33.svg'), qrSvg);
   await QR.toFile(path.join(OUT, 'qr_music33.png'), URL_WEB, { errorCorrectionLevel: 'Q', margin: 2, width: 1200, color: { dark: '#111111', light: '#ffffff' } });
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  const BO = [['2_khung_68mm', 1, 2, 68, 5], ['6_khung_45mm', 2, 3, 45, 4]];
+  const BO = [['2_khung_70mm', 1, 2, 70, 0], ['6_khung_47mm', 2, 3, 47, 0]];
   for (const [ten, c, r, s, g] of BO) {
     const t = to(c, r, s, g);
     await p.setContent(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body><div class="to">${t.html.split('%QR%').join(qrSvg)}</div></body></html>`);
