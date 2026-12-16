@@ -1,0 +1,25 @@
+ĐỢT 16/12/2026 — The cafe 33: TRANG KHÁCH CHỌN NHẠC music33.html (bước 1). Hosting + dán rules Realtime Database.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_16-12_music33/
+   cp -r "/sdcard/Download/Giải nén codex/dot_16-12_music33/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (1):
+ - music33.html (MỚI) — khách quét QR trên bàn: xem bài đang phát + hàng chờ + chương trình quán, dán link YouTube,
+   lần đầu nhập SĐT (số mới thì nhập tên → tạo hồ sơ customers 0 điểm), xem quảng cáo 5 giây rồi bài vào hàng chờ.
+   Không đụng file nào khác.
+
+RULES — BẮT BUỘC TRƯỚC KHI DÙNG (không có thì khách không đọc / gửi được bài):
+ Firebase console → Realtime Database → Rules → dán 2 khoá "nhac_tc33" và "nhac_tc33_sdt" trong file
+ nhac_tc33_rules_rtdb.json (phần "rules") vào CẠNH các khoá đang có → Publish. Không xoá / sửa khoá khác.
+ - nhac_tc33: ai cũng đọc được (bài đang phát, hàng chờ, quảng cáo); khách chưa đăng nhập chỉ được TẠO yêu cầu mới.
+ - nhac_tc33_sdt: SĐT đầy đủ của người gửi — chỉ máy đã đăng nhập (manage) đọc được.
+ Firestore customers: dùng đúng quyền index.html đang dùng — không cần đổi.
+
+LUẬT (chủ dự án chốt 16/12): bài ≤ 8 phút; mỗi SĐT 3 bài / 60 phút; tên bài + tên kênh chứa từ cấm (so đúng dấu:
+ rap, drill, remix, đám cưới, mày, tao, các từ thô tục / thể loại không hợp quán chill…) → không cho gửi. Chỉ kiểm ở trang khách.
+ Nền trắng hoặc đen theo chế độ sáng / tối của điện thoại khách.
+
+CHƯA CÓ (bước 2, làm sau): phần PHÁT NHẠC trong manage.html (khung nhạc ở sidebar, List quán, Quảng cáo, từ cấm thêm, nút Chặn).
+ Deploy bước 1 trước thì khách đã gửi được bài vào hàng chờ, nhưng chưa có máy nào phát.
+QR dán bàn: https://the-cafe-33.web.app/music33.html
+QUAY LUI: xoá music33.html khỏi /sdcard/MyCafeWeb/public/ rồi deploy lại (rules để lại vô hại).

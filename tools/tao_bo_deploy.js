@@ -17,7 +17,9 @@ const giu = f => () => rd(f), go = f => () => boGauNoel(rd(f));
 // tên trong bộ → cách lấy nội dung
 // [GỘP 16/11 — docs/KE_HOACH_THAY_QUANLYGIEO_VA_GON_SIDEBAR_16-11.md] quanlygieo2 đã nhập vào quanlygieo.html (một nguồn).
 // quanlygieo2.html chỉ còn là trang chuyển hướng về quanlygieo.html (lối tắt cũ vẫn chạy).
-const CHUNG = { 'quanlygieo2.html': giu('quanlygieo2.html'), 'kiem_toan_kho.html': giu('kiem_toan_kho.html'), 'quanlygieo.html': giu('quanlygieo.html'), 'quanlygieo_thu.html': giu('quanlygieo_thu.html') };
+const CHUNG = { 'quanlygieo2.html': giu('quanlygieo2.html'), 'kiem_toan_kho.html': giu('kiem_toan_kho.html'), 'quanlygieo.html': giu('quanlygieo.html'), 'quanlygieo_thu.html': giu('quanlygieo_thu.html'),
+  // [MUSIC33 16/12] trang khách chọn nhạc TC33 — không theo mùa (docs/KE_HOACH_NHAC_TC33_16-12.md)
+  'music33.html': giu('music33.html') };
 const BO = {
   thuong: Object.assign({}, CHUNG, {
     'pos.html': go('pos.html'), 'PosX.html': go('PosX.html'), 'posgieo.html': go('posgieo.html'), 'posgieo_thu.html': go('posgieo_thu.html'),
