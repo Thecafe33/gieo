@@ -12,6 +12,7 @@ FILE (3):
    CHỈ khác phần nhạc — không kéo theo thay đổi nào khác.
 
 RULES — BẮT BUỘC TRƯỚC KHI DÙNG (không có thì khách không đọc / gửi được bài):
+ Cách nhanh: mở rules_rtdb_DAY_DU_dan_thay.json (= rules hiện tại chủ dự án gửi 16/12 + 2 khoá nhạc) → dán THAY toàn bộ → Publish.
  Firebase console → Realtime Database → Rules → dán 2 khoá "nhac_tc33" và "nhac_tc33_sdt" trong file
  nhac_tc33_rules_rtdb.json (phần "rules") vào CẠNH các khoá đang có → Publish. Không xoá / sửa khoá khác.
  - nhac_tc33: ai cũng đọc được (bài đang phát, hàng chờ, quảng cáo); khách chưa đăng nhập chỉ được TẠO yêu cầu mới.
