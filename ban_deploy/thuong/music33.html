@@ -45,7 +45,7 @@ input{font:inherit;color:inherit}
 
 .dp{position:relative;margin-top:30px;padding-top:118px}
 .dia-o{position:absolute;left:0;right:0;top:0;height:150px;overflow:hidden;display:flex;justify-content:center;pointer-events:none}
-.dia{width:228px;height:228px;border-radius:50%;flex-shrink:0;position:relative;margin-top:6px;background:#1b1b1b center/cover no-repeat;
+.dia{width:228px;height:228px;border-radius:50%;flex-shrink:0;position:relative;margin-top:6px;background:#1b1b1b center/auto 136% no-repeat;
  box-shadow:0 0 0 1px #00000026,0 -10px 30px -12px #00000059;animation:quay 9s linear infinite}
 .dia.dung{animation-play-state:paused}
 .dia:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 0 21%,#0000 21%),
@@ -542,7 +542,7 @@ var M33 = (function () {
   function kiemTra(giuLoiLinh) {
     var raw = $('link').value.trim(), vid = M33.ytId(raw);
     if (!raw) { S.kt = null; S.ktId = ''; xoaLoi(); veXem(''); return Promise.resolve(null); }
-    if (!vid) { S.kt = null; S.ktId = ''; veXem(''); if (!giuLoiLinh) loi('i-link', 'Không nhận ra link YouTube', 'Dán link dạng youtube.com hoặc youtu.be.'); return Promise.resolve(null); }
+    if (!vid) { S.kt = null; S.ktId = ''; veXem(''); if (!giuLoiLinh) { loi('i-link', 'Không nhận ra link YouTube', 'Dán link dạng youtube.com hoặc youtu.be.'); $('link').value = ''; } return Promise.resolve(null); }
     if (S.ktId === vid && S.kt) { if (S.kt.cho) return S.kt.cho; apKetQua(S.kt); return Promise.resolve(S.kt.ok ? S.kt.bai : null); }
     S.ktId = vid; xoaLoi(); veXem(theXem({ vid: vid }, 'dang'));
     var kt = { vid: vid }; S.kt = kt;
@@ -558,8 +558,7 @@ var M33 = (function () {
     else if (kt.bai.dai > M33.TOI_DA_GIAY) kt.loi = ['i-clock', 'Bài dài ' + M33.phut(kt.bai.dai), 'Chỉ nhận bài tối đa 8 phút. Chọn bài ngắn hơn.'];
     else {
       var c = M33.timTuCam([kt.bai.ten, kt.bai.tacGia], S.boLoc);
-      if (c && c.loai === 'tuc') kt.loi = ['i-ban', 'Bài này không hợp với quán', 'Tên bài có từ ngữ không phù hợp. Chọn bài khác.'];
-      else if (c) kt.loi = ['i-ban', 'Bài này không hợp với quán', 'Quán không phát bài có «' + c.tu + '». Chọn bài khác.'];
+      if (c) kt.loi = ['i-ban', 'Bài hát không hợp với quán', 'Bạn chọn bài khác nhé.'];
       else kt.ok = true;
     }
   }
@@ -567,6 +566,7 @@ var M33 = (function () {
   function apKetQua(kt) {
     if (kt.bai) veXem(theXem(kt.bai, kt.ok ? 'ok' : 'loi')); else veXem('');
     if (kt.loi) loi(kt.loi[0], kt.loi[1], kt.loi[2]); else xoaLoi();
+    if (kt.loi && (kt.bai || kt.loiDoc === 'nhung' || kt.loiDoc === 'mat') && M33.ytId($('link').value.trim()) === kt.vid) $('link').value = '';
   }
   $('link').addEventListener('input', function () { clearTimeout(hoanHen); xoaLoi(); hoanHen = setTimeout(function () { kiemTra(true); }, 450); });
   $('link').addEventListener('paste', function () { clearTimeout(hoanHen); hoanHen = setTimeout(function () { kiemTra(true); }, 60); });

@@ -1,4 +1,10 @@
-/* nhac_quan.v1.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+/* nhac_quan.v2.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+ * v2 (16/12, sau khi chạy thật v1): chuyển bài bị kẹt «đang tải» mãi + đồng hồ / trang khách chạy trước khi nhạc kêu.
+ *   - dang_phat + tt 'dang' chỉ ghi khi YouTube báo ĐANG PHÁT thật (giờ bắt đầu lấy từ giây thật của player);
+ *   - canh kẹt: 8 giây sau lệnh phát mà chưa phát (không phải bị chặn tự phát) → dựng lại player cho bài đó
+ *     (giống F5), tối đa 2 lần; vẫn kẹt → coi như lỗi bài, sang bài kế;
+ *   - hết bài → sang bài kế sau 1 nhịp (không gọi loadVideoById ngay trong sự kiện ENDED);
+ *   - chỗ bài quán bị cắt lưu cả lên cau_hinh/cat → hết bài khách phát tiếp đúng giây kể cả khi đã F5 / đổi máy.
  * Kế hoạch: docs/KE_HOACH_NHAC_TC33_16-12.md (mục 5). Trang khách: music33.html.
  *
  * Khung #nhacQuan nằm trong #sidebar, NGOÀI #nav / #view → render() của manage không đụng tới → chuyển mục không ngắt nhạc.
@@ -92,9 +98,13 @@
     laMay: false,       // máy này đang giữ quyền phát
     hien: null,         // bài máy này đang phát {nguon, id, vid, ten, tacGia, tenKhach, dai, quanI}
     dung: false,        // chủ quán bấm Tạm dừng
-    quanCat: null,      // bài quán bị bài khách cắt ngang {i, id, giay}
-    loiLien: 0, choCham: false, choChamHen: 0, xacNhan: {}, tab: 'list'
+    quanCat: null,      // bài quán bị bài khách cắt ngang {id, giay, luc} — bản trên RTDB: cau_hinh/cat
+    loiLien: 0, choCham: false, choChamHen: 0, xacNhan: {}, tab: 'list',
+    chuaKeu: false,     // đã ra lệnh phát bài hien nhưng YouTube chưa báo PLAYING
+    lenhLuc: 0,         // lúc ra lệnh phát (đồng hồ máy) — canh kẹt
+    lenhGiay: 0         // giây bắt đầu của lệnh phát
   };
+  var KET_MS = 8000, TAO_LAI_TOI_DA = 2;
   function bayGio() { return Date.now() + S.lech; }
   function ref(p) { return S.db.ref(p); }
   function baoLoi(e) { try { console.warn('[nhac_quan]', e); } catch (x) {} if (typeof window.toast === 'function') window.toast('Nhạc quán: không lưu được, kiểm tra mạng rồi thử lại.'); }
@@ -242,25 +252,68 @@
     });
     return ytApi;
   }
+  /** Tạo player. vao = {vid, giay} → player mở thẳng bài đó (dựng lại khi kẹt); không có → chờ khoiPhuc(). */
+  function taoPlayer(vao) {
+    var pv = { autoplay: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0 };
+    if (vao) pv.start = Math.max(0, Math.floor(vao.giay || 0));
+    var cfg = { width: '100%', height: '100%', playerVars: pv,
+      events: {
+        onReady: function (e) {
+          if (e && e.target && e.target !== pl) return;
+          plSan = true;
+          if (vao) { try { pl.playVideo(); } catch (x) {} } else khoiPhuc();
+        },
+        onStateChange: function (e) {
+          if (e && e.target && e.target !== pl) return;
+          if (e.data === YT.PlayerState.PLAYING) khiDangKeu();
+          else if (e.data === YT.PlayerState.ENDED) hetBai();
+        },
+        onError: function (e) { if (e && e.target && e.target !== pl) return; loiBai(e.data); }
+      } };
+    if (vao) cfg.videoId = vao.vid;
+    pl = new YT.Player('nqVideo', cfg);
+  }
   function khoiPlayer() {
     if (pl) { plSan && khoiPhuc(); return; }
     napYt().then(function () {
       if (pl || !S.laMay) return;
-      pl = new YT.Player('nqVideo', { width: '100%', height: '100%',
-        playerVars: { autoplay: 1, playsinline: 1, controls: 0, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0 },
-        events: {
-          onReady: function () { plSan = true; khoiPhuc(); },
-          onStateChange: function (e) {
-            if (e.data === YT.PlayerState.PLAYING) { S.loiLien = 0; datCham(false); if (S.dung) { S.dung = false; ghiTiepTuc(); } ve(); }
-            else if (e.data === YT.PlayerState.ENDED) hetBai();
-          },
-          onError: function (e) { loiBai(e.data); }
-        } });
+      taoPlayer(null);
     }, function () { bao('Nhạc quán: không tải được YouTube, kiểm tra mạng.'); });
+  }
+  /** YouTube kẹt tải: bỏ iframe cũ, dựng player mới mở thẳng bài đang cần (như F5 nhưng không tải lại trang). */
+  function dungLaiPlayer() {
+    var b = S.hien; if (!b) return;
+    b.lanTao = (b.lanTao || 0) + 1;
+    try { pl && pl.destroy(); } catch (e) {}
+    pl = null; plSan = false;
+    var o = khung.querySelector('.nq-vd-o'); if (o) o.innerHTML = '<div id="nqVideo"></div>';
+    S.lenhLuc = Date.now(); datCham(false);
+    taoPlayer({ vid: b.vid, giay: S.lenhGiay });
+    henCham(b); ve();
+  }
+  /** YouTube báo PLAYING. Lần đầu của bài → lúc này mới ghi dang_phat (giờ bắt đầu theo giây thật) + tt 'dang'. */
+  function khiDangKeu() {
+    S.loiLien = 0; datCham(false); clearTimeout(S.choChamHen);
+    var b = S.hien;
+    if (b && S.chuaKeu) {
+      S.chuaKeu = false;
+      if (S.dung) { S.dung = false; }
+      ghiDangPhat(b);
+      if (b.nguon === 'khach') datTt(b.id, 'dang');
+    } else if (S.dung) { S.dung = false; ghiTiepTuc(); }
+    ve();
+  }
+  function giayPlayer(du) { var t = du || 0; try { t = pl.getCurrentTime() || t; } catch (e) {} return t; }
+  function ghiDangPhat(b) {
+    var giay = giayPlayer(S.lenhGiay);
+    var dp = { vid: b.vid, ten: b.ten || 'Bài hát', tacGia: b.tacGia || '', nguon: b.nguon, id: b.id || '', dai: Number(b.dai) || 0,
+      batDau: Math.round(bayGio() - giay * 1000) };
+    if (b.nguon === 'khach') dp.tenKhach = b.tenKhach || '';
+    ref(R + '/dang_phat').set(dp).catch(baoLoi);
   }
   function dungPlayer() {
     try { pl && pl.stopVideo(); } catch (e) {}
-    S.hien = null; S.quanCat = null; S.dung = false; datCham(false);
+    S.chuaKeu = false; S.hien = null; S.quanCat = null; S.dung = false; datCham(false);
   }
   /** Mở lại manage giữa bài: phát tiếp đúng bài trong dang_phat từ chỗ đang tới (bài còn > 3 giây). */
   function khoiPhuc() {
@@ -276,20 +329,20 @@
     }
     nhip();
   }
+  /** Ra lệnh phát. dang_phat / tt 'dang' CHƯA ghi ở đây — đợi YouTube báo PLAYING (khiDangKeu). */
   function phat(bai, giay) {
     giay = Math.max(0, Math.floor(giay || 0));
-    S.hien = bai; S.dung = false;
-    try { pl.loadVideoById({ videoId: bai.vid, startSeconds: giay }); } catch (e) { loiBai(-1); return; }
-    var dp = { vid: bai.vid, ten: bai.ten || 'Bài hát', tacGia: bai.tacGia || '', nguon: bai.nguon, id: bai.id || '', dai: Number(bai.dai) || 0,
-      batDau: Math.round(bayGio() - giay * 1000) };
-    if (bai.nguon === 'khach') dp.tenKhach = bai.tenKhach || '';
-    ref(R + '/dang_phat').set(dp).catch(baoLoi);
+    S.hien = bai; S.dung = false; S.chuaKeu = true; S.lenhLuc = Date.now(); S.lenhGiay = giay;
+    try { pl.loadVideoById({ videoId: bai.vid, startSeconds: giay }); } catch (e) { dungLaiPlayer(); return; }
+    henCham(bai);
+    ve();
+  }
+  function henCham(bai) {
     clearTimeout(S.choChamHen);   // trình duyệt chặn tự phát có tiếng → hiện «Chạm để bật nhạc»
     S.choChamHen = setTimeout(function () {
       var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
-      if (S.hien === bai && !S.dung && st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) datCham(true);
+      if (S.hien === bai && S.chuaKeu && !S.dung && st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) datCham(true);
     }, 3500);
-    ve();
   }
   function datCham(co) { if (S.choCham === co) return; S.choCham = co; $('nqCham').hidden = !co; khung.classList.toggle('cho-cham', co); ve(); }
   function chamBat() { if (!S.choCham || !pl) return; try { pl.playVideo(); } catch (e) {} }
@@ -298,6 +351,7 @@
 
   function datTt(id, tt) { if (id) ref(R + '/yeu_cau/' + id + '/tt').set(tt).catch(baoLoi); }
   function ghiTiepTuc() {
+    if (S.chuaKeu) return;
     var t = 0; try { t = pl.getCurrentTime() || 0; } catch (e) {}
     ref(R + '/dang_phat').update({ dungTai: null, batDau: Math.round(bayGio() - t * 1000) }).catch(baoLoi);
   }
@@ -305,25 +359,46 @@
   // ---------------- Vòng phát ----------------
   function nhip() {
     veTien(); veHangChoDem();
-    if (!S.laMay || !plSan || S.dung) return;
+    if (!S.laMay || S.dung) return;
+    if (canhKet()) return;
+    if (!plSan) return;
     var d = NQT.quyetDinh({ dang: S.hien, yeuCau: S.yeuCau, bayGio: bayGio() });
     if (d.loai === 'khach') phatKhach(d.id);
     else if (d.loai === 'quan') phatQuan();
   }
+  /** Canh kẹt «đang tải» mãi: quá KET_MS chưa PLAYING (và không phải đang chờ chạm vì bị chặn tự phát). true = đã xử lý. */
+  function canhKet() {
+    if (!S.hien || !S.chuaKeu || Date.now() - S.lenhLuc < KET_MS) return false;
+    var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
+    if (plSan && st === YT.PlayerState.PLAYING) { khiDangKeu(); return false; }
+    var ket = st === YT.PlayerState.BUFFERING || !plSan;   // xoay «đang tải» mãi
+    if (S.choCham && !ket) return false;                   // đang chờ chạm (bị chặn tự phát) → đợi người chạm
+    if ((S.hien.lanTao || 0) < TAO_LAI_TOI_DA) { dungLaiPlayer(); return true; }
+    if (ket) { loiBai(-2); return true; }
+    datCham(true); return false;
+  }
   function phatKhach(id) {
     var v = S.yeuCau[id]; if (!v) return;
     if (S.hien && S.hien.nguon === 'quan') {
-      var t = 0; try { t = pl.getCurrentTime() || 0; } catch (e) {}
-      S.quanCat = { i: S.hien.quanI, id: S.hien.id, giay: t };
+      var t = S.chuaKeu ? S.lenhGiay : giayPlayer(0);
+      datQuanCat({ id: S.hien.id, giay: Math.floor(t), luc: firebase.database.ServerValue.TIMESTAMP });
     }
-    datTt(id, 'dang');
     phat({ nguon: 'khach', id: id, vid: v.vid, ten: v.ten, tacGia: v.tacGia, tenKhach: v.tenKhach, dai: v.dai }, 0);
+  }
+  /** Chỗ bài quán bị bài khách cắt ngang — giữ cả trên RTDB (cau_hinh/cat) để F5 / đổi máy giữa lúc phát bài khách
+   *  vẫn phát tiếp bài quán đúng giây (bài quán dài 1–2 giờ, không phát lại từ đầu). */
+  function datQuanCat(v) {
+    S.quanCat = v;
+    if (!v) { delete S.cauHinh.cat; ref(R + '/cau_hinh/cat').remove().catch(baoLoi); }
+    else ref(R + '/cau_hinh/cat').set(v).catch(baoLoi);
   }
   function phatQuan() {
     var n = S.list.length;
     if (!n) { if (S.hien !== null || (S.dangPhat && S.dangPhat.nguon)) { S.hien = null; try { pl.stopVideo(); } catch (e) {} ref(R + '/dang_phat').set(null).catch(baoLoi); } ve(); return; }
-    var c = S.quanCat; S.quanCat = null;
-    if (c) {   // phát tiếp bài quán bị cắt ngang (nếu còn trong list)
+    var c = S.quanCat || S.cauHinh.cat;
+    if (c && c.luc && bayGio() - c.luc > 12 * 3600 * 1000) c = null;   // chỗ cắt quá cũ (qua đêm) → bỏ
+    if (S.quanCat || S.cauHinh.cat) datQuanCat(null);
+    if (c && typeof c.id === 'string') {   // phát tiếp bài quán bị cắt ngang (nếu còn trong list)
       var ci = S.list.findIndex(function (x) { return x.id === c.id; });
       if (ci >= 0) { var b0 = S.list[ci]; phat({ nguon: 'quan', id: b0.id, vid: b0.vid, ten: b0.ten, tacGia: b0.tacGia, dai: b0.dai, quanI: ci }, c.giay); return; }
     }
@@ -333,11 +408,11 @@
     ref(R + '/cau_hinh/viTri').set(b.id).catch(baoLoi);
     phat({ nguon: 'quan', id: b.id, vid: b.vid, ten: b.ten, tacGia: b.tacGia, dai: b.dai, quanI: i }, 0);
   }
-  function sangBaiKe() { S.hien = null; S.dung = false; nhip(); }
+  function sangBaiKe() { S.hien = null; S.dung = false; S.chuaKeu = false; nhip(); }
   function hetBai() {
-    if (!S.hien) return;
-    if (S.hien.nguon === 'khach') datTt(S.hien.id, 'xong');
-    sangBaiKe();
+    var h = S.hien; if (!h || S.chuaKeu) return;
+    if (h.nguon === 'khach') datTt(h.id, 'xong');
+    setTimeout(function () { if (S.hien === h) sangBaiKe(); }, 250);   // không loadVideoById ngay trong sự kiện ENDED
   }
   function loiBai(ma) {
     var h = S.hien; if (!h) return;
@@ -364,14 +439,14 @@
     else {
       S.dung = true; try { pl.pauseVideo(); } catch (e) {}
       var t = 0; try { t = pl.getCurrentTime() || 0; } catch (e) {}
-      ref(R + '/dang_phat/dungTai').set(Math.round(t)).catch(baoLoi);
+      if (!S.chuaKeu) ref(R + '/dang_phat/dungTai').set(Math.round(t)).catch(baoLoi);
     }
     ve();
   }
   $('nqPhat').onclick = bamPhat; $('nqMiniPhat').onclick = bamPhat;
   $('nqBo').onclick = function () {
     if (!S.laMay || !S.hien) return;
-    if (S.hien.nguon === 'khach') datTt(S.hien.id, 'xong'); else S.quanCat = null;
+    if (S.hien.nguon === 'khach') datTt(S.hien.id, 'xong'); else if (S.quanCat || S.cauHinh.cat) datQuanCat(null);
     sangBaiKe();
   };
   /** Chặn cần bấm 2 lần (lần đầu nút đổi chữ «Chặn?» trong 3 giây) — tránh chạm nhầm. */
@@ -421,7 +496,7 @@
     var chip = $('nqChip'); chip.hidden = !b;
     chip.innerHTML = khach ? '<b style="background:' + mauTen(b.tenKhach) + '">' + esc(chuDau(b.tenKhach)) + '</b>Khách chọn' : 'List quán';
     $('nqTen').textContent = b ? (b.ten || 'Bài hát') + (b.tacGia ? ' — ' + b.tacGia : '') : (S.laMay ? (S.list.length ? 'Đã dừng' : 'List quán trống') : 'Chưa phát');
-    $('nqAi').innerHTML = b ? (khach ? aiChon(b.id, b.tenKhach) : 'Nhạc của quán') :
+    $('nqAi').innerHTML = b && S.laMay && S.chuaKeu && !S.choCham ? 'Đang tải bài…' : b ? (khach ? aiChon(b.id, b.tenKhach) : 'Nhạc của quán') :
       S.laMay ? (S.list.length ? 'Bấm phát để tiếp tục' : 'Thêm bài ở nút cài đặt bên dưới') : '';
     $('nqMiniTen').textContent = $('nqTen').textContent;
     $('nqMiniAi').innerHTML = S.choCham ? 'Chạm để bật nhạc' : b ? (khach ? esc(b.tenKhach || 'Khách') + ' chọn' : 'List quán') : '';
@@ -436,7 +511,7 @@
     $('nqMayChu').textContent = mp && mp.id !== maMay ? 'Đang phát trên ' + (mp.ten || 'máy khác') : 'Chưa có máy nào phát nhạc';
     $('nqBatMay').textContent = mp && mp.id !== maMay ? 'Chuyển sang máy này' : 'Phát trên máy này';
     // hàng chờ
-    var ds = NQT.choKhach(S.yeuCau), bg = bayGio();
+    var ds = NQT.choKhach(S.yeuCau).filter(function (v) { return !(khach && v.id === b.id); }), bg = bayGio();   // bài đang tải không hiện lại ở «Tiếp theo»
     $('nqHcSo').textContent = ds.length ? ds.length + ' bài khách' : '';
     $('nqDs').innerHTML = !ds.length ? '<div class="nq-rong">Chưa có bài khách chọn — đang phát list quán.</div>' : ds.map(function (v) {
       var con = Math.ceil(((v.luc || 0) + NQT.CHO_MS - bg) / 1000), moi = con > 0 && !(b && b.nguon === 'khach');

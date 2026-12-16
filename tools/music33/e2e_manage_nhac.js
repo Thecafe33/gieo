@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v1.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v2.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -38,10 +38,15 @@ const YT = `(function(){
  window.__ytP={};window.__ytLoad=[];window.__ytTao=0;
  function P(el,o){var s=this,id=typeof el==='string'?el:el.id,cur=null,st=-1,t0=0,base=0;window.__ytP[id]=s;window.__ytTao++;
   var node=document.getElementById(id),ifr=document.createElement('iframe');ifr.id=id;ifr.setAttribute('data-gia','1');node.replaceWith(ifr);
-  function doi(x){st=x;o.events.onStateChange&&o.events.onStateChange({data:x})}
+  var song=true;s.destroy=function(){song=false;window.__ytHuy=(window.__ytHuy||0)+1;ifr.remove()};
+  function doi(x){st=x;if(song)o.events.onStateChange&&o.events.onStateChange({data:x})}
   s.loadVideoById=function(a){var v=typeof a==='string'?a:a.videoId,ss=(typeof a==='object'&&a.startSeconds)||0;cur=null;st=-1;
    var d=(window.__YTDB||{})[v]||{title:'Bài '+v,author:'Kênh',dur:200};window.__ytLoad.push([id,v,ss]);
-   setTimeout(function(){if(d.err){o.events.onError&&o.events.onError({data:d.err});return}cur={id:v,d:d};base=ss;t0=Date.now();if(!window.__chanTuPhat||id!=='nqVideo')doi(1)},60)};
+   setTimeout(function(){if(d.err){o.events.onError&&o.events.onError({data:d.err});return}
+    if(window.__ketTai&&window.__ketTai[v]&&id==='nqVideo'){doi(3);return}
+    cur={id:v,d:d};base=ss;t0=Date.now();if(!window.__chanTuPhat||id!=='nqVideo')doi(1)},60)};
+  if(o.videoId)setTimeout(function(){var v=o.videoId,d=(window.__YTDB||{})[v]||{title:'Bài '+v,dur:200};window.__ytLoad.push([id,v,(o.playerVars||{}).start||0,'tao']);
+   cur={id:v,d:d};base=(o.playerVars||{}).start||0;t0=Date.now();if(!window.__chanTuPhat)doi(1)},120);
   s.playVideo=function(){window.__chanTuPhat=false;if(cur&&st!==1){t0=Date.now();doi(1)}};
   s.pauseVideo=function(){if(st===1){base=s.getCurrentTime();doi(2)}};
   s.stopVideo=function(){st=5};s.mute=function(){};
@@ -113,6 +118,9 @@ const server = require('http').createServer((req, res) => {
     await p.waitForFunction(() => window.__layRT('nhac_tc33/yeu_cau/y1/tt') === 'dang');
     const may = await T(p, 'nhac_tc33/may_phat');
     check(may && /^m[a-z0-9]{8,}$/.test(may.id) && may.luc > 0, 'bấm «Phát trên máy này» → ghi nhac_tc33/may_phat (mã máy + giờ)');
+    const hop2 = await p.evaluate(() => { const q = document.getElementById('nhacQuan'), r = q.getBoundingClientRect(), s = document.getElementById('sidebar').getBoundingClientRect();
+      return [...q.children].filter(e => getComputedStyle(e).display !== 'none' && !e.classList.contains('nq-vd') || e.id === 'nqVd').every(e => e.getBoundingClientRect().bottom <= Math.max(r.bottom, s.bottom) + 1 || q.scrollHeight > q.clientHeight) && r.bottom <= s.bottom + 1; });
+    check(hop2, 'khung nhạc không tràn ra ngoài sidebar');
     let dp = await T(p, 'nhac_tc33/dang_phat');
     check(dp.nguon === 'khach' && dp.id === 'y1' && dp.vid === 'khach000001' && dp.tenKhach === 'Lan' && dp.batDau > 0, 'phát bài khách cũ nhất, ghi dang_phat (nguồn, mã, tên khách, giờ bắt đầu)');
     await p.waitForFunction(() => /Nàng Thơ — Hoàng Dũng/.test(document.getElementById('nqTen').textContent));
@@ -163,11 +171,13 @@ const server = require('http').createServer((req, res) => {
     await p.waitForTimeout(3000);
     check((await T(p, 'nhac_tc33/dang_phat')).nguon === 'quan', 'chưa đủ 5 giây → list quán vẫn phát');
     await p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).id === 'y3', null, { timeout: 5000 });
-    check(true, 'đủ 5 giây → bài khách cắt ngang list quán');
+    const cat = await T(p, 'nhac_tc33/cau_hinh/cat');
+    check(cat && cat.id === 'l1' && cat.giay >= 3 && cat.luc > 0, 'đủ 5 giây → bài khách cắt ngang list quán; chỗ cắt lưu lên cau_hinh/cat (giây ' + (cat && cat.giay) + ')');
     await p.evaluate(() => window.__ytP.nqVideo.__het());
     await p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).nguon === 'quan');
     const lan = await p.evaluate(() => window.__ytLoad.filter(x => x[0] === 'nqVideo').slice(-1)[0]);
     check(lan[1] === 'quan0000001' && lan[2] >= 3, 'hết bài khách → bài quán bị cắt phát tiếp từ giây ' + lan[2]);
+    check(!(await T(p, 'nhac_tc33/cau_hinh/cat')), 'đã phát tiếp → xoá chỗ cắt cau_hinh/cat');
 
     // Bỏ qua bài quán → bài kế theo thứ tự
     await p.click('#nqBo');
@@ -268,6 +278,41 @@ const server = require('http').createServer((req, res) => {
     check(true, 'chạm bất kỳ đâu trên trang → nhạc phát');
     check(c.loi.length === 0, 'không lỗi JS (' + c.loi.join(' | ') + ')');
     await c.p.close();
+
+    // ===================== F5 giữa bài khách → hết bài khách vẫn phát tiếp bài quán đúng giây =====================
+    const f = await moTrang(1280, 800, () => { localStorage.setItem('nhac_quan_bat', '1'); });
+    await f.p.evaluate(() => { __datRT('nhac_tc33/yeu_cau/y1/tt', 'dang'); __datRT('nhac_tc33/yeu_cau/yx/tt', 'xong');
+      __datRT('nhac_tc33/dang_phat', { vid: 'khach000001', ten: 'Nàng Thơ', nguon: 'khach', id: 'y1', dai: 292, tenKhach: 'Lan', batDau: Date.now() - 20000 });
+      __datRT('nhac_tc33/cau_hinh/cat', { id: 'l1', giay: 1234, luc: Date.now() - 60000 }); });
+    await f.p.waitForFunction(() => window.__ytLoad.some(x => x[0] === 'nqVideo' && x[1] === 'khach000001'));
+    await f.p.waitForTimeout(400);
+    await f.p.evaluate(() => window.__ytP.nqVideo.__het());
+    await f.p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).nguon === 'quan', null, { timeout: 5000 });
+    const lf = await f.p.evaluate(() => window.__ytLoad.filter(x => x[0] === 'nqVideo').slice(-1)[0]);
+    check(lf[1] === 'quan0000001' && lf[2] === 1234 && !(await T(f.p, 'nhac_tc33/cau_hinh/cat')), 'F5 giữa bài khách → hết bài khách phát tiếp bài quán từ giây 1234 (không phát lại từ đầu)');
+    check(f.loi.length === 0, 'không lỗi JS (' + f.loi.join(' | ') + ')');
+    await f.p.close();
+
+    // ===================== YouTube kẹt «đang tải» mãi + màn thấp =====================
+    const k = await moTrang(1280, 600, () => { localStorage.setItem('nhac_quan_bat', '1'); window.__ketTai = { khach000001: 1 }; });
+    await k.p.waitForFunction(() => window.__ytLoad.some(x => x[1] === 'khach000001'));
+    await k.p.waitForTimeout(1500);
+    check(!(await T(k.p, 'nhac_tc33/dang_phat')) && (await T(k.p, 'nhac_tc33/yeu_cau/y1/tt')) === 'cho', 'đang tải chưa kêu → CHƯA ghi dang_phat, trang khách chưa báo «đang phát»');
+    check(/Đang tải bài/.test(await k.p.locator('#nqAi').innerText()) && !(await k.p.locator('#nqDs [data-chan="y1"]').count()), 'đang tải → khung ghi «Đang tải bài…», bài đó không hiện lại ở «Tiếp theo»');
+    const hk = await k.p.evaluate(() => { const q = document.getElementById('nhacQuan'), r = q.getBoundingClientRect(), s = document.getElementById('sidebar').getBoundingClientRect();
+      const c = document.querySelector('#nhacQuan .nq-cuoi'); q.scrollTop = 9999; const rc = c.getBoundingClientRect();
+      return { tran: r.bottom - s.bottom, cuon: q.scrollHeight > q.clientHeight, cuoiThay: rc.bottom <= r.bottom + 1 && rc.top >= r.top - 1 }; });
+    check(hk.tran <= 1 && hk.cuon && hk.cuoiThay, 'màn thấp: khung nhạc nằm trong sidebar, cuộn bên trong tới được dòng cuối (' + JSON.stringify(hk) + ')');
+    if (ANH) await k.p.screenshot({ path: path.join(ANH, 'manage_nhac_man_thap.png') });
+    await k.p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).id === 'y1', null, { timeout: 12000 });
+    const dk = await T(k.p, 'nhac_tc33/dang_phat');
+    check(await k.p.evaluate(() => window.__ytTao === 2 && window.__ytHuy === 1 && document.querySelectorAll('iframe#nqVideo').length === 1), 'kẹt quá 8 giây → dựng lại player cho đúng bài (như F5, không tải lại trang)');
+    check((await T(k.p, 'nhac_tc33/yeu_cau/y1/tt')) === 'dang' && Math.abs(Date.now() - dk.batDau) < 3000, 'kêu thật rồi mới ghi «đang phát», giờ bắt đầu = lúc kêu (không tính thời gian kẹt)');
+    await k.p.evaluate(() => window.__ytP.nqVideo.__het());
+    await k.p.waitForFunction(() => window.__layRT('nhac_tc33/yeu_cau/y1/tt') === 'xong' && (window.__layRT('nhac_tc33/dang_phat') || {}).id === 'yx', null, { timeout: 5000 });
+    check(true, 'player dựng lại vẫn chuyển bài bình thường (hết bài → bài khách kế)');
+    check(k.loi.length === 0, 'không lỗi JS (' + k.loi.join(' | ') + ')');
+    await k.p.close();
 
     // ===================== sidebar hẹp (761–1050) + điện thoại =====================
     const h = await moTrang(900, 800);

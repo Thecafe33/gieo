@@ -116,14 +116,15 @@ const server = require('http').createServer((req, res) => {
 
     // ===== 2. Kiểm tra link =====
     await p.fill('#link', 'xin chào'); await p.click('#nutGui'); await p.waitForTimeout(200);
-    check(/Không nhận ra link YouTube/.test(await loiChu(p)), 'link sai → báo trên ô nhập');
+    check(/Không nhận ra link YouTube/.test(await loiChu(p)) && (await p.inputValue('#link')) === '', 'link sai → báo trên ô nhập, xoá link khỏi ô');
     await dan(p, 'https://youtu.be/remix001AAA'); await p.waitForFunction(() => !document.getElementById('loi').classList.contains('an'));
-    check(/Lạc Trôi \(Remix\)/.test(await p.textContent('#xem')) && /«remix»/.test(await loiChu(p)), 'hiện tên bài + chặn «remix», nói rõ từ');
+    check(/Lạc Trôi \(Remix\)/.test(await p.textContent('#xem')) && /Bài hát không hợp với quán/.test(await loiChu(p)) && !/remix|«/i.test(await loiChu(p)), 'hiện tên bài + chặn «remix», chỉ báo «không hợp với quán», KHÔNG nêu từ cấm');
     check(await p.$('#xem .bi-chan') && !(await p.$('#xem .ok:not(.bi-chan)')), 'bài bị chặn: dấu cấm đỏ, không có dấu ✓');
+    check((await p.inputValue('#link')) === '', 'bài bị từ chối → tự xoá link khỏi ô (vẫn giữ thẻ bài + lời báo)');
     await chup(p, '2_tu_cam');
-    await dan(p, 'https://www.youtube.com/watch?v=sontung1AAA'); await p.waitForFunction(() => /Sơn Tùng|«/.test(document.getElementById('loi').textContent) && !document.getElementById('loi').classList.contains('an'));
-    check(/«sơn tùng»/.test(await loiChu(p)), 'chặn theo tên kênh với từ manage thêm (Sơn Tùng)');
-    await dan(p, 'youtu.be/tuc00001AAA'); await p.waitForFunction(() => /từ ngữ không phù hợp/.test(document.getElementById('loi').textContent));
+    await dan(p, 'https://www.youtube.com/watch?v=sontung1AAA'); await p.waitForFunction(() => /Chúng Ta Của Hiện Tại/.test(document.getElementById('xem').textContent) && /không hợp với quán/.test(document.getElementById('loi').textContent) && !document.getElementById('loi').classList.contains('an'));
+    check(!/sơn tùng|«/i.test(await loiChu(p)), 'chặn theo tên kênh với từ manage thêm (Sơn Tùng), không nêu từ');
+    await dan(p, 'youtu.be/tuc00001AAA'); await p.waitForFunction(() => /không hợp với quán/.test(document.getElementById('loi').textContent) && !document.getElementById('loi').classList.contains('an'));
     check(!/mày/.test(await loiChu(p)), 'từ thô tục: báo chung, không nhắc lại từ');
     await dan(p, 'youtu.be/dai00001AAA'); await p.waitForFunction(() => /Bài dài/.test(document.getElementById('loi').textContent));
     check(/1:02:10/.test(await loiChu(p)), 'bài quá 8 phút → báo thời lượng');

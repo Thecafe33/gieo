@@ -106,7 +106,7 @@ input{font:inherit;color:inherit}
 
 .dp{position:relative;margin-top:30px;padding-top:118px}
 .dia-o{position:absolute;left:0;right:0;top:0;height:150px;overflow:hidden;display:flex;justify-content:center;pointer-events:none}
-.dia{width:228px;height:228px;border-radius:50%;flex-shrink:0;position:relative;margin-top:6px;background:#1b1b1b center/cover no-repeat;
+.dia{width:228px;height:228px;border-radius:50%;flex-shrink:0;position:relative;margin-top:6px;background:#1b1b1b center/auto 136% no-repeat;
  box-shadow:0 0 0 1px #00000026,0 -10px 30px -12px #00000059;animation:quay 9s linear infinite}
 .dia.dung{animation-play-state:paused}
 .dia:before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 0 21%,#0000 21%),
@@ -619,8 +619,7 @@ var M33 = (function () {
     else if (kt.bai.dai > M33.TOI_DA_GIAY) kt.loi = ['i-clock', 'Bài dài ' + M33.phut(kt.bai.dai), 'Chỉ nhận bài tối đa 8 phút. Chọn bài ngắn hơn.'];
     else {
       var c = M33.timTuCam([kt.bai.ten, kt.bai.tacGia], S.boLoc);
-      if (c && c.loai === 'tuc') kt.loi = ['i-ban', 'Bài này không hợp với quán', 'Tên bài có từ ngữ không phù hợp. Chọn bài khác.'];
-      else if (c) kt.loi = ['i-ban', 'Bài này không hợp với quán', 'Quán không phát bài có «' + c.tu + '». Chọn bài khác.'];
+      if (c) kt.loi = ['i-ban', 'Bài hát không hợp với quán', 'Bạn chọn bài khác nhé.'];
       else kt.ok = true;
     }
   }

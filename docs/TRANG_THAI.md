@@ -1,4 +1,8 @@
-# 16/12 — The cafe 33: Nhạc quán (music33.html + khung nhạc manage.html) — XONG, CHƯA deploy
+# 16/12 — Nhạc quán: bản sửa `nhac_quan.v2.js` — CHƯA deploy
+
+v1 đã chạy thật: khung tràn khỏi sidebar, chuyển bài / bài khách chen vào bị xoay «đang tải» mãi (F5 mới phát). v2: chỉ ghi «đang phát» khi YouTube kêu thật, canh kẹt 8 s → dựng lại player, khung cuộn bên trong, chỗ cắt bài quán lưu `cau_hinh/cat` (F5 vẫn phát tiếp đúng giây). music33.html: từ cấm chỉ báo «không hợp với quán», link bị từ chối tự xoá, đĩa xoay phủ kín ảnh. Gói `giao_file/dot_16-12_music33_sua/` (manage.html + nhac_quan.v2.js + music33.html). Chi tiết mục 6b [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 16/12 — The cafe 33: Nhạc quán (music33.html + khung nhạc manage.html) — v1 ĐÃ deploy
 
 Chủ dự án yêu cầu đích danh. Trang khách `music33.html` (QR bàn: dán link YouTube, SĐT / tên, từ cấm đúng dấu, quảng cáo 5 giây) + khung «Nhạc quán» nửa dưới sidebar `manage.html` (`nhac_quan.v1.js`: một máy phát, bài khách chen list quán sau 5 giây, Chặn, hộp List quán / Quảng cáo / Từ cấm). Gói `giao_file/dot_16-12_music33/` (Hosting 3 file + dán rules RTDB). Chi tiết: [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
 

@@ -37,7 +37,7 @@ nhac_tc33/                      (đọc công khai)
   may_phat          { id, ten, luc }   ← máy đang giữ quyền phát (mã máy lưu localStorage nhac_quan_may_id)
                      batDau = giờ máy chủ (ms) ứng với giây 0 của bài; dungTai = giây đang dừng (null khi đang phát)
   list_quan/{pushId}{ vid, ten, tacGia, dai, thuTu }
-  cau_hinh          { kieu: 'ngau_nhien'|'thu_tu', viTri: id bài quán vừa phát }
+  cau_hinh          { kieu: 'ngau_nhien'|'thu_tu', viTri: id bài quán vừa phát, cat: {id, giay, luc} chỗ bài quán bị cắt (v2) }
   quang_cao/{id}    { tieuDe, moTa, gia, nhan, anh (https), bat, thuTu }
   tu_cam/{id}       "chuỗi"   ← từ cấm manage thêm (vd tên nghệ sĩ khó bản quyền), so đúng dấu như danh sách có sẵn
 nhac_tc33_sdt/{pushId}  "0912345678"   (CHỈ máy đã đăng nhập đọc được — SĐT đầy đủ cho manage)
@@ -73,6 +73,17 @@ nhac_tc33_sdt/{pushId}  "0912345678"   (CHỈ máy đã đăng nhập đọc đ�
 - Gói `giao_file/dot_16-12_music33/`: `public/{music33.html, manage.html, nhac_quan.v1.js}` (từ `ban_deploy/giangsinh/`) + rules + `HUONG_DAN.txt`. `manage.html` so với bản đã deploy 04/12 (gói Gấu Noel v6) chỉ khác phần nhạc.
 - Xem thử trang khách không cần deploy: `docs/mau/music33_xem_thu.html` (sinh bằng `node tools/music33/tao_xem_thu.js`).
 - QR in dán bàn: `https://the-cafe-33.web.app/music33.html`.
+
+## 6b. Sửa sau chạy thật — `nhac_quan.v2.js` (16/12, CHƯA deploy; v1 đã deploy nên không sửa v1)
+Chủ dự án báo (Mi Pad, Chrome): (1) khung nhạc tràn khỏi sidebar; (2) chuyển bài xoay «đang tải» mãi, đồng hồ vẫn chạy, F5 thì phát ở giây đã đếm; (3) bài khách chen vào cũng kẹt như vậy, trang khách báo «đang phát» khi chưa có tiếng.
+- `dang_phat` + `yeu_cau/{id}/tt = 'dang'` chỉ ghi khi YouTube báo PLAYING (`khiDangKeu`); `batDau` lấy theo giây thật của player → trang khách / F5 không chạy trước. Lúc chờ: khung ghi «Đang tải bài…», bài đó không hiện lại ở «Tiếp theo».
+- Canh kẹt (`canhKet` trong `nhip`): 8 s sau lệnh phát mà chưa PLAYING → `dungLaiPlayer` (huỷ iframe, tạo player mới mở thẳng bài + giây — như F5, không tải lại trang), tối đa 2 lần; vẫn xoay → coi là lỗi bài, sang bài kế; nếu là bị chặn tự phát → «Chạm để bật nhạc».
+- Hết bài → sang bài kế sau 250 ms (không gọi `loadVideoById` ngay trong sự kiện ENDED).
+- Chỗ bài quán bị cắt (`S.quanCat`, trước chỉ trong bộ nhớ → F5 là mất, list quán phát lại từ đầu) lưu thêm lên **`nhac_tc33/cau_hinh/cat` {id, giay, luc}** (`datQuanCat`); hết bài khách → phát tiếp đúng giây kể cả sau F5 / đổi máy; phát tiếp hoặc Bỏ qua bài quán → xoá; chỗ cắt quá 12 giờ → bỏ. Rules không đổi (manage đã đăng nhập ghi được).
+- Trang khách `music33.html` (cùng đợt, chủ dự án yêu cầu): từ cấm chỉ báo «Bài hát không hợp với quán — Bạn chọn bài khác nhé.», KHÔNG nêu từ; link bị từ chối (sai dạng, cấm nhúng, đã xoá, dài > 8 phút, từ cấm) tự xoá khỏi ô nhập (lỗi mạng thì giữ để gửi lại); đĩa xoay phóng ảnh `hqdefault` (4:3 có sẵn 2 dải đen) `auto 136%` cho hình 16:9 phủ kín đĩa.
+- CSS: `.nq` cuộn bên trong (`overflow-y:auto`, ẩn thanh cuộn), các phần không co lại → không tràn khỏi sidebar khi màn thấp / chữ to.
+- Không kiểm được YouTube thật ở đây (mạng chặn) — e2e dùng player giả có chế độ «kẹt tải» (`window.__ketTai`): 69 mục; trang khách 41 mục.
+- Gói `giao_file/dot_16-12_music33_sua/`: `manage.html` + `nhac_quan.v2.js` + `music33.html` (giữ `nhac_quan.v1.js` trên host, vô hại).
 
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)

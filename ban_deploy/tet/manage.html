@@ -760,11 +760,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 -->
 <style id="manage-nhac-quan">
-/* [NHẠC QUÁN 16/12] khung nhạc nửa dưới sidebar (chủ dự án yêu cầu đích danh) — JS nhac_quan.v1.js, kế hoạch docs/KE_HOACH_NHAC_TC33_16-12.md.
+/* [NHẠC QUÁN 16/12] khung nhạc nửa dưới sidebar (chủ dự án yêu cầu đích danh) — JS nhac_quan.v2.js, kế hoạch docs/KE_HOACH_NHAC_TC33_16-12.md.
    Khung nằm ngoài #nav / #view → chuyển mục không ngắt nhạc. Chia đôi (mặc định) · mở rộng nhạc (.nq-nhac) · thu nhạc (.nq-menu → thanh nhỏ).
    Video không bao giờ display:none (YouTube ngắt) — khi thu thì đưa ra ngoài màn. */
 .nq [hidden]{display:none!important}
-.nq{flex:0 0 auto;display:flex;flex-direction:column;min-height:0;height:56%;margin:8px -2px 0;padding:10px 2px 0;border-top:1px solid var(--line);font-family:var(--font);color:var(--ink)}
+.nq{flex:0 0 auto;display:flex;flex-direction:column;min-height:0;height:56%;margin:8px -2px 0;padding:10px 2px 0;border-top:1px solid var(--line);font-family:var(--font);color:var(--ink);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.nq::-webkit-scrollbar{display:none}
+.nq>*{flex-shrink:0}
 .sidebar.nq-nhac #nav{display:none}
 .sidebar.nq-nhac .nq{flex:1 1 auto;height:auto;border-top:0;margin-top:0;padding-top:0}
 .sidebar.nq-co:not(.nq-menu) .sidebar-bottom{display:none}
@@ -4343,6 +4345,6 @@ hydrateIcons();setTheme();render();
 })();
 </script>
 <!-- [NHẠC QUÁN 16/12] khung nhạc nửa dưới sidebar (#nhacQuan) — docs/KE_HOACH_NHAC_TC33_16-12.md -->
-<script src="nhac_quan.v1.js"></script>
+<script src="nhac_quan.v2.js"></script>
 </body>
 </html>
