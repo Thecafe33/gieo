@@ -1,13 +1,25 @@
 // Kiểm logic thuần của music33.html (trang khách chọn nhạc TC33): tách link YouTube, từ cấm ĐÚNG DẤU, đếm lượt 3 bài / 60 phút,
-// hàng chờ, SĐT. Nạp đúng đoạn giữa [M33-THUAN-BAT-DAU] … [M33-THUAN-KET-THUC].   node tests/music33.test.js
+// hàng chờ, SĐT. music33.html KHÔNG có ghi chú (chủ dự án 16/12: khách xem được mã nguồn) → nạp khối «var M33 = (function () {» … «})();».
+//   node tests/music33.test.js
 'use strict';
 const fs = require('fs'), path = require('path');
+const acorn = require('acorn');
 const src = fs.readFileSync(path.join(__dirname, '..', 'music33.html'), 'utf8');
-const a = src.indexOf('// [M33-THUAN-BAT-DAU]'), b = src.indexOf('// [M33-THUAN-KET-THUC]');
-if (a < 0 || b < 0) { console.log('FAIL thiếu mốc M33-THUAN'); process.exit(1); }
-const M33 = new Function(src.slice(a, b) + '\nreturn M33;')();
+const a = src.indexOf('var M33 = (function () {'), b = a < 0 ? -1 : src.indexOf('\n})();', a);
+if (a < 0 || b < 0) { console.log('FAIL thiếu khối var M33'); process.exit(1); }
+const M33 = new Function(src.slice(a, b + 6) + '\nreturn M33;')();
 let hong = 0;
 function chk(dk, ten) { console.log((dk ? 'ok   ' : 'FAIL ') + ten); if (!dk) hong++; }
+
+// ---- trang khách không có ghi chú (không lộ thông tin hệ thống) ----
+{
+  let soGhiChu = 0;
+  src.replace(/<script>([\s\S]*?)<\/script>/g, (m, js) => { acorn.parse(js, { ecmaVersion: 2022, onComment: () => soGhiChu++ }); return m; });
+  src.replace(/<style>([\s\S]*?)<\/style>/g, (m, css) => { soGhiChu += (css.match(/\/\*/g) || []).length; return m; });
+  soGhiChu += (src.match(/<!--/g) || []).length;
+  chk(soGhiChu === 0, 'music33.html không có ghi chú nào (HTML / CSS / JS) — hiện có ' + soGhiChu);
+  chk(!/manage|index\.html|posgieo|quanlygieo|docs\/|tests\/|tools\//i.test(src), 'music33.html không nhắc file / thư mục khác của hệ thống');
+}
 
 // ---- tách link ----
 const ID = 'AWkpVTf_iS8';

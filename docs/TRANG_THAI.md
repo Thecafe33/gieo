@@ -1,3 +1,7 @@
+# 16/12 — The cafe 33: Nhạc quán (music33.html + khung nhạc manage.html) — XONG, CHƯA deploy
+
+Chủ dự án yêu cầu đích danh. Trang khách `music33.html` (QR bàn: dán link YouTube, SĐT / tên, từ cấm đúng dấu, quảng cáo 5 giây) + khung «Nhạc quán» nửa dưới sidebar `manage.html` (`nhac_quan.v1.js`: một máy phát, bài khách chen list quán sau 5 giây, Chặn, hộp List quán / Quảng cáo / Từ cấm). Gói `giao_file/dot_16-12_music33/` (Hosting 3 file + dán rules RTDB). Chi tiết: [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 19/11 — quanlygieo: GỢI Ý ĐẶT HÀNG (Kho ▸ Đặt hàng) — chủ dự án duyệt mẫu v5 — CHƯA deploy (chủ dự án xác nhận 19/11)
 
 - Một widget `[GỢI-Ý-ĐẶT]` đầu tab Kho ▸ Đặt hàng ▸ Đơn đặt hàng, chỉ hai nhóm **Cần mua** / **Đủ, không cần mua**; nút **Đơn thứ Hai** (đặt mỗi thứ Hai, đủ dùng thứ Hai → hết Chủ nhật) / **Đặt lẻ hôm nay** (món không đủ dùng tới thứ Hai; thứ Hai chỉ có đơn tuần). Mẫu duyệt `docs/mau/mau_goi_y_dat_hang_v5.html` (v1–v4 = các vòng góp ý).
