@@ -118,6 +118,12 @@ Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Kh
 - Nhật ký phát (80 dòng, `localStorage nhac_quan_nk`, còn sau F5): ⚙ → «Nhật ký phát» → Chép. Còn lỗi → chủ dự án gửi nhật ký.
 - Kiểm: `tools/music33/e2e_manage_nhac.js` (88 mục). Gói `giao_file/dot_17-12_music33_tieng_nen/` (manage.html + nhac_quan.v6.js, thay gói hộp cấu hình v5 chưa deploy).
 
+## 6h. Nhật ký chạy thật 17/12 → `nhac_quan.v7.js` (CHƯA deploy)
+- Máy phát: Chrome 156 trên Linux (máy tính). Nhật ký: KHÔNG có dòng «CÂM» → giả thuyết v6 sai. Thật: tab nền, bài mới nạp vẫn phát ~14–30 giây (phần tải sẵn) rồi «đang tải» mãi; tua lại không ăn; mở tab là chạy. Nhịp của trang lặng 12 phút (bị hãm / đóng băng).
+- v7: nhịp 1 giây bằng Web Worker; giây đứng yên > 4 s ở nền → NẠP LẠI bài tại đúng giây (cách nạp bài mới ở nền đã chạy được); chưa kêu sau 25 s ở nền → nạp lại; âm nền 40 Hz biên độ 0,001 (Web Audio, từ lần chạm đầu) giữ tab «có tiếng».
+- Đây là chữa cháy (vẫn có thể ngắt vài giây mỗi ~15–30 giây khi tab ở nền). Cách gốc chưa làm, chờ chủ dự án chọn: (a) mở manage ở CỬA SỔ riêng, không thu nhỏ (Chrome Linux không coi cửa sổ bị che là ẩn) — không cần code; (b) cửa sổ phát nhạc nổi (Document Picture-in-Picture, Chrome ≥ 116) chứa player — cần mẫu duyệt.
+- Kiểm: `tools/music33/e2e_manage_nhac.js` (90 mục). Gói `giao_file/dot_17-12_music33_nen_v7/` (thay gói tieng_nen v6 chưa deploy).
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

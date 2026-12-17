@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v6.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v7.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -371,19 +371,23 @@ const server = require('http').createServer((req, res) => {
     await m.p.waitForFunction(() => window.__ytP.nqVideo && window.__ytP.nqVideo.getPlayerState() === 1);
     await m.p.waitForFunction(() => !window.__ytP.nqVideo.isMuted(), null, { timeout: 5000 });
     check((await m.p.evaluate(() => window.NhacQuan.nhatKy().join('\n'))).includes('CÂM'), 'v6: YouTube tự phát CÂM (tab nền) → tự bật tiếng lại, có ghi nhật ký');
-    await m.p.evaluate(() => { window.__tatTieng = false; window.__ytP.nqVideo.__dong(); });
-    await m.p.waitForFunction(() => window.__ytSeek > 0, null, { timeout: 16000 });
-    const t1 = await m.p.evaluate(() => window.__ytP.nqVideo.getCurrentTime()); await m.p.waitForTimeout(1200);
-    check(await m.p.evaluate(t => window.__ytTao === 1 && window.__ytP.nqVideo.getCurrentTime() > t + 0.5, t1), 'v6: tab nền, giây đứng yên > 10 s → tua lại đúng chỗ + phát (không dựng player mới)');
+    check(await m.p.evaluate(() => window.NhacQuan.trangThai().nhipWorker), 'v7: nhịp 1 giây chạy bằng Web Worker (không bị hãm ở tab nền)');
+    const nap0 = await m.p.evaluate(() => { window.__tatTieng = false; const pv = window.__ytP.nqVideo; const n = window.__ytLoad.length; pv.__dong(); return { n, t: pv.getCurrentTime(), vid: window.NhacQuan.trangThai().hien.vid }; });
+    await m.p.waitForFunction(n => window.__ytLoad.slice(n.n).some(x => x[0] === 'nqVideo' && x[1] === n.vid), nap0, { timeout: 16000 });
+    const lai = await m.p.evaluate(n => window.__ytLoad.slice(n.n).find(x => x[0] === 'nqVideo'), nap0);
+    await m.p.waitForTimeout(1200);
+    check(lai[2] === Math.floor(nap0.t) && await m.p.evaluate(() => window.__ytTao === 1 && window.__ytP.nqVideo.getPlayerState() === 1), 'v7: tab nền, giây đứng yên > 10 s → NẠP LẠI đúng bài tại đúng giây (' + lai + '), không dựng player mới');
     await m.p.evaluate(() => { window.__khoaTieng = true; window.__ytP.nqVideo.mute(); window.__an = false; document.dispatchEvent(new Event('visibilitychange')); });
     await m.p.waitForFunction(() => window.NhacQuan.trangThai().choCham, null, { timeout: 8000 });
     check(await m.p.locator('#nqCham').isVisible(), 'v6: mở tab mà trình duyệt không cho bật tiếng bằng mã → hiện «Chạm để bật nhạc»');
     await m.p.evaluate(() => { window.__khoaTieng = false; document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
     await m.p.waitForFunction(() => !window.__ytP.nqVideo.isMuted() && !window.NhacQuan.trangThai().choCham, null, { timeout: 5000 });
     check(true, 'v6: chạm bất kỳ → bật tiếng, ẩn lời nhắc');
+    await m.p.waitForTimeout(300);
+    check(['running', 'suspended'].includes(await m.p.evaluate(() => window.NhacQuan.trangThai().giuThuc)), 'v7: sau lần chạm đã tạo âm nền giữ tab thức (' + await m.p.evaluate(() => window.NhacQuan.trangThai().giuThuc) + ')');
     await m.p.click('#nqCaiDat'); await m.p.click('#nqHop [data-tab="nk"]');
     const nk = await m.p.locator('#nqhNk').innerText();
-    check(/Phát bài/.test(nk) && /Giây đứng yên/.test(nk) && /đang phát/.test(nk), 'v6: ⚙ → Nhật ký phát hiện các bước (phát, YouTube báo, đứng giây)');
+    check(/Phát bài/.test(nk) && /Giây đứng yên/.test(nk) && /nạp lại bài/.test(nk) && /đang phát/.test(nk), 'v6: ⚙ → Nhật ký phát hiện các bước (phát, YouTube báo, đứng giây)');
     if (ANH) await m.p.screenshot({ path: path.join(ANH, 'manage_nhac_nhat_ky.png') });
     await m.p.reload(); await m.p.waitForFunction(() => window.NhacQuan && window.NhacQuan.nhatKy().length > 3);
     check(true, 'v6: nhật ký còn sau F5');

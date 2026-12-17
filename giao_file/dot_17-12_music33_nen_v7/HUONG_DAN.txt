@@ -1,0 +1,16 @@
+ĐỢT 17/12/2026 (6) — The cafe 33: NHẠC QUÁN — tab manage ở nền, YouTube đứng «đang tải» sau 14–30 giây. CHỈ Hosting.
+Gói này thay gói dot_17-12_music33_tieng_nen (gộp luôn hộp cấu hình mới) — chỉ cần deploy gói này.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_music33_nen_v7/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_music33_nen_v7/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (2): nhac_quan.v7.js (MỚI) + manage.html (trỏ sang v7).
+ - bài đứng «đang tải» quá 4 giây khi tab ở nền → tự nạp lại bài tại đúng giây đó (tua lại thì không ăn);
+ - nhịp canh nhạc chạy bằng Worker nên tab nền vẫn canh đúng giờ;
+ - âm nền rất nhỏ (không nghe được) để Chrome không đóng băng tab — bật từ lần chạm đầu vào trang.
+ Vẫn có thể ngắt vài giây khi tab ở nền — đây là chữa cháy.
+
+CÁCH CHẮC NHẤT (không cần code): mở manage.html ở CỬA SỔ RIÊNG (Ctrl+N rồi mở manage, hoặc kéo tab ra ngoài),
+KHÔNG thu nhỏ cửa sổ đó; làm việc khác ở cửa sổ khác. Cửa sổ bị che vẫn được tính là đang hiện → YouTube tải tiếp bình thường.
+
+SAU KHI DEPLOY: mở lại manage.html, kéo xuống làm mới, chạm vào trang 1 lần. Còn lỗi → ⚙ → Nhật ký phát → Chép → gửi lại.

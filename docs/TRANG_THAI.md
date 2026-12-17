@@ -1,3 +1,7 @@
+# 17/12 — Nhạc quán: `nhac_quan.v7.js` — tab nền YouTube đứng «đang tải» sau 14–30 giây — CHƯA deploy
+
+Nhật ký chạy thật: không phải phát câm; YouTube nhúng ở tab nền không tải tiếp. v7 nạp lại bài đúng giây, nhịp bằng Worker, âm nền giữ tab thức. Cách gốc (cửa sổ riêng / cửa sổ phát nổi) chờ chủ dự án chọn. Gói `giao_file/dot_17-12_music33_nen_v7/`. Chi tiết mục 6h [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 17/12 — Nhạc quán: `nhac_quan.v6.js` — tab nền + khách gọi bài → không có tiếng — CHƯA deploy
 
 YouTube bị chặn tự phát có tiếng → tự phát câm; v6 tự bật tiếng lại, canh giây đứng yên, có Nhật ký phát (⚙). Gồm luôn hộp cấu hình v5. Gói `giao_file/dot_17-12_music33_tieng_nen/`. Chi tiết mục 6g [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
