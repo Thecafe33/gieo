@@ -20,7 +20,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=League+Spartan:wght@700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=League+Spartan:wght@700;800&family=Cal+Sans&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&display=swap" rel="stylesheet">
   
   <style>
     /* GIỮ NGUYÊN CSS CŨ [cite: 6034-6062] */
@@ -32,7 +32,7 @@
     }
     body {
       background-color: #f8f9fa;
-      font-family: 'Inter', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;
       color: #4b2c32;
       text-align: left;
       -webkit-font-smoothing: antialiased;
@@ -164,7 +164,7 @@
     font-weight: 800; 
     color: #4b2c32; 
     font-size: 16px; 
-    font-family: 'Inter', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;
     line-height: 1.2;
 }
 .suggestion-note {
@@ -608,7 +608,7 @@
 /* ── Nền & typography tổng thể ───────────────────────────────── */
 html, body{
   background: var(--ap-bg) !important;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif !important;
   scroll-behavior: smooth;
 }
 ::selection{ background: rgba(118,10,31,0.18); }
@@ -1087,9 +1087,9 @@ input[type="checkbox"]:checked::after{
   #login-screen .lc-brand{width:100%;max-width:420px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;position:relative;z-index:2} /* [15/10] trái Gieo Gieo · giữa The cafe 33 · phải XOFA */
   #login-screen .lc-brand > :first-child{justify-self:start} #login-screen .lc-brand > :last-child{justify-self:end}
   #login-screen .lc-gieo-img{height:42px;width:auto;display:block;filter:drop-shadow(0 0 14px rgba(215,17,57,.25))} /* [15/10] Gieo Gieo trắng toàn bộ (bỏ viền xanh + vòng hồng) — đồng bộ logo XOFA trắng */
-  #login-screen .lc-logo{font-family:'League Spartan','Inter',sans-serif;font-size:22px;font-weight:800;letter-spacing:-.8px;line-height:1;color:#fff;text-shadow:0 0 22px rgba(215,17,57,.35)}
+  #login-screen .lc-logo{font-family:'League Spartan',-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;font-size:22px;font-weight:800;letter-spacing:-.8px;line-height:1;color:#fff;text-shadow:0 0 22px rgba(215,17,57,.35)}
   #login-screen .lc-xofa-img{height:54px;width:auto;display:block;filter:drop-shadow(0 0 14px rgba(215,17,57,.25));transform:translateY(-13%)} /* căn giữa theo THÂN LY: ống hút (26% phía trên) chỉ cách điệu */ /* [15/10] logo XOFA chính thức, tách nền (trắng) */
-  #login-screen .lc-xofa{font-family:'League Spartan','Inter',sans-serif;font-size:18px;font-weight:800;letter-spacing:2px;line-height:1;color:#fff;text-shadow:0 0 22px rgba(215,17,57,.35)}
+  #login-screen .lc-xofa{font-family:'League Spartan',-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;font-size:18px;font-weight:800;letter-spacing:2px;line-height:1;color:#fff;text-shadow:0 0 22px rgba(215,17,57,.35)}
   /* vùng giữa: 33 + quỹ đạo + chữ + ô nhập */
   #login-screen .lc-main{flex:1;width:100%;max-width:420px;display:flex;flex-direction:column;justify-content:center;position:relative;z-index:1;padding:0 0 9vh}
   #login-screen .lc-cosmos{position:relative;height:150px;margin:0 auto 4px;width:100%;pointer-events:none}
@@ -1118,15 +1118,15 @@ input[type="checkbox"]:checked::after{
   #login-screen .lc-caption{margin:10px 0 22px;font-size:12px;color:#eae3d4;display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap}
   #login-screen .lc-caption i{width:3px;height:3px;border-radius:50%;background:#d1a0aa}
   /* ô nhập + nút: như bản cũ, nằm thẳng trên nền */
-  #login-screen #login-sdt{display:block;width:100%;height:58px;padding:0 26px;border-radius:999px!important;background:rgba(255,255,255,.08);border:1px solid rgba(234,166,180,.28);color:#fff;font-family:'Inter',sans-serif;font-size:17px;font-weight:600;text-align:center;letter-spacing:.5px;outline:none;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .2s,background .2s,box-shadow .2s}
+  #login-screen #login-sdt{display:block;width:100%;height:58px;padding:0 26px;border-radius:999px!important;background:rgba(255,255,255,.08);border:1px solid rgba(234,166,180,.28);color:#fff;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;font-size:17px;font-weight:600;text-align:center;letter-spacing:.5px;outline:none;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .2s,background .2s,box-shadow .2s}
   #login-screen #login-sdt::placeholder{color:rgba(255,255,255,.4);font-weight:500;letter-spacing:0}
   #login-screen #login-sdt:focus{border-color:rgba(248,167,183,.65);background:rgba(255,255,255,.12);box-shadow:0 0 0 4px rgba(222,128,147,.12)}
-  #login-screen #btn-login{width:100%;height:58px;margin-top:14px;color:#fff;font-family:'Inter',sans-serif;font-size:15px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;box-shadow:0 0 30px rgba(174,14,46,.3),0 6px 18px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;transition:transform .15s}
+  #login-screen #btn-login{width:100%;height:58px;margin-top:14px;color:#fff;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;font-size:15px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;box-shadow:0 0 30px rgba(174,14,46,.3),0 6px 18px rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent;transition:transform .15s}
   #login-screen #btn-login:active{transform:scale(.97)}
   /* chân trang */
   #login-screen .lc-foot{width:100%;max-width:420px;position:relative;z-index:2}
   #login-screen .lc-reg-q{margin:0;font-size:13px;color:rgba(255,255,255,.42);font-weight:500}
-  #login-screen .lc-reg{background:none;border:none;color:#f5879d;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;padding:8px 6px;font-family:'Inter',sans-serif;text-shadow:0 0 12px rgba(242,90,121,.35)}
+  #login-screen .lc-reg{background:none;border:none;color:#f5879d;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;padding:8px 6px;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;text-shadow:0 0 12px rgba(242,90,121,.35)}
   #login-screen .lc-footer{margin:10px 0 0;font-size:9px;letter-spacing:1.8px;text-transform:uppercase;color:rgba(237,230,215,.38)}
   @media(max-height:640px){#login-screen .lc-main{padding-bottom:4vh}#login-screen .lc-cosmos{height:115px}#login-screen .lc-33{font-size:140px;letter-spacing:-11px}#login-screen .lc-orbit{transform:rotate(-24deg) scaleY(.32) scale(.72)}#login-screen .lc-caption{margin-bottom:18px}}
   @media(min-width:800px){#login-screen .lc-cosmos{height:240px}#login-screen .lc-33{font-size:250px;letter-spacing:-20px}#login-screen .lc-orbit{transform:rotate(-24deg) scaleY(.32) scale(1.25)}}
@@ -1721,7 +1721,7 @@ input[type="checkbox"]:checked::after{
                 <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"/><circle id="bav-ring-p" cx="60" cy="60" r="54" fill="none" stroke="#f25a79" stroke-width="7" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="0"/></svg>
                 <div class="bav-ring-in">
                   <p id="bav-countdown-label" style="font-size:9px;font-weight:800;color:rgba(255,255,255,0.35);letter-spacing:0.18em;text-transform:uppercase;margin:0 0 6px;">THỜI GIAN CÒN LẠI</p>
-                  <div id="bav-countdown" style="font-size:40px;font-weight:900;color:#f25a79;font-family:'Inter',monospace;letter-spacing:-0.02em;line-height:1;transition:color 0.4s;font-variant-numeric:tabular-nums;">00:00:00</div>
+                  <div id="bav-countdown" style="font-size:40px;font-weight:900;color:#f25a79;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', monospace;letter-spacing:-0.02em;line-height:1;transition:color 0.4s;font-variant-numeric:tabular-nums;">00:00:00</div>
                   <p id="bav-ring-sub" style="font-size:12px;font-weight:700;color:rgba(255,255,255,0.5);margin:8px 0 0;"></p>
                 </div>
               </div>
@@ -6725,7 +6725,7 @@ showTab = function(t) {
 #brand-isl .bi-logo img{max-width:100%;max-height:100%;display:block}
 #brand-isl .bi-logo.xofa img{height:36px;filter:brightness(0) invert(1);transform:translateY(-12%)}
 #brand-isl .bi-t{min-width:0;flex:1;text-align:left}
-#brand-isl .bi-t b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em;font-family:'League Spartan','Inter',sans-serif}
+#brand-isl .bi-t b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em;font-family:'League Spartan',-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif}
 #brand-isl .bi-t span{display:block;font-size:13px;font-weight:600;color:rgba(255,255,255,.92);margin-top:2px;line-height:1.35}
 #brand-isl .bi-t small{display:block;font-size:12px;font-weight:500;color:rgba(255,255,255,.55);margin-top:2px;line-height:1.35}
 #brand-isl .bi-sep{height:1px;background:rgba(255,255,255,.1);margin:12px 0 12px 52px}
@@ -6877,10 +6877,10 @@ showTab = function(t) {
 #bg-pet.sleep .bgp-hop{animation:bgp-breath 2.6s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes bgp-breath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.03,.97)}}
 #bg-pet .bgp-say{position:absolute;left:-10px;bottom:calc(100% + 6px);transform:scale(.6);transform-origin:24px 100%;opacity:0;white-space:nowrap;
-  background:#fff;color:#1f2a6b;font:700 12px/1.25 'Inter',sans-serif;padding:7px 11px;border-radius:14px;box-shadow:0 6px 18px rgba(20,30,80,.16);border:1.5px solid #2040c8;transition:opacity .18s ease,transform .22s cubic-bezier(.3,1.4,.5,1)}
+  background:#fff;color:#1f2a6b;font:700 12px/1.25 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;padding:7px 11px;border-radius:14px;box-shadow:0 6px 18px rgba(20,30,80,.16);border:1.5px solid #2040c8;transition:opacity .18s ease,transform .22s cubic-bezier(.3,1.4,.5,1)}
 #bg-pet .bgp-say:after{content:'';position:absolute;left:25px;top:100%;margin-left:-5px;border:5px solid transparent;border-top-color:#2040c8}
 #bg-pet .bgp-say.show{opacity:1;transform:scale(1)}
-#bg-pet .bgp-z{position:absolute;right:-4px;top:-6px;font:800 11px/1 'Inter',sans-serif;color:#2040c8;opacity:0}
+#bg-pet .bgp-z{position:absolute;right:-4px;top:-6px;font:800 11px/1 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Cal Sans', sans-serif;color:#2040c8;opacity:0}
 #bg-pet.sleep .bgp-z{animation:bgp-z 2.4s ease-out infinite}
 @keyframes bgp-z{0%{opacity:0;transform:translate(0,6px) scale(.7)}25%{opacity:.9}100%{opacity:0;transform:translate(10px,-18px) scale(1.15)}}
 </style>
@@ -7009,7 +7009,7 @@ showTab = function(t) {
     '#lx-modal .env .bk{position:absolute;inset:0;border-radius:22px;background:linear-gradient(160deg,#e0283a,#9c0f22 70%,#7a0c1c);box-shadow:0 20px 50px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,214,110,.55)}' +
     '#lx-modal .env .flap{position:absolute;left:0;right:0;top:0;height:120px;transform-origin:50% 0;border-radius:22px 22px 0 0;background:linear-gradient(180deg,#f0394a,#b8142a);clip-path:polygon(0 0,100% 0,100% 40%,50% 100%,0 40%);will-change:transform;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}' +
     '#lx-modal .env .seal{position:absolute;left:50%;top:92px;width:64px;height:64px;margin-left:-32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 20px/1 "League Spartan",sans-serif;color:#7a0c1c;background:radial-gradient(circle at 35% 30%,#fff3c4,#e9b949 60%,#b8862e);box-shadow:0 4px 12px rgba(0,0,0,.3);transition:opacity .25s,transform .3s}' +
-    '#lx-modal .env .gold{position:absolute;left:18px;right:18px;bottom:22px;font:800 12px/1.4 Inter,sans-serif;color:#ffe08a;letter-spacing:.08em;text-transform:uppercase}' +
+    '#lx-modal .env .gold{position:absolute;left:18px;right:18px;bottom:22px;font:800 12px/1.4 -apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Cal Sans\', sans-serif;color:#ffe08a;letter-spacing:.08em;text-transform:uppercase}' +
     '#lx-modal .env .paper{position:absolute;left:16px;right:16px;top:60px;height:190px;border-radius:16px;background:linear-gradient(180deg,#fffaf0,#fdeccc);box-shadow:0 8px 24px rgba(0,0,0,.25);transform:translateY(40px);opacity:0;will-change:transform,opacity;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;color:#5c0d1f;transition:transform .55s cubic-bezier(.2,1.2,.4,1),opacity .3s}' +
     '#lx-modal .paper .big{font-size:34px;line-height:1}#lx-modal .paper b{display:block;font-size:16px;font-weight:900;margin-top:8px}#lx-modal .paper small{display:block;font-size:11.5px;color:#9a6a3a;margin-top:6px;line-height:1.45}' +
     '#lx-modal .paper .cd{display:inline-block;margin-top:8px;padding:5px 10px;border-radius:10px;background:#7a1027;color:#ffe08a;font:900 14px/1 monospace;letter-spacing:.08em}' +
