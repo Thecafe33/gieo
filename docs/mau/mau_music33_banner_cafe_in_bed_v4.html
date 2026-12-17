@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mẫu duyệt — music33: banner «Cafe in bed» + popup giữa màn (v4)</title>
+<link href="https://fonts.googleapis.com/css2?family=Cal+Sans&display=swap" rel="stylesheet">
+<style>
+/* MẪU DUYỆT v4 (17/12) — v3 → v4: KHÔNG dùng ảnh logo (đó là ảnh đại diện Facebook); thay bằng CHỮ «The cafe 33» Cal Sans, kính nổi nhẹ.
+   MẪU DUYỆT v3 (17/12) — v2 → v3: bỏ «chấm nâu» (ly cà phê nhoè, nhìn không ra), thay bằng logo The cafe 33 ở nửa phải banner.
+   MẪU DUYỆT v2 (17/12) — v1 không duyệt: popup phải ở GIỮA (không trượt từ dưới), ảnh nền kiểu ảnh chụp mờ
+   tông trắng, viền hoà vào đen; kính lỏng có viền ánh cầu vồng (theo ảnh tham khảo chủ dự án gửi). */
+:root{--cal:"Cal Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--cal);background:#e7e7e7;color:#111;padding:28px 20px 60px;-webkit-font-smoothing:antialiased}
+button{font:inherit;border:0;cursor:pointer}
+.dau-mau{max-width:1500px;margin:0 auto 22px}
+.dau-mau h1{font-weight:400;font-size:26px;letter-spacing:-.02em}
+.dau-mau p{font-family:system-ui,sans-serif;font-size:13px;color:#555;margin-top:6px;line-height:1.5;max-width:900px}
+.hang{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;max-width:1500px;margin:0 auto}
+.o{display:flex;flex-direction:column;align-items:center;gap:10px}
+.o>b{font-weight:400;font-size:14px}
+.o>small{font-family:system-ui,sans-serif;font-size:11.5px;color:#666;max-width:330px;text-align:center;line-height:1.45}
+.dt{width:340px;height:640px;border-radius:44px;overflow:hidden;position:relative;box-shadow:0 30px 60px -30px #0007,0 0 0 9px #111,0 0 0 10px #333;background:var(--nen);color:var(--chu)}
+.sang{--nen:#f2f2f2;--the:#fff;--chu:#111;--nhat:#7a7a7a;--mo-chu:#a3a3a3;--bong:0 24px 48px -28px #0000004d,0 2px 8px -2px #0000000f}
+.toi{--nen:#000;--the:#141414;--chu:#f2f2f2;--nhat:#8e8e8e;--mo-chu:#5e5e5e;--bong:0 24px 48px -28px #000,0 0 0 1px #ffffff0f}
+.trang{padding:22px 18px}
+.lg b{display:block;font-size:19px;letter-spacing:-.01em}
+.lg span{font-size:11px;color:var(--nhat)}
+.gia-dp{margin-top:16px;height:150px;border-radius:30px;background:var(--the);box-shadow:var(--bong);display:flex;align-items:center;justify-content:center;color:var(--mo-chu);font-size:12px}
+.qc{margin-top:22px}
+.qc-cham{display:flex;gap:6px;justify-content:center;margin-top:12px}
+.qc-cham i{width:6px;height:6px;border-radius:999px;background:var(--mo-chu);opacity:.5}
+.qc-cham i.on{width:20px;background:var(--chu);opacity:1}
+.gia-o{margin-top:22px;height:120px;border-radius:30px;background:var(--the);box-shadow:var(--bong);display:flex;align-items:center;justify-content:center;color:var(--mo-chu);font-size:12px}
+
+/* ===== ẢNH NỀN «ảnh chụp mờ»: chăn trắng, gối, ly cà phê — nhoè mạnh, tông trắng / xanh bạc, góc dưới phải chìm vào đen ===== */
+.mo{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 20% 15%,#f4f6fa 0%,#dfe5ee 38%,#b9c3d2 60%,#5d6573 80%,#0b0c0f 100%)}
+.mo i{position:absolute;display:block;border-radius:50%}
+.mo .chan1{width:120%;height:70%;left:-25%;top:-18%;background:radial-gradient(closest-side,#ffffff 0%,#f3f5f9 55%,#f3f5f900 100%);filter:blur(10px)}
+.mo .nep1{width:85%;height:26%;left:-8%;top:22%;border-radius:60%;background:linear-gradient(180deg,#ffffff00,#c9d1dd 45%,#ffffff00);transform:rotate(-14deg);filter:blur(9px)}
+.mo .nep2{width:70%;height:20%;left:8%;top:44%;border-radius:60%;background:linear-gradient(180deg,#ffffff00,#aeb8c7 50%,#ffffff00);transform:rotate(-9deg);filter:blur(11px)}
+.mo .goi{width:52%;height:46%;right:-6%;top:-10%;border-radius:42%;background:radial-gradient(circle at 40% 40%,#ffffff,#e5e9f0 60%,#c6cdd8);filter:blur(7px);transform:rotate(12deg)}
+.mo .ly{width:20%;height:30%;right:24%;top:30%;border-radius:22% 22% 38% 38%;background:radial-gradient(circle at 45% 30%,#8a6a52,#3b2b21 70%);filter:blur(9px);opacity:.85}
+.mo .bot{width:16%;height:9%;right:26%;top:27%;background:#f6efe6;filter:blur(6px);opacity:.9}
+.mo .den{width:110%;height:90%;right:-55%;bottom:-55%;background:radial-gradient(closest-side,#000 0%,#000000e6 45%,#0000 100%);filter:blur(14px)}
+.mo .den2{width:70%;height:60%;left:-40%;bottom:-45%;background:radial-gradient(closest-side,#000000d9,#0000);filter:blur(16px)}
+.mo:after{content:"";position:absolute;inset:0;opacity:.18;mix-blend-mode:overlay;
+ background-image:radial-gradient(#0003 1px,#0000 1px);background-size:3px 3px}   /* hạt ảnh nhẹ */
+
+/* ===== KÍNH LỎNG + viền ánh cầu vồng ===== */
+.kinh{position:relative;border-radius:26px;overflow:hidden;
+ background:linear-gradient(160deg,#2a303c59 0%,#14171e80 55%,#05060aa6 100%);
+ -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+ box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff33,0 20px 40px -20px #0009}
+.kinh:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:3;
+ background:conic-gradient(from 210deg,#ffffff00 0deg,#ff7ac680 40deg,#ffd36e80 80deg,#7affc880 120deg,#6ec8ff99 160deg,#ffffff00 200deg,#ffffff00 290deg,#b48bff80 330deg,#ffffff00 360deg);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:blur(.6px)}
+.kinh:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+ background:radial-gradient(90% 50% at 15% 0%,#ffffff40,#fff0 60%),linear-gradient(120deg,#fff0 35%,#ffffff1a 48%,#fff0 60%)}
+.kinh>*{position:relative;z-index:4}
+.mui{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#111;box-shadow:0 6px 14px -6px #0008}
+.mui svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* banner */
+.cib{height:164px;border-radius:30px;position:relative;overflow:hidden;cursor:pointer;box-shadow:0 24px 48px -26px #000000a6;isolation:isolate}
+.cib .kinh{position:absolute;left:12px;top:12px;bottom:12px;width:58%;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+.cib .nhan{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#ffffffd9}
+.cib h3{font-weight:400;font-size:27px;line-height:1;letter-spacing:-.02em;text-shadow:0 2px 12px #0006}
+.cib p{font-size:12px;color:#ffffffcc;margin-top:4px}
+.cib .gia{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+.cib .gia b{font-weight:400;font-size:19px;letter-spacing:-.01em}
+/* chữ «The cafe 33» kính nổi nhẹ: chữ trong mờ, viền sáng trên, bóng tối dưới, quầng mềm — nhìn như khắc kính đặt trên ảnh */
+.chu-kinh{position:absolute;z-index:2;font-family:var(--cal);font-weight:400;line-height:.9;letter-spacing:-.03em;text-align:right;
+ color:#ffffff4d;-webkit-text-stroke:.7px #ffffffb3;
+ text-shadow:0 1px 0 #ffffffcc,0 -1px 0 #00000040,0 2px 3px #00000033,0 10px 24px #0000004d,0 0 18px #ffffff40}
+.chu-kinh small{display:block;font-size:.42em;letter-spacing:-.01em;margin-bottom:.12em}
+.cib .chu-kinh{right:18px;top:50%;transform:translateY(-50%);font-size:52px}
+.pop .chu-kinh{left:0;right:0;top:34px;text-align:center;font-size:64px}
+
+/* ===== POPUP GIỮA MÀN ===== */
+.man{position:absolute;inset:0;z-index:5;background:#000000a6;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pop{position:absolute;z-index:6;left:22px;right:22px;top:50%;transform:translateY(-50%);border-radius:34px;overflow:hidden;box-shadow:0 40px 80px -30px #000,0 0 0 1px #ffffff14}
+.pop .anh{height:220px;position:relative}
+.pop .anh .kinh{position:absolute;left:14px;right:14px;bottom:14px;padding:14px 16px;color:#fff}
+.pop .anh .kinh b{display:block;font-weight:400;font-size:26px;letter-spacing:-.02em;line-height:1}
+.pop .anh .kinh span{font-size:12px;color:#ffffffb8}
+.pop .dong{position:absolute;right:12px;top:12px;z-index:7;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;
+ background:#0000004d;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px #ffffff4d}
+.pop .dong svg,.pop .nut svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pop .than{background:#0c0d10;color:#f2f2f2;padding:18px 20px 20px}
+.pop .than .nhan{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#ffffff8c}
+.pop .than h2{font-weight:400;font-size:30px;line-height:1.02;letter-spacing:-.025em;margin:8px 0 6px}
+.pop .than p{font-size:13.5px;color:#ffffffa6;line-height:1.5}
+.pop .than .gia-to{font-size:26px;margin-top:10px}
+.pop .nut{margin-top:16px;width:100%;height:52px;border-radius:999px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--cal);font-size:16px}
+.pop .phu{margin-top:9px;text-align:center;font-size:11px;color:#ffffff59}
+.pop.trang-pop .than{background:#fff;color:#111}
+.pop.trang-pop .than .nhan{color:#0a8a5c}
+.pop.trang-pop .than p{color:#6b6b6b}
+.anh-quan{position:absolute;inset:0;background:linear-gradient(135deg,#2c5f4a,#0f2a1f 60%,#4a3524)}
+.anh-quan:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0000 50%,#0009)}
+.ghi{max-width:1500px;margin:30px auto 0;font-family:system-ui,sans-serif;font-size:13px;line-height:1.6;color:#333;background:#fff;border-radius:18px;padding:18px 22px}
+.ghi b{font-family:var(--cal);font-weight:400;font-size:15px}
+.ghi li{margin-left:18px}
+</style>
+</head>
+<body>
+<div class="dau-mau">
+ <h1>music33 — banner «Cafe in bed» + popup giữa màn · mẫu v4 (chờ duyệt)</h1>
+ <p><b style="font-weight:400">v4:</b> nửa phải banner là CHỮ «The cafe 33» (Cal Sans) hiệu ứng kính nổi nhẹ trên ảnh mờ — không dùng ảnh logo. Popup: chữ ở ảnh lớn phía trên. Bỏ nhãn «THE CAFE 33» nhỏ trong khung kính cho khỏi lặp. Còn lại giữ như v2 —  ảnh nền đổi sang kiểu ảnh chụp mờ (chăn trắng, gối nhoè mạnh, tông trắng / xanh bạc, góc dưới phải chìm vào đen). Kính lỏng có viền ánh cầu vồng mảnh như ảnh tham khảo. Popup mở ở GIỮA màn hình, không trượt từ dưới lên.</p>
+</div>
+<div class="hang">
+ <div class="o"><b>① Banner mặc định — trang sáng</b>
+  <div class="dt sang"><div class="trang">
+   <div class="lg"><b>The cafe 33</b><span>Nhạc tại quán</span></div>
+   <div class="gia-dp">(đang phát)</div>
+   <section class="qc"><div class="cib"><div class="mo"><i class="chan1"></i><i class="goi"></i><i class="nep1"></i><i class="nep2"></i><i class="den"></i><i class="den2"></i></div><div class="chu-kinh"><small>The cafe</small>33</div>
+     <div class="kinh"><span></span>
+      <div><h3>Cafe in bed</h3><p>Đặt trước</p>
+       <div class="gia"><b>15K/1h</b><span class="mui"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div></div></div></div>
+    <div class="qc-cham"><i class="on"></i><i></i></div></section>
+   <div class="gia-o">(ô dán link)</div>
+  </div></div>
+  <small>Banner mặc định đứng ĐẦU dãy, sau đó là các chương trình thêm ở manage.</small></div>
+
+ <div class="o"><b>② Cùng banner — trang tối</b>
+  <div class="dt toi"><div class="trang">
+   <div class="lg"><b>The cafe 33</b><span>Nhạc tại quán</span></div>
+   <div class="gia-dp">(đang phát)</div>
+   <section class="qc"><div class="cib"><div class="mo"><i class="chan1"></i><i class="goi"></i><i class="nep1"></i><i class="nep2"></i><i class="den"></i><i class="den2"></i></div><div class="chu-kinh"><small>The cafe</small>33</div>
+     <div class="kinh"><span></span>
+      <div><h3>Cafe in bed</h3><p>Đặt trước</p>
+       <div class="gia"><b>15K/1h</b><span class="mui"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></span></div></div></div></div>
+    <div class="qc-cham"><i class="on"></i><i></i></div></section>
+   <div class="gia-o">(ô dán link)</div>
+  </div></div>
+  <small>Góc đen của ảnh hoà vào nền đen của trang.</small></div>
+
+ <div class="o"><b>③ Bấm banner mặc định → popup giữa màn</b>
+  <div class="dt sang"><div class="trang"><div class="lg"><b>The cafe 33</b><span>Nhạc tại quán</span></div><div class="gia-dp"></div></div>
+   <div class="man"></div>
+   <div class="pop">
+    <div class="anh"><div class="mo"><i class="chan1"></i><i class="goi"></i><i class="nep1"></i><i class="nep2"></i><i class="den"></i><i class="den2"></i></div><div class="chu-kinh"><small>The cafe</small>33</div>
+     <span class="dong"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+     <div class="kinh"><b>Cafe in bed</b><span>Đặt trước</span></div></div>
+    <div class="than"><span class="nhan">Đặt trước</span><h2>Cafe in bed</h2><p>Đặt trước</p>
+     <button class="nut">Đặt ngay · 15K/1h <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></button>
+     <div class="phu">Mở the-cafe-33.web.app</div></div>
+   </div></div>
+  <small>Thân popup đen nối liền với góc đen của ảnh. Bấm nút → https://the-cafe-33.web.app. Đóng: ✕ hoặc chạm ra ngoài.</small></div>
+
+ <div class="o"><b>④ Bấm banner thường của quán → popup giữa màn</b>
+  <div class="dt sang"><div class="trang"><div class="lg"><b>The cafe 33</b><span>Nhạc tại quán</span></div><div class="gia-dp"></div></div>
+   <div class="man"></div>
+   <div class="pop trang-pop">
+    <div class="anh"><div class="anh-quan"></div><span class="dong"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></span></div>
+    <div class="than"><span class="nhan">Mới</span><h2>Matcha thứ Tư</h2><p>Giảm 20% cho mọi ly matcha, chỉ thứ Tư hằng tuần.</p>
+     <div class="gia-to">39K</div></div>
+   </div></div>
+  <small>Ảnh manage tải lên + nhãn, tiêu đề, mô tả đầy đủ, giá. Thân trắng (trang tối thì thân đen). Không có nút chuyển trang.</small></div>
+</div>
+<div class="ghi"><b>Cần anh/chị chốt khi duyệt</b>
+ <ul>
+  <li>Banner mặc định nằm cứng trong trang khách (manage không tắt / sửa được) — hay cần công tắc tắt trong hộp Quảng cáo của manage?</li>
+  <li>Mô tả trong popup đang đúng chữ «Đặt trước». Muốn câu dài hơn thì gửi câu đó.</li>
+  <li>Màn quảng cáo 5 giây lúc gửi bài: KHÔNG chèn banner mặc định (chỉ xoay chương trình thêm ở manage) — đúng ý chưa?</li>
+ </ul></div>
+</body>
+</html>
