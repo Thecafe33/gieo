@@ -72,6 +72,58 @@ input{font:inherit;color:inherit}
 .qc-the h3{font-family:var(--cal);font-weight:400;font-size:25px;line-height:1.08;max-width:86%;letter-spacing:-.015em}
 .qc-the p{font-size:12px;opacity:.78;max-width:78%;line-height:1.4;margin-top:4px}
 .qc-gia{font-family:var(--cal);font-size:22px;letter-spacing:-.01em;margin-top:6px}
+.qc-the,.bn-the{cursor:pointer}
+.bn-the{flex:0 0 100%;scroll-snap-align:center;height:164px;border-radius:30px;position:relative;overflow:hidden;box-shadow:0 24px 48px -26px #000000a6;isolation:isolate;color:#fff}
+.bn-mo{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 20% 15%,#f4f6fa 0%,#dfe5ee 38%,#b9c3d2 60%,#5d6573 80%,#0b0c0f 100%)}
+.bn-mo i{position:absolute;display:block;border-radius:50%}
+.bn-mo .c1{width:120%;height:70%;left:-25%;top:-18%;background:radial-gradient(closest-side,#fff 0%,#f3f5f9 55%,#f3f5f900 100%);filter:blur(10px)}
+.bn-mo .n1{width:85%;height:26%;left:-8%;top:22%;border-radius:60%;background:linear-gradient(180deg,#fff0,#c9d1dd 45%,#fff0);transform:rotate(-14deg);filter:blur(9px)}
+.bn-mo .n2{width:70%;height:20%;left:8%;top:44%;border-radius:60%;background:linear-gradient(180deg,#fff0,#aeb8c7 50%,#fff0);transform:rotate(-9deg);filter:blur(11px)}
+.bn-mo .g{width:52%;height:46%;right:-6%;top:-10%;border-radius:42%;background:radial-gradient(circle at 40% 40%,#fff,#e5e9f0 60%,#c6cdd8);filter:blur(7px);transform:rotate(12deg)}
+.bn-mo .d1{width:110%;height:90%;right:-55%;bottom:-55%;background:radial-gradient(closest-side,#000 0%,#000000e6 45%,#0000 100%);filter:blur(14px)}
+.bn-mo .d2{width:70%;height:60%;left:-40%;bottom:-45%;background:radial-gradient(closest-side,#000000d9,#0000);filter:blur(16px)}
+.bn-mo:after{content:"";position:absolute;inset:0;opacity:.18;mix-blend-mode:overlay;background-image:radial-gradient(#0003 1px,#0000 1px);background-size:3px 3px}
+.bn-kinh{position:relative;border-radius:26px;overflow:hidden;background:linear-gradient(160deg,#2a303c59 0%,#14171e80 55%,#05060aa6 100%);
+ -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff33,0 20px 40px -20px #0009}
+.bn-kinh:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:3;
+ background:conic-gradient(from 210deg,#fff0 0deg,#ff7ac680 40deg,#ffd36e80 80deg,#7affc880 120deg,#6ec8ff99 160deg,#fff0 200deg,#fff0 290deg,#b48bff80 330deg,#fff0 360deg);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:blur(.6px)}
+.bn-kinh:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;background:radial-gradient(90% 50% at 15% 0%,#ffffff40,#fff0 60%),linear-gradient(120deg,#fff0 35%,#ffffff1a 48%,#fff0 60%)}
+.bn-kinh>*{position:relative;z-index:4}
+.bn-the .bn-kinh{position:absolute;left:12px;top:12px;bottom:12px;width:58%;padding:14px 16px;display:flex;flex-direction:column;justify-content:flex-end}
+.bn-the h3{font-family:var(--cal);font-weight:400;font-size:27px;line-height:1;letter-spacing:-.02em;text-shadow:0 2px 12px #0006}
+.bn-the p{font-size:12px;color:#ffffffcc;margin-top:4px}
+.bn-gia{display:flex;align-items:center;justify-content:space-between;margin-top:9px}
+.bn-gia b{font-family:var(--cal);font-weight:400;font-size:19px;letter-spacing:-.01em}
+.bn-mui{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:#111;box-shadow:0 6px 14px -6px #0008}
+.bn-mui .ico{width:14px;height:14px;stroke-width:2.4}
+.bn-chu{position:absolute;z-index:2;font-family:var(--cal);font-weight:400;line-height:.9;letter-spacing:-.03em;text-align:right;color:#ffffff4d;-webkit-text-stroke:.7px #ffffffb3;
+ text-shadow:0 1px 0 #ffffffcc,0 -1px 0 #00000040,0 2px 3px #00000033,0 10px 24px #0000004d,0 0 18px #ffffff40}
+.bn-chu small{display:block;font-size:.42em;letter-spacing:-.01em;margin-bottom:.12em}
+.bn-the .bn-chu{right:18px;top:50%;transform:translateY(-50%);font-size:52px}
+.bn-man{position:fixed;inset:0;z-index:24;background:#000000a6;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:bnHien .2s ease}
+.bn-pop{position:fixed;z-index:25;left:50%;top:50%;width:min(400px,calc(100vw - 44px));max-height:calc(100svh - 48px);overflow-y:auto;transform:translate(-50%,-50%);border-radius:34px;
+ box-shadow:0 40px 80px -30px #000,0 0 0 1px #ffffff14;animation:bnNoi .28s cubic-bezier(.2,.8,.2,1);scrollbar-width:none}
+.bn-pop::-webkit-scrollbar{display:none}
+@keyframes bnHien{from{opacity:0}}
+@keyframes bnNoi{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}}
+.bn-pop .bn-anh{height:220px;position:relative;overflow:hidden;background:#161616}
+.bn-pop .bn-anh>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bn-pop .bn-kinh{position:absolute;left:14px;right:14px;bottom:14px;padding:14px 16px;color:#fff}
+.bn-pop .bn-kinh b{display:block;font-family:var(--cal);font-weight:400;font-size:26px;letter-spacing:-.02em;line-height:1}
+.bn-pop .bn-kinh span{font-size:12px;color:#ffffffb8}
+.bn-pop .bn-chu{left:0;right:0;top:34px;text-align:center;font-size:64px}
+.bn-dong{position:absolute;right:12px;top:12px;z-index:7;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:#0000004d;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 0 0 1px #ffffff4d}
+.bn-than{background:var(--the);color:var(--chu);padding:18px 20px 22px}
+.bn-than .bn-nhan{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--nhan)}
+.bn-than h2{font-family:var(--cal);font-weight:400;font-size:30px;line-height:1.04;letter-spacing:-.025em;margin:8px 0 6px;overflow-wrap:anywhere}
+.bn-than p{font-size:13.5px;color:var(--nhat);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+.bn-than .bn-gia-to{font-family:var(--cal);font-size:26px;margin-top:10px}
+.bn-pop.toi-than .bn-than{background:#0c0d10;color:#f2f2f2}
+.bn-pop.toi-than .bn-nhan{color:#ffffff8c}
+.bn-pop.toi-than .bn-than p{color:#ffffffa6}
+.bn-nut{margin-top:16px;width:100%;height:52px;border-radius:999px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--cal);font-size:16px;text-decoration:none}
+.bn-phu{margin-top:9px;text-align:center;font-size:11px;color:#ffffff59}
 .qc-cham{display:flex;gap:6px;justify-content:center;margin-top:12px}
 .qc-cham i{width:6px;height:6px;border-radius:999px;background:var(--mo-chu);opacity:.5;transition:width .25s}
 .qc-cham i.on{width:20px;background:var(--chu);opacity:1}
@@ -239,6 +291,8 @@ input{font:inherit;color:inherit}
  <button class="nut-phu" id="shHuy" type="button">Để sau</button>
 </section>
 
+<div class="bn-man an" id="bnMan"></div>
+<section class="bn-pop an" id="bnPop" role="dialog" aria-modal="true" aria-label="Chi tiết chương trình"></section>
 <section class="qcf an" id="qcf" aria-live="polite"></section>
 <div class="bao" id="bao" role="status" aria-live="polite"></div>
 <div id="kiemTraKhung"><div id="kiemTraPlayer"></div></div>
@@ -449,17 +503,62 @@ var M33 = (function () {
       '<div>' + (x.tieuDe ? '<h3>' + esc(x.tieuDe) + '</h3>' : '') + (x.moTa ? '<p>' + esc(x.moTa) + '</p>' : '') +
       (x.gia ? '<div class="qc-gia">' + esc(x.gia) + '</div>' : '') + '</div></div>';
   }
+  var BN_MD = { id: '_cib', macDinh: true, tieuDe: 'Cafe in bed', moTa: 'Đặt trước', gia: '15K/1h', nhan: 'Đặt trước', link: 'https://the-cafe-33.web.app' };
+  var BN_MO = '<div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>';
+  var BN_CHU = '<div class="bn-chu" aria-hidden="true"><small>The cafe</small>33</div>';
+  var BN_MUI = '<svg class="ico" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+  function dsQcHien() { return [BN_MD].concat(S.qc); }
+  function theMacDinh(x) {
+    return '<div class="bn-the" data-i="0" role="button" tabindex="0" aria-label="' + esc(x.tieuDe) + '">' + BN_MO + BN_CHU +
+      '<div class="bn-kinh"><h3>' + esc(x.tieuDe) + '</h3><p>' + esc(x.moTa) + '</p><div class="bn-gia"><b>' + esc(x.gia) + '</b><span class="bn-mui">' + BN_MUI + '</span></div></div></div>';
+  }
   var qcHen = 0;
   function veQc() {
-    $('qc').classList.toggle('an', !S.qc.length);
-    $('qcRay').innerHTML = S.qc.map(function (x) { return theQc(x, 'qc-the'); }).join('');
-    $('qcCham').innerHTML = S.qc.length > 1 ? S.qc.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') : '';
+    var ds = dsQcHien();
+    $('qc').classList.remove('an');
+    $('qcRay').innerHTML = ds.map(function (x, i) {
+      return x.macDinh ? theMacDinh(x) : theQc(x, 'qc-the').replace('<div class="qc-the', '<div data-i="' + i + '" role="button" tabindex="0" class="qc-the');
+    }).join('');
+    $('qcCham').innerHTML = ds.length > 1 ? ds.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') : '';
     clearInterval(qcHen);
-    if (S.qc.length > 1) qcHen = setInterval(function () {
-      var r = $('qcRay'), i = Math.round(r.scrollLeft / r.clientWidth), k = (i + 1) % S.qc.length;
+    if (ds.length > 1) qcHen = setInterval(function () {
+      if (!$('bnPop').classList.contains('an')) return;
+      var r = $('qcRay'), i = Math.round(r.scrollLeft / r.clientWidth), k = (i + 1) % ds.length;
       r.scrollTo({ left: k * (r.clientWidth + 10), behavior: 'smooth' });
     }, 5000);
   }
+  function moChiTiet(x) {
+    if (!x) return;
+    var p = $('bnPop'), coAnh = urlAnhHopLe(x.anh), dong = '<button class="bn-dong" type="button" id="bnDong" aria-label="Đóng"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>';
+    if (x.macDinh) {
+      p.className = 'bn-pop toi-than';
+      p.innerHTML = '<div class="bn-anh">' + BN_MO + BN_CHU + dong + '<div class="bn-kinh"><b>' + esc(x.tieuDe) + '</b><span>' + esc(x.moTa) + '</span></div></div>' +
+        '<div class="bn-than"><span class="bn-nhan">' + esc(x.nhan) + '</span><h2>' + esc(x.tieuDe) + '</h2><p>' + esc(x.moTa) + '</p>' +
+        '<a class="bn-nut" href="' + x.link + '" rel="noopener">Đặt ngay · ' + esc(x.gia) + ' ' + BN_MUI + '</a><div class="bn-phu">Mở the-cafe-33.web.app</div></div>';
+    } else {
+      p.className = 'bn-pop';
+      p.innerHTML = '<div class="bn-anh">' + (coAnh ? '<img alt="" src="' + esc(x.anh) + '">' : '') + dong + '</div>' +
+        '<div class="bn-than">' + (x.nhan ? '<span class="bn-nhan">' + esc(x.nhan) + '</span>' : '') + (x.tieuDe ? '<h2>' + esc(x.tieuDe) + '</h2>' : '') +
+        (x.moTa ? '<p>' + esc(x.moTa) + '</p>' : '') + (x.gia ? '<div class="bn-gia-to">' + esc(x.gia) + '</div>' : '') + '</div>';
+    }
+    $('bnMan').classList.remove('an');
+    document.body.style.overflow = 'hidden';
+    $('bnDong').onclick = dongChiTiet;
+  }
+  function dongChiTiet() {
+    if ($('bnPop').classList.contains('an')) return;
+    $('bnPop').className = 'bn-pop an'; $('bnPop').innerHTML = ''; $('bnMan').classList.add('an'); document.body.style.overflow = '';
+  }
+  $('bnMan').addEventListener('click', dongChiTiet);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dongChiTiet(); });
+  $('qcRay').addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-i]'); if (t) moChiTiet(dsQcHien()[Number(t.getAttribute('data-i'))]);
+  });
+  $('qcRay').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target.closest && e.target.closest('[data-i]'); if (t) { e.preventDefault(); moChiTiet(dsQcHien()[Number(t.getAttribute('data-i'))]); }
+  });
+  veQc();
   $('qcRay').addEventListener('scroll', function () {
     var r = this, i = Math.round(r.scrollLeft / (r.clientWidth + 10));
     [].forEach.call($('qcCham').children, function (c, k) { c.classList.toggle('on', k === i); });

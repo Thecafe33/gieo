@@ -98,6 +98,12 @@ Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Kh
 - Không đổi rules RTDB. Storage rules tuỳ chọn: `docs/nhac_tc33_rules_storage.txt`.
 - Gói `giao_file/dot_17-12_music33_anh_qc/` (manage.html + nhac_quan.v4.js + music33.html) — gộp luôn các gói 16/12 sửa và 17/12 nền.
 
+## 6e. Banner mặc định «Cafe in bed» + popup chi tiết — `music33.html` (17/12, CHƯA deploy)
+- Chủ dự án duyệt mẫu `docs/mau/mau_music33_banner_cafe_in_bed_v4.html`. Banner mặc định luôn đứng đầu băng chuyền (cứng trong trang, không có công tắc ở manage): «Cafe in bed» · «Đặt trước» · «15K/1h», nền ảnh mờ trắng hoà viền đen, khung kính lỏng viền cầu vồng, chữ «The cafe 33» Cal Sans hiệu ứng kính nổi (KHÔNG dùng ảnh logo).
+- Bấm bất kỳ banner → popup GIỮA màn (không bottom sheet), bấm ngoài / ✕ / Esc để đóng. Banner mặc định có nút «Đặt ngay · 15K/1h» → https://the-cafe-33.web.app; banner quán (manage) chỉ hiện chi tiết.
+- Banner mặc định KHÔNG vào quảng cáo 5 giây (`xemQc` vẫn chỉ dùng quảng cáo của manage).
+- Kiểm: `tools/music33/e2e_music33.js` (49 mục). Gói `giao_file/dot_17-12_music33_banner/` (gộp mọi gói nhạc chưa deploy).
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

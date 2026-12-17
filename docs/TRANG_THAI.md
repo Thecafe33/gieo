@@ -1,3 +1,7 @@
+# 17/12 — Nhạc quán: banner mặc định «Cafe in bed» + popup chi tiết (music33.html) — CHƯA deploy
+
+Banner mặc định đầu băng chuyền (15K/1h, nút sang the-cafe-33.web.app), bấm banner bất kỳ → popup giữa màn. Gói `giao_file/dot_17-12_music33_banner/` (gộp v2 + v3 + v4 — chỉ cần deploy gói này). Chi tiết mục 6e [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 17/12 — Nhạc quán: `nhac_quan.v4.js` (ảnh quảng cáo) — CHƯA deploy
 
 Storage hỏng / bị rules chặn → ảnh quảng cáo nén lưu thẳng vào RTDB, lời báo ghi rõ mã lỗi. Gói `giao_file/dot_17-12_music33_anh_qc/` (gộp v2 + v3). Chi tiết mục 6d [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).

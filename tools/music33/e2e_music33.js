@@ -113,6 +113,27 @@ const server = require('http').createServer((req, res) => {
     check(await p.$$eval('#qcRay .qc-the', d => d.length) === 2, 'quảng cáo: 2 chương trình đang bật (bỏ chương trình tắt)');
     check(!(await p.evaluate(() => window.__XSS)) && /&lt;img|<img src=x/.test(await p.textContent('#hc')), 'tên khách / tên bài được escape');
     await chup(p, '1_trang_chinh');
+    check(await p.$eval('#qcRay > :first-child', e => e.classList.contains('bn-the') && /Cafe in bed/.test(e.textContent) && /15K\/1h/.test(e.textContent) && /Thecafe33/.test(e.textContent.replace(/\s+/g, ''))),
+      'banner mặc định «Cafe in bed» (15K/1h, chữ The cafe 33) đứng đầu dãy');
+    check(await p.$$eval('#qcCham i', d => d.length) === 3, 'chấm trượt tính cả banner mặc định (1 + 2)');
+    check(!(await p.$('#qcRay img[src*="logo"]')), 'không dùng ảnh logo');
+    await p.click('#qcRay .bn-the');
+    await p.waitForSelector('#bnPop:not(.an)');
+    const pr = await p.evaluate(() => { const r = document.getElementById('bnPop').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: innerWidth, h: innerHeight }; });
+    await p.waitForTimeout(350);
+    const pr2 = await p.evaluate(() => { const r = document.getElementById('bnPop').getBoundingClientRect(); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: innerWidth, h: innerHeight }; });
+    check(Math.abs(pr2.cx - pr2.w / 2) < 2 && Math.abs(pr2.cy - pr2.h / 2) < 2, 'bấm banner mặc định → popup mở GIỮA màn hình');
+    check(await p.$eval('#bnPop .bn-nut', a => a.getAttribute('href')) === 'https://the-cafe-33.web.app' && /Đặt ngay · 15K\/1h/.test(await p.textContent('#bnPop .bn-nut')),
+      'popup mặc định: nút «Đặt ngay · 15K/1h» dẫn tới https://the-cafe-33.web.app');
+    await chup(p, '1b_popup_cafe_in_bed');
+    await p.click('#bnDong');
+    check(await p.$eval('#bnPop', e => e.classList.contains('an')) && await p.$eval('#bnMan', e => e.classList.contains('an')), 'nút ✕ đóng popup');
+    await p.click('#qcRay .qc-the');
+    await p.waitForSelector('#bnPop:not(.an)');
+    check(!(await p.$('#bnPop .bn-nut')) && (await p.$$eval('#bnPop h2', d => d.length)) === 1, 'banner thường của quán → popup chi tiết, không có nút chuyển trang');
+    await chup(p, '1c_popup_quan');
+    await p.mouse.click(8, 8);
+    check(await p.$eval('#bnPop', e => e.classList.contains('an')), 'chạm ra ngoài → đóng popup');
 
     // ===== 2. Kiểm tra link =====
     await p.fill('#link', 'xin chào'); await p.click('#nutGui'); await p.waitForTimeout(200);
@@ -202,7 +223,9 @@ const server = require('http').createServer((req, res) => {
     await chup(p, '7_nen_den');
     await p.evaluate(() => { __datRT('nhac_tc33/quang_cao', null); __datRT('nhac_tc33/dang_phat', null); });
     await p.waitForFunction(() => document.getElementById('dpTen').textContent === 'Quán chưa bật nhạc');
-    check(await p.$eval('#qc', e => e.classList.contains('an')), 'không có quảng cáo → ẩn khối quảng cáo');
+    await p.waitForFunction(() => !document.querySelector('#qcRay .qc-the'));
+    check(!(await p.$eval('#qc', e => e.classList.contains('an'))) && (await p.$$eval('#qcRay > *', d => d.length)) === 1 && await p.$('#qcRay .bn-the'),
+      'manage không có chương trình nào → vẫn hiện banner mặc định «Cafe in bed»');
     await p.evaluate(() => localStorage.setItem('music33_khach', JSON.stringify({ sdt: '0911111111', ten: 'Hà' })));
     await p.reload(); await p.evaluate(seed()); await p.evaluate(() => __datRT('nhac_tc33/quang_cao', null));
     await dan(p, 'https://youtu.be/good0001AAA'); await p.waitForSelector('#xem .ok'); await p.click('#nutGui');
