@@ -1,4 +1,10 @@
-/* nhac_quan.v5.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+/* nhac_quan.v6.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+ * v6 (17/12): chạy thật — tab manage ở NỀN, khách gọi bài → đồng hồ vẫn chạy mà KHÔNG có tiếng / xoay tải.
+ *   - YouTube nhúng bị trình duyệt chặn tự phát CÓ TIẾNG thì tự chuyển sang phát CÂM (vẫn báo PLAYING, giây vẫn tăng).
+ *     Mỗi nhịp + lúc kêu: isMuted() / getVolume() → unMute() + setVolume(100); vẫn câm 3 nhịp khi tab mở → «Chạm để bật nhạc»
+ *     (chạm bất kỳ chỗ nào → unMute + playVideo).
+ *   - Đã kêu mà giây đứng yên > 10 giây (xoay tải giữa bài): tab nền → seekTo(giây đó) + playVideo; tab mở → dựng lại player tại giây đó.
+ *   - Nhật ký phát của máy (80 dòng, localStorage nhac_quan_nk — còn sau F5): ⚙ → «Nhật ký phát» → Chép, gửi lại khi còn lỗi.
  * v5 (17/12): hộp cấu hình làm lại theo mẫu duyệt docs/mau/mau_manage_nhac_cau_hinh_v1.html — cột trái tối (đĩa xoay,
  *   bài đang phát, 3 mục có số đếm), List quán có ảnh + kéo ⠿ đổi thứ tự (chuột lẫn cảm ứng) + nút ⋯ (lên / xuống / xoá),
  *   Quảng cáo dạng thẻ xem trước, Từ cấm tách «của quán» / «có sẵn». Thông báo khi hộp đang mở hiện TRONG hộp
@@ -116,7 +122,17 @@
     lenhLuc: 0,         // lúc ra lệnh phát (đồng hồ máy) — canh kẹt
     lenhGiay: 0         // giây bắt đầu của lệnh phát
   };
-  var KET_MS = 8000, TAO_LAI_TOI_DA = 2;
+  var KET_MS = 8000, TAO_LAI_TOI_DA = 2, DUNG_GIAY_MS = 10000;
+  // ---- Nhật ký phát (máy này) — để chẩn đoán lỗi chạy thật; còn sau F5
+  var LS_NK = 'nhac_quan_nk', NK = [];
+  try { NK = JSON.parse(localStorage.getItem(LS_NK) || '[]') || []; if (!Array.isArray(NK)) NK = []; } catch (e) { NK = []; }
+  function ghiNk(t) {
+    var d = new Date(), h = function (n) { return (n < 10 ? '0' : '') + n; };
+    NK.push(h(d.getDate()) + '/' + h(d.getMonth() + 1) + ' ' + h(d.getHours()) + ':' + h(d.getMinutes()) + ':' + h(d.getSeconds()) + (document.hidden ? ' [nền] ' : ' ') + t);
+    if (NK.length > 80) NK.splice(0, NK.length - 80);
+    try { localStorage.setItem(LS_NK, JSON.stringify(NK)); } catch (e) {}
+    if (S.tab === 'nk' && document.getElementById('nqhNk')) document.getElementById('nqhNk').textContent = NK.slice().reverse().join('\n');
+  }
   function bayGio() { return Date.now() + S.lech; }
   function ref(p) { return S.db.ref(p); }
   function baoLoi(e) { try { console.warn('[nhac_quan]', e); } catch (x) {} bao('Nhạc quán: không lưu được, kiểm tra mạng rồi thử lại.', true); }
@@ -292,11 +308,12 @@
         },
         onStateChange: function (e) {
           if (e && e.target && e.target !== pl) return;
+          ghiNk('YouTube: ' + ({ '-1': 'chưa chạy', 0: 'hết bài', 1: 'đang phát', 2: 'tạm dừng', 3: 'đang tải', 5: 'sẵn sàng' }[e.data] || e.data) + (S.hien ? ' · ' + (S.hien.ten || S.hien.vid) : ''));
           if (e.data === YT.PlayerState.PLAYING) khiDangKeu();
           else if (e.data === YT.PlayerState.ENDED) hetBai();
           else if (e.data === YT.PlayerState.PAUSED) khiTuDung();
         },
-        onError: function (e) { if (e && e.target && e.target !== pl) return; loiBai(e.data); }
+        onError: function (e) { if (e && e.target && e.target !== pl) return; ghiNk('YouTube lỗi ' + e.data); loiBai(e.data); }
       } };
     if (vao) cfg.videoId = vao.vid;
     pl = new YT.Player('nqVideo', cfg);
@@ -312,6 +329,7 @@
   function dungLaiPlayer() {
     var b = S.hien; if (!b) return;
     b.lanTao = (b.lanTao || 0) + 1;
+    ghiNk('Dựng lại player (lần ' + b.lanTao + ') tại giây ' + S.lenhGiay);
     try { pl && pl.destroy(); } catch (e) {}
     pl = null; plSan = false;
     var o = khung.querySelector('.nq-vd-o'); if (o) o.innerHTML = '<div id="nqVideo"></div>';
@@ -322,6 +340,7 @@
   /** YouTube báo PLAYING. Lần đầu của bài → lúc này mới ghi dang_phat (giờ bắt đầu theo giây thật) + tt 'dang'. */
   function khiDangKeu() {
     S.loiLien = 0; datCham(false); clearTimeout(S.choChamHen);
+    S.tCu = giayPlayer(0); S.tLuc = Date.now(); giuTieng();
     var b = S.hien;
     if (b && S.chuaKeu) {
       S.chuaKeu = false;
@@ -360,7 +379,8 @@
   /** Ra lệnh phát. dang_phat / tt 'dang' CHƯA ghi ở đây — đợi YouTube báo PLAYING (khiDangKeu). */
   function phat(bai, giay) {
     giay = Math.max(0, Math.floor(giay || 0));
-    S.hien = bai; S.dung = false; S.chuaKeu = true; S.lenhLuc = Date.now(); S.lenhGiay = giay;
+    S.hien = bai; S.dung = false; S.chuaKeu = true; S.lenhLuc = Date.now(); S.lenhGiay = giay; S.tatTieng = 0;
+    ghiNk('Phát ' + (bai.nguon === 'khach' ? 'bài khách' : 'bài quán') + ' «' + (bai.ten || bai.vid) + '»' + (giay ? ' từ giây ' + giay : ''));
     try { pl.loadVideoById({ videoId: bai.vid, startSeconds: giay }); } catch (e) { dungLaiPlayer(); return; }
     henCham(bai);
     ve();
@@ -373,7 +393,7 @@
     }, 3500);
   }
   function datCham(co) { if (S.choCham === co) return; S.choCham = co; $('nqCham').hidden = !co; khung.classList.toggle('cho-cham', co); ve(); }
-  function chamBat() { if (!S.choCham || !pl) return; try { pl.playVideo(); } catch (e) {} }
+  function chamBat() { if (!S.choCham || !pl) return; ghiNk('Chạm → bật tiếng + phát'); try { pl.unMute(); pl.setVolume(100); pl.playVideo(); } catch (e) {} S.tatTieng = 0; setTimeout(giuTieng, 600); }
   $('nqCham').onclick = chamBat;
   document.addEventListener('pointerdown', function () { if (S.choCham) chamBat(); }, true);
 
@@ -389,7 +409,7 @@
     veTien(); veHangChoDem();
     if (!S.laMay || S.dung) return;
     if (canhKet()) return;
-    giuNhacChay();
+    giuNhacChay(); giuTieng(); canhDungGiay();
     if (!plSan) return;
     var d = NQT.quyetDinh({ dang: S.hien, yeuCau: S.yeuCau, bayGio: bayGio() });
     if (d.loai === 'khach') phatKhach(d.id);
@@ -400,7 +420,7 @@
     if (!S.hien || !S.chuaKeu || Date.now() - S.lenhLuc < KET_MS) return false;
     var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
     if (plSan && st === YT.PlayerState.PLAYING) { khiDangKeu(); return false; }
-    if (document.hidden) { thuPhatLai(); return false; }   // tab nền: KHÔNG dựng lại player (player mới không được tự phát ở nền)
+    if (document.hidden) { if (Date.now() - thuLuc >= 3000) ghiNk('Chưa kêu sau ' + Math.round((Date.now() - S.lenhLuc) / 1000) + ' s (trạng thái ' + st + ') → gọi phát lại'); thuPhatLai(); return false; }   // tab nền: KHÔNG dựng lại player (player mới không được tự phát ở nền)
     var ket = st === YT.PlayerState.BUFFERING || !plSan;   // xoay «đang tải» mãi
     if (S.choCham && !ket) return false;                   // đang chờ chạm (bị chặn tự phát) → đợi người chạm
     if ((S.hien.lanTao || 0) < TAO_LAI_TOI_DA) { dungLaiPlayer(); return true; }
@@ -427,8 +447,33 @@
     var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
     if (st === YT.PlayerState.PAUSED) thuPhatLai();
   }
+  /** YouTube phát CÂM (trình duyệt chặn tự phát có tiếng → YouTube tự tắt tiếng, vẫn báo PLAYING) → bật tiếng lại. */
+  function giuTieng() {
+    if (!pl || !plSan || !S.hien || S.dung || S.chuaKeu) return;
+    var cam = false, am = 100;
+    try { cam = !!pl.isMuted(); am = Number(pl.getVolume()); } catch (e) { return; }
+    if (!cam && !(am < 5)) { S.tatTieng = 0; if (S.choCham) datCham(false); return; }
+    S.tatTieng = (S.tatTieng || 0) + 1;
+    if (S.tatTieng === 1 || S.tatTieng % 10 === 0) ghiNk('YouTube đang phát CÂM (tắt tiếng=' + cam + ', âm lượng=' + am + ') → bật tiếng lại');
+    try { pl.unMute(); if (am < 5) pl.setVolume(100); } catch (e) {}
+    if (S.tatTieng >= 3 && !document.hidden) datCham(true);   // trình duyệt không cho bật bằng mã → chờ chạm
+  }
+  /** Đã kêu mà giây đứng yên quá DUNG_GIAY_MS (xoay tải giữa bài) → nền: tua đúng chỗ + phát; mở tab: dựng lại player tại đó. */
+  function canhDungGiay() {
+    if (!pl || !plSan || !S.hien || S.dung || S.chuaKeu) return;
+    var t = giayPlayer(-1); if (t < 0) return;
+    if (t > (S.tCu || 0) + 0.25 || t < (S.tCu || 0) - 1) { S.tCu = t; S.tLuc = Date.now(); return; }
+    if (Date.now() - (S.tLuc || Date.now()) < DUNG_GIAY_MS) return;
+    var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
+    S.tLuc = Date.now();
+    ghiNk('Giây đứng yên ở ' + Math.floor(t) + ' quá ' + DUNG_GIAY_MS / 1000 + ' s (trạng thái ' + st + ')' + (document.hidden ? ' → tua lại + phát' : ' → dựng lại player'));
+    if (document.hidden || (S.hien.lanTao || 0) >= TAO_LAI_TOI_DA + 2) { try { pl.seekTo(t, true); pl.playVideo(); } catch (e) {} }
+    else { S.lenhGiay = Math.floor(t); dungLaiPlayer(); }
+  }
   document.addEventListener('visibilitychange', function () {
+    if (S.laMay && S.hien) ghiNk(document.hidden ? 'Tab chuyển xuống nền' : 'Tab mở lại');
     if (document.hidden || !S.laMay || !S.hien || S.dung) return;
+    giuTieng();
     if (S.chuaKeu) S.lenhLuc = Math.max(S.lenhLuc, Date.now() - KET_MS + 3000);   // vừa mở lại tab → 3 giây rồi mới canh kẹt
     var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
     if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { thuLuc = 0; thuPhatLai(); }
@@ -613,13 +658,14 @@
     [].forEach.call(h.querySelectorAll('input[id]:not([type=file])'), function (o) { giu[o.id] = o.value; });   // dữ liệu đổi giữa lúc gõ → không mất chữ
     veRay();
     var dau = S.tab === 'qc' ? (S.qcSua ? null : ['Quảng cáo', 'Hiện ở thẻ trượt và màn 5 giây sau khi khách gửi bài. Không bật chương trình nào → khách gửi bài thẳng.'])
+      : S.tab === 'nk' ? ['Nhật ký phát', 'Máy này · 80 dòng mới nhất. Nhạc lỗi → bấm Chép rồi gửi lại để dò nguyên nhân.']
       : S.tab === 'cam' ? ['Từ cấm', 'So đúng dấu, nguyên từ trên tên bài + tên kênh: «mày» không chặn «máy».']
       : ['List quán', 'Phát khi không có bài khách — bài dài bao nhiêu cũng được.'];
     if (!dau) { var vs = S.qcSua.id && S.qc[S.qcSua.id] || {}; dau = [vs.tieuDe || (S.qcSua.id ? 'Sửa chương trình' : 'Chương trình mới'), 'Ảnh dọc đẹp nhất · không bắt buộc.', true]; }
     $('nqhThan').innerHTML = '<div class="nqh-dau">' + (dau[2] ? '<button type="button" class="nqh-lui" id="nqhQcLui" aria-label="Quay lại">' + ico('down') + '</button>' : '') +
       '<div class="nqh-dau-c"><h2 id="dialogTitle">' + esc(dau[0]) + '</h2><p>' + esc(dau[1]) + '</p></div>' +
       '<button type="button" class="nqh-dong" onclick="closeDialog()" aria-label="Đóng">' + ico('close') + '</button></div>' +
-      '<div class="nqh-cuon">' + (S.tab === 'qc' ? hopQc() : S.tab === 'cam' ? hopCam() : hopList()) + '</div>';
+      '<div class="nqh-cuon">' + (S.tab === 'qc' ? hopQc() : S.tab === 'cam' ? hopCam() : S.tab === 'nk' ? hopNk() : hopList()) + '</div>';
     Object.keys(giu).forEach(function (k) { if ($(k)) $(k).value = giu[k]; });
     var img = $('nqhAnhO'); if (img && S.qcSua && /^data:image\/jpeg/.test(S.qcSua.anh || '')) img.innerHTML = '<img alt="" src="' + S.qcSua.anh + '"><span class="nqh-doi">Đổi ảnh</span><input type="file" accept="image/*" id="nqhAnh" hidden>';
     if (focus && $(focus)) $(focus).focus();
@@ -632,7 +678,7 @@
       '<h3>Nhạc quán</h3><div class="nqh-dp">' + (b ? '<span class="nqh-eq' + (dung ? ' dung' : '') + '"><i></i><i></i><i></i></span><span>' + esc(b.ten || b.vid) + '</span>' : '<span>Chưa phát bài nào</span>') + '</div>' +
       '<div class="nqh-tab" role="tablist">' + [['list', 'List quán', 'music'], ['qc', 'Quảng cáo', 'image'], ['cam', 'Từ cấm', 'cam']].map(function (t) {
         return '<button type="button" role="tab" aria-selected="' + (S.tab === t[0]) + '" class="' + (S.tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + ico(t[2]) + '<span>' + t[1] + '</span><b>' + dem[t[0]] + '</b></button>';
-      }).join('') + '</div><p class="nqh-chan">Bài khách chen vào sau 5 giây · hết bài khách, list quán phát tiếp đúng chỗ bị cắt.</p>';
+      }).join('') + '</div><button type="button" class="nqh-nkb' + (S.tab === 'nk' ? ' on' : '') + '" data-tab="nk">Nhật ký phát</button><p class="nqh-chan">Bài khách chen vào sau 5 giây · hết bài khách, list quán phát tiếp đúng chỗ bị cắt.</p>';
     if (o._nqK !== ht) { o.innerHTML = ht; o._nqK = ht; }   // không đổi → không vẽ lại (đĩa khỏi giật)
   }
   function nutMenu(k) { return '<button type="button" class="nq-x" data-menu="' + esc(k) + '" aria-label="Thao tác" aria-expanded="false">' + ico('them') + '</button>'; }
@@ -691,6 +737,11 @@
               '<button type="button" class="nqh-bat' + (tat ? '' : ' on') + '" data-bat="' + esc(v.id) + '" role="switch" aria-checked="' + !tat + '" aria-label="Bật / tắt"></button>' + nutMenu('q' + v.id)) +
           '</div></div>';
       }).join('') + '<button type="button" class="nqh-moi" id="nqhQcMoi">' + ico('plus') + 'Thêm chương trình</button></div>';
+  }
+  function hopNk() {
+    var tt = ['Máy phát: ' + (S.laMay ? 'máy này' : 'máy khác / chưa bật'), 'Trình duyệt: ' + String(navigator.userAgent || '').slice(0, 160)];
+    return '<div class="nqh-hang-nk"><span>' + esc(tt.join(' · ')) + '</span><button type="button" class="nqh-nut" id="nqhNkChep">Chép</button></div>' +
+      '<pre class="nqh-nk" id="nqhNk">' + esc(NK.slice().reverse().join('\n') || 'Chưa có dòng nào.') + '</pre>';
   }
   function hopCam() {
     var ds = Object.keys(S.tuCam || {}).map(function (k) { return { id: k, tu: String(S.tuCam[k] || '') }; }).filter(function (x) { return x.tu; })
@@ -760,6 +811,12 @@
       else if ((a = t.getAttribute('data-qsua'))) { S.qcSua = { id: a }; S.loiQc = ''; S.moMenu = ''; veHop(); }
       else if ((a = t.getAttribute('data-qxoa'))) { if (xacNhan('q' + a, t, 'Xoá?')) { S.moMenu = ''; ref(R + '/quang_cao/' + a).remove().catch(baoLoi); } }
       else if ((a = t.getAttribute('data-cxoa'))) ref(R + '/tu_cam/' + a).remove().catch(baoLoi);
+      else if (t.id === 'nqhNkChep') {
+        var chu = ['Nhạc quán — nhật ký phát', 'Máy phát: ' + (S.laMay ? 'máy này' : 'không'), navigator.userAgent || ''].concat(NK.slice().reverse()).join('\n');
+        var xong = function () { bao('Đã chép nhật ký — dán gửi lại nhé.'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(chu).then(xong, function () { chonNk(); });
+        else chonNk();
+      }
       else if (t.id === 'nqhQcMoi') { S.qcSua = { id: '' }; S.loiQc = ''; veHop(); }
       else if (t.id === 'nqhQcHuy' || t.id === 'nqhQcLui') { S.qcSua = null; veHop(); }
     });
@@ -771,6 +828,11 @@
       else if (e.target.id === 'nqhQcForm') luuQc();
     });
     dlg.addEventListener('change', function (e) { if (e.target && e.target.id === 'nqhAnh') chonAnh(e.target.files && e.target.files[0]); });
+  }
+  function chonNk() {   // không chép được tự động → bôi đen sẵn để chép tay
+    var o = $('nqhNk'); if (!o) return;
+    try { var r = document.createRange(); r.selectNodeContents(o); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {}
+    bao('Đã bôi đen nhật ký — giữ tay để chép.', true);
   }
   /** Đổi chỗ 2 mục kề nhau: đánh lại thuTu cả danh sách theo thứ tự mới (một lần update). */
   function doiCho(ds, i, j, nhanh) {
@@ -917,5 +979,5 @@
     });
   }
 
-  window.NhacQuan = { thuan: NQT, trangThai: function () { return { laMay: S.laMay, hien: S.hien, dung: S.dung, maMay: maMay }; }, moHop: moHop };
+  window.NhacQuan = { thuan: NQT, trangThai: function () { return { laMay: S.laMay, hien: S.hien, dung: S.dung, maMay: maMay, choCham: S.choCham }; }, nhatKy: function () { return NK.slice(); }, moHop: moHop };
 })();

@@ -1,3 +1,7 @@
+# 17/12 — Nhạc quán: `nhac_quan.v6.js` — tab nền + khách gọi bài → không có tiếng — CHƯA deploy
+
+YouTube bị chặn tự phát có tiếng → tự phát câm; v6 tự bật tiếng lại, canh giây đứng yên, có Nhật ký phát (⚙). Gồm luôn hộp cấu hình v5. Gói `giao_file/dot_17-12_music33_tieng_nen/`. Chi tiết mục 6g [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 17/12 — Nhạc quán: hộp cấu hình làm lại `nhac_quan.v5.js` (manage.html) — CHƯA deploy
 
 Chủ dự án báo đã deploy gói banner (v4 + Cafe in bed). v5: hộp cấu hình hai cột theo mẫu duyệt, kéo ⠿ đổi thứ tự, thông báo hiện trong hộp (trước bị lớp mờ che). Gói `giao_file/dot_17-12_music33_hop_cau_hinh/` (manage.html + nhac_quan.v5.js). Chi tiết mục 6f [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).

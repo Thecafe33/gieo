@@ -1,0 +1,21 @@
+ĐỢT 17/12/2026 (5) — The cafe 33: NHẠC QUÁN — tab manage ở nền, khách gọi bài → đồng hồ chạy mà không có tiếng. CHỈ Hosting.
+Gói này GỘP LUÔN gói dot_17-12_music33_hop_cau_hinh (hộp cấu hình mới) — chỉ cần deploy gói này.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_music33_tieng_nen/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_music33_tieng_nen/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (2):
+ - nhac_quan.v6.js (MỚI, thay v5/v4 — bản cũ cứ để trên host, vô hại):
+   * YouTube bị trình duyệt chặn phát có tiếng thì tự phát CÂM (đồng hồ vẫn chạy) → nay tự bật tiếng lại; trình duyệt
+     vẫn không cho → khi mở tab hiện «Chạm để bật nhạc», chạm bất kỳ chỗ nào là có tiếng;
+   * bài đang phát mà giây đứng yên quá 10 giây (xoay tải) → tự tua lại đúng chỗ và phát tiếp;
+   * ⚙ → «Nhật ký phát»: ghi lại từng bước của máy phát. Còn lỗi → bấm Chép, dán gửi lại.
+   * cộng hộp cấu hình mới (v5).
+ - manage.html — trỏ sang nhac_quan.v6.js.
+
+NÊN LÀM THÊM trên máy phát nhạc (Chrome): mở the-cafe-33.web.app → bấm biểu tượng ổ khoá / ⓘ cạnh địa chỉ →
+Cài đặt trang web → Âm thanh: Cho phép (Android: Cài đặt Chrome → Cài đặt trang web → Âm thanh + Nội dung đa phương tiện → Tự động phát: bật).
+Máy tính bảng Android: tắt «Tối ưu pin» cho Chrome để Chrome không bị ngủ khi chạy ngầm.
+
+SAU KHI DEPLOY: mở lại manage.html, kéo xuống làm mới 1 lần, chạm vào trang 1 lần rồi mới chuyển tab khác.
+QUAY LẠI BẢN CŨ: chép lại manage.html từ gói dot_17-12_music33_banner/public/ rồi deploy.

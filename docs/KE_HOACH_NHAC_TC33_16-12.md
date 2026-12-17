@@ -111,6 +111,13 @@ Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Kh
 - Thông báo: `<dialog>` showModal nằm ở top-layer nên `#toast` của manage luôn bị lớp mờ che → khi hộp mở, `bao()` hiện thông báo `#nqhTb` TRONG hộp (xanh = xong, vàng = cảnh báo, ví dụ Storage hỏng). Vòng phát nhạc không đổi.
 - Kiểm: `tools/music33/e2e_manage_nhac.js` (81 mục). Gói `giao_file/dot_17-12_music33_hop_cau_hinh/`.
 
+## 6g. Tab nền + khách gọi bài → đồng hồ chạy mà không có tiếng — `nhac_quan.v6.js` (17/12, CHƯA deploy)
+- Chẩn đoán: YouTube nhúng bị trình duyệt chặn tự phát CÓ TIẾNG (hay gặp khi tab ở nền nạp bài mới) thì tự phát CÂM — vẫn báo PLAYING, giây vẫn tăng → v2–v5 tưởng đang phát bình thường. Chưa đo được trên máy thật (sandbox không có YouTube).
+- `giuTieng()` mỗi nhịp + lúc kêu: `isMuted()` / `getVolume()` → `unMute()` + `setVolume(100)`; vẫn câm 3 nhịp khi tab mở → «Chạm để bật nhạc» (chạm bất kỳ → unMute + playVideo).
+- `canhDungGiay()`: đã kêu mà giây đứng yên > 10 s → tab nền: `seekTo` + `playVideo`; tab mở: dựng lại player tại giây đó.
+- Nhật ký phát (80 dòng, `localStorage nhac_quan_nk`, còn sau F5): ⚙ → «Nhật ký phát» → Chép. Còn lỗi → chủ dự án gửi nhật ký.
+- Kiểm: `tools/music33/e2e_manage_nhac.js` (88 mục). Gói `giao_file/dot_17-12_music33_tieng_nen/` (manage.html + nhac_quan.v6.js, thay gói hộp cấu hình v5 chưa deploy).
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

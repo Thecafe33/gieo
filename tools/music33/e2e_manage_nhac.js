@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v5.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v6.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -36,7 +36,7 @@ firebase.firestore.FieldValue={delete(){return null},serverTimestamp(){return nu
 })();`;
 const YT = `(function(){
  window.__ytP={};window.__ytLoad=[];window.__ytTao=0;
- function P(el,o){var s=this,id=typeof el==='string'?el:el.id,cur=null,st=-1,t0=0,base=0;window.__ytP[id]=s;window.__ytTao++;
+ function P(el,o){var s=this,id=typeof el==='string'?el:el.id,cur=null,st=-1,t0=0,base=0,tat=false,dong=false;window.__ytP[id]=s;window.__ytTao++;
   var node=document.getElementById(id),ifr=document.createElement('iframe');ifr.id=id;ifr.setAttribute('data-gia','1');node.replaceWith(ifr);
   var song=true;s.destroy=function(){song=false;window.__ytHuy=(window.__ytHuy||0)+1;ifr.remove()};
   function doi(x){st=x;if(song)o.events.onStateChange&&o.events.onStateChange({data:x})}
@@ -44,13 +44,15 @@ const YT = `(function(){
    var d=(window.__YTDB||{})[v]||{title:'Bài '+v,author:'Kênh',dur:200};window.__ytLoad.push([id,v,ss]);
    setTimeout(function(){if(d.err){o.events.onError&&o.events.onError({data:d.err});return}
     if(window.__ketTai&&window.__ketTai[v]&&id==='nqVideo'){doi(3);return}
-    cur={id:v,d:d};base=ss;t0=Date.now();if(!window.__chanTuPhat||id!=='nqVideo')doi(1)},60)};
+    cur={id:v,d:d};base=ss;t0=Date.now();dong=false;tat=!!window.__tatTieng&&id==='nqVideo';if(!window.__chanTuPhat||id!=='nqVideo')doi(1)},60)};
   if(o.videoId)setTimeout(function(){var v=o.videoId,d=(window.__YTDB||{})[v]||{title:'Bài '+v,dur:200};window.__ytLoad.push([id,v,(o.playerVars||{}).start||0,'tao']);
    cur={id:v,d:d};base=(o.playerVars||{}).start||0;t0=Date.now();if(!window.__chanTuPhat)doi(1)},120);
   s.playVideo=function(){window.__chanTuPhat=false;if(cur&&st!==1){t0=Date.now();doi(1)}};
   s.pauseVideo=function(){if(st===1){base=s.getCurrentTime();doi(2)}};
-  s.stopVideo=function(){st=5};s.mute=function(){};
-  s.getCurrentTime=function(){return st===1?base+(Date.now()-t0)/1000:base};
+  s.stopVideo=function(){st=5};s.mute=function(){tat=true};
+  s.isMuted=function(){return tat};s.unMute=function(){if(!window.__khoaTieng)tat=false};s.getVolume=function(){return 100};s.setVolume=function(){};
+  s.seekTo=function(t){window.__ytSeek=(window.__ytSeek||0)+1;base=t;t0=Date.now();dong=false};s.__dong=function(){base=s.getCurrentTime();dong=true};
+  s.getCurrentTime=function(){return st===1&&!dong?base+(Date.now()-t0)/1000:base};
   s.getDuration=function(){return cur?cur.d.dur:0};s.getPlayerState=function(){return st};
   s.getVideoData=function(){return cur?{video_id:cur.id,title:cur.d.title,author:cur.d.author}:{}};
   s.__het=function(){doi(0)};
@@ -362,6 +364,31 @@ const server = require('http').createServer((req, res) => {
     check(await k.p.evaluate(() => window.__ytP.nqVideo.getPlayerState() === 2), 'chủ quán bấm Tạm dừng → giữ dừng, không tự phát lại');
     check(k.loi.length === 0, 'không lỗi JS (' + k.loi.join(' | ') + ')');
     await k.p.close();
+
+    // ===================== v6: YouTube phát CÂM + giây đứng yên (tab nền) + nhật ký =====================
+    const m = await moTrang(1280, 800, () => { localStorage.setItem('nhac_quan_bat', '1'); window.__tatTieng = true;
+      window.__an = true; Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => window.__an === true }); });
+    await m.p.waitForFunction(() => window.__ytP.nqVideo && window.__ytP.nqVideo.getPlayerState() === 1);
+    await m.p.waitForFunction(() => !window.__ytP.nqVideo.isMuted(), null, { timeout: 5000 });
+    check((await m.p.evaluate(() => window.NhacQuan.nhatKy().join('\n'))).includes('CÂM'), 'v6: YouTube tự phát CÂM (tab nền) → tự bật tiếng lại, có ghi nhật ký');
+    await m.p.evaluate(() => { window.__tatTieng = false; window.__ytP.nqVideo.__dong(); });
+    await m.p.waitForFunction(() => window.__ytSeek > 0, null, { timeout: 16000 });
+    const t1 = await m.p.evaluate(() => window.__ytP.nqVideo.getCurrentTime()); await m.p.waitForTimeout(1200);
+    check(await m.p.evaluate(t => window.__ytTao === 1 && window.__ytP.nqVideo.getCurrentTime() > t + 0.5, t1), 'v6: tab nền, giây đứng yên > 10 s → tua lại đúng chỗ + phát (không dựng player mới)');
+    await m.p.evaluate(() => { window.__khoaTieng = true; window.__ytP.nqVideo.mute(); window.__an = false; document.dispatchEvent(new Event('visibilitychange')); });
+    await m.p.waitForFunction(() => window.NhacQuan.trangThai().choCham, null, { timeout: 8000 });
+    check(await m.p.locator('#nqCham').isVisible(), 'v6: mở tab mà trình duyệt không cho bật tiếng bằng mã → hiện «Chạm để bật nhạc»');
+    await m.p.evaluate(() => { window.__khoaTieng = false; document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    await m.p.waitForFunction(() => !window.__ytP.nqVideo.isMuted() && !window.NhacQuan.trangThai().choCham, null, { timeout: 5000 });
+    check(true, 'v6: chạm bất kỳ → bật tiếng, ẩn lời nhắc');
+    await m.p.click('#nqCaiDat'); await m.p.click('#nqHop [data-tab="nk"]');
+    const nk = await m.p.locator('#nqhNk').innerText();
+    check(/Phát bài/.test(nk) && /Giây đứng yên/.test(nk) && /đang phát/.test(nk), 'v6: ⚙ → Nhật ký phát hiện các bước (phát, YouTube báo, đứng giây)');
+    if (ANH) await m.p.screenshot({ path: path.join(ANH, 'manage_nhac_nhat_ky.png') });
+    await m.p.reload(); await m.p.waitForFunction(() => window.NhacQuan && window.NhacQuan.nhatKy().length > 3);
+    check(true, 'v6: nhật ký còn sau F5');
+    check(m.loi.length === 0, 'không lỗi JS (' + m.loi.join(' | ') + ')');
+    await m.p.close();
 
     // ===================== sidebar hẹp (761–1050) + điện thoại =====================
     const h = await moTrang(900, 800);
