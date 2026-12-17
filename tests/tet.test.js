@@ -30,8 +30,7 @@ let ib = boChen(idx).replace(BG, '')
   .replace(/\n  <!-- \[TẾT 2027\] tông đỏ đô[\s\S]*?<\/style>/, '')
   .replace(/\n    <div class="lc-maifall"[\s\S]*?<\/script>/, '')
   .replace(/\n      <!-- \[TẾT 2027\] TÚI LÌ XÌ[^\n]*\n      <div id="lx-card"[^\n]*\n/, '')
-  .replace('<span class="lc-spark">✿︎</span><span class="lc-spark sm">✿︎</span>', '<span class="lc-spark">✳</span><span class="lc-spark sm">✳</span>')
-  .replace('<span class="lc-tet">Chúc Mừng Năm Mới</span> · Ba chốn quen', 'Một tài khoản · Ba chốn quen');
+  .replace('<span class="lc-tet">Chúc Mừng Năm Mới</span>', '<span>Relax your day</span>');
 chk(mau(ib) === mau(rd('index.html').replace(BG, '')), 'index_tet: ngoài phần chèn chỉ khác mã màu so với index.html');
 chk(!/#006241/i.test(idx), 'index_tet: không sót màu xanh lá chính');
 const kb = (idx.match(BG) || [''])[0];

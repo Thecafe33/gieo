@@ -9,7 +9,7 @@ const moi = taoGiangSinh(gocDu);
 const co = fs.existsSync(path.join(ROOT, 'index_giangsinh.html')) ? fs.readFileSync(path.join(ROOT, 'index_giangsinh.html'), 'utf8') : null;
 let ok = true; const chk = (c, m) => { console.log((c ? 'ok ' : 'FAIL ') + m); if (!c) ok = false; };
 chk(co === moi, 'index_giangsinh.html khớp index.html hiện tại (lệch → chạy: node tools/tao_ban_giangsinh.js)');
-for (const id of ['id="login-screen"', 'id="login-sdt"', 'id="btn-login"', 'login()', 'showRegister()', 'id="login-xmas"', 'id="lc-snow"'])
+for (const id of ['id="login-screen"', 'id="login-sdt"', 'id="btn-vao"', 'login()', 'showRegister()', 'id="login-xmas"', 'id="lc-snow"'])
   chk(moi.includes(id), 'bản Giáng sinh có ' + id);
 // ngoài phần chèn, chỉ được khác MÃ MÀU (logic / id / chữ trong app giữ nguyên)
 const mau = x => x.replace(/#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?(?![0-9a-zA-Z_-])/g, '#M')
@@ -19,8 +19,7 @@ const bo = moi.replace(GAU_NOEL + '</body>', '</body>').replace(/\n<!-- BẢN GI
   .replace(/\n  <!-- \[GIÁNG SINH\][\s\S]*?<\/style>/, '')
   .replace(/\n    <div class="lc-snow"[\s\S]*?<\/script>/, '')
   .replace(/\n    <!-- \[GIÁNG SINH\] tuyết trong app -->[\s\S]*?<\/script>/, '')
-  .replace('<span class="lc-spark">❄\uFE0E</span><span class="lc-spark sm">❄\uFE0E</span>', '<span class="lc-spark">✳</span><span class="lc-spark sm">✳</span>')
-  .replace('<span class="lc-xm">Merry Christmas</span> · Ba chốn quen', 'Một tài khoản · Ba chốn quen');
+  .replace('<span class="lc-xm">Merry Christmas</span>', '<span>Relax your day</span>');
 chk(mau(bo.replace(BE_GAO_RE, '')) === mau(goc), 'ngoài phần chèn chỉ khác mã màu so với index.html');
 if (BE_GAO) {
   const kb = (moi.match(BE_GAO_RE) || [''])[0];
