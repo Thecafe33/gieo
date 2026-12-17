@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v4.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v5.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -203,6 +203,8 @@ const server = require('http').createServer((req, res) => {
     await p.click('#nqCaiDat');
     await p.waitForSelector('#nqHop .nqh-tab');
     check((await p.locator('#nqHop .nqh-r').count()) === 3 && await p.locator('#nqHop .nqh-r.dang').count() === 1, 'hộp List quán: 3 bài, đánh dấu bài đang phát');
+    check(await p.evaluate(() => document.getElementById('dialog').classList.contains('nqh-dlg')) && /3/.test(await p.locator('#nqHop [data-tab="list"] b').innerText()), 'v5: hộp hai cột (lớp nqh-dlg), mục List quán có số đếm');
+    check((await p.locator('#nqhRay .nqh-dp').innerText()).trim().length > 0 && await p.locator('#nqhRay .nqh-dia').count() === 1, 'v5: cột trái có đĩa + tên bài đang phát');
     await p.fill('#nqhLink', 'abc'); await p.click('#nqhNutThem');
     check(/Link chưa đúng/.test(await p.locator('#nqHop .nqh-loi').innerText()), 'link sai → báo lỗi tại chỗ');
     await p.fill('#nqhLink', 'https://youtu.be/quan0000002'); await p.click('#nqhNutThem');
@@ -218,13 +220,27 @@ const server = require('http').createServer((req, res) => {
     await p.waitForFunction(() => window.__layRT('nhac_tc33/cau_hinh/kieu') === 'ngau_nhien');
     await p.waitForFunction(() => /ngẫu nhiên/.test(document.getElementById('nqCuoi').textContent));
     check(true, 'chọn Ngẫu nhiên → ghi cau_hinh.kieu, dòng cuối khung cập nhật');
+    await p.locator('#nqHop .nqh-r').first().locator('[data-menu]').click();
+    check(await p.locator('#nqHop .nqh-r.mo [data-xuong="0"]').count() === 1, 'v5: nút ⋯ mở lên / xuống / xoá của đúng bài');
     await p.click('#nqHop [data-xuong="0"]');
     await p.waitForFunction(() => { const l = window.__layRT('nhac_tc33/list_quan'); return l.l1.thuTu === 2 && l.l2.thuTu === 1; });
     check(true, 'nút Xuống → đổi thứ tự');
+    await p.locator('#nqHop .nqh-r', { hasText: 'Bossa' }).locator('[data-menu]').click();
     const xoa = p.locator('#nqHop .nqh-r', { hasText: 'Bossa' }).locator('[data-xoa]');
     await xoa.click(); await p.locator('#nqHop .nqh-r', { hasText: 'Bossa' }).locator('[data-xoa]').click();
     await p.waitForFunction(() => Object.keys(window.__layRT('nhac_tc33/list_quan')).length === 3);
     check(true, 'Xoá (bấm 2 lần) → bỏ khỏi list quán');
+    // Kéo ⠿: bài cuối lên đầu
+    await p.waitForFunction(() => document.querySelectorAll('#nqHop .nqh-r').length === 3);
+    const thuTuTruoc = await T(p, 'nhac_tc33/list_quan');
+    const idCuoi = Object.keys(thuTuTruoc).sort((a, b) => thuTuTruoc[a].thuTu - thuTuTruoc[b].thuTu)[2];
+    const k3 = await p.locator('#nqHop [data-keo="2"]').boundingBox(), k1 = await p.locator('#nqHop [data-keo="0"]').boundingBox();
+    await p.mouse.move(k3.x + k3.width / 2, k3.y + k3.height / 2); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(k3.x + k3.width / 2, k3.y + k3.height / 2 + (k1.y - k3.y - 12) * i / 8);
+    await p.mouse.up();
+    await p.waitForFunction(id => (window.__layRT('nhac_tc33/list_quan')[id] || {}).thuTu === 1, idCuoi);
+    const sauKeo = await T(p, 'nhac_tc33/list_quan');
+    check(Object.values(sauKeo).map(x => x.thuTu).sort().join() === '1,2,3', 'v5: kéo ⠿ bài cuối lên đầu → thuTu đánh lại 1..3');
     if (ANH) await p.screenshot({ path: path.join(ANH, 'manage_nhac_hop_list.png') });
 
     // Quảng cáo
@@ -238,12 +254,17 @@ const server = require('http').createServer((req, res) => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
     await p.setInputFiles('#nqhAnh', { name: 'qc.png', mimeType: 'image/png', buffer: png });
     await p.waitForSelector('#nqhAnhO img');
+    if (ANH) await p.screenshot({ path: path.join(ANH, 'manage_nhac_hop_qc_sua.png') });
     await p.click('#nqhQcLuu');
     await p.waitForFunction(() => Object.values(window.__layRT('nhac_tc33/quang_cao') || {}).some(x => x.tieuDe === 'Matcha thứ Tư'), null, { timeout: 20000 });
     const qa = Object.values(await T(p, 'nhac_tc33/quang_cao')).find(x => x.tieuDe === 'Matcha thứ Tư');
     check(/^data:image\/jpeg;base64,/.test(qa.anh || ''), 'Storage hỏng (thư viện không nạp được) → ảnh nén lưu thẳng vào dữ liệu, chương trình vẫn lưu');
-    await p.waitForFunction(() => /Firebase Storage báo/.test((document.querySelector('.toast') || document.body).textContent));
-    check(true, 'lời báo ghi rõ Storage hỏng vì sao');
+    await p.waitForFunction(() => { const o = document.querySelector('#nqhTb.hien'); return o && /Firebase Storage báo/.test(o.textContent); });
+    await p.waitForTimeout(300);
+    const tbThay = await p.evaluate(() => { const o = document.getElementById('nqhTb'), r = o.getBoundingClientRect(), d = document.getElementById('dialog').getBoundingClientRect();
+      o.style.pointerEvents = 'auto'; const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); o.style.pointerEvents = '';   // thông báo không chặn bấm → bật tạm để dò lớp trên cùng
+      return o.contains(e) && r.top >= d.top && r.bottom <= d.bottom && o.classList.contains('vang'); });
+    check(tbThay, 'v5: lời báo Storage hiện TRONG hộp, nằm trên cùng (không bị lớp mờ che), kiểu cảnh báo');
     const qm = Object.values(await T(p, 'nhac_tc33/quang_cao')).find(x => x.tieuDe === 'Matcha thứ Tư');
     check(qm.bat === true && qm.thuTu === 2 && qm.moTa === 'Giảm 20%', 'thêm chương trình → bật sẵn, xếp cuối');
     await p.locator('#nqHop [data-bat="q1"]').click();
@@ -257,13 +278,23 @@ const server = require('http').createServer((req, res) => {
     await p.waitForFunction(() => Object.values(window.__layRT('nhac_tc33/tu_cam') || {}).includes('Sơn Tùng'));
     check(true, 'thêm từ cấm (gọn khoảng trắng, giữ nguyên dấu)');
     await p.waitForSelector('#nqHop .nqh-chip');
+    check(await p.locator('#nqHop .nqh-san').count() === 7 && /Đã thêm/.test(await p.locator('#nqhTb').innerText()), 'v5: từ có sẵn hiện riêng (chỉ xem), thêm từ → báo trong hộp');
     await p.fill('#nqhTu', 'sơn tùng'); await p.press('#nqhTu', 'Enter'); await p.waitForTimeout(150);
     check(Object.keys(await T(p, 'nhac_tc33/tu_cam')).length === 1, 'từ trùng → không thêm');
     await p.click('#nqHop [data-cxoa]');
     await p.waitForFunction(() => !Object.keys(window.__layRT('nhac_tc33/tu_cam') || {}).length);
     check(true, 'bỏ từ cấm');
     if (ANH) await p.screenshot({ path: path.join(ANH, 'manage_nhac_hop_cam.png') });
+    const vp = p.viewportSize(); await p.setViewportSize({ width: 600, height: 860 }); await p.waitForTimeout(200);
+    const hep = await p.evaluate(() => { const t = document.querySelector('#nqhRay .nqh-tab').getBoundingClientRect(), h = document.getElementById('dialog').getBoundingClientRect(); return t.height < 60 && h.right <= innerWidth && h.left >= 0; });
+    check(hep, 'v5: màn hẹp → 3 mục thành hàng ngang, hộp không tràn');
+    if (ANH) await p.screenshot({ path: path.join(ANH, 'manage_nhac_hop_hep.png') });
+    await p.setViewportSize(vp);
     await p.keyboard.press('Escape');
+    await p.waitForTimeout(100);
+    await p.evaluate(() => openDialog('Thử', '<p>x</p>'));
+    check(!(await p.evaluate(() => document.getElementById('dialog').classList.contains('nqh-dlg'))), 'v5: đóng hộp nhạc rồi mở hộp khác → không dính lớp nqh-dlg');
+    await p.evaluate(() => closeDialog());
 
     // Máy khác nhận phát → máy này thôi
     await p.evaluate(() => __datRT('nhac_tc33/may_phat', { id: 'mkhacmay0001', ten: 'Điện thoại Android', luc: Date.now() }));

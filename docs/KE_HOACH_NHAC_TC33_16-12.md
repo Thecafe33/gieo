@@ -104,6 +104,13 @@ Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Kh
 - Banner mặc định KHÔNG vào quảng cáo 5 giây (`xemQc` vẫn chỉ dùng quảng cáo của manage).
 - Kiểm: `tools/music33/e2e_music33.js` (49 mục). Gói `giao_file/dot_17-12_music33_banner/` (gộp mọi gói nhạc chưa deploy).
 
+## 6f. Hộp cấu hình nhạc làm lại — `nhac_quan.v5.js` (17/12, CHƯA deploy; v4 + banner đã deploy 17/12)
+- Mẫu duyệt `docs/mau/mau_manage_nhac_cau_hinh_v1.html`. `openDialog(..., 'nqh-dlg')`: cột trái tối (đĩa xoay theo ảnh bài, tên bài đang phát, 3 mục có số đếm), cột phải theo mục. Gỡ lớp `nqh-dlg` khi đóng (openDialog chỉ gỡ các lớp nó biết).
+- List quán: ảnh bài, tổng thời lượng, kéo ⠿ đổi thứ tự (Pointer Events — chuột + cảm ứng; đánh lại thuTu 1..n một lần update), nút ⋯ mở Lên / Xuống / Xoá (Xoá vẫn bấm 2 lần).
+- Quảng cáo: thẻ xem trước (thẻ «Cafe in bed» mặc định chỉ để xem), bấm ảnh = sửa, ⋯ = Lên / Sửa / Xoá. Từ cấm: «Của quán» + «Có sẵn ở trang khách» (chỉ xem).
+- Thông báo: `<dialog>` showModal nằm ở top-layer nên `#toast` của manage luôn bị lớp mờ che → khi hộp mở, `bao()` hiện thông báo `#nqhTb` TRONG hộp (xanh = xong, vàng = cảnh báo, ví dụ Storage hỏng). Vòng phát nhạc không đổi.
+- Kiểm: `tools/music33/e2e_manage_nhac.js` (81 mục). Gói `giao_file/dot_17-12_music33_hop_cau_hinh/`.
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

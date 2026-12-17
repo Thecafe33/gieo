@@ -1,3 +1,7 @@
+# 17/12 — Nhạc quán: hộp cấu hình làm lại `nhac_quan.v5.js` (manage.html) — CHƯA deploy
+
+Chủ dự án báo đã deploy gói banner (v4 + Cafe in bed). v5: hộp cấu hình hai cột theo mẫu duyệt, kéo ⠿ đổi thứ tự, thông báo hiện trong hộp (trước bị lớp mờ che). Gói `giao_file/dot_17-12_music33_hop_cau_hinh/` (manage.html + nhac_quan.v5.js). Chi tiết mục 6f [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 17/12 — Nhạc quán: banner mặc định «Cafe in bed» + popup chi tiết (music33.html) — CHƯA deploy
 
 Banner mặc định đầu băng chuyền (15K/1h, nút sang the-cafe-33.web.app), bấm banner bất kỳ → popup giữa màn. Gói `giao_file/dot_17-12_music33_banner/` (gộp v2 + v3 + v4 — chỉ cần deploy gói này). Chi tiết mục 6e [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).

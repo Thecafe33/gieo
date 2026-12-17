@@ -1,4 +1,8 @@
-/* nhac_quan.v4.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+/* nhac_quan.v5.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+ * v5 (17/12): hộp cấu hình làm lại theo mẫu duyệt docs/mau/mau_manage_nhac_cau_hinh_v1.html — cột trái tối (đĩa xoay,
+ *   bài đang phát, 3 mục có số đếm), List quán có ảnh + kéo ⠿ đổi thứ tự (chuột lẫn cảm ứng) + nút ⋯ (lên / xuống / xoá),
+ *   Quảng cáo dạng thẻ xem trước, Từ cấm tách «của quán» / «có sẵn». Thông báo khi hộp đang mở hiện TRONG hộp
+ *   (#toast của manage nằm dưới lớp top-layer của <dialog> showModal → bị lớp mờ che, không đọc được). Vòng phát không đổi.
  * v4 (17/12): ảnh quảng cáo không tải lên được (Firebase Storage chặn thư mục nhac_tc33/qc/ — dự án đã gặp ở quanlygieo).
  *   Thử Storage (15 giây); hỏng → nén ảnh ≤ 640px rồi lưu THẲNG vào RTDB dạng data:image/jpeg (như tầng 3 ảnh dụng cụ
  *   quanlygieo). Lời báo ghi rõ mã lỗi Storage. urlAnh nhận thêm data:image/…;base64 (music33.html cũng nhận).
@@ -115,8 +119,18 @@
   var KET_MS = 8000, TAO_LAI_TOI_DA = 2;
   function bayGio() { return Date.now() + S.lech; }
   function ref(p) { return S.db.ref(p); }
-  function baoLoi(e) { try { console.warn('[nhac_quan]', e); } catch (x) {} if (typeof window.toast === 'function') window.toast('Nhạc quán: không lưu được, kiểm tra mạng rồi thử lại.'); }
-  function bao(t) { if (typeof window.toast === 'function') window.toast(t); }
+  function baoLoi(e) { try { console.warn('[nhac_quan]', e); } catch (x) {} bao('Nhạc quán: không lưu được, kiểm tra mạng rồi thử lại.', true); }
+  /** Hộp nhạc đang mở → thông báo nổi trong hộp (toast của manage bị lớp mờ của <dialog> che); không thì toast thường.
+   *  «Tiêu đề (chi tiết).» → dòng đậm + dòng phụ. vang = cảnh báo (giữ lâu hơn). */
+  var tbHen = 0;
+  function bao(t, vang) {
+    var o = document.getElementById('nqhTb'), d = document.getElementById('dialog');
+    if (!o || !d || !d.open) { if (typeof window.toast === 'function') window.toast(t); return; }
+    var m = /^(.*?)\s*\((.*)\)\.?$/.exec(t) || [];
+    o.className = 'nqh-tb hien' + (vang ? ' vang' : '');
+    o.innerHTML = '<span class="nqh-tbi">' + ico(vang ? 'chu_y' : 'tick') + '</span><div><b>' + esc(m[1] || t) + '</b>' + (m[2] ? '<span>' + esc(m[2]) + '</span>' : '') + '</div>';
+    clearTimeout(tbHen); tbHen = setTimeout(function () { o.classList.remove('hien'); }, vang ? 7000 : 3200);
+  }
 
   // ---------------- Biểu tượng (cùng nét với icon() của manage) ----------------
   var P = {
@@ -136,7 +150,12 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-9 8.5"/>',
-    speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>'
+    speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
+    tick: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    chu_y: '<path d="M12 7v6M12 17h.01"/>',
+    them: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    cam: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    yt: '<rect x="2" y="5" width="20" height="14" rx="4.5" fill="#ff1f1f" stroke="none"/><path d="M10 9l5 3-5 3z" fill="#fff" stroke="none"/>'
   };
   function ico(k, cls) { return '<svg class="icon nq-i ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[k] || '') + '</svg>'; }
   function anh(vid, co) { return NQT.YT_ID.test(vid || '') ? 'https://i.ytimg.com/vi/' + vid + '/' + (co || 'mqdefault') + '.jpg' : ''; }
@@ -562,7 +581,7 @@
     var ngau = S.cauHinh.kieu === 'ngau_nhien';
     $('nqKieu').innerHTML = ico(ngau ? 'shuffle' : 'list');
     $('nqCuoi').textContent = 'List quán · ' + S.list.length + ' bài' + (ngau ? ' · ngẫu nhiên' : '');
-    veTien();
+    veTien(); veRay();
   }
   function veTien() {
     var b = baiDangHien(); if (!b) return;
@@ -578,42 +597,67 @@
     if (NQT.choKhach(S.yeuCau).some(function (v) { return (v.luc || 0) + NQT.CHO_MS + 1000 > bg; })) ve();
   }
 
-  // ---------------- Hộp «Nhạc quán»: List quán · Quảng cáo · Từ cấm ----------------
+  // ---------------- Hộp «Nhạc quán» (v5 — mẫu docs/mau/mau_manage_nhac_cau_hinh_v1.html) ----------------
+  // Khung: #nqHop = cột trái #nqhRay (đĩa, bài đang phát, 3 mục) + cột phải #nqhThan + thông báo #nqhTb (không bị vẽ lại).
+  var CAM_SAN = ['rap', 'drill', 'remix', 'đám cưới', 'mày', 'tao'];
   function moHop(tab) {
     if (typeof window.openDialog !== 'function') return;
-    S.tab = tab || S.tab; S.qcSua = null; S.loiThem = '';
-    window.openDialog('Nhạc quán', '<div class="nqh" id="nqHop"></div>', false, 'List quán phát khi không có bài khách · quảng cáo và từ cấm của trang khách');
+    S.tab = tab || S.tab; S.qcSua = null; S.loiThem = ''; S.moMenu = '';
+    window.openDialog('Nhạc quán', '<div class="nqh" id="nqHop"><aside class="nqh-ray" id="nqhRay"></aside>' +
+      '<section class="nqh-than" id="nqhThan"></section><div class="nqh-tb" id="nqhTb" role="status" aria-live="polite"></div></div>', false, '', 'nqh-dlg');
     veHop();
   }
   function veHop() {
-    var h = $('nqHop'); if (!h) return;
-    var tabs = [['list', 'List quán'], ['qc', 'Quảng cáo'], ['cam', 'Từ cấm']];
+    var h = $('nqHop'); if (!h || S.keo) return;
     var giu = {}, focus = document.activeElement && h.contains(document.activeElement) ? document.activeElement.id : '';
     [].forEach.call(h.querySelectorAll('input[id]:not([type=file])'), function (o) { giu[o.id] = o.value; });   // dữ liệu đổi giữa lúc gõ → không mất chữ
-    h.innerHTML = '<div class="nqh-tab" role="tablist">' + tabs.map(function (t) {
-      return '<button type="button" role="tab" aria-selected="' + (S.tab === t[0]) + '" class="' + (S.tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
-    }).join('') + '</div>' + (S.tab === 'qc' ? hopQc() : S.tab === 'cam' ? hopCam() : hopList());
+    veRay();
+    var dau = S.tab === 'qc' ? (S.qcSua ? null : ['Quảng cáo', 'Hiện ở thẻ trượt và màn 5 giây sau khi khách gửi bài. Không bật chương trình nào → khách gửi bài thẳng.'])
+      : S.tab === 'cam' ? ['Từ cấm', 'So đúng dấu, nguyên từ trên tên bài + tên kênh: «mày» không chặn «máy».']
+      : ['List quán', 'Phát khi không có bài khách — bài dài bao nhiêu cũng được.'];
+    if (!dau) { var vs = S.qcSua.id && S.qc[S.qcSua.id] || {}; dau = [vs.tieuDe || (S.qcSua.id ? 'Sửa chương trình' : 'Chương trình mới'), 'Ảnh dọc đẹp nhất · không bắt buộc.', true]; }
+    $('nqhThan').innerHTML = '<div class="nqh-dau">' + (dau[2] ? '<button type="button" class="nqh-lui" id="nqhQcLui" aria-label="Quay lại">' + ico('down') + '</button>' : '') +
+      '<div class="nqh-dau-c"><h2 id="dialogTitle">' + esc(dau[0]) + '</h2><p>' + esc(dau[1]) + '</p></div>' +
+      '<button type="button" class="nqh-dong" onclick="closeDialog()" aria-label="Đóng">' + ico('close') + '</button></div>' +
+      '<div class="nqh-cuon">' + (S.tab === 'qc' ? hopQc() : S.tab === 'cam' ? hopCam() : hopList()) + '</div>';
     Object.keys(giu).forEach(function (k) { if ($(k)) $(k).value = giu[k]; });
-    var img = $('nqhAnhO'); if (img && S.qcSua && /^data:image\/jpeg/.test(S.qcSua.anh || '')) img.innerHTML = '<img alt="" src="' + S.qcSua.anh + '"><input type="file" accept="image/*" id="nqhAnh" hidden>';
+    var img = $('nqhAnhO'); if (img && S.qcSua && /^data:image\/jpeg/.test(S.qcSua.anh || '')) img.innerHTML = '<img alt="" src="' + S.qcSua.anh + '"><span class="nqh-doi">Đổi ảnh</span><input type="file" accept="image/*" id="nqhAnh" hidden>';
     if (focus && $(focus)) $(focus).focus();
   }
+  function veRay() {
+    var o = $('nqhRay'); if (!o) return;
+    var b = baiDangHien(), dung = !b || (S.laMay ? S.dung : typeof b.dungTai === 'number');
+    var dem = { list: S.list.length, qc: dsQc().length, cam: Object.keys(S.tuCam || {}).length };
+    var ht = '<div class="nqh-dia' + (dung ? '' : ' quay') + '"' + (b ? ' style="--a:url(&quot;' + esc(anh(b.vid)) + '&quot;)"' : '') + '></div>' +
+      '<h3>Nhạc quán</h3><div class="nqh-dp">' + (b ? '<span class="nqh-eq' + (dung ? ' dung' : '') + '"><i></i><i></i><i></i></span><span>' + esc(b.ten || b.vid) + '</span>' : '<span>Chưa phát bài nào</span>') + '</div>' +
+      '<div class="nqh-tab" role="tablist">' + [['list', 'List quán', 'music'], ['qc', 'Quảng cáo', 'image'], ['cam', 'Từ cấm', 'cam']].map(function (t) {
+        return '<button type="button" role="tab" aria-selected="' + (S.tab === t[0]) + '" class="' + (S.tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + ico(t[2]) + '<span>' + t[1] + '</span><b>' + dem[t[0]] + '</b></button>';
+      }).join('') + '</div><p class="nqh-chan">Bài khách chen vào sau 5 giây · hết bài khách, list quán phát tiếp đúng chỗ bị cắt.</p>';
+    if (o._nqK !== ht) { o.innerHTML = ht; o._nqK = ht; }   // không đổi → không vẽ lại (đĩa khỏi giật)
+  }
+  function nutMenu(k) { return '<button type="button" class="nq-x" data-menu="' + esc(k) + '" aria-label="Thao tác" aria-expanded="false">' + ico('them') + '</button>'; }
   function hopList() {
     var ngau = S.cauHinh.kieu === 'ngau_nhien', dangId = S.laMay ? S.hien && S.hien.nguon === 'quan' && S.hien.id : S.dangPhat && S.dangPhat.nguon === 'quan' && S.dangPhat.id;
-    return '<form class="nqh-them" id="nqhThem"><input id="nqhLink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dán link YouTube từng bài…" aria-label="Link YouTube">' +
+    var tong = S.list.reduce(function (t, v) { return t + (Number(v.dai) || 0); }, 0);
+    return '<form class="nqh-them" id="nqhThem"><span class="nqh-yt">' + ico('yt') + '</span><input id="nqhLink" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dán link YouTube…" aria-label="Link YouTube">' +
       '<button type="submit" class="nqh-nut" id="nqhNutThem"' + (S.dangDoc ? ' disabled' : '') + '>' + (S.dangDoc ? 'Đang đọc…' : 'Thêm') + '</button></form>' +
       (S.loiThem ? '<p class="nqh-loi">' + esc(S.loiThem) + '</p>' : '') +
-      '<div class="nqh-che"><span>' + S.list.length + ' bài</span><div class="nqh-seg">' +
+      '<div class="nqh-che"><span>' + S.list.length + ' bài' + (tong ? ' · ' + phut(tong) : '') + '</span><div class="nqh-seg">' +
       '<button type="button" data-kieu="ngau_nhien" class="' + (ngau ? 'on' : '') + '">' + ico('shuffle') + 'Ngẫu nhiên</button>' +
       '<button type="button" data-kieu="thu_tu" class="' + (ngau ? '' : 'on') + '">' + ico('list') + 'Thứ tự</button></div></div>' +
-      '<div class="nqh-ds">' + (!S.list.length ? '<div class="nqh-rong">Chưa có bài nào. Dán link YouTube vào ô trên — bài dài bao nhiêu cũng được.</div>' :
-        S.list.map(function (v, i) {
-          var dang = v.id === dangId;
-          return '<div class="nqh-r' + (dang ? ' dang' : '') + '"><img alt="" loading="lazy" src="' + esc(anh(v.vid)) + '" onerror="this.style.visibility=\'hidden\'"><div class="nqh-nd"><b>' + esc(v.ten || v.vid) + '</b><span>' +
-            (dang ? 'Đang phát' : esc(phut(v.dai) + (v.tacGia ? ' · ' + v.tacGia : ''))) + '</span></div>' +
-            '<button type="button" class="nq-x" data-len="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Lên">' + ico('up') + '</button>' +
-            '<button type="button" class="nq-x" data-xuong="' + i + '"' + (i < S.list.length - 1 ? '' : ' disabled') + ' aria-label="Xuống">' + ico('down') + '</button>' +
-            '<button type="button" class="nq-x nq-xoa" data-xoa="' + esc(v.id) + '" data-hoi="Xoá?" aria-label="Xoá bài">' + ico('close') + '</button></div>';
-        }).join('')) + '</div>';
+      (!S.list.length ? '<div class="nqh-ds"><div class="nqh-rong">Chưa có bài nào. Dán link YouTube vào ô trên — bài dài bao nhiêu cũng được.</div></div>' :
+        '<div class="nqh-ds" id="nqhDs">' + S.list.map(function (v, i) {
+          var dang = v.id === dangId, mo = S.moMenu === 'l' + v.id;
+          return '<div class="nqh-r' + (dang ? ' dang' : '') + (mo ? ' mo' : '') + '">' +
+            '<span class="nqh-keo" data-keo="' + i + '" title="Kéo để đổi thứ tự" aria-hidden="true">⠿</span>' +
+            '<span class="nqh-hinh"><img alt="" loading="lazy" src="' + esc(anh(v.vid)) + '" onerror="this.style.visibility=\'hidden\'"></span>' +
+            '<div class="nqh-nd"><b>' + esc(v.ten || v.vid) + '</b><span>' + esc((dang ? 'Đang phát' + (v.tacGia ? ' · ' : '') : '') + (v.tacGia || '')) + '</span></div>' +
+            (mo ? '<button type="button" class="nq-x" data-len="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Lên">' + ico('up') + '</button>' +
+              '<button type="button" class="nq-x" data-xuong="' + i + '"' + (i < S.list.length - 1 ? '' : ' disabled') + ' aria-label="Xuống">' + ico('down') + '</button>' +
+              '<button type="button" class="nq-x nq-xoa" data-xoa="' + esc(v.id) + '" data-hoi="Xoá?" aria-label="Xoá bài">' + ico('close') + '</button>' +
+              '<button type="button" class="nq-x nqh-gon" data-menu="" aria-label="Xong">' + ico('tick') + '</button>'
+              : '<span class="nqh-tg">' + esc(v.dai ? phut(v.dai) : '') + '</span>' + nutMenu('l' + v.id)) + '</div>';
+        }).join('') + '</div>' + (S.list.length > 1 ? '<p class="nqh-goi">Kéo <b>⠿</b> để đổi thứ tự · <b>⋯</b> để lên / xuống / bỏ bài.</p>' : ''));
   }
   function dsQc() {
     return Object.keys(S.qc || {}).map(function (k) { return Object.assign({ id: k }, S.qc[k]); })
@@ -622,58 +666,102 @@
   function hopQc() {
     var ds = dsQc(), sua = S.qcSua;
     if (sua) {
-      var v = sua.id && S.qc[sua.id] || {};
+      var v = sua.id && S.qc[sua.id] || {}, co = sua.anh || v.anh;
       return '<form class="nqh-qcf" id="nqhQcForm">' +
-        '<label class="nqh-anh" id="nqhAnhO">' + (sua.anh || v.anh ? '<img alt="" src="' + esc(NQT.urlAnh(sua.anh || v.anh)) + '">' : ico('image') + '<span>Ảnh dọc (không bắt buộc)</span>') +
+        '<label class="nqh-anh" id="nqhAnhO">' + (co ? '<img alt="" src="' + esc(NQT.urlAnh(co)) + '"><span class="nqh-doi">Đổi ảnh</span>' : ico('image') + '<span>Chọn ảnh dọc<br>(không bắt buộc)</span>') +
         '<input type="file" accept="image/*" id="nqhAnh" hidden></label>' +
         '<div class="nqh-o"><label>Tiêu đề<input id="nqhTieuDe" maxlength="60" value="' + esc(v.tieuDe || '') + '" placeholder="Combo Cafe in Bed"></label>' +
         '<label>Mô tả<input id="nqhMoTa" maxlength="120" value="' + esc(v.moTa || '') + '" placeholder="Sáng T2–T7 · 08:30–12:30"></label>' +
         '<div class="nqh-2"><label>Giá<input id="nqhGia" maxlength="20" value="' + esc(v.gia || '') + '" placeholder="45K"></label>' +
         '<label>Nhãn<input id="nqhNhan" maxlength="24" value="' + esc(v.nhan || '') + '" placeholder="Chỉ buổi sáng"></label></div>' +
-        (S.loiQc ? '<p class="nqh-loi">' + esc(S.loiQc) + '</p>' : '') +
-        '<div class="nqh-hang"><button type="button" class="nqh-nut phu" id="nqhQcHuy">Huỷ</button><button type="submit" class="nqh-nut" id="nqhQcLuu"' + (S.dangLuuQc ? ' disabled' : '') + '>' + (S.dangLuuQc ? 'Đang lưu…' : 'Lưu') + '</button></div></div></form>';
+        (S.loiQc ? '<p class="nqh-loi">' + esc(S.loiQc) + '</p>' : '') + '</div>' +
+        '<div class="nqh-hang"><button type="button" class="nqh-nut phu" id="nqhQcHuy">Huỷ</button><button type="submit" class="nqh-nut" id="nqhQcLuu"' + (S.dangLuuQc ? ' disabled' : '') + '>' + (S.dangLuuQc ? 'Đang lưu…' : 'Lưu') + '</button></div></form>';
     }
-    return '<p class="nqh-ghi">Hiện trên trang khách (thẻ trượt + màn 5 giây sau khi gửi bài). Không bật chương trình nào → khách gửi bài thẳng.</p>' +
-      '<div class="nqh-ds">' + ds.map(function (v, i) {
-        var a = NQT.urlAnh(v.anh);
-        return '<div class="nqh-qc"><span class="nqh-qa"' + (a ? ' style="background-image:url(&quot;' + esc(a) + '&quot;)"' : '') + '></span><div class="nqh-nd"><b>' + esc(v.tieuDe || '(không tiêu đề)') + '</b><span>' +
-          esc([v.moTa, v.gia, v.nhan].filter(Boolean).join(' · ')) + '</span></div>' +
-          '<button type="button" class="nqh-bat' + (v.bat === false ? '' : ' on') + '" data-bat="' + esc(v.id) + '" role="switch" aria-checked="' + (v.bat !== false) + '" aria-label="Bật / tắt"></button>' +
-          '<button type="button" class="nq-x" data-qlen="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Lên">' + ico('up') + '</button>' +
-          '<button type="button" class="nq-x" data-qsua="' + esc(v.id) + '" aria-label="Sửa">' + ico('edit') + '</button>' +
-          '<button type="button" class="nq-x nq-xoa" data-qxoa="' + esc(v.id) + '" data-hoi="Xoá?" aria-label="Xoá">' + ico('close') + '</button></div>';
-      }).join('') + '</div><button type="button" class="nqh-moi" id="nqhQcMoi">' + ico('plus') + 'Thêm chương trình</button>';
+    return '<div class="nqh-qcs"><div class="nqh-md"><span class="nqh-co">Mặc định · luôn hiện</span><div class="nqh-kinh"><b>Cafe in bed</b><small>Đặt trước · 15K/1h</small></div></div>' +
+      ds.map(function (v, i) {
+        var a = NQT.urlAnh(v.anh), tat = v.bat === false, mo = S.moMenu === 'q' + v.id;
+        return '<div class="nqh-qc' + (tat ? ' tat' : '') + '"><button type="button" class="nqh-qa" data-qsua="' + esc(v.id) + '" aria-label="Sửa ' + esc(v.tieuDe || 'chương trình') + '"' + (a ? ' style="background-image:url(&quot;' + esc(a) + '&quot;)"' : '') + '>' +
+          (v.nhan ? '<small>' + esc(v.nhan) + '</small>' : '') + '<b>' + esc(v.tieuDe || '(không tiêu đề)') + '</b></button>' +
+          '<div class="nqh-duoi">' + (mo
+            ? '<button type="button" class="nq-x" data-qlen="' + i + '"' + (i ? '' : ' disabled') + ' aria-label="Lên">' + ico('up') + '</button>' +
+              '<button type="button" class="nq-x" data-qsua="' + esc(v.id) + '" aria-label="Sửa">' + ico('edit') + '</button>' +
+              '<button type="button" class="nq-x nq-xoa" data-qxoa="' + esc(v.id) + '" data-hoi="Xoá?" aria-label="Xoá">' + ico('close') + '</button>' +
+              '<button type="button" class="nq-x nqh-gon" data-menu="" aria-label="Xong">' + ico('tick') + '</button>'
+            : '<span class="nqh-ct">' + esc([v.moTa, v.gia].filter(Boolean).join(' · ')) + '</span>' +
+              '<button type="button" class="nqh-bat' + (tat ? '' : ' on') + '" data-bat="' + esc(v.id) + '" role="switch" aria-checked="' + !tat + '" aria-label="Bật / tắt"></button>' + nutMenu('q' + v.id)) +
+          '</div></div>';
+      }).join('') + '<button type="button" class="nqh-moi" id="nqhQcMoi">' + ico('plus') + 'Thêm chương trình</button></div>';
   }
   function hopCam() {
     var ds = Object.keys(S.tuCam || {}).map(function (k) { return { id: k, tu: String(S.tuCam[k] || '') }; }).filter(function (x) { return x.tu; })
       .sort(function (a, b) { return a.tu.localeCompare(b.tu, 'vi'); });
-    return '<p class="nqh-ghi">Trang khách đã có sẵn bộ từ cấm (rap, drill, remix, đám cưới, mày, tao, từ thô tục…). Thêm ở đây các từ riêng của quán — ví dụ tên nghệ sĩ khó bản quyền. ' +
-      'So <b>đúng dấu</b> và nguyên từ trên tên bài + tên kênh: «mày» không chặn «máy».</p>' +
-      '<form class="nqh-them" id="nqhCamForm"><input id="nqhTu" maxlength="40" autocomplete="off" placeholder="Từ hoặc cụm từ…" aria-label="Từ cấm"><button type="submit" class="nqh-nut">Thêm</button></form>' +
-      '<div class="nqh-chips">' + (ds.length ? ds.map(function (x) {
+    return '<form class="nqh-them" id="nqhCamForm"><input id="nqhTu" maxlength="40" autocomplete="off" placeholder="Từ hoặc cụm từ… (ví dụ tên nghệ sĩ khó bản quyền)" aria-label="Từ cấm"><button type="submit" class="nqh-nut">Thêm</button></form>' +
+      '<div class="nqh-nho">Của quán</div><div class="nqh-chips">' + (ds.length ? ds.map(function (x) {
         return '<span class="nqh-chip">' + esc(x.tu) + '<button type="button" data-cxoa="' + esc(x.id) + '" aria-label="Bỏ từ ' + esc(x.tu) + '">' + ico('close') + '</button></span>';
-      }).join('') : '<span class="nqh-rong">Chưa thêm từ nào.</span>') + '</div>';
+      }).join('') : '<span class="nqh-rong">Chưa thêm từ nào.</span>') + '</div>' +
+      '<div class="nqh-nho">Có sẵn ở trang khách</div><div class="nqh-chips">' + CAM_SAN.map(function (t) { return '<span class="nqh-san">' + esc(t) + '</span>'; }).join('') +
+      '<span class="nqh-san">+ từ thô tục</span></div>';
+  }
+
+  // ---- Kéo ⠿ đổi thứ tự list quán (Pointer Events: chuột + cảm ứng Mi Pad)
+  function batKeo(e, k) {
+    var ds = $('nqhDs'); if (!ds) return;
+    var rows = [].slice.call(ds.querySelectorAll('.nqh-r')), row = k.closest('.nqh-r'), i = rows.indexOf(row);
+    if (i < 0 || rows.length < 2 || rows.length !== S.list.length) return;
+    e.preventDefault();
+    var r = rows.map(function (x) { return x.getBoundingClientRect(); }), h = r[i].height, y0 = e.clientY, moi = i, cuoi = rows.length - 1;
+    var tren = r[0].top - r[i].top - h / 2, duoi = r[cuoi].bottom - r[i].bottom + h / 2;   // kéo quá mép nửa hàng → chắc chắn qua bài đầu / cuối
+    S.keo = true; S.moMenu = ''; row.classList.add('keo'); ds.classList.add('dang-keo');
+    try { k.setPointerCapture(e.pointerId); } catch (x) {}
+    function di(ev) {
+      var dy = Math.max(tren, Math.min(duoi, ev.clientY - y0)), giua = r[i].top + h / 2 + dy;
+      row.style.transform = 'translateY(' + dy + 'px)'; moi = i;
+      rows.forEach(function (x, j) {
+        if (j === i) return;
+        var m = r[j].top + r[j].height / 2, d = 0;
+        if (j > i && giua > m) { d = -h; moi++; } else if (j < i && giua < m) { d = h; moi--; }
+        x.style.transform = d ? 'translateY(' + d + 'px)' : '';
+      });
+    }
+    function het() {
+      k.removeEventListener('pointermove', di); k.removeEventListener('pointerup', het); k.removeEventListener('pointercancel', het);
+      S.keo = false; ds.classList.remove('dang-keo'); row.classList.remove('keo');
+      rows.forEach(function (x) { x.style.transform = ''; });
+      if (moi !== i) {
+        var l = S.list.slice(), x = l.splice(i, 1)[0]; l.splice(moi, 0, x);
+        var up = {}; l.forEach(function (v, j) { up[v.id + '/thuTu'] = j + 1; });
+        S.list = l; ref(R + '/list_quan').update(up).catch(baoLoi);
+      }
+      veHop();
+    }
+    k.addEventListener('pointermove', di); k.addEventListener('pointerup', het); k.addEventListener('pointercancel', het);
   }
 
   // ---- Thao tác trong hộp (bắt sự kiện một lần trên #dialog — hộp vẽ lại không mất sự kiện)
   var dlg = document.getElementById('dialog');
   if (dlg) {
+    dlg.addEventListener('close', function () { if (!dlg.open || !$('nqHop')) dlg.classList.remove('nqh-dlg'); });   // openDialog chỉ gỡ các lớp nó biết
+    dlg.addEventListener('pointerdown', function (e) {
+      var k = e.target.closest && e.target.closest('[data-keo]');
+      if (k && $('nqHop') && $('nqHop').contains(k)) batKeo(e, k);
+    });
     dlg.addEventListener('click', function (e) {
       if (!$('nqHop') || !e.target.closest) return;
       var t = e.target.closest('button,[data-tab]'); if (!t || !$('nqHop').contains(t)) return;
       var a;
-      if ((a = t.getAttribute('data-tab'))) { S.tab = a; S.qcSua = null; veHop(); }
+      if ((a = t.getAttribute('data-tab'))) { S.tab = a; S.qcSua = null; S.moMenu = ''; veHop(); }
+      else if ((a = t.getAttribute('data-menu')) != null) { S.moMenu = a && S.moMenu !== a ? a : ''; veHop(); }
       else if ((a = t.getAttribute('data-kieu'))) ref(R + '/cau_hinh/kieu').set(a).catch(baoLoi);
       else if ((a = t.getAttribute('data-len')) != null) doiCho(S.list, +a, +a - 1, 'list_quan');
       else if ((a = t.getAttribute('data-xuong')) != null) doiCho(S.list, +a, +a + 1, 'list_quan');
-      else if ((a = t.getAttribute('data-xoa'))) { if (xacNhan('x' + a, t, 'Xoá?')) ref(R + '/list_quan/' + a).remove().catch(baoLoi); }
+      else if ((a = t.getAttribute('data-xoa'))) { if (xacNhan('x' + a, t, 'Xoá?')) { S.moMenu = ''; ref(R + '/list_quan/' + a).remove().catch(baoLoi); } }
       else if ((a = t.getAttribute('data-bat'))) ref(R + '/quang_cao/' + a + '/bat').set(!(S.qc[a] && S.qc[a].bat !== false)).catch(baoLoi);
       else if ((a = t.getAttribute('data-qlen')) != null) doiCho(dsQc(), +a, +a - 1, 'quang_cao');
-      else if ((a = t.getAttribute('data-qsua'))) { S.qcSua = { id: a }; S.loiQc = ''; veHop(); }
-      else if ((a = t.getAttribute('data-qxoa'))) { if (xacNhan('q' + a, t, 'Xoá?')) ref(R + '/quang_cao/' + a).remove().catch(baoLoi); }
+      else if ((a = t.getAttribute('data-qsua'))) { S.qcSua = { id: a }; S.loiQc = ''; S.moMenu = ''; veHop(); }
+      else if ((a = t.getAttribute('data-qxoa'))) { if (xacNhan('q' + a, t, 'Xoá?')) { S.moMenu = ''; ref(R + '/quang_cao/' + a).remove().catch(baoLoi); } }
       else if ((a = t.getAttribute('data-cxoa'))) ref(R + '/tu_cam/' + a).remove().catch(baoLoi);
       else if (t.id === 'nqhQcMoi') { S.qcSua = { id: '' }; S.loiQc = ''; veHop(); }
-      else if (t.id === 'nqhQcHuy') { S.qcSua = null; veHop(); }
+      else if (t.id === 'nqhQcHuy' || t.id === 'nqhQcLui') { S.qcSua = null; veHop(); }
     });
     dlg.addEventListener('submit', function (e) {
       if (!$('nqHop') || !$('nqHop').contains(e.target)) return;
@@ -695,9 +783,9 @@
     var o = $('nqhTu'), tu = String(o && o.value || '').normalize('NFC').trim().replace(/\s+/g, ' ');
     if (!tu) return;
     var co = Object.keys(S.tuCam || {}).some(function (k) { return String(S.tuCam[k]).toLocaleLowerCase('vi') === tu.toLocaleLowerCase('vi'); });
-    if (co) { bao('«' + tu + '» đã có trong danh sách.'); return; }
+    if (co) { bao('«' + tu + '» đã có trong danh sách.', true); return; }
     o.value = '';
-    ref(R + '/tu_cam').push(tu).catch(baoLoi);
+    ref(R + '/tu_cam').push(tu).then(function () { bao('Đã thêm «' + tu + '» vào từ cấm.'); }, baoLoi);
   }
 
   // ---- Đọc tên bài + thời lượng (player ẩn riêng, tắt tiếng) để thêm vào list quán
@@ -788,7 +876,7 @@
       return ref(R + '/quang_cao/' + id).update(up);
     }).then(function () {
       S.dangLuuQc = false; S.qcSua = null; veHop();
-      bao(loiKho ? 'Đã lưu chương trình (ảnh lưu thẳng vào dữ liệu — Firebase Storage báo: ' + loiKho + ').' : 'Đã lưu chương trình.');
+      bao(loiKho ? 'Đã lưu chương trình (ảnh lưu thẳng vào dữ liệu — Firebase Storage báo: ' + loiKho + ').' : 'Đã lưu chương trình.', !!loiKho);
     }, function (e) {
       try { console.warn('[nhac_quan]', e); } catch (x) {}
       S.dangLuuQc = false; S.loiQc = 'Không lưu được: ' + (loiKho ? 'Storage ' + loiKho + ', ' : '') + 'dữ liệu ' + maLoiKho(e) + ' — thử lại.'; veHop();
