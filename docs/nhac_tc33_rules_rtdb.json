@@ -1,0 +1,24 @@
+{
+  "_ghi_chu": "DÁN 2 KHOÁ nhac_tc33 và nhac_tc33_sdt (bên dưới) vào trong \"rules\" của Realtime Database, cạnh các khoá đang có. Không thay các khoá khác. Trang music33.html (khách chưa đăng nhập) chỉ được ĐỌC nhac_tc33 và TẠO MỚI yêu cầu; manage.html (đã đăng nhập) ghi được tất cả. SĐT đầy đủ nằm ở nhac_tc33_sdt — chỉ máy đã đăng nhập đọc được.",
+  "rules": {
+    "nhac_tc33": {
+      ".read": true,
+      ".write": "auth != null",
+      "yeu_cau": {
+        ".indexOn": ["luc", "khoa"],
+        "$id": {
+          ".write": "auth != null || (!data.exists() && newData.exists())",
+          ".validate": "newData.hasChildren(['vid', 'ten', 'dai', 'tenKhach', 'khoa', 'luc', 'tt']) && newData.child('vid').isString() && newData.child('vid').val().matches(/^[A-Za-z0-9_-]{11}$/) && newData.child('ten').isString() && newData.child('ten').val().length <= 200 && newData.child('tenKhach').isString() && newData.child('tenKhach').val().length <= 40 && newData.child('dai').isNumber() && newData.child('khoa').isString() && newData.child('khoa').val().length <= 64 && newData.child('tt').isString() && (data.exists() || (newData.child('tt').val() === 'cho' && newData.child('luc').val() === now && newData.child('dai').val() <= 480))"
+        }
+      }
+    },
+    "nhac_tc33_sdt": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$id": {
+        ".write": "auth != null || (!data.exists() && newData.exists())",
+        ".validate": "newData.isString() && newData.val().matches(/^0[0-9]{9,10}$/)"
+      }
+    }
+  }
+}

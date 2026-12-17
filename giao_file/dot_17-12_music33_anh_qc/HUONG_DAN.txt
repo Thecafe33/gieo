@@ -1,0 +1,20 @@
+ĐỢT 17/12/2026 (2) — The cafe 33: NHẠC QUÁN — sửa ảnh quảng cáo không tải lên được. CHỈ Hosting, KHÔNG đổi rules RTDB.
+Gói này GỘP LUÔN 2 gói trước (dot_16-12_music33_sua, dot_17-12_music33_nen) — chỉ cần deploy gói này.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_music33_anh_qc/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_music33_anh_qc/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (3):
+ - nhac_quan.v4.js (MỚI, thay v1/v2/v3 — bản cũ cứ để trên host, vô hại):
+   * ảnh quảng cáo: thử Firebase Storage; Storage chặn / không trả lời (15 giây) → tự nén ảnh nhỏ lại và lưu thẳng vào dữ liệu
+     nhạc — chương trình vẫn lưu được. Thông báo ghi rõ Storage báo lỗi gì;
+   * cộng mọi sửa trước: chống kẹt «đang tải», nhạc chạy khi tab ở nền, phát tiếp bài quán đúng giây, khung không tràn.
+ - manage.html — trỏ sang nhac_quan.v4.js.
+ - music33.html — nhận ảnh quảng cáo lưu thẳng (cộng các sửa 16/12).
+
+TUỲ CHỌN — Storage rules (nhac_tc33_rules_storage.txt): dán thì ảnh lên Storage, nét hơn, trang khách tải nhẹ hơn.
+Không dán vẫn chạy.
+
+SAU KHI DEPLOY: mở lại manage.html, kéo xuống làm mới 1 lần → ⚙ → Quảng cáo → thêm ảnh → Lưu.
+Nếu thông báo «ảnh lưu thẳng vào dữ liệu — Firebase Storage báo: …» → chụp gửi lại câu đó để biết Storage hỏng vì sao.
+QUAY LẠI BẢN CŨ: chép lại manage.html + music33.html từ gói dot_16-12_music33/public/ rồi deploy.

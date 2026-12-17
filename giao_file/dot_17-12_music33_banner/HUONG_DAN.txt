@@ -1,0 +1,16 @@
+ĐỢT 17/12/2026 (3) — The cafe 33: NHẠC QUÁN — banner mặc định «Cafe in bed» + popup chi tiết. CHỈ Hosting, KHÔNG đổi rules RTDB.
+Gói này GỘP LUÔN 3 gói trước (dot_16-12_music33_sua, dot_17-12_music33_nen, dot_17-12_music33_anh_qc) — chỉ cần deploy gói này.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_music33_banner/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_music33_banner/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (3):
+ - music33.html — MỚI: banner mặc định «Cafe in bed · Đặt trước · 15K/1h» luôn đứng đầu; bấm banner bất kỳ → popup
+   giữa màn hình (bấm ngoài / ✕ để đóng). Popup Cafe in bed có nút «Đặt ngay» mở https://the-cafe-33.web.app.
+   Cộng mọi sửa trước (từ cấm chỉ báo «không hợp với quán», link bị từ chối tự xoá, đĩa xoay kín ảnh, nhận ảnh lưu thẳng).
+ - nhac_quan.v4.js + manage.html — giống gói dot_17-12_music33_anh_qc (chép đè vô hại).
+
+TUỲ CHỌN — Storage rules (nhac_tc33_rules_storage.txt): dán thì ảnh quảng cáo lên Storage. Không dán vẫn chạy.
+
+SAU KHI DEPLOY: mở music33.html trên điện thoại, kéo làm mới 1 lần, bấm banner Cafe in bed thử.
+QUAY LẠI BẢN CŨ: chép lại 3 file từ gói dot_16-12_music33/public/ rồi deploy.

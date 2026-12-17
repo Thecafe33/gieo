@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mẫu v2 — Nhạc quán TC33</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+body{font-family:Inter,-apple-system,"Segoe UI",sans-serif;background:#e4e7e2;color:#1d2621;padding:32px 36px 60px;-webkit-font-smoothing:antialiased}
+.tieude{font-size:19px;font-weight:700;margin:4px 0 6px;letter-spacing:-.01em}
+.ghichu{font-size:12.5px;color:#5c6b62;max-width:980px;line-height:1.55;margin-bottom:18px}
+.ghichu b{color:#1d2621}
+.hang{display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start;margin-bottom:46px}
+.cot{display:flex;flex-direction:column;gap:9px}
+.cot>.nhan{font-size:12px;font-weight:600;color:#43574c}
+.ico{width:16px;height:16px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ico.dac{fill:currentColor;stroke:none}
+
+/* ================= A. MANAGE ================= */
+.man{--ink:#202c27;--sub:#66756c;--line:#e5ebe6;--green:#006241;--soft:#e4f3eb;
+ width:600px;height:800px;background:#eef1ee;border-radius:20px;position:relative;overflow:hidden;box-shadow:0 18px 50px -30px #0006}
+.man .gia{position:absolute;left:240px;top:22px;right:18px;bottom:22px;display:flex;flex-direction:column;gap:14px}
+.man .gia i{display:block;background:#fff;border-radius:20px;opacity:.7}
+.sb{position:absolute;top:14px;left:14px;bottom:14px;width:212px;border-radius:25px;display:flex;flex-direction:column;padding:16px 10px 10px;background:rgba(255,255,255,.66);backdrop-filter:blur(24px);border:1px solid #ffffffb3;box-shadow:inset 0 1px 0 #ffffff80,0 6px 30px -20px #203c2826}
+.nav{flex:1 1 38%;min-height:0;overflow:hidden;-webkit-mask:linear-gradient(#000 82%,transparent);mask:linear-gradient(#000 82%,transparent);transition:flex-basis .3s}
+.nav .lb{font-size:10px;letter-spacing:.09em;color:var(--sub);font-weight:600;padding:2px 10px 6px}
+.nav .it{display:flex;align-items:center;gap:10px;height:35px;padding:0 10px;border-radius:11px;color:#43574c;font-size:12.5px}
+.nav .it i{width:22px;height:22px;border-radius:50%;flex-shrink:0}
+.nav .it.on{background:var(--soft);color:var(--green);font-weight:600}
+
+.pl{flex:1 1 62%;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.pl-dau{display:flex;align-items:center;gap:4px;padding:0 4px 9px}
+.pl-dau .t{flex:1;font-size:12px;font-weight:700;letter-spacing:-.005em;display:flex;align-items:center;gap:7px}
+.song{display:inline-flex;align-items:flex-end;gap:1.5px;height:11px}
+.song i{width:2.5px;border-radius:2px;background:var(--green);animation:song 1s ease-in-out infinite}
+.song i:nth-child(2){animation-delay:-.35s}.song i:nth-child(3){animation-delay:-.7s}
+@keyframes song{0%,100%{height:3px}50%{height:11px}}
+.ib{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--sub)}
+.ib:hover{background:#0000000a;color:var(--ink)}
+.ib .ico{width:15px;height:15px}
+.vd{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#0d1310;flex-shrink:0}
+.vd .anh{position:absolute;inset:0;background:radial-gradient(120% 90% at 20% 10%,#f2a65a 0%,#c4553a 38%,#3b1d2b 75%,#160b12 100%)}
+.vd .chip{position:absolute;left:7px;bottom:7px;display:flex;align-items:center;gap:5px;background:#000000a6;backdrop-filter:blur(6px);color:#fff;border-radius:999px;padding:3px 8px 3px 4px;font-size:10px;font-weight:600}
+.vd .chip b{width:15px;height:15px;border-radius:50%;background:#e23a5d;display:grid;place-items:center;font-size:8.5px}
+.ttin{padding:10px 3px 0}
+.ttin .ten{font-size:13px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttin .ai{font-size:11px;color:var(--sub);margin-top:2px}
+.tt{margin:10px 3px 0}
+.tt .vach{height:4px;border-radius:4px;background:#dfe6e1;position:relative}
+.tt .vach i{position:absolute;left:0;top:0;bottom:0;width:44%;border-radius:4px;background:var(--green)}
+.tt .vach i:after{content:"";position:absolute;right:-5px;top:-3px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--green)}
+.tt .so{display:flex;justify-content:space-between;font-size:10px;color:var(--sub);margin-top:5px;font-variant-numeric:tabular-nums}
+.dk{display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 0 2px}
+.dk .phat{width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;box-shadow:0 6px 16px -8px #006241}
+.dk .phat .ico{width:17px;height:17px}
+.dk .phu{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#43574c}
+.dk .phu:hover{background:#0000000b}
+.dk .phu.do{color:#b4453a}
+.hc{display:flex;align-items:baseline;justify-content:space-between;padding:12px 4px 6px}
+.hc b{font-size:11px;font-weight:700}
+.hc span{font-size:10.5px;color:var(--sub)}
+.ds{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.mu{display:flex;align-items:center;gap:9px;padding:6px 6px;border-radius:11px}
+.mu:hover{background:#ffffffb0}
+.mu .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0;position:relative}
+.mu .nd{flex:1;min-width:0}
+.mu .nd div{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mu .nd span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.mu .chan{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#b6bfba}
+.mu .chan:hover{background:#fbe9e7;color:#b4453a}
+.mu .chan .ico{width:14px;height:14px}
+.mu.moi{background:#fff;box-shadow:0 1px 0 #0000000a,0 0 0 1px #e23a5d33}
+.vong{position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#e23a5d 0 62%,transparent 62%);-webkit-mask:radial-gradient(circle,transparent 15px,#000 15.5px);mask:radial-gradient(circle,transparent 15px,#000 15.5px)}
+.mu .sau{font-size:10px;font-weight:700;color:#e23a5d}
+.mu.chanr{opacity:.42}.mu.chanr .nd div{text-decoration:line-through}
+.cuoi{margin-top:6px;border-top:1px solid var(--line);padding:9px 4px 2px;display:flex;align-items:center;gap:8px;font-size:11px;color:#43574c}
+.cuoi .ico{width:14px;height:14px;color:var(--green)}
+.cuoi b{flex:1;font-weight:600}
+.cuoi .ib{width:22px;height:22px}
+.mini{display:none;align-items:center;gap:9px;background:#fff;border-radius:14px;padding:7px;margin-top:8px;box-shadow:0 1px 0 #0000000a,0 6px 16px -12px #0003}
+.mini .th{width:38px;height:38px;border-radius:9px;background:radial-gradient(120% 90% at 20% 10%,#f2a65a,#c4553a 40%,#3b1d2b);flex-shrink:0}
+.mini .nd{flex:1;min-width:0}
+.mini .nd b{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini .nd span{font-size:10px;color:var(--sub)}
+.mini .phat{width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center}
+.mini .phat .ico{width:13px;height:13px}
+.sb.mo-nhac .nav{flex-basis:0;flex-grow:0}
+.sb.mo-nhac .pl{flex-basis:100%;border-top:0;margin-top:0}
+.sb.mo-menu .pl{display:none}
+.sb.mo-menu .mini{display:flex}
+.sb.mo-menu .nav{flex-basis:100%;-webkit-mask:none;mask:none}
+.sw{display:flex;gap:6px;margin-bottom:12px}
+.sw button{font-size:11.5px;padding:7px 12px;border-radius:999px;background:#fff;color:#43574c;font-weight:600;box-shadow:0 1px 0 #0000000d}
+.sw button.on{background:#202c27;color:#fff}
+
+/* hộp quản lý */
+.hop{width:440px;background:#fff;border-radius:24px;padding:20px;box-shadow:0 24px 60px -30px #0005;color:#202c27}
+.hop .tab{display:flex;gap:4px;background:#f2f5f2;border-radius:12px;padding:4px;margin-bottom:16px}
+.hop .tab button{flex:1;font-size:12px;font-weight:600;padding:8px;border-radius:9px;color:#66756c}
+.hop .tab button.on{background:#fff;color:#202c27;box-shadow:0 1px 3px #0000001a}
+.hop .them{display:flex;gap:8px;margin-bottom:12px}
+.hop .them input{flex:1;border:1px solid #e5ebe6;background:#f7f9f7;border-radius:12px;padding:10px 12px;font:inherit;font-size:12.5px;outline:none}
+.hop .them button{background:#006241;color:#fff;border-radius:12px;padding:0 16px;font-size:12.5px;font-weight:600}
+.hop .che{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#66756c;margin-bottom:10px}
+.hop .seg{display:flex;background:#f2f5f2;border-radius:10px;padding:3px}
+.hop .seg span{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;font-size:11.5px;font-weight:600;color:#66756c}
+.hop .seg span.on{background:#fff;color:#006241;box-shadow:0 1px 3px #0000001a}
+.hop .seg .ico{width:13px;height:13px}
+.hop .r{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:12px}
+.hop .r+.r{border-top:1px solid #f0f3f0}
+.hop .r .keo{color:#c3cbc6}
+.hop .r .th{width:52px;height:30px;border-radius:7px;flex-shrink:0}
+.hop .r .nd{flex:1;min-width:0}
+.hop .r .nd div{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hop .r .nd span{font-size:11px;color:#66756c}
+.hop .r .x{color:#aab4ae;width:28px;height:28px;border-radius:50%;display:grid;place-items:center}
+.hop .r.dang{background:#e4f3eb}
+.hop .r.dang .nd span{color:#006241;font-weight:600}
+.qc-r{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #e5ebe6;border-radius:16px;margin-bottom:8px}
+.qc-r .an{width:72px;height:90px;border-radius:10px;flex-shrink:0}
+.qc-r .nd{flex:1;min-width:0}
+.qc-r .nd div{font-size:13px;font-weight:700}
+.qc-r .nd p{font-size:11.5px;color:#66756c;margin-top:3px;line-height:1.4}
+.qc-r .bat{width:34px;height:20px;border-radius:999px;background:#006241;position:relative;flex-shrink:0}
+.qc-r .bat:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.qc-r .bat.tat{background:#d5ddd8}.qc-r .bat.tat:after{right:auto;left:2px}
+.qc-them{border:1.5px dashed #cfd8d2;border-radius:16px;padding:14px;text-align:center;font-size:12px;color:#66756c}
+.qc-them b{color:#006241}
+
+/* ================= B. TRANG KHÁCH ================= */
+.dt{width:360px;height:760px;border-radius:44px;padding:9px;background:#141414;box-shadow:0 30px 60px -30px #000a,inset 0 0 0 1.5px #3a3a3a}
+.mh{--kem:#f5efe4;--giay:#fffaf1;--muc:#1b2420;--nhat:#7a7468;--xanh:#006241;--xanh2:#0b7a52;--cam:#e0673f;
+ height:100%;border-radius:36px;overflow:hidden;background:var(--kem);color:var(--muc);position:relative;display:flex;flex-direction:column}
+.cuon{flex:1;overflow:hidden;padding:18px 18px 0}
+.top{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 0}
+.top .lg{display:flex;align-items:center;gap:9px}
+.top .lg i{width:32px;height:32px;border-radius:10px;background:var(--xanh);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;letter-spacing:-.5px}
+.top .lg b{font-size:13.5px;font-weight:700;display:block;letter-spacing:-.01em}
+.top .lg span{font-size:10.5px;color:var(--nhat)}
+.top .song i{background:var(--cam)}
+.top .live{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:600;color:var(--cam);background:#e0673f14;padding:5px 9px;border-radius:999px}
+
+/* đĩa than */
+.dia-khung{display:flex;gap:16px;align-items:center;margin-top:20px}
+.dia{width:118px;height:118px;border-radius:50%;flex-shrink:0;position:relative;animation:quay 7s linear infinite;
+ background:radial-gradient(circle,#f5efe4 0 5%,transparent 5.5%),radial-gradient(circle,var(--nhan,#e0673f) 0 30%,transparent 30.5%),repeating-radial-gradient(circle,#191919 0 1.5px,#262626 1.5px 3px);
+ box-shadow:0 12px 26px -12px #0008,inset 0 0 0 1px #000}
+.dia:after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(135deg,#ffffff22,transparent 40%,transparent 60%,#ffffff12)}
+@keyframes quay{to{transform:rotate(360deg)}}
+.dia-tt small{font-size:10px;font-weight:700;letter-spacing:.12em;color:var(--cam)}
+.dia-tt h2{font-family:"Source Serif 4",Georgia,serif;font-size:23px;line-height:1.12;font-weight:700;letter-spacing:-.015em;margin:5px 0 7px}
+.dia-tt p{font-size:12px;color:var(--nhat);line-height:1.4}
+.dia-tt p b{color:var(--muc);font-weight:600}
+.tg-k{margin-top:16px;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--nhat);font-variant-numeric:tabular-nums}
+.tg-k .v{flex:1;height:3px;border-radius:3px;background:#1b24201a;position:relative}
+.tg-k .v i{position:absolute;inset:0 55% 0 0;background:var(--muc);border-radius:3px}
+
+/* quảng cáo */
+.qc{margin-top:20px;position:relative}
+.qc .the{border-radius:22px;overflow:hidden;position:relative;height:150px;color:#fff;padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between}
+.qc .the.a{background:#0f3d2c}
+.qc .the.a:before{content:"";position:absolute;right:-30px;top:-40px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f3d9a4,#d39b4a 55%,#8a5a22 100%);box-shadow:inset -14px -10px 0 #00000022}
+.qc .the.a:after{content:"";position:absolute;right:38px;top:28px;width:62px;height:62px;border-radius:50%;background:radial-gradient(circle at 45% 45%,#5b3a1f,#2c1a0c);box-shadow:0 0 0 7px #f7ecd6}
+.qc .the>*{position:relative;z-index:1}
+.qc .nhan{display:inline-flex;align-self:flex-start;font-size:9.5px;font-weight:800;letter-spacing:.12em;background:#ffffff1f;border:1px solid #ffffff33;padding:4px 8px;border-radius:999px}
+.qc h3{font-family:"Source Serif 4",Georgia,serif;font-size:22px;line-height:1.08;font-weight:700;max-width:52%;letter-spacing:-.01em}
+.qc .gia{display:flex;align-items:baseline;gap:8px;font-size:11px;opacity:.85}
+.qc .gia b{font-size:20px;font-weight:800;opacity:1;color:#f3d9a4;letter-spacing:-.02em}
+.qc .cham{display:flex;gap:5px;justify-content:center;margin-top:9px}
+.qc .cham i{width:6px;height:6px;border-radius:999px;background:#1b242026}
+.qc .cham i.on{width:18px;background:var(--muc)}
+
+/* hàng chờ kiểu phiếu order */
+.phieu{margin-top:18px;background:var(--giay);border-radius:18px;padding:14px 16px 6px;position:relative;box-shadow:0 1px 0 #0000000a}
+.phieu:before,.phieu:after{content:"";position:absolute;top:44px;width:16px;height:16px;border-radius:50%;background:var(--kem)}
+.phieu:before{left:-8px}.phieu:after{right:-8px}
+.phieu .dau{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:12px;border-bottom:1.5px dashed #1b242026}
+.phieu .dau b{font-family:"Source Serif 4",Georgia,serif;font-size:16px;font-weight:700}
+.phieu .dau span{font-size:10.5px;color:var(--nhat)}
+.dong{display:flex;align-items:center;gap:11px;padding:10px 0}
+.dong+.dong{border-top:1px solid #1b24200f}
+.dong .stt{font-family:"Source Serif 4",Georgia,serif;font-size:15px;font-weight:700;color:#1b242055;width:16px}
+.dong .nd{flex:1;min-width:0}
+.dong .nd b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dong .nd span{font-size:11px;color:var(--nhat)}
+.dong .ph{font-size:10.5px;color:var(--nhat);font-variant-numeric:tabular-nums}
+.dong.minh{margin:0 -8px;padding:10px 8px;background:#006241;color:#fff;border-radius:12px}
+.dong.minh .stt,.dong.minh .nd span,.dong.minh .ph{color:#ffffffb8}
+
+/* thanh gửi bài cố định */
+.gui{padding:12px 14px 16px;background:linear-gradient(transparent,var(--kem) 22%);position:relative}
+.gui .o{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 6px 6px 16px;box-shadow:0 10px 30px -14px #1b242040,0 0 0 1px #1b24200d}
+.gui .o .ico{color:#e5332a;width:20px;height:20px}
+.gui .o input{flex:1;border:0;outline:0;font:inherit;font-size:13.5px;background:transparent;min-width:0;color:var(--muc)}
+.gui .o input::placeholder{color:#a39d91}
+.gui .o button{height:40px;padding:0 18px;border-radius:999px;background:var(--muc);color:#fff;font-weight:700;font-size:13px}
+.gui .ph{font-size:10.5px;color:var(--nhat);text-align:center;margin-top:8px}
+
+/* bottom sheet */
+.mo{position:absolute;inset:0;background:#0f15128c;backdrop-filter:blur(2px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--giay);border-radius:28px 28px 0 0;padding:10px 22px 22px}
+.sheet .kéo{width:40px;height:4px;border-radius:9px;background:#1b242026;margin:0 auto 18px}
+.sheet h4{font-family:"Source Serif 4",Georgia,serif;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+.sheet p{font-size:12.5px;color:var(--nhat);line-height:1.5;margin:7px 0 16px}
+.sheet .bai-nho{display:flex;gap:10px;align-items:center;background:var(--kem);border-radius:14px;padding:9px;margin-bottom:16px}
+.sheet .bai-nho i{width:46px;height:46px;border-radius:10px;background:radial-gradient(circle at 30% 30%,#9ad1b3,#2f7a5a 60%,#123e2d);flex-shrink:0}
+.sheet .bai-nho b{font-size:12.5px;display:block}
+.sheet .bai-nho span{font-size:11px;color:var(--nhat)}
+.fld{display:block;margin-bottom:10px}
+.fld span{display:block;font-size:11px;font-weight:600;color:var(--nhat);margin:0 0 6px 4px}
+.fld input{width:100%;height:50px;border-radius:14px;border:1.5px solid #1b24201f;background:#fff;padding:0 16px;font:inherit;font-size:16px;font-weight:600;outline:none;color:var(--muc);letter-spacing:.02em}
+.fld input.dang{border-color:var(--xanh);box-shadow:0 0 0 4px #00624114}
+.fld.ok input{background:#f2f7f4;border-color:transparent;color:#4d5a53}
+.fld .chao{font-size:11.5px;color:var(--xanh);font-weight:600;margin:6px 0 0 4px}
+.nut-to{width:100%;height:52px;border-radius:16px;background:var(--xanh);color:#fff;font-weight:700;font-size:14.5px;margin-top:8px;box-shadow:0 10px 22px -12px #006241}
+.sheet .nho{font-size:10.5px;color:var(--nhat);text-align:center;margin-top:12px}
+
+/* màn quảng cáo bắt buộc */
+.qcf{position:absolute;inset:0;background:#0f3d2c;color:#fff;display:flex;flex-direction:column;padding:22px 22px 26px;overflow:hidden}
+.qcf .nen{position:absolute;right:-90px;top:90px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f3d9a4,#d39b4a 55%,#8a5a22 100%);box-shadow:inset -24px -16px 0 #00000026}
+.qcf .ly{position:absolute;right:20px;top:190px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle at 45% 45%,#5b3a1f,#2c1a0c);box-shadow:0 0 0 14px #f7ecd6,0 24px 40px -10px #0007}
+.qcf>*{position:relative;z-index:1}
+.qcf .dau{display:flex;justify-content:space-between;align-items:center}
+.qcf .dau span{font-size:11px;opacity:.75}
+.dem{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;position:relative}
+.dem:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#f3d9a4 0 60%,#ffffff26 60%);-webkit-mask:radial-gradient(circle,transparent 15.5px,#000 16px);mask:radial-gradient(circle,transparent 15.5px,#000 16px)}
+.qcf .nd{margin-top:auto}
+.qcf .nd .nhan{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.14em;border:1px solid #ffffff40;padding:5px 9px;border-radius:999px}
+.qcf h3{font-family:"Source Serif 4",Georgia,serif;font-size:38px;line-height:1.02;font-weight:700;margin:14px 0 10px;letter-spacing:-.02em}
+.qcf p{font-size:13px;opacity:.82;line-height:1.5;max-width:92%}
+.qcf .gia{display:flex;align-items:baseline;gap:10px;margin-top:16px}
+.qcf .gia b{font-size:34px;font-weight:800;color:#f3d9a4;letter-spacing:-.03em}
+.qcf .gia span{font-size:12px;opacity:.75}
+.qcf .chan{margin-top:20px;background:#ffffff14;border:1px solid #ffffff26;border-radius:16px;padding:11px 13px;display:flex;align-items:center;gap:10px;font-size:12px}
+.qcf .chan .song i{background:#f3d9a4}
+.qcf .chan b{display:block;font-size:12.5px}
+.qcf .chan span{opacity:.7;font-size:11px}
+
+/* thông báo kiểu toast thân thiện */
+.toast{position:absolute;left:14px;right:14px;top:14px;background:var(--muc);color:#fff;border-radius:18px;padding:12px 14px;display:flex;gap:11px;align-items:center;box-shadow:0 18px 36px -16px #000a;z-index:3}
+.toast .bd{width:34px;height:34px;border-radius:50%;background:#2fbf71;display:grid;place-items:center;flex-shrink:0}
+.toast b{display:block;font-size:13px}
+.toast span{font-size:11.5px;opacity:.72;line-height:1.35}
+.tb{width:360px;display:flex;flex-direction:column;gap:10px}
+.tb .m{background:#fffaf1;border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 1px 0 #0000000a}
+.tb .m .bd{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;font-size:16px}
+.tb .m b{display:block;font-size:13px;color:#1b2420;margin-bottom:2px}
+.tb .m span{font-size:12px;color:#7a7468;line-height:1.45}
+.tb .m em{font-style:normal;color:#006241;font-weight:600}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.3"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.3"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5.5v13a1 1 0 0 0 1.55.83L15.5 13.3V18a1 1 0 0 0 2 0V6a1 1 0 0 0-2 0v4.7L6.55 4.67A1 1 0 0 0 5 5.5z"/></symbol>
+ <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+ <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+ <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+ <symbol id="i-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+ <symbol id="i-yt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8z"/><path fill="#fff" stroke="none" d="M9.75 15.5l5.8-3.5-5.8-3.5z"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<!-- ============ A ============ -->
+<div class="tieude">A. manage.html — khung nhạc ở nửa dưới sidebar</div>
+<p class="ghichu">Nút điều khiển làm lại theo kiểu trình phát nhạc: <b>nút Phát/Tạm dừng tròn xanh ở giữa</b>, Bỏ qua bên phải, Chặn bài (chỉ hiện khi đang phát bài khách) bên trái. Hàng chờ có chữ cái đầu tên khách; bài vừa gửi có <b>vòng đếm 5 giây</b> quanh avatar. Nút Chặn là biểu tượng mờ, rê vào mới đỏ. Bấm các nút dưới để xem 3 trạng thái.</p>
+<div class="sw" id="sw">
+ <button class="on" onclick="doi(this,'')">Chia đôi</button>
+ <button onclick="doi(this,'mo-nhac')">Mở rộng nhạc</button>
+ <button onclick="doi(this,'mo-menu')">Mở rộng menu</button>
+</div>
+<div class="hang">
+ <div class="cot"><span class="nhan">Màn manage (thu nhỏ)</span>
+ <div class="man">
+  <div class="gia"><i style="height:62px"></i><i style="height:250px"></i><i style="flex:1"></i></div>
+  <aside class="sb" id="sb">
+   <div class="nav">
+    <div class="lb">KINH DOANH</div>
+    <div class="it on"><i style="background:#087e57"></i>Tổng quan</div>
+    <div class="it"><i style="background:#e98b10"></i>Mục tiêu</div>
+    <div class="it"><i style="background:#d2333f"></i>Điểm hoà vốn</div>
+    <div class="it"><i style="background:#177f79"></i>COGS</div>
+    <div class="it"><i style="background:#b45309"></i>Chi phí</div>
+    <div class="it"><i style="background:#4f46e5"></i>Tài sản</div>
+    <div class="it"><i style="background:#0f766e"></i>Tiền mặt</div>
+    <div class="it"><i style="background:#c2410c"></i>Chờ xử lý Gieo</div>
+    <div class="it"><i style="background:#7c3aed"></i>Tổng kết tháng</div>
+    <div class="it"><i style="background:#e23a5d"></i>Điểm-tem</div>
+    <div class="it"><i style="background:#475569"></i>Bảo mật</div>
+    <div class="it"><i style="background:#b91c1c"></i>Gấu Noel</div>
+    <div class="lb" style="margin-top:8px">NHÂN SỰ</div>
+    <div class="it"><i style="background:#2776d9"></i>Nhân viên</div>
+   </div>
+
+   <div class="mini">
+    <div class="th"></div>
+    <div class="nd"><b>Nàng Thơ</b><span>Lan chọn · 2:08</span></div>
+    <button class="phat"><svg class="ico dac"><use href="#i-pause"/></svg></button>
+    <button class="ib" onclick="doi(document.querySelector('#sw button'),'')"><svg class="ico"><use href="#i-expand"/></svg></button>
+   </div>
+
+   <section class="pl">
+    <div class="pl-dau">
+     <div class="t"><span class="song"><i></i><i></i><i></i></span>Nhạc quán</div>
+     <button class="ib" title="Mở rộng nhạc" onclick="doi(document.querySelectorAll('#sw button')[1],'mo-nhac')"><svg class="ico"><use href="#i-expand"/></svg></button>
+     <button class="ib" title="Thu nhạc" onclick="doi(document.querySelectorAll('#sw button')[2],'mo-menu')"><svg class="ico"><use href="#i-down"/></svg></button>
+    </div>
+    <div class="vd"><div class="anh"></div><div class="chip"><b>L</b>Khách chọn</div></div>
+    <div class="ttin">
+     <div class="ten">Nàng Thơ — Hoàng Dũng</div>
+     <div class="ai">Lan · 0912 345 678</div>
+    </div>
+    <div class="tt"><div class="vach"><i></i></div><div class="so"><span>2:08</span><span>4:52</span></div></div>
+    <div class="dk">
+     <button class="phu do" title="Chặn bài này"><svg class="ico"><use href="#i-ban"/></svg></button>
+     <button class="phat" title="Tạm dừng"><svg class="ico dac"><use href="#i-pause"/></svg></button>
+     <button class="phu" title="Bỏ qua"><svg class="ico dac"><use href="#i-next"/></svg></button>
+    </div>
+    <div class="hc"><b>Tiếp theo</b><span>3 bài khách</span></div>
+    <div class="ds">
+     <div class="mu moi"><div class="av" style="background:#e0673f">M<span class="vong"></span></div><div class="nd"><div>Có Chắc Yêu Là Đây</div><span>Minh · 0987 654 321</span></div><span class="sau">3s</span></div>
+     <div class="mu"><div class="av" style="background:#4f6bd8">T</div><div class="nd"><div>Bước Qua Mùa Cô Đơn</div><span>Tuấn · 0901 222 333</span></div><button class="chan" title="Chặn"><svg class="ico"><use href="#i-ban"/></svg></button></div>
+     <div class="mu"><div class="av" style="background:#0f766e">H</div><div class="nd"><div>Ngày Đầu Tiên</div><span>Hà · 0933 111 000</span></div><button class="chan" title="Chặn"><svg class="ico"><use href="#i-ban"/></svg></button></div>
+    </div>
+    <div class="cuoi"><svg class="ico"><use href="#i-shuffle"/></svg><b>List quán · 24 bài</b><button class="ib"><svg class="ico"><use href="#i-list"/></svg></button></div>
+   </section>
+  </aside>
+ </div></div>
+
+ <div class="cot"><span class="nhan">Bấm biểu tượng danh sách → hộp «Nhạc quán»: tab List quán</span>
+  <div class="hop">
+   <div class="tab"><button class="on">List quán</button><button>Quảng cáo</button></div>
+   <div class="them"><input placeholder="Dán link YouTube từng bài…"><button>Thêm</button></div>
+   <div class="che"><span>24 bài · phát khi không có khách chọn</span><div class="seg"><span class="on"><svg class="ico"><use href="#i-shuffle"/></svg>Ngẫu nhiên</span><span><svg class="ico"><use href="#i-list"/></svg>Thứ tự</span></div></div>
+   <div class="r dang"><svg class="ico keo"><use href="#i-grip"/></svg><div class="th" style="background:linear-gradient(135deg,#a3c9a8,#386150)"></div><div class="nd"><div>Lofi chill buổi sáng — 1 giờ</div><span>Đang phát</span></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
+   <div class="r"><svg class="ico keo"><use href="#i-grip"/></svg><div class="th" style="background:linear-gradient(135deg,#f0c27b,#4b1248)"></div><div class="nd"><div>Acoustic cover tiếng Việt</div><span>4:31</span></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
+   <div class="r"><svg class="ico keo"><use href="#i-grip"/></svg><div class="th" style="background:linear-gradient(135deg,#2c3e50,#4ca1af)"></div><div class="nd"><div>Jazz piano cafe</div><span>3:58</span></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
+   <div class="r"><svg class="ico keo"><use href="#i-grip"/></svg><div class="th" style="background:linear-gradient(135deg,#e96443,#904e95)"></div><div class="nd"><div>Bossa nova playlist</div><span>5:12</span></div><button class="x"><svg class="ico"><use href="#i-x"/></svg></button></div>
+  </div>
+ </div>
+
+ <div class="cot"><span class="nhan">Tab Quảng cáo — chương trình hiện trên trang khách</span>
+  <div class="hop">
+   <div class="tab"><button>List quán</button><button class="on">Quảng cáo</button></div>
+   <div class="qc-r"><div class="an" style="background:radial-gradient(circle at 70% 25%,#f3d9a4 0 24%,transparent 25%),#0f3d2c"></div><div class="nd"><div>Combo Cafe in Bed</div><p>Sáng T2–T7 · 08:30–12:30 · từ 45K</p></div><span class="bat"></span></div>
+   <div class="qc-r"><div class="an" style="background:radial-gradient(circle at 30% 70%,#b9e4c9 0 26%,transparent 27%),#7a9a3c"></div><div class="nd"><div>Matcha thứ Tư</div><p>Giảm 20% matcha mỗi thứ Tư</p></div><span class="bat"></span></div>
+   <div class="qc-r"><div class="an" style="background:#c9b8a6"></div><div class="nd"><div>Tem tích ly</div><p>Đủ 6 tem → 1 ly miễn phí</p></div><span class="bat tat"></span></div>
+   <div class="qc-them"><b>+ Thêm chương trình</b><br>ảnh dọc · tiêu đề · 1 dòng mô tả · giá (không bắt buộc)</div>
+  </div>
+ </div>
+</div>
+
+<!-- ============ B ============ -->
+<div class="tieude">B. Trang khách nhac.html</div>
+<p class="ghichu">Ý tưởng: <b>một góc nhỏ của quán trên điện thoại</b>, nền kem giấy, chữ có chân như thực đơn. Đĩa than quay theo bài đang phát, hàng chờ trình bày như <b>phiếu order</b> ở quầy. Khách vào là thấy ngay nhạc và chương trình của quán, <b>chỉ hỏi SĐT khi bấm Gửi</b>. Sau khi gửi, khách <b>xem 5 giây quảng cáo</b> chương trình của quán rồi bài mới vào hàng chờ. Câu chữ nói như nhân viên quán nói chuyện.</p>
+<div class="hang">
+
+ <div class="cot"><span class="nhan">① Vừa quét QR</span>
+ <div class="dt"><div class="mh">
+  <div class="cuon">
+   <div class="top">
+    <div class="lg"><i>33</i><div><b>The cafe 33</b><span>Nhạc tại quán</span></div></div>
+    <div class="live"><span class="song"><i></i><i></i><i></i></span>Đang phát</div>
+   </div>
+   <div class="dia-khung">
+    <div class="dia"></div>
+    <div class="dia-tt"><small>BÂY GIỜ</small><h2>Nàng Thơ</h2><p>Hoàng Dũng<br><b>Lan</b> chọn bài này</p></div>
+   </div>
+   <div class="tg-k"><span>2:08</span><div class="v"><i></i></div><span>4:52</span></div>
+   <div class="qc">
+    <div class="the a"><span class="nhan">ĐANG CÓ Ở QUÁN</span><h3>Cafe in Bed buổi sáng</h3><div class="gia"><b>45K</b>T2–T7 · 8:30–12:30</div></div>
+    <div class="cham"><i class="on"></i><i></i><i></i></div>
+   </div>
+   <div class="phieu">
+    <div class="dau"><b>Tiếp theo</b><span>3 bài · ~13 phút</span></div>
+    <div class="dong"><span class="stt">1</span><div class="nd"><b>Có Chắc Yêu Là Đây</b><span>Minh chọn</span></div><span class="ph">3:22</span></div>
+    <div class="dong"><span class="stt">2</span><div class="nd"><b>Bước Qua Mùa Cô Đơn</b><span>Tuấn chọn</span></div><span class="ph">4:40</span></div>
+    <div class="dong"><span class="stt">3</span><div class="nd"><b>Ngày Đầu Tiên</b><span>Hà chọn</span></div><span class="ph">4:05</span></div>
+   </div>
+  </div>
+  <div class="gui">
+   <div class="o"><svg class="ico"><use href="#i-yt"/></svg><input placeholder="Dán link YouTube bạn thích…"><button>Gửi</button></div>
+   <div class="ph">Mỗi bạn chọn được 3 bài mỗi giờ · bài dưới 8 phút</div>
+  </div>
+ </div></div></div>
+
+ <div class="cot"><span class="nhan">② Bấm Gửi lần đầu → hỏi SĐT (khách mới thì thêm tên)</span>
+ <div class="dt"><div class="mh">
+  <div class="cuon" style="filter:saturate(.8)">
+   <div class="top"><div class="lg"><i>33</i><div><b>The cafe 33</b><span>Nhạc tại quán</span></div></div></div>
+   <div class="dia-khung"><div class="dia"></div><div class="dia-tt"><small>BÂY GIỜ</small><h2>Nàng Thơ</h2><p>Hoàng Dũng</p></div></div>
+  </div>
+  <div class="mo"></div>
+  <div class="sheet">
+   <div class="kéo"></div>
+   <h4>Bài này của ai đây nhỉ?</h4>
+   <p>Cho quán xin số điện thoại để ghi tên bạn lên bài hát. Lần sau quét lại là quán nhớ bạn.</p>
+   <div class="bai-nho"><i></i><div><b>See Tình — Hoàng Thuỳ Linh</b><span>3:05 · YouTube</span></div></div>
+   <label class="fld ok"><span>Số điện thoại</span><input value="0912 345 678"></label>
+   <label class="fld"><span>Quán gọi bạn là gì?</span><input class="dang" value="Lan"><div class="chao">Lần đầu ghé nghe nhạc, chào bạn nha!</div></label>
+   <button class="nut-to">Gửi bài cho quán</button>
+   <div class="nho">Quán chỉ dùng số để ghi tên bài, không gọi hay nhắn tin làm phiền.</div>
+  </div>
+ </div></div></div>
+
+ <div class="cot"><span class="nhan">③ Xem quảng cáo 5 giây (không bỏ qua được)</span>
+ <div class="dt"><div class="mh">
+  <div class="qcf">
+   <div class="nen"></div><div class="ly"></div>
+   <div class="dau"><span>The cafe 33 có gì hôm nay</span><div class="dem">3</div></div>
+   <div class="nd">
+    <span class="nhan">CHỈ BUỔI SÁNG</span>
+    <h3>Cafe in Bed<br>nằm nghe nhạc</h3>
+    <p>Một ly cà phê, một chiếc giường êm, 4 tiếng của riêng bạn. Thứ 2 tới thứ 7, 8:30–12:30.</p>
+    <div class="gia"><b>45K</b><span>/ người · tối đa 2 người</span></div>
+    <div class="chan"><span class="song"><i></i><i></i><i></i></span><div><b>See Tình đang được xếp vào hàng chờ…</b><span>Còn 3 giây</span></div></div>
+   </div>
+  </div>
+ </div></div></div>
+
+ <div class="cot"><span class="nhan">④ Đã gửi — bài của mình nổi bật trên phiếu</span>
+ <div class="dt"><div class="mh">
+  <div class="toast"><div class="bd"><svg class="ico" style="width:18px;height:18px;stroke-width:2.6"><use href="#i-check"/></svg></div><div><b>Quán nhận bài rồi, Lan ơi!</b><span>Khoảng 11 phút nữa tới lượt «See Tình».</span></div></div>
+  <div class="cuon">
+   <div class="top"><div class="lg"><i>33</i><div><b>The cafe 33</b><span>Nhạc tại quán</span></div></div></div>
+   <div class="dia-khung"><div class="dia"></div><div class="dia-tt"><small>BÂY GIỜ</small><h2>Nàng Thơ</h2><p>Hoàng Dũng<br><b>Lan</b> chọn bài này</p></div></div>
+   <div class="tg-k"><span>2:40</span><div class="v"><i style="right:45%"></i></div><span>4:52</span></div>
+   <div class="phieu">
+    <div class="dau"><b>Tiếp theo</b><span>4 bài · ~16 phút</span></div>
+    <div class="dong"><span class="stt">1</span><div class="nd"><b>Có Chắc Yêu Là Đây</b><span>Minh chọn</span></div><span class="ph">3:22</span></div>
+    <div class="dong"><span class="stt">2</span><div class="nd"><b>Bước Qua Mùa Cô Đơn</b><span>Tuấn chọn</span></div><span class="ph">4:40</span></div>
+    <div class="dong minh"><span class="stt">3</span><div class="nd"><b>See Tình</b><span>Bạn chọn · ~11 phút nữa</span></div><span class="ph">3:05</span></div>
+    <div class="dong"><span class="stt">4</span><div class="nd"><b>Ngày Đầu Tiên</b><span>Hà chọn</span></div><span class="ph">4:05</span></div>
+   </div>
+  </div>
+  <div class="gui">
+   <div class="o"><svg class="ico"><use href="#i-yt"/></svg><input placeholder="Chọn thêm bài nữa…"><button>Gửi</button></div>
+   <div class="ph">Bạn còn 2 lượt trong giờ này</div>
+  </div>
+ </div></div></div>
+
+ <div class="cot"><span class="nhan">⑤ Các lời nhắn khác (cùng kiểu, nói như nhân viên quán)</span>
+ <div class="tb">
+  <div class="m"><div class="bd" style="background:#fdeee6">⏱</div><div><b>Bài này hơi dài rồi</b><span>«Lofi 1 giờ» dài 62 phút. Quán nhận bài <em>dưới 8 phút</em> để ai cũng tới lượt nha.</span></div></div>
+  <div class="m"><div class="bd" style="background:#fdeee6">🔒</div><div><b>Video này không phát ngoài YouTube được</b><span>Chủ video đã tắt chế độ này. Bạn tìm bản khác (bản lyrics, bản audio) thử nhé.</span></div></div>
+  <div class="m"><div class="bd" style="background:#eef3f7">☕</div><div><b>Bạn chọn đủ 3 bài rồi</b><span>Nghỉ tay chút nha, <em>15:42</em> bạn chọn tiếp được.</span></div></div>
+  <div class="m"><div class="bd" style="background:#eef3f7">🔗</div><div><b>Link này quán chưa đọc được</b><span>Mở YouTube → Chia sẻ → Sao chép đường liên kết, rồi dán vào đây.</span></div></div>
+  <div class="m"><div class="bd" style="background:#f3efe7">🎵</div><div><b>Bài này đang có trong hàng chờ rồi</b> <small style="color:#e0673f;font-weight:700">ĐỀ XUẤT</small><span>Minh vừa chọn «Có Chắc Yêu Là Đây», chỉ 3 phút nữa là tới.</span></div></div>
+  <div class="m"><div class="bd" style="background:#f3efe7">🙏</div><div><b>Quán xin phép đổi bài khác</b> <small style="color:#e0673f;font-weight:700">ĐỀ XUẤT</small><span>«See Tình» chưa hợp không khí lúc này. Bạn chọn bài khác giúp quán nha, lượt này không tính.</span></div></div>
+ </div></div>
+</div>
+
+<script>
+function doi(btn,c){const s=document.getElementById('sb');s.classList.remove('mo-nhac','mo-menu');if(c)s.classList.add(c);
+ document.querySelectorAll('#sw button').forEach(b=>b.classList.toggle('on',b===btn));}
+</script>
+</body>
+</html>

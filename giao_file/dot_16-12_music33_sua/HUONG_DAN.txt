@@ -1,0 +1,18 @@
+ĐỢT 16/12/2026 (sửa sau chạy thật) — The cafe 33: NHẠC QUÁN. CHỈ Hosting, KHÔNG đổi rules.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_16-12_music33_sua/
+   cp -r "/sdcard/Download/Giải nén codex/dot_16-12_music33_sua/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (3):
+ - nhac_quan.v2.js (MỚI, thay v1 — v1 cứ để trên host, vô hại):
+   * chuyển bài / bài khách chen vào không còn xoay «đang tải» mãi: 8 giây chưa kêu → tự dựng lại trình phát cho đúng bài
+     (giống F5 nhưng không tải lại trang), tối đa 2 lần; vẫn không được → bỏ qua bài đó, sang bài kế;
+   * chỉ khi nhạc KÊU THẬT mới báo «đang phát» cho trang khách, đồng hồ tính từ lúc kêu (F5 không còn nhảy tới giây đã đếm);
+     lúc chờ khung ghi «Đang tải bài…»;
+   * bài quán bị bài khách chen ngang: chỗ cắt lưu lên mạng → hết bài khách phát tiếp đúng giây, kể cả đã F5 / đổi máy.
+ - manage.html — trỏ sang nhac_quan.v2.js; khung nhạc cuộn bên trong, không tràn ra ngoài thanh bên.
+ - music33.html — bài có từ cấm chỉ báo «Bài hát không hợp với quán» (không nêu từ); link bị từ chối tự xoá khỏi ô nhập;
+   đĩa xoay phóng ảnh cho kín, hết 2 dải đen.
+
+SAU KHI DEPLOY: ở Mi Pad mở lại manage.html (kéo xuống làm mới 1 lần cho chắc nạp bản mới).
+QUAY LẠI BẢN CŨ: chép lại 2 file manage.html + music33.html từ gói dot_16-12_music33/public/ rồi deploy.

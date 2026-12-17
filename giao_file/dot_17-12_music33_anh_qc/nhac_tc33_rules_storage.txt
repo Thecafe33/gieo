@@ -1,0 +1,12 @@
+KHÔNG BẮT BUỘC — không dán thì ảnh quảng cáo vẫn lưu được (nhac_quan.v4.js tự lưu thẳng ảnh nén vào Realtime Database).
+Dán thì ảnh lên Firebase Storage: nét hơn, trang khách tải nhẹ hơn.
+
+Firebase console → Storage → Rules. Thêm khối dưới đây VÀO TRONG «match /b/{bucket}/o { … }» đang có, cạnh các «match» khác.
+Không xoá / sửa khối khác → Publish.
+
+    match /nhac_tc33/qc/{tep} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.resource.size < 2 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }

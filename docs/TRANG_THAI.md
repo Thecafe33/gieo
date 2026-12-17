@@ -1,3 +1,35 @@
+# 17/12 — Nhạc quán: `nhac_quan.v7.js` — tab nền YouTube đứng «đang tải» sau 14–30 giây — CHƯA deploy
+
+Nhật ký chạy thật: không phải phát câm; YouTube nhúng ở tab nền không tải tiếp. v7 nạp lại bài đúng giây, nhịp bằng Worker, âm nền giữ tab thức. Cách gốc (cửa sổ riêng / cửa sổ phát nổi) chờ chủ dự án chọn. Gói `giao_file/dot_17-12_music33_nen_v7/`. Chi tiết mục 6h [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 17/12 — Nhạc quán: `nhac_quan.v6.js` — tab nền + khách gọi bài → không có tiếng — CHƯA deploy
+
+YouTube bị chặn tự phát có tiếng → tự phát câm; v6 tự bật tiếng lại, canh giây đứng yên, có Nhật ký phát (⚙). Gồm luôn hộp cấu hình v5. Gói `giao_file/dot_17-12_music33_tieng_nen/`. Chi tiết mục 6g [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 17/12 — Nhạc quán: hộp cấu hình làm lại `nhac_quan.v5.js` (manage.html) — CHƯA deploy
+
+Chủ dự án báo đã deploy gói banner (v4 + Cafe in bed). v5: hộp cấu hình hai cột theo mẫu duyệt, kéo ⠿ đổi thứ tự, thông báo hiện trong hộp (trước bị lớp mờ che). Gói `giao_file/dot_17-12_music33_hop_cau_hinh/` (manage.html + nhac_quan.v5.js). Chi tiết mục 6f [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 17/12 — Nhạc quán: banner mặc định «Cafe in bed» + popup chi tiết (music33.html) — CHƯA deploy
+
+Banner mặc định đầu băng chuyền (15K/1h, nút sang the-cafe-33.web.app), bấm banner bất kỳ → popup giữa màn. Gói `giao_file/dot_17-12_music33_banner/` (gộp v2 + v3 + v4 — chỉ cần deploy gói này). Chi tiết mục 6e [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 17/12 — Nhạc quán: `nhac_quan.v4.js` (ảnh quảng cáo) — CHƯA deploy
+
+Storage hỏng / bị rules chặn → ảnh quảng cáo nén lưu thẳng vào RTDB, lời báo ghi rõ mã lỗi. Gói `giao_file/dot_17-12_music33_anh_qc/` (gộp v2 + v3). Chi tiết mục 6d [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 17/12 — Nhạc quán: `nhac_quan.v3.js` (nhạc đứng khi tab ở nền) — CHƯA deploy (thay bằng v4, xem trên)
+
+Tab ẩn: không dựng lại player (player mới không được tự phát ở nền), chỉ gọi phát lại; YouTube tự dừng giữa bài → tự phát lại. Gói `giao_file/dot_17-12_music33_nen/` (gộp luôn bản sửa 16/12). Chi tiết mục 6c [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 16/12 — Nhạc quán: bản sửa `nhac_quan.v2.js` — CHƯA deploy (thay bằng v3, xem trên)
+
+v1 đã chạy thật: khung tràn khỏi sidebar, chuyển bài / bài khách chen vào bị xoay «đang tải» mãi (F5 mới phát). v2: chỉ ghi «đang phát» khi YouTube kêu thật, canh kẹt 8 s → dựng lại player, khung cuộn bên trong, chỗ cắt bài quán lưu `cau_hinh/cat` (F5 vẫn phát tiếp đúng giây). music33.html: từ cấm chỉ báo «không hợp với quán», link bị từ chối tự xoá, đĩa xoay phủ kín ảnh. Gói `giao_file/dot_16-12_music33_sua/` (manage.html + nhac_quan.v2.js + music33.html). Chi tiết mục 6b [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 16/12 — The cafe 33: Nhạc quán (music33.html + khung nhạc manage.html) — v1 ĐÃ deploy
+
+Chủ dự án yêu cầu đích danh. Trang khách `music33.html` (QR bàn: dán link YouTube, SĐT / tên, từ cấm đúng dấu, quảng cáo 5 giây) + khung «Nhạc quán» nửa dưới sidebar `manage.html` (`nhac_quan.v1.js`: một máy phát, bài khách chen list quán sau 5 giây, Chặn, hộp List quán / Quảng cáo / Từ cấm). Gói `giao_file/dot_16-12_music33/` (Hosting 3 file + dán rules RTDB). Chi tiết: [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 19/11 — quanlygieo: GỢI Ý ĐẶT HÀNG (Kho ▸ Đặt hàng) — chủ dự án duyệt mẫu v5 — CHƯA deploy (chủ dự án xác nhận 19/11)
 
 - Một widget `[GỢI-Ý-ĐẶT]` đầu tab Kho ▸ Đặt hàng ▸ Đơn đặt hàng, chỉ hai nhóm **Cần mua** / **Đủ, không cần mua**; nút **Đơn thứ Hai** (đặt mỗi thứ Hai, đủ dùng thứ Hai → hết Chủ nhật) / **Đặt lẻ hôm nay** (món không đủ dùng tới thứ Hai; thứ Hai chỉ có đơn tuần). Mẫu duyệt `docs/mau/mau_goi_y_dat_hang_v5.html` (v1–v4 = các vòng góp ý).

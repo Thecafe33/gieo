@@ -1,0 +1,119 @@
+{
+  "rules": {
+    ".read": "auth != null",
+    ".write": "auth != null",
+    "menu": {
+      ".read": true
+    },
+    "rewards": {
+      ".read": true
+    },
+    "rewards_mirror": {
+      ".read": true
+    },
+    "kiosk_config": {
+      ".read": true
+    },
+    "customers": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": [
+        "phone"
+      ]
+    },
+    "bedBookings": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": [
+        "phone",
+        "date"
+      ]
+    },
+    "store_status": {
+      ".read": true,
+      ".write": true
+    },
+    "client_input": {
+      ".read": true,
+      ".write": true
+    },
+    "shipConfig": {
+      ".read": true
+    },
+    "customer_ship": {
+      ".read": true,
+      ".write": true
+    },
+    "shipOrders": {
+      ".read": true,
+      ".write": true
+    },
+    "coupons": {
+      ".read": true
+    },
+    "bedWarnings": {
+      "$phone": {
+        ".read": true,
+        ".write": "auth != null"
+      }
+    },
+    "beds": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "bed_closing_time": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "orders_xolifa": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "menu_xolifa": {
+      ".read": true,
+      ".write": true
+    },
+    "menu_togo_xolifa": {
+      ".read": true,
+      ".write": true
+    },
+    "toppings_xolifa": {
+      ".read": true,
+      ".write": "auth != null"
+    },
+    "wallet_pin_index": {
+      ".read": true,
+      ".write": true
+    },
+    "point_convert_requests": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": [
+        "phone",
+        "status"
+      ]
+    },
+    "nhac_tc33": {
+      ".read": true,
+      ".write": "auth != null",
+      "yeu_cau": {
+        ".indexOn": [
+          "luc",
+          "khoa"
+        ],
+        "$id": {
+          ".write": "auth != null || (!data.exists() && newData.exists())",
+          ".validate": "newData.hasChildren(['vid', 'ten', 'dai', 'tenKhach', 'khoa', 'luc', 'tt']) && newData.child('vid').isString() && newData.child('vid').val().matches(/^[A-Za-z0-9_-]{11}$/) && newData.child('ten').isString() && newData.child('ten').val().length <= 200 && newData.child('tenKhach').isString() && newData.child('tenKhach').val().length <= 40 && newData.child('dai').isNumber() && newData.child('khoa').isString() && newData.child('khoa').val().length <= 64 && newData.child('tt').isString() && (data.exists() || (newData.child('tt').val() === 'cho' && newData.child('luc').val() === now && newData.child('dai').val() <= 480))"
+        }
+      }
+    },
+    "nhac_tc33_sdt": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$id": {
+        ".write": "auth != null || (!data.exists() && newData.exists())",
+        ".validate": "newData.isString() && newData.val().matches(/^0[0-9]{9,10}$/)"
+      }
+    }
+  }
+}

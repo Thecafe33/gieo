@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mẫu — hộp cấu hình Nhạc quán (manage) v1</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* MẪU DUYỆT — chưa phải code thật. 4 khung: List quán · Quảng cáo · Sửa quảng cáo + thông báo trong hộp · Từ cấm */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#c9d1cc;color:#101512;padding:36px;display:grid;grid-template-columns:repeat(2,760px);gap:36px;justify-content:center}
+h6{grid-column:1/-1;font:600 15px Inter;color:#3c4a42}
+.cap{font:600 13px Inter;color:#3c4a42;margin-bottom:10px}
+.hop{width:760px;height:540px;border-radius:28px;background:#fff;display:grid;grid-template-columns:228px 1fr;overflow:hidden;position:relative;box-shadow:0 40px 90px -30px #0b201566,0 0 0 1px #0000000d}
+/* cột trái tối */
+.ray{background:#0d1210;color:#fff;padding:22px 16px 18px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.ray:before{content:"";position:absolute;inset:-40% -60% auto auto;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,#0b7a52aa,transparent 65%);filter:blur(10px)}
+.dia{width:64px;height:64px;border-radius:50%;background:repeating-radial-gradient(circle,#1b1f1d 0 2px,#111513 2px 4px);position:relative;box-shadow:0 10px 24px #0008;animation:xoay 6s linear infinite}
+.dia:after{content:"";position:absolute;inset:23px;border-radius:50%;background:conic-gradient(#e9f7ef,#9fe2c0,#d9f2ff,#e9f7ef)}
+@keyframes xoay{to{transform:rotate(360deg)}}
+.ray h3{font:800 21px Inter;letter-spacing:-.03em;margin:16px 0 2px;position:relative}
+.ray .dp{font:500 12px Inter;color:#9fb3a8;display:flex;align-items:center;gap:6px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:11px;flex:none}.eq i{width:2.5px;background:#2fd18b;border-radius:2px;animation:eq 1s ease-in-out infinite}.eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
+@keyframes eq{0%,100%{height:3px}50%{height:11px}}
+.tabs{margin-top:22px;display:flex;flex-direction:column;gap:4px;position:relative}
+.tab{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:14px;color:#b9c7bf;font:600 14px Inter;cursor:pointer}
+.tab svg{width:18px;height:18px;flex:none}
+.tab b{margin-left:auto;font:600 11.5px Inter;color:#7d8f85;background:#ffffff12;border-radius:99px;padding:3px 8px}
+.tab.on{background:#ffffff14;color:#fff;box-shadow:inset 0 0 0 1px #ffffff1a}
+.tab.on b{background:#2fd18b;color:#05281a}
+.ray .chan{margin-top:auto;position:relative;font:500 11.5px/1.45 Inter;color:#7d8f85}
+/* cột phải */
+.than{display:flex;flex-direction:column;min-width:0;background:#f6f7f6;padding-bottom:64px}
+.dau{display:flex;align-items:flex-start;gap:12px;padding:22px 22px 14px}
+.dau h4{font:800 19px Inter;letter-spacing:-.02em}
+.dau p{font:500 12.5px/1.45 Inter;color:#6b7770;margin-top:3px}
+.x{margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;background:#fff;box-shadow:0 0 0 1px #0000000f;display:grid;place-items:center;flex:none}
+.x svg{width:16px;height:16px}
+.cuon{flex:1;overflow:hidden;padding:0 22px 22px;display:flex;flex-direction:column;gap:12px}
+.nhap{display:flex;gap:8px;background:#fff;border-radius:16px;padding:6px;box-shadow:0 0 0 1px #0000000f}
+.nhap input{flex:1;border:0;outline:0;font:500 14px Inter;padding:0 10px;background:transparent;color:#101512}
+.nhap input::placeholder{color:#9aa49e}
+.nhap .yt{width:30px;display:grid;place-items:center}
+.nut{border:0;border-radius:12px;background:#006241;color:#fff;font:700 13.5px Inter;padding:10px 16px;white-space:nowrap}
+.nut.phu{background:#eef1ef;color:#26302a}
+.hang{display:flex;align-items:center;justify-content:space-between}
+.hang span{font:600 12.5px Inter;color:#6b7770}
+.seg{display:flex;background:#e8ebe9;border-radius:11px;padding:3px}
+.seg i{font:600 12px/1 Inter;font-style:normal;padding:7px 11px;border-radius:9px;color:#56625b;display:flex;gap:5px;align-items:center}
+.seg i.on{background:#fff;color:#006241;box-shadow:0 1px 3px #0000001a}
+.seg svg{width:13px;height:13px}
+.ds{background:#fff;border-radius:18px;box-shadow:0 0 0 1px #0000000d;overflow:hidden}
+.bai{display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid #f0f2f1}
+.bai:first-child{border-top:0}
+.keo{color:#b5bdb8;width:14px;flex:none;font-size:16px;cursor:grab}
+.tb{width:64px;height:40px;border-radius:9px;flex:none;background-size:cover;background-position:center;position:relative}
+.bai.dang{background:linear-gradient(90deg,#e9f6ef,#fff 70%)}
+.bai.dang .tb:after{content:"";position:absolute;inset:0;border-radius:9px;background:#0007 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Crect x='6' y='9' width='2.4' height='8' rx='1'/%3E%3Crect x='10.8' y='5' width='2.4' height='12' rx='1'/%3E%3Crect x='15.6' y='11' width='2.4' height='6' rx='1'/%3E%3C/svg%3E") center/18px no-repeat}
+.nd{min-width:0;flex:1}
+.nd b{display:block;font:650 13.5px Inter;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nd span{font:500 12px Inter;color:#7a857f}
+.nd span.xanh{color:#007a50;font-weight:650}
+.tg{font:600 12px Inter;color:#7a857f;font-variant-numeric:tabular-nums}
+.mn{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#8a948e;flex:none}
+.mn svg{width:16px;height:16px}
+/* quảng cáo */
+.qcs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qc{border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px #0000000d}
+.qc .anh{height:104px;position:relative;background-size:cover;background-position:center;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff}
+.qc .anh:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,#000b)}
+.qc .anh>*{position:relative}
+.qc .anh small{font:700 10px Inter;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.qc .anh b{font:800 16px Inter;letter-spacing:-.02em}
+.qc .duoi{display:flex;align-items:center;gap:6px;padding:9px 10px 9px 12px}
+.qc .duoi span{font:600 12.5px Inter;color:#3d4842;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qc.tat .anh{filter:grayscale(1) opacity(.55)}
+.sw{width:38px;height:22px;border-radius:99px;background:#d7ddda;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003}
+.sw.on{background:#006241}.sw.on:after{left:19px}
+.moi{border:1.5px dashed #c5cdc8;border-radius:18px;display:grid;place-items:center;color:#006241;font:700 13px Inter;min-height:146px;text-align:center;gap:6px;align-content:center}
+.moi svg{width:22px;height:22px}
+.md{border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 20% 10%,#fff 0,#e6e9ec 40%,#6d7378 75%,#0d0d0d 100%);box-shadow:0 0 0 1px #0000000d;padding:10px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;min-height:146px;position:relative}
+.md .kinh{background:#1112;backdrop-filter:blur(8px);border-radius:12px;padding:8px 10px;box-shadow:inset 0 0 0 1px #ffffff55}
+.md b{font:800 14px Inter}.md small{font:600 11px Inter;opacity:.8;display:block}
+.md .co{position:absolute;top:10px;left:10px;font:700 10px Inter;color:#26302a;background:#ffffffd9;border-radius:99px;padding:4px 8px}
+/* form sửa */
+.sua{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px}
+.tha{border-radius:16px;height:230px;background:#fff center/cover;box-shadow:0 0 0 1px #0000000d;position:relative;overflow:hidden}
+.tha .doi{position:absolute;left:8px;right:8px;bottom:8px;background:#000a;backdrop-filter:blur(6px);color:#fff;border-radius:10px;font:600 12px Inter;padding:8px;text-align:center}
+.oo{display:flex;flex-direction:column;gap:9px}
+.oo label{min-width:0;font:600 11.5px Inter;color:#6b7770;display:flex;flex-direction:column;gap:5px}
+.oo input{min-width:0;width:100%;border:0;border-radius:12px;background:#fff;box-shadow:0 0 0 1px #0000001a;font:500 14px Inter;padding:10px 12px;color:#101512}
+.oo .hai{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.cuoi{display:flex;gap:8px;justify-content:flex-end;margin-top:auto}
+/* thông báo trong hộp */
+.tb2{position:absolute;left:calc(228px + (100% - 228px)/2);bottom:18px;transform:translateX(-50%);width:max-content;z-index:5;display:flex;align-items:flex-start;gap:10px;max-width:460px;background:#101512;color:#fff;border-radius:16px;padding:11px 14px 11px 12px;box-shadow:0 18px 40px -12px #000a;font:500 13px/1.45 Inter}
+.tb2 .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;background:#2fd18b;color:#05281a}
+.tb2 .ic svg{width:13px;height:13px}
+.tb2.vang .ic{background:#f5b83d;color:#3a2600}
+.tb2 b{display:block;font-weight:700}
+.tb2 span{color:#b5c2bb}
+/* từ cấm */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:7px 8px 7px 12px;font:600 13px Inter;background:#101512;color:#fff}
+.chip i{width:18px;height:18px;border-radius:50%;background:#ffffff26;display:grid;place-items:center;font-style:normal;font-size:11px}
+.chip.san{background:#fff;color:#6b7770;box-shadow:0 0 0 1px #0000001a;padding:6px 11px}
+.nho{font:600 11.5px Inter;color:#6b7770;text-transform:uppercase;letter-spacing:.06em}
+.goi{font:500 12.5px/1.5 Inter;color:#6b7770;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 0 0 1px #0000000d}
+.goi b{color:#101512}
+</style>
+</head>
+<body>
+<h6>Mẫu hộp cấu hình «Nhạc quán» (manage.html) — v1 · cột trái tối kiểu app nhạc, thông báo hiện TRONG hộp (không còn bị lớp mờ đè)</h6>
+
+<!-- ===== 1. LIST QUÁN ===== -->
+<div>
+<div class="cap">1 · List quán</div>
+<div class="hop">
+  <aside class="ray">
+    <div class="dia"></div>
+    <h3>Nhạc quán</h3>
+    <div class="dp"><span class="eq"><i></i><i></i><i></i></span>Acoustic cover</div>
+    <nav class="tabs">
+      <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>List quán<b>3</b></div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 2 2"/></svg>Quảng cáo<b>2</b></div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Từ cấm<b>0</b></div>
+    </nav>
+    <div class="chan">Bài khách chen vào sau 5 giây, hết bài khách quán phát tiếp đúng chỗ.</div>
+  </aside>
+  <section class="than">
+    <div class="dau"><div><h4>List quán</h4><p>Phát khi không có bài khách — dài bao nhiêu cũng được.</p></div><button class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="cuon">
+      <div class="nhap"><span class="yt"><svg width="22" viewBox="0 0 28 20"><rect width="28" height="20" rx="6" fill="#ff1f1f"/><path d="M11 6l7 4-7 4z" fill="#fff"/></svg></span><input placeholder="Dán link YouTube…"><button class="nut">Thêm</button></div>
+      <div class="hang"><span>3 bài · 1:08:22</span><div class="seg"><i class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Ngẫu nhiên</i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Thứ tự</i></div></div>
+      <div class="ds">
+        <div class="bai dang"><span class="keo">⠿</span><span class="tb" style="background-image:linear-gradient(135deg,#6b4f3a,#d9b48f)"></span><div class="nd"><b>Acoustic cover</b><span class="xanh">Đang phát · 12:41 / 1:00:00</span></div><span class="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+        <div class="bai"><span class="keo">⠿</span><span class="tb" style="background-image:linear-gradient(135deg,#2c3e66,#9bb4e8)"></span><div class="nd"><b>Lofi chill buổi sáng</b><span>Lofi Girl</span></div><span class="tg">1:00:00</span><span class="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+        <div class="bai"><span class="keo">⠿</span><span class="tb" style="background-image:linear-gradient(135deg,#1d1d1d,#7a6a55)"></span><div class="nd"><b>Jazz piano</b><span>Café Music BGM</span></div><span class="tg">4:00</span><span class="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div>
+      </div>
+      <div class="goi">Kéo <b>⠿</b> để đổi thứ tự · nút <b>⋯</b>: lên / xuống / bỏ bài.</div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- ===== 2. QUẢNG CÁO ===== -->
+<div>
+<div class="cap">2 · Quảng cáo — thẻ xem trước giống trang khách</div>
+<div class="hop">
+  <aside class="ray">
+    <div class="dia"></div>
+    <h3>Nhạc quán</h3>
+    <div class="dp"><span class="eq"><i></i><i></i><i></i></span>Acoustic cover</div>
+    <nav class="tabs">
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>List quán<b>3</b></div>
+      <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 2 2"/></svg>Quảng cáo<b>2</b></div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Từ cấm<b>0</b></div>
+    </nav>
+    <div class="chan">Bài khách chen vào sau 5 giây, hết bài khách quán phát tiếp đúng chỗ.</div>
+  </aside>
+  <section class="than">
+    <div class="dau"><div><h4>Quảng cáo</h4><p>Hiện ở thẻ trượt và màn 5 giây sau khi khách gửi bài.</p></div><button class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="cuon">
+      <div class="qcs">
+        <div class="md"><span class="co">Mặc định · luôn hiện</span><div class="kinh"><b>Cafe in bed</b><small>Đặt trước · 15K/1h</small></div></div>
+        <div class="qc"><div class="anh" style="background-image:linear-gradient(135deg,#3d6b4b,#a9d08e)"><small>Thứ Tư</small><b>Matcha thứ Tư</b></div><div class="duoi"><span>Giảm 20%</span><span class="sw on"></span><span class="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div></div>
+        <div class="qc tat"><div class="anh" style="background-image:linear-gradient(135deg,#7a5230,#e6c299)"><small>Chỉ buổi sáng</small><b>Cafe in Bed sáng</b></div><div class="duoi"><span>T2–T7 · 45K</span><span class="sw"></span><span class="mn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span></div></div>
+        <div class="moi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Thêm chương trình</div>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- ===== 3. SỬA QUẢNG CÁO + THÔNG BÁO ===== -->
+<div>
+<div class="cap">3 · Sửa chương trình — thông báo nổi ở đáy TRONG hộp, đọc được (tự ẩn sau vài giây)</div>
+<div class="hop">
+  <div class="tb2 vang"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg></span><div><b>Đã lưu chương trình</b><span>Ảnh lưu thẳng vào dữ liệu — Firebase Storage báo: không có quyền ghi (storage/unauthorized).</span></div></div>
+  <aside class="ray">
+    <div class="dia"></div>
+    <h3>Nhạc quán</h3>
+    <div class="dp"><span class="eq"><i></i><i></i><i></i></span>Acoustic cover</div>
+    <nav class="tabs">
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>List quán<b>3</b></div>
+      <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 2 2"/></svg>Quảng cáo<b>2</b></div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Từ cấm<b>0</b></div>
+    </nav>
+    <div class="chan">Bài khách chen vào sau 5 giây, hết bài khách quán phát tiếp đúng chỗ.</div>
+  </aside>
+  <section class="than">
+    <div class="dau" style="padding-top:22px"><div><h4>‹ Matcha thứ Tư</h4><p>Ảnh dọc đẹp nhất · không bắt buộc.</p></div><button class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="cuon">
+      <div class="sua">
+        <div class="tha" style="background-image:linear-gradient(160deg,#3d6b4b,#a9d08e 60%,#e8f2df)"><div class="doi">Đổi ảnh</div></div>
+        <div class="oo">
+          <label>Tiêu đề<input value="Matcha thứ Tư"></label>
+          <label>Mô tả<input value="Giảm 20% mọi ly matcha"></label>
+          <div class="hai"><label>Giá<input value="-20%"></label><label>Nhãn<input value="Thứ Tư"></label></div>
+        </div>
+      </div>
+      <div class="cuoi"><button class="nut phu">Huỷ</button><button class="nut">Lưu</button></div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- ===== 4. TỪ CẤM ===== -->
+<div>
+<div class="cap">4 · Từ cấm</div>
+<div class="hop">
+  <div class="tb2"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg></span><div><b>Đã thêm «sơn tùng»</b></div></div>
+  <aside class="ray">
+    <div class="dia"></div>
+    <h3>Nhạc quán</h3>
+    <div class="dp"><span class="eq"><i></i><i></i><i></i></span>Acoustic cover</div>
+    <nav class="tabs">
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>List quán<b>3</b></div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l3-3 3 3 2-2 2 2"/></svg>Quảng cáo<b>2</b></div>
+      <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Từ cấm<b>2</b></div>
+    </nav>
+    <div class="chan">Bài khách chen vào sau 5 giây, hết bài khách quán phát tiếp đúng chỗ.</div>
+  </aside>
+  <section class="than">
+    <div class="dau"><div><h4>Từ cấm</h4><p>So đúng dấu trên tên bài + tên kênh: «mày» không chặn «máy».</p></div><button class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="cuon">
+      <div class="nhap"><input placeholder="Từ hoặc cụm từ…"><button class="nut">Thêm</button></div>
+      <div class="nho">Của quán</div>
+      <div class="chips"><span class="chip">sơn tùng<i>✕</i></span><span class="chip">nhạc chế<i>✕</i></span></div>
+      <div class="nho" style="margin-top:6px">Có sẵn ở trang khách</div>
+      <div class="chips"><span class="chip san">rap</span><span class="chip san">drill</span><span class="chip san">remix</span><span class="chip san">đám cưới</span><span class="chip san">mày</span><span class="chip san">tao</span><span class="chip san">+ từ thô tục</span></div>
+    </div>
+  </section>
+</div>
+</div>
+</body>
+</html>

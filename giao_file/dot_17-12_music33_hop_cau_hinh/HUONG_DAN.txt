@@ -1,0 +1,17 @@
+ĐỢT 17/12/2026 (4) — The cafe 33: NHẠC QUÁN — làm lại hộp cấu hình nhạc trong manage.html. CHỈ Hosting, KHÔNG đổi rules.
+(Gói banner dot_17-12_music33_banner đã deploy — gói này chỉ 2 file.)
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_music33_hop_cau_hinh/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_music33_hop_cau_hinh/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (2):
+ - nhac_quan.v5.js (MỚI, thay v4 — bản cũ cứ để trên host, vô hại):
+   * hộp ⚙ Nhạc quán hai cột: trái tối (đĩa xoay, bài đang phát, List quán / Quảng cáo / Từ cấm có số đếm), phải là nội dung;
+   * List quán: ảnh bài, kéo ⠿ để đổi thứ tự (chuột hoặc ngón tay), nút ⋯ để lên / xuống / xoá;
+   * Quảng cáo: thẻ xem trước như trang khách, bấm ảnh để sửa;
+   * Từ cấm: tách từ của quán / từ có sẵn;
+   * THÔNG BÁO hiện ngay trong hộp (trước bị lớp mờ che nên không đọc được). Phát nhạc không đổi gì.
+ - manage.html — trỏ sang nhac_quan.v5.js + kiểu chữ / màu của hộp mới.
+
+SAU KHI DEPLOY: mở lại manage.html, kéo xuống làm mới 1 lần → ⚙ ở khung nhạc.
+QUAY LẠI BẢN CŨ: chép lại manage.html từ gói dot_17-12_music33_banner/public/ rồi deploy.

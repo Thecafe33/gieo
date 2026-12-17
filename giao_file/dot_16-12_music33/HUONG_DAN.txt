@@ -1,0 +1,37 @@
+ĐỢT 16/12/2026 — The cafe 33: NHẠC QUÁN — trang khách music33.html + khung phát nhạc trong manage.html. Hosting + dán rules Realtime Database.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_16-12_music33/
+   cp -r "/sdcard/Download/Giải nén codex/dot_16-12_music33/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (3):
+ - music33.html (MỚI) — khách quét QR trên bàn: xem bài đang phát + hàng chờ + chương trình quán, dán link YouTube,
+   lần đầu nhập SĐT (số mới thì nhập tên → tạo hồ sơ customers 0 điểm), xem quảng cáo 5 giây rồi bài vào hàng chờ.
+   Trang không có ghi chú nào trong mã nguồn (khách xem được mã nguồn).
+ - nhac_quan.v1.js (MỚI) — khung «Nhạc quán» của manage.
+ - manage.html — thêm khung «Nhạc quán» ở nửa dưới thanh bên. So với manage.html đã deploy 04/12 (gói Gấu Noel v6)
+   CHỈ khác phần nhạc — không kéo theo thay đổi nào khác.
+
+RULES — BẮT BUỘC TRƯỚC KHI DÙNG (không có thì khách không đọc / gửi được bài):
+ Cách nhanh: mở rules_rtdb_DAY_DU_dan_thay.json (= rules hiện tại chủ dự án gửi 16/12 + 2 khoá nhạc) → dán THAY toàn bộ → Publish.
+ Firebase console → Realtime Database → Rules → dán 2 khoá "nhac_tc33" và "nhac_tc33_sdt" trong file
+ nhac_tc33_rules_rtdb.json (phần "rules") vào CẠNH các khoá đang có → Publish. Không xoá / sửa khoá khác.
+ - nhac_tc33: ai cũng đọc được (bài đang phát, hàng chờ, quảng cáo); khách chưa đăng nhập chỉ được TẠO yêu cầu mới.
+ - nhac_tc33_sdt: SĐT đầy đủ của người gửi — chỉ máy đã đăng nhập (manage) đọc được.
+ Firestore customers: dùng đúng quyền index.html đang dùng — không cần đổi.
+ Ảnh quảng cáo lên Firebase Storage thư mục nhac_tc33/qc/ bằng tài khoản manage (như posgieo đang tải ảnh) — nếu báo
+ «Không lưu được (ảnh hoặc mạng)» thì Storage rules đang chặn thư mục này.
+
+DÙNG LẦN ĐẦU Ở MI PAD (máy phát nhạc):
+ 1. Mở manage.html → khung «Nhạc quán» dưới thanh bên → bấm «Phát trên máy này» (chỉ một máy phát; máy khác chỉ xem + Chặn;
+    bấm ở máy khác thì máy đó nhận phát, máy cũ tự thôi). Máy nhớ — lần sau mở manage tự phát tiếp.
+ 2. Nút ⚙ (cuối khung) → List quán: dán link YouTube từng bài, chọn Ngẫu nhiên / Thứ tự. Tab Quảng cáo: chương trình hiện
+    trên trang khách. Tab Từ cấm: thêm từ riêng của quán (so đúng dấu).
+ 3. Trình duyệt chặn tự phát có tiếng khi vừa mở trang → khung hiện «Chạm để bật nhạc»: chạm bất kỳ đâu trên manage.
+ 4. Nút ⤢ mở rộng nhạc / ⌄ thu nhạc thành thanh nhỏ (menu đầy đủ). Chuyển mục manage không ngắt nhạc.
+
+LUẬT (chủ dự án chốt 16/12): bài khách ≤ 8 phút; mỗi SĐT 3 bài / 60 phút; tên bài + tên kênh chứa từ cấm (so đúng dấu)
+ → không cho gửi — chỉ kiểm ở trang khách. Bài khách cắt list quán sau 5 giây, bài khách không cắt nhau; hết bài khách
+ → list quán phát tiếp từ chỗ bị cắt. Chặn = chỉ chặn bài (không chặn SĐT), bấm 2 lần.
+QR dán bàn: https://the-cafe-33.web.app/music33.html
+QUAY LUI: chép lại manage.html của gói dot_28-11_gau_noel_v6, xoá music33.html + nhac_quan.v1.js khỏi /sdcard/MyCafeWeb/public/
+ rồi deploy lại (rules / dữ liệu nhac_tc33 để lại vô hại).
