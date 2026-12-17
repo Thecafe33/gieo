@@ -1656,14 +1656,14 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
   #login-screen .kinh h1 .lc-tet{color:#ffcf4d;text-shadow:0 0 12px rgba(255,190,60,.45)}
   /* đèn lồng đung đưa (transform — GPU) */
   #login-screen .lc-lantern{position:absolute;top:0;width:34px;z-index:1;pointer-events:none;transform-origin:50% 0;animation:lc-swing var(--t,3.2s) ease-in-out var(--d,0s) infinite alternate}
-  #login-screen .lc-lantern.l1{left:22%;--t:3.4s}
-  #login-screen .lc-lantern.l2{right:22%;--t:2.9s;--d:-1.2s}
+  #login-screen .lc-lantern.l1{left:9%;--t:3.4s}
+  #login-screen .lc-lantern.l2{left:34%;--t:2.9s;--d:-1.2s}
   #login-screen .lc-lantern .str{width:2px;height:var(--h,30px);margin:0 auto;background:linear-gradient(#b8862e,#f5d48a)}
   #login-screen .lc-lantern .cap{width:18px;height:6px;margin:0 auto;border-radius:3px;background:linear-gradient(#f5d48a,#c8901f)}
   #login-screen .lc-lantern .bd{width:34px;height:40px;margin:-1px auto;border-radius:50%/46%;background:repeating-linear-gradient(90deg,transparent 0 7px,rgba(255,210,120,.28) 7px 8px),radial-gradient(circle at 40% 35%,#ff7a62,#d4202f 55%,#8e0c1c);box-shadow:0 0 22px rgba(255,90,60,.55)}
   #login-screen .lc-lantern .tas{width:4px;height:16px;margin:0 auto;border-radius:2px;background:linear-gradient(#f5d48a,#c8901f)}
   @keyframes lc-swing{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
-  @media(min-width:800px){#login-screen .lc-lantern.l1{left:30%}#login-screen .lc-lantern.l2{right:30%}}
+  @media(min-width:800px){#login-screen .lc-lantern.l1{left:30%}#login-screen .lc-lantern.l2{left:auto;right:22%}}
   /* hoa mai rơi (transform — GPU; keyframes không dùng var()) */
   #login-screen .lc-maifall{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   #login-screen .lc-mai{position:absolute;top:-20px;left:var(--x);font-size:var(--s);line-height:1;color:#ffcf3f;opacity:var(--o);text-shadow:0 0 8px rgba(255,200,60,.5);animation:lc-mai1 var(--d) linear var(--dl) infinite}
