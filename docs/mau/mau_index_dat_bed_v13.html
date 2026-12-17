@@ -1496,7 +1496,7 @@ html,body,body :not(svg):not(svg *){font-family:"Cal Sans",system-ui,-apple-syst
             <div class="vpt-nhac">Lần này bạn vui lòng thực hiện đúng các nội quy đã cam kết để buổi nghỉ trọn vẹn nhé.</div>
             <button class="vpt-xem" onclick="moNoiQuy('nq')">Xem lại nội quy<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
           </div>
-          <div class="vpt-demo"><span>Chỉ có trong mẫu</span><button onclick="hienViPhamTruoc(null)">Không vi phạm</button><button onclick="hienViPhamTruoc(D1)">1 lần</button><button onclick="hienViPhamTruoc(D2)">2 lần + phí</button><button onclick="hienViPhamTruoc(DF)">Chỉ phí</button><button onclick="hienViPhamTruoc(D3)">3 lần</button><button onclick="hienViPhamTruoc(D2T)">2 lần, có giờ từng lần (cần sửa POS)</button></div>
+          <div class="vpt-demo"><span>Chỉ có trong mẫu</span><button onclick="hienViPhamTruoc(null)">Không vi phạm</button><button onclick="hienViPhamTruoc(D1)">1 lần</button><button onclick="hienViPhamTruoc(D2)">2 lần + phí vệ sinh</button><button onclick="hienViPhamTruoc(DF)">Chỉ phí vệ sinh</button><button onclick="hienViPhamTruoc(D3)">3 lần</button><button onclick="hienViPhamTruoc(D2T)">2 lần, có giờ từng lần (cần sửa POS)</button></div>
           <div class="flex items-start gap-3 p-6 bg-gray-50 rounded-[2rem] border border-gray-100 text-left"><input type="checkbox" id="agree-rules" class="mt-1 w-7 h-7 accent-[#006241]"><label for="agree-rules" class="text-[12px] leading-relaxed text-gray-600 font-medium italic">Tôi cam kết đã đọc và tuân thủ toàn bộ nội quy của <span class="brand-font">The cafe 33</span>.</label></div>
         </div>
         <!-- CARD NỢ PHÍ -->
@@ -1958,7 +1958,7 @@ function hienViPhamTruoc(v){
   r+='<div class="vpt-lan"><div class="vpt-so"><b>'+v.count+'</b><small>lần</small></div><p>Quán đã nhắc nhở bạn <b>'+v.count+' lần</b>'+(v.times&&v.times.length?'':(cuoi?', lần cuối lúc <b>'+cuoi+'</b>':''))+'. '+ly+'</p></div>';
   if(v.times&&v.times.length) r+='<div class="vpt-gio">'+v.times.map(function(t,i){return '<span><em>Lần '+(i+1)+'</em>'+gioCua(t)+'</span>'}).join('')+'</div>';
  }
- if(v.fee>0) r+='<div class="vpt-phi"><span>Phí phạt đã tính</span><b>'+Number(v.fee).toLocaleString('vi-VN')+'đ</b></div>';
+ if(v.fee>0) r+='<div class="vpt-phi"><span>Phí vệ sinh (làm bẩn nệm, vật dụng)</span><b>'+Number(v.fee).toLocaleString('vi-VN')+'đ</b></div>';
  document.getElementById('vpt-ds').innerHTML=r;
  el.className='vpt hien'+(v.count>=3?' nang':'');
 }
