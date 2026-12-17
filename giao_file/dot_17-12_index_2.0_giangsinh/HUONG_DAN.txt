@@ -1,0 +1,19 @@
+ĐỢT 17/12/2026 (8) — The cafe 33: APP KHÁCH index 2.0 (giao diện mới). CHỈ Hosting. Bản Giáng sinh.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_index_2.0_giangsinh/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_index_2.0_giangsinh/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+THỨ TỰ: nếu còn deploy gói dot_17-12_gia_bed_bac_gio thì deploy gói đó TRƯỚC, gói này SAU
+(index.html của gói này đã gồm giá bed theo bậc giờ + font mới; chép gói cũ đè lên sẽ mất bản 2.0).
+
+FILE (2):
+ - index.html — bản 2.0 Giáng sinh: đăng nhập / đăng ký một màn (tuyết, cây thông), Tích điểm, Đặt bed,
+   Đổi quà, lịch trình / lịch sử / kho quà, đang dùng bed, mọi popup ở giữa màn hình, màn tải mới.
+   Huỷ lịch: còn hơn 10 phút = miễn phí; từ 10 phút trở xuống = phí huỷ muộn 10K (+ tiền pre-order nếu có).
+   Đặt bed: nhắc lại lần vi phạm nội quy gần nhất. Bỏ Bé Gạo.
+ - bed_no_nhom.v1.js — giống hệt file của gói dot_04-12_no_phi_bed_nhom; chép đè vô hại.
+
+CẦN CÓ SẴN TRÊN HOST: gau_noel_giangsinh.v6.js (đã deploy 04/12).
+
+SAU KHI DEPLOY: mở app khách → đăng nhập bằng SĐT → xem Lịch trình hôm nay, thử Đổi quà (chưa bấm đổi),
+mở tab Đặt bed xem ô chọn bed.
