@@ -11,6 +11,9 @@ FILE (2):
    Đổi quà, lịch trình / lịch sử / kho quà, đang dùng bed, mọi popup ở giữa màn hình, màn tải mới.
    Huỷ lịch: còn hơn 10 phút = miễn phí; từ 10 phút trở xuống = phí huỷ muộn 10K (+ tiền pre-order nếu có).
    Đặt bed: nhắc lại lần vi phạm nội quy gần nhất. Bỏ Bé Gạo.
+   Dòng «Bed chỉ có tại The cafe 33» chỉ hiện ở tab Đặt bed.
+   Pre-order: bấm thẻ «Gọi món trước» là mở popup ngay (màu xanh navy); thẻ chỉ mở rộng khi đã chọn món;
+   đầu popup thu gọn (số nước đã chọn cùng hàng ô tìm kiếm) để danh sách món rộng hơn.
  - bed_no_nhom.v1.js — giống hệt file của gói dot_04-12_no_phi_bed_nhom; chép đè vô hại.
 
 CẦN CÓ SẴN TRÊN HOST: gau_noel_giangsinh.v6.js (đã deploy 04/12).

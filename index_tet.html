@@ -1070,13 +1070,10 @@ html,body,body :not(svg):not(svg *){font-family:"Cal Sans",system-ui,-apple-syst
 #tab-bed .flex.gap-4>.flex-1{min-width:0}
 #tab-bed .bdur{border-radius:30px;padding:16px 20px 14px}
 #bed-pick-toggle{border-radius:32px !important;padding:16px 18px !important}
-#bed-pick-toggle>div>div:first-child,#po-inline-card>div>div:first-child{border-radius:50% !important;background:#5c0718 !important;box-shadow:none !important}
+#bed-pick-toggle>div>div:first-child{border-radius:50% !important;background:#5c0718 !important;box-shadow:none !important}
 #bed-picker-panel{border-radius:32px !important}
 #bed-fee-note{border-radius:22px !important}
 #tab-bed [id^="bed-cell-"]>div{border-radius:24px !important}
-#po-inline-card{border-radius:36px !important;padding:20px 22px !important}
-#po-inline-panel>div:first-child{border-radius:24px !important}
-#po-inline-panel>button{border-radius:999px !important}
 #tab-bed .aspect-square{border-radius:40px !important}
 #tab-bed .flex.items-start.gap-3.p-6{border-radius:36px !important}
 #debt-card{border-radius:36px !important}
@@ -1912,41 +1909,15 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
           </div>
         </div>
         <!-- CARD PRE-ORDER TRƯỚC KHI ĐẶT BED -->
-        <div id="po-inline-card" onclick="poInlineToggle()" style="background:linear-gradient(160deg,#ffffff 0%,#fbf8f3 100%);border:1.5px solid rgba(118,10,31,0.12);border-radius:24px;padding:18px 20px;transition:all 0.3s ease;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 10px 24px -14px rgba(118,10,31,0.14);">
-          <!-- Header — bấm vào bất kỳ đâu trên card đều mở rộng -->
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:0;pointer-events:none;">
-            <div style="width:38px;height:38px;border-radius:13px;background:#760a1f;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 3px 10px rgba(118,10,31,0.3);">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-            </div>
-            <div style="flex:1;">
-              <p style="font-size:12px;font-weight:900;color:#4b2c32;margin:0 0 2px;letter-spacing:-0.01em;">Gọi món trước · Pre-order</p>
-              <p style="font-size:10px;color:#98112c;font-weight:700;margin:0;">Bắt buộc: mỗi khách gọi tối thiểu <b style="color:#760a1f;">1 nước</b> trước khi đặt bed!</p>
-            </div>
-            <!-- Chỉ icon mũi tên, không phải button riêng -->
-            <div style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-              <svg id="po-inline-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#760a1f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.25s;"><path d="M6 9l6 6 6-6"/></svg>
-            </div>
+        <div id="po-inline-card" class="poc" role="button" tabindex="0" onclick="poInlineOpen()">
+          <div class="poc-dau">
+            <span class="poc-ico"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg></span>
+            <div class="poc-chu"><b>Gọi món trước</b><small id="po-inline-sub">Mỗi khách tối thiểu 1 nước</small></div>
+            <span class="poc-mui" id="po-inline-chevron"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
           </div>
-
-          <!-- Expanded panel -->
-          <div id="po-inline-panel" style="display:none;margin-top:14px;">
-            <!-- Bonus badge -->
-            <div style="background:linear-gradient(135deg,#760a1f,#6a091c);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-              <div>
-                <p style="font-size:11px;font-weight:900;color:white;margin:0;letter-spacing:0.01em;">Mỗi khách cần gọi 1 nước</p>
-                <p style="font-size:9px;color:rgba(255,255,255,0.7);font-weight:600;margin:2px 0 0;">Quy định bắt buộc trước khi đặt bed</p>
-              </div>
-            </div>
-
-            <!-- Món đã chọn (hiện khi có) -->
-            <div id="po-inline-items-preview" style="display:none;margin-bottom:10px;"></div>
-
-            <!-- Nút mở pre-order -->
-            <button onclick="event.stopPropagation();poInlineOpen()" style="width:100%;padding:13px;background:white;border:1.5px solid rgba(118,10,31,0.25);border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:all 0.15s;box-shadow:0 2px 8px rgba(118,10,31,0.08);">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#760a1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span id="po-inline-btn-text" style="font-size:12px;font-weight:900;color:#760a1f;letter-spacing:0.03em;text-transform:uppercase;">Chọn món ngay</span>
-            </button>
+          <div id="po-inline-panel" class="poc-than" style="display:none;">
+            <div id="po-inline-items-preview"></div>
+            <span class="poc-sua" id="po-inline-btn-text">Sửa món</span>
           </div>
         </div>
 
@@ -2866,6 +2837,7 @@ function showTab(t) {
     if (selectedTab) {
         selectedTab.classList.remove('hidden');
     }
+    var _bnp = document.getElementById('bed-note-pill'); if (_bnp) _bnp.style.display = t === 'bed' ? '' : 'none';
     if (t === 'bed') _taiViPhamTruoc();
     if (t === 'rewards' && _cachedGiftList.length) _dqVe();
     
@@ -5507,6 +5479,113 @@ function dangXuatThat() {
 #po-s2 .pox-cta.gold{background:linear-gradient(135deg,#5aa9f0 0%,#2f7fd6 55%,#1f5fb3 100%);color:#fff;box-shadow:0 18px 30px -14px rgba(31,95,179,.75)}
 #po-s2 .pox-skip{color:#5b7ea6}
 @media (prefers-reduced-motion: reduce){ .pox-mesh i,.pox-flake,.pox-snow i{animation:none} .pox-snow{display:none} }
+
+/* khung pre-order trong tab Đặt bed + popup gọi món tông navy */
+.poc{background:#fff;border-radius:32px;padding:16px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;box-shadow:0 0 0 1px #0000000f,var(--bong-nho);transition:transform .12s}
+.poc:active{transform:scale(.985)}
+.poc-dau{display:flex;align-items:center;gap:12px}
+.poc-ico{width:40px;height:40px;border-radius:50%;background:#1b2333;color:#fff;display:grid;place-items:center;flex:none}
+.poc-ico svg,.poc-mui svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.poc-chu{flex:1;min-width:0;text-align:left}
+.poc-chu b{display:block;font-weight:400;font-size:14.5px;color:#121826}
+.poc-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
+.poc-mui{width:32px;height:32px;border-radius:50%;background:#eef1f6;color:#1b2333;display:grid;place-items:center;flex:none}
+.poc.co{box-shadow:inset 0 0 0 1.5px #1b233359,var(--bong-nho)}
+.poc.co .poc-mui{display:none}
+.poc-than{margin-top:14px;padding:12px 16px;border-radius:24px;background:#f3f5f9}
+.poc-dong{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:#2a3346;padding:3px 0}
+.poc-dong span:last-child{color:#6b7485}
+.poc-tong{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #dde2ea;margin-top:8px;padding-top:8px;font-size:13px;color:#6b7485}
+.poc-tong b{font-weight:400;font-size:17px;color:#121826}
+.poc-sua{display:flex;align-items:center;justify-content:center;height:44px;margin-top:10px;border-radius:999px;background:#1b2333;color:#fff;font-size:14px}
+
+#po-overlay,#po-size-overlay{--ink:#121826;--bg:#f3f5f9;--card:#fff;--sub:#6b7485;--line:#e3e7ee;
+  --g2:#1b2333;--gd:#2a3346;--gs:#eef1f6;--gold:#1b2333;font-family:inherit;font-feature-settings:normal !important}
+#po-overlay *,#po-size-overlay *{font-weight:400 !important;letter-spacing:normal}
+#po-overlay{background:#0b0f1880}
+#po-sheet{border-radius:48px;box-shadow:var(--bong)}
+.pox-top{background:#e9edf3;border-radius:0 0 34px 34px}
+.pox-mesh i:nth-child(1){background:#cfd6e1}
+.pox-mesh i:nth-child(2){background:#f4f6fa}
+.pox-mesh i:nth-child(3){background:#dfe5ee}
+.pox-top h2{font-size:27px;letter-spacing:-.02em !important;color:#121826}
+.pox-sub{color:#4a5568}
+.pox-gl{background:#ffffffd9;color:#121826;box-shadow:none}
+.pox-prog i{background:#ffffffa6}
+.pox-prog i b{color:#8a93a3}
+.pox-prog i.on{background:#1b2333}
+.pox-prog i.on b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#fff}
+.pox-need .bar{background:#e3e7ee}
+.pox-need.ok{background:#f5f3ee}
+.pox-need.ok .tx{color:#760a1f}
+.pox-need.ok .bar i{background:#760a1f}
+.pox-search input:focus{border-color:#1b2333}
+.pox-cat{color:#4a5568;box-shadow:0 0 0 1px #0000000a}
+.pox-cat.on{background:#1b2333;color:#fff}
+.pox-sec{color:#6b7485}
+.pox-it{box-shadow:0 0 0 1px #0000000a}
+.pox-it.sel{border-color:#1b2333;background:#fff}
+.pox-add{background:#1b2333;color:#fff;box-shadow:none}
+.pox-step{background:#1b2333;box-shadow:none}
+.pox-step button{background:#ffffff1f;color:#fff}
+.pox-step b,.pox-cnt b{color:#fff}
+.pox-cnt{color:#2a3346}
+.pox-cta{background:#1b2333;box-shadow:0 16px 30px -18px #0b0f18cc}
+.pox-cta .r{background:#ffffff1f;color:#fff}
+.pox-cta[disabled]{background:#e3e7ee;color:#8a93a3}
+.pox-cta.gold{background:#1b2333;color:#fff;box-shadow:0 16px 30px -18px #0b0f18cc}
+.pox-rv .q{background:#eef1f6;color:#2a3346}
+#po-s1 .pox-top{padding:12px 16px 10px 22px;border-radius:0 0 26px 26px}
+#po-s1 .pox-bar{position:absolute;top:10px;right:12px;margin:0}
+#po-s1 .pox-gl{width:34px;height:34px}
+#po-s1 .pox-top h2{font-size:22px;line-height:34px;padding-right:44px}
+#po-s1 .pox-sub{display:none}
+#po-s1 .pox-prog{margin-top:8px;gap:5px}
+#po-s1 .pox-prog i{height:22px}
+#po-s1 .pox-prog i b{font-size:11.5px}
+.pox-hang{display:flex;gap:8px;align-items:stretch}
+.pox-hang .pox-search{flex:1;min-width:0}
+#po-s1 .pox-need{margin:0;flex-shrink:0;height:40px;box-sizing:border-box;padding:0 12px 0 14px;gap:8px;border-radius:999px}
+#po-s1 .pox-need .tx{white-space:nowrap}
+#po-s1 .pox-need .tx{font-size:14px}
+#po-s1 .pox-need .tx small{display:none}
+#po-s1 .pox-need .bar{width:34px;height:6px}
+#po-s1 .pox-tools{padding:8px 14px 0}
+#po-s1 .pox-search input{height:40px;font-size:15px}
+#po-s1 .pox-search svg{left:15px}
+#po-s1 .pox-search input{padding-left:42px}
+#po-s1 #po-cats{padding:8px 0 6px;gap:6px}
+#po-s1 .pox-cat{height:34px;padding:0 15px;font-size:14px}
+.pox-rv .n small{background:#eef1f6;color:#2a3346}
+.pox-tot{box-shadow:0 0 0 1px #0000000a}
+.pox-tot .g b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#121826}
+#po-s2{background:var(--bg)}
+#po-s2 .pox-top{background:#e9edf3}
+#po-s2 .pox-mesh i:nth-child(1){background:#cfd6e1}
+#po-s2 .pox-mesh i:nth-child(2){background:#f4f6fa}
+#po-s2 .pox-mesh i:nth-child(3){background:#dfe5ee}
+#po-s2 .pox-top h2{color:#121826}
+#po-s2 .pox-sub{color:#4a5568}
+#po-s2 .pox-gl{color:#121826;box-shadow:none}
+#po-s2 .pox-prog i{background:#ffffffa6}
+#po-s2 .pox-prog i b{color:#8a93a3}
+#po-s2 .pox-prog i.on{background:#1b2333}
+#po-s2 .pox-prog i.on b{color:#fff}
+#po-s2 .pox-cta.gold{background:#1b2333;box-shadow:0 16px 30px -18px #0b0f18cc}
+#po-s2 .pox-skip{color:#6b7485}
+.pox-hero{background:radial-gradient(120% 90% at 20% 15%,#f4f6fa 0%,#dfe5ee 38%,#b9c3d2 62%,#5d6573 86%,#2a3346 100%);box-shadow:none}
+.pox-hero h3{font-size:30px;color:#121826}
+.pox-hero p{color:#2a3346}
+.pox-hero .pr b{color:#121826}
+.pox-hero .pr span{color:#4a5568}
+.pox-hero .tag{color:#121826;background:#ffffffb3;letter-spacing:.04em}
+.pox-flake{filter:none;color:#fff}
+#po-size-overlay{background:#0b0f1866}
+#po-size-sheet{border-radius:44px;box-shadow:var(--bong)}
+.pox-szc.on{border-color:#1b2333;background:#fff}
+.pox-szc .st{background:#eef1f6}
+.pox-szc.on .st{background:#1b2333}
+.pox-szc.on .st button,.pox-szc.on .st b{color:#fff}
 </style>
 <div id="po-overlay" class="hidden" style="display:none;" onclick="if(event.target===this)poClose()">
   <div id="po-sheet">
@@ -5514,10 +5593,10 @@ function dangXuatThat() {
     <!-- ── BƯỚC 1: Chọn món ── -->
     <div id="po-s1" style="height:100%;overflow:hidden;flex-direction:column;display:flex;">
       <div class="pox-top"><div class="pox-mesh"><i></i><i></i><i></i></div><div class="pox-bar"><span></span><button class="pox-gl" onclick="poClose()" aria-label="Đóng"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><h2>Gọi món trước</h2><p class="pox-sub">Quán làm sẵn khi bạn tới · trả tiền tại quán</p><div class="pox-prog"><i class="on"><b>Chọn món</b></i><i class=""><b>Chăn</b></i><i class=""><b>Xác nhận</b></i></div></div>
-      <div id="po-drink-hint" class="pox-need"></div>
       <div class="pox-tools">
+        <div class="pox-hang"><div id="po-drink-hint" class="pox-need"></div>
         <div class="pox-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input id="po-search" type="text" placeholder="Tìm tên món..." oninput="poFilterMenu(this.value)" autocomplete="off"></div>
+          <input id="po-search" type="text" placeholder="Tìm tên món..." oninput="poFilterMenu(this.value)" autocomplete="off"></div></div>
         <div id="po-cats"></div>
       </div>
       <div id="po-menu"></div>
@@ -5671,19 +5750,7 @@ function setGuestCount(n) {
 // ── Inline Pre-order Card (trong tab Đặt Bed) ─────────────────
 var _poInlineOpen = false;
 
-function poInlineToggle() {
-    _poInlineOpen = !_poInlineOpen;
-    var panel   = document.getElementById('po-inline-panel');
-    var chevron = document.getElementById('po-inline-chevron');
-    if (_poInlineOpen) {
-        panel.style.display = 'block';
-        chevron.style.transform = 'rotate(180deg)';
-        poInlineUpdatePreview();
-    } else {
-        panel.style.display = 'none';
-        chevron.style.transform = 'rotate(0deg)';
-    }
-}
+function poInlineToggle() { poInlineOpen(); }
 
 function poInlineOpen() {
     // Lấy thông tin booking từ form để truyền vào poOpen
@@ -5717,44 +5784,42 @@ function poInlineOpen() {
 }
 
 function poInlineUpdatePreview() {
+    var card    = document.getElementById('po-inline-card');
+    var panel   = document.getElementById('po-inline-panel');
     var preview = document.getElementById('po-inline-items-preview');
-    var btnText = document.getElementById('po-inline-btn-text');
-    if (!preview) return;
-    if (!_poPendingPreorder || !_poPendingPreorder.items || !_poPendingPreorder.items.length) {
-        preview.style.display = 'none';
-        if (btnText) btnText.textContent = 'Chọn món ngay';
+    var sub     = document.getElementById('po-inline-sub');
+    if (!preview || !panel) return;
+    var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
+    if (!items.length) {
+        panel.style.display = 'none';
+        if (card) card.classList.remove('co');
+        if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
+        _poInlineOpen = false;
         return;
     }
-    var items = _poPendingPreorder.items;
     var total = items.reduce(function(s,i){return s+i.qty;},0);
     var totalVal = items.reduce(function(s,i){return s+i.price*i.qty;},0);
-    preview.style.display = 'block';
-    preview.innerHTML = '<div style="background:white;border-radius:14px;padding:10px 14px;border:1px solid rgba(118,10,31,0.15);margin-bottom:8px;">'
-        + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">'
-        + '<span style="font-size:10px;font-weight:800;color:#711024;text-transform:uppercase;letter-spacing:0.06em;">Đã chọn ' + total + ' món</span>'
-        + '<span style="font-size:12px;font-weight:900;color:#760a1f;font-family:League Spartan,sans-serif;">' + totalVal.toLocaleString() + 'đ</span>'
-        + '</div>'
-        + items.map(function(i) {
+    preview.innerHTML = items.map(function(i) {
             var sL = (i.size && i.size !== 'M') ? ' (' + i.size + ')' : '';
-            return '<div style="display:flex;justify-content:space-between;font-size:11px;color:#4b5563;font-weight:600;padding:2px 0;">'
-                + '<span>' + i.name + sL + '</span>'
-                + '<span style="color:#9ca3af;">×' + i.qty + '</span>'
-                + '</div>';
+            return '<div class="poc-dong"><span>' + _poEsc(i.name + sL) + '</span><span>×' + i.qty + '</span></div>';
         }).join('')
-        + '</div>';
-    if (btnText) btnText.textContent = 'Sửa lại · ' + total + ' món đã chọn';
+        + '<div class="poc-tong"><span>Tạm tính</span><b>' + totalVal.toLocaleString('vi-VN') + 'đ</b></div>';
+    panel.style.display = 'block';
+    if (card) card.classList.add('co');
+    if (sub) sub.textContent = 'Đã chọn ' + total + ' món';
+    _poInlineOpen = true;
 }
 
 function poInlineReset() {
     var preview = document.getElementById('po-inline-items-preview');
-    var btnText = document.getElementById('po-inline-btn-text');
-    if (preview) preview.style.display = 'none';
-    if (btnText) btnText.textContent = 'Chọn món ngay';
-    _poInlineOpen = false;
     var panel   = document.getElementById('po-inline-panel');
-    var chevron = document.getElementById('po-inline-chevron');
-    if (panel)   { panel.style.display = 'none'; }
-    if (chevron) { chevron.style.transform = 'rotate(0deg)'; }
+    var card    = document.getElementById('po-inline-card');
+    var sub     = document.getElementById('po-inline-sub');
+    if (preview) preview.innerHTML = '';
+    if (panel) panel.style.display = 'none';
+    if (card) card.classList.remove('co');
+    if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
+    _poInlineOpen = false;
 }
 // ── END Inline Pre-order Card ─────────────────────────────────
 
@@ -5988,7 +6053,7 @@ function poUpdateBtn1(){
     if (hint) {
         var ok = drinkCount >= required, pct = Math.min(100, Math.round(drinkCount / required * 100));
         hint.className = 'pox-need' + (ok ? ' ok' : '');
-        hint.innerHTML = '<span class="tx">' + (ok ? 'Đủ nước cho ' + required + ' người' : 'Đã chọn ' + drinkCount + '/' + required + ' nước')
+        hint.innerHTML = '<span class="tx">' + (ok ? 'Đủ nước' : drinkCount + '/' + required + ' nước')
             + '<small>' + (ok ? 'Thêm món khác tuỳ thích' : 'Mỗi khách gọi tối thiểu 1 nước') + '</small></span>'
             + '<span class="bar"><i style="width:' + pct + '%"></i></span>';
     }
@@ -6087,9 +6152,6 @@ function poConfirm(){
     };
     poClose();
     poInlineUpdatePreview();
-    // Hiển thị thông báo nhẹ nhàng trên card
-    var btn = document.getElementById('po-inline-btn-text');
-    if (btn) btn.textContent = 'Đã chọn ' + _poItems.reduce(function(s,i){return s+i.qty;},0) + ' món · Sửa lại';
 }
 
 // ── Hàm ghi pre-order lên RT (gọi sau khi booking thành công) ─
