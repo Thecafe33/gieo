@@ -35,6 +35,6 @@ chk(mau(ib) === mau(rd('index.html').replace(BG, '')), 'index_tet: ngoài phần
 chk(!/#006241/i.test(idx), 'index_tet: không sót màu xanh lá chính');
 const kb = (idx.match(BG) || [''])[0];
 const png = fs.readFileSync(path.join(ROOT, 'tools/be_gao/be_gao_tet_sheet.png')).toString('base64');
-chk(kb.includes(png) && kb.includes('demNgayTet') && kb.includes('nhacLiXi'), 'Bé Gạo dê: đúng hình + câu chúc / đếm ngày / nhắc lì xì');
+chk(!BG.test(rd('index.html')) ? !/id="bg-pet"/.test(idx) : (kb.includes(png) && kb.includes('demNgayTet') && kb.includes('nhacLiXi')), 'Bé Gạo: index.html bỏ → bản Tết cũng không có; còn → dê đúng hình + câu chúc');
 chk(idx.includes('id="lx-card"') && idx.includes("LiXi.open(phone(), lastVisit())"), 'index_tet: thẻ Túi lì xì + mở bao');
 console.log(ok ? 'ALL PASS' : 'SOME FAIL'); process.exit(ok ? 0 : 1);

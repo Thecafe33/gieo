@@ -134,8 +134,7 @@ function taoIndexTet(src, ROOT) {
   thay('<span>Relax your day</span>', '<span class="lc-tet">Chúc Mừng Năm Mới</span>', 'Relax your day');
   // 2. Bé Gạo dê
   const BG = /<!-- \[BÉ GẠO\][\s\S]*?<!-- \[\/BÉ GẠO\] -->\n?/;
-  const m = h.match(BG); if (!m) throw new Error('index.html: không thấy khối [BÉ GẠO]');
-  h = h.replace(BG, () => beGaoTet(m[0], ROOT));
+  const m = h.match(BG); if (m) h = h.replace(BG, () => beGaoTet(m[0], ROOT));   // 18/12: index.html đã bỏ Bé Gạo → không chèn
   // 3. thẻ Túi lì xì (chỗ thẻ voucher bed cũ — thẻ đó đã ẩn hẳn từ 16/10)
   thay('      <!-- HỢP TÁC XOFA & THE CAFE 33 — VOUCHER BED 1H MIỄN PHÍ -->', LIXI_CARD + '      <!-- HỢP TÁC XOFA & THE CAFE 33 — VOUCHER BED 1H MIỄN PHÍ -->', 'chỗ thẻ voucher');
   thay('</body>', '<!-- [LÌ XÌ TẾT 2027] lõi dùng chung + túi lì xì (tools/tet/index_lixi.js) -->\n<script src="lixi.v1.js"></script>\n<script>\n' + LIXI_UI + '\n</script>\n</body>', '</body>');

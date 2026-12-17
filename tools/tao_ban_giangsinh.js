@@ -136,7 +136,7 @@ const APP_SNOW = `
 // Bé Gạo (khối [BÉ GẠO] … [/BÉ GẠO] trong index.html). Bản Giáng sinh (16/10, chủ dự án duyệt): Bé Gạo CÂY THÔNG
 // (tools/be_gao/be_gao_giangsinh_sheet.png — vẽ bằng ve_be_gao.py xsheet()), sao lấp lánh, câu nói Giáng sinh + đếm ngày tới 25/12 (giờ VN).
 // false = bỏ hẳn bé khỏi bản Giáng sinh.
-const BE_GAO = true;
+const BE_GAO = false;   // 18/12 chủ dự án: bỏ Bé Gạo ở cả 3 bản (thường / Giáng sinh / Tết)
 const BE_GAO_RE = /<!-- \[BÉ GẠO\][\s\S]*?<!-- \[\/BÉ GẠO\] -->\n?/;
 function beGaoGiangSinh(block) {
   let b = block;
