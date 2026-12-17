@@ -85,6 +85,13 @@ Chủ dự án báo (Mi Pad, Chrome): (1) khung nhạc tràn khỏi sidebar; (2)
 - Không kiểm được YouTube thật ở đây (mạng chặn) — e2e dùng player giả có chế độ «kẹt tải» (`window.__ketTai`): 69 mục; trang khách 41 mục.
 - Gói `giao_file/dot_16-12_music33_sua/`: `manage.html` + `nhac_quan.v2.js` + `music33.html` (giữ `nhac_quan.v1.js` trên host, vô hại).
 
+## 6c. Nhạc đứng khi tab manage ở nền — `nhac_quan.v3.js` (17/12, CHƯA deploy)
+Chủ dự án báo: YouTube thường phát nền mượt, còn qua manage thì sang bài mới 5–10 s là đứng «đang tải», phải mở lại tab bấm Phát.
+- Nghi 1 (v2): canh kẹt 8 s phá iframe, dựng player mới — Chrome không cho player MỚI tự phát ở tab nền → đứng. v3: tab ẩn (`document.hidden`) thì không bao giờ dựng lại, chỉ `playVideo()` lại player cũ (3 s / lần, `thuPhatLai`); mở lại tab → 3 s rồi mới canh kẹt.
+- Nghi 2 (cả v1/v2): YouTube tự PAUSED giữa bài, không ai phát lại. v3: `khiTuDung` (PAUSED mà chủ quán không bấm Tạm dừng → 0,8 s phát lại) + `giuNhacChay` mỗi nhịp + `visibilitychange` (mở lại tab → phát lại ngay).
+- Chưa thử được trên YouTube thật (mạng ở đây chặn) — e2e giả lập tab ẩn: 72 mục. Nếu vẫn đứng: báo lại kèm việc tab manage đang ở nền hay màn hình tắt.
+- Gói `giao_file/dot_17-12_music33_nen/`: `manage.html` + `nhac_quan.v3.js` + `music33.html` (gồm luôn bản sửa 16/12 — deploy gói này là đủ, dù đã hay chưa deploy gói `dot_16-12_music33_sua`).
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

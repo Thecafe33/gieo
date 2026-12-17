@@ -1,4 +1,9 @@
-/* nhac_quan.v2.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+/* nhac_quan.v3.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+ * v3 (17/12): tab manage ở NỀN (chủ quán mở tab / app khác) thì nhạc đứng sau 5–10 giây khi sang bài mới.
+ *   - Không bao giờ phá / dựng lại player khi tab đang ẩn (Chrome không cho player MỚI tự phát ở tab nền → đứng tới khi mở tab);
+ *     đang ẩn mà chưa kêu → chỉ gọi playVideo() lại trên player cũ (3 giây / lần). Mở lại tab → cho 3 giây rồi mới canh kẹt.
+ *   - YouTube tự dừng (PAUSED) mà chủ quán không bấm Tạm dừng → tự phát lại (0,8 giây, rồi mỗi nhịp khi còn dừng).
+ *   - Mở lại tab: nhạc đang dừng ngoài ý muốn → phát lại ngay.
  * v2 (16/12, sau khi chạy thật v1): chuyển bài bị kẹt «đang tải» mãi + đồng hồ / trang khách chạy trước khi nhạc kêu.
  *   - dang_phat + tt 'dang' chỉ ghi khi YouTube báo ĐANG PHÁT thật (giờ bắt đầu lấy từ giây thật của player);
  *   - canh kẹt: 8 giây sau lệnh phát mà chưa phát (không phải bị chặn tự phát) → dựng lại player cho bài đó
@@ -267,6 +272,7 @@
           if (e && e.target && e.target !== pl) return;
           if (e.data === YT.PlayerState.PLAYING) khiDangKeu();
           else if (e.data === YT.PlayerState.ENDED) hetBai();
+          else if (e.data === YT.PlayerState.PAUSED) khiTuDung();
         },
         onError: function (e) { if (e && e.target && e.target !== pl) return; loiBai(e.data); }
       } };
@@ -361,6 +367,7 @@
     veTien(); veHangChoDem();
     if (!S.laMay || S.dung) return;
     if (canhKet()) return;
+    giuNhacChay();
     if (!plSan) return;
     var d = NQT.quyetDinh({ dang: S.hien, yeuCau: S.yeuCau, bayGio: bayGio() });
     if (d.loai === 'khach') phatKhach(d.id);
@@ -371,12 +378,39 @@
     if (!S.hien || !S.chuaKeu || Date.now() - S.lenhLuc < KET_MS) return false;
     var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
     if (plSan && st === YT.PlayerState.PLAYING) { khiDangKeu(); return false; }
+    if (document.hidden) { thuPhatLai(); return false; }   // tab nền: KHÔNG dựng lại player (player mới không được tự phát ở nền)
     var ket = st === YT.PlayerState.BUFFERING || !plSan;   // xoay «đang tải» mãi
     if (S.choCham && !ket) return false;                   // đang chờ chạm (bị chặn tự phát) → đợi người chạm
     if ((S.hien.lanTao || 0) < TAO_LAI_TOI_DA) { dungLaiPlayer(); return true; }
     if (ket) { loiBai(-2); return true; }
     datCham(true); return false;
   }
+  /** Gọi playVideo() lại trên player đang có — tối đa 3 giây / lần. */
+  var thuLuc = 0;
+  function thuPhatLai() {
+    if (!pl || !plSan || S.dung || !S.hien || Date.now() - thuLuc < 3000) return;
+    thuLuc = Date.now();
+    try { pl.playVideo(); } catch (e) {}
+  }
+  /** YouTube tự dừng giữa bài (tab nền, mạng chập chờn…) mà chủ quán không bấm Tạm dừng → phát lại. */
+  function khiTuDung() {
+    if (S.dung || !S.hien) return;
+    setTimeout(function () {
+      var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
+      if (!S.dung && S.hien && st === YT.PlayerState.PAUSED) { thuLuc = 0; thuPhatLai(); }
+    }, 800);
+  }
+  function giuNhacChay() {   // mỗi nhịp: bài đã kêu mà đang PAUSED ngoài ý muốn → phát lại
+    if (!plSan || !S.hien || S.dung || S.chuaKeu) return;
+    var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
+    if (st === YT.PlayerState.PAUSED) thuPhatLai();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !S.laMay || !S.hien || S.dung) return;
+    if (S.chuaKeu) S.lenhLuc = Math.max(S.lenhLuc, Date.now() - KET_MS + 3000);   // vừa mở lại tab → 3 giây rồi mới canh kẹt
+    var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
+    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) { thuLuc = 0; thuPhatLai(); }
+  });
   function phatKhach(id) {
     var v = S.yeuCau[id]; if (!v) return;
     if (S.hien && S.hien.nguon === 'quan') {

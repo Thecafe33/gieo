@@ -1,4 +1,8 @@
-# 16/12 — Nhạc quán: bản sửa `nhac_quan.v2.js` — CHƯA deploy
+# 17/12 — Nhạc quán: `nhac_quan.v3.js` (nhạc đứng khi tab ở nền) — CHƯA deploy
+
+Tab ẩn: không dựng lại player (player mới không được tự phát ở nền), chỉ gọi phát lại; YouTube tự dừng giữa bài → tự phát lại. Gói `giao_file/dot_17-12_music33_nen/` (gộp luôn bản sửa 16/12). Chi tiết mục 6c [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 16/12 — Nhạc quán: bản sửa `nhac_quan.v2.js` — CHƯA deploy (thay bằng v3, xem trên)
 
 v1 đã chạy thật: khung tràn khỏi sidebar, chuyển bài / bài khách chen vào bị xoay «đang tải» mãi (F5 mới phát). v2: chỉ ghi «đang phát» khi YouTube kêu thật, canh kẹt 8 s → dựng lại player, khung cuộn bên trong, chỗ cắt bài quán lưu `cau_hinh/cat` (F5 vẫn phát tiếp đúng giây). music33.html: từ cấm chỉ báo «không hợp với quán», link bị từ chối tự xoá, đĩa xoay phủ kín ảnh. Gói `giao_file/dot_16-12_music33_sua/` (manage.html + nhac_quan.v2.js + music33.html). Chi tiết mục 6b [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
 

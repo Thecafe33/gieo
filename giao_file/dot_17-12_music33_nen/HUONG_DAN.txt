@@ -1,0 +1,17 @@
+ĐỢT 17/12/2026 — The cafe 33: NHẠC QUÁN — giữ nhạc chạy khi tab manage ở nền. CHỈ Hosting, KHÔNG đổi rules.
+Gói này GỘP LUÔN bản sửa 16/12 (dot_16-12_music33_sua) — đã deploy gói đó hay chưa thì cũng chỉ cần deploy gói này.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_music33_nen/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_music33_nen/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+FILE (3):
+ - nhac_quan.v3.js (MỚI, thay v1/v2 — bản cũ cứ để trên host, vô hại):
+   * tab manage đang ở nền (mở tab / app khác): KHÔNG dựng lại trình phát khi sang bài chậm (trình phát mới không được
+     tự phát ở nền → đó là lý do nhạc đứng sau 5–10 giây), chỉ gọi phát lại trên trình phát đang có;
+   * YouTube tự dừng giữa bài mà chủ quán không bấm Tạm dừng → tự phát lại; mở lại tab → phát lại ngay;
+   * cộng mọi sửa của 16/12: chống kẹt «đang tải», chỉ báo «đang phát» khi kêu thật, phát tiếp bài quán đúng giây.
+ - manage.html — trỏ sang nhac_quan.v3.js; khung nhạc không tràn khỏi thanh bên.
+ - music33.html — giống gói 16/12 sửa (từ cấm báo chung, tự xoá link bị từ chối, đĩa xoay kín ảnh).
+
+SAU KHI DEPLOY: ở Mi Pad mở lại manage.html, kéo xuống làm mới 1 lần. Thử: phát nhạc, chuyển sang tab khác vài bài.
+QUAY LẠI BẢN CŨ: chép lại manage.html + music33.html từ gói dot_16-12_music33/public/ rồi deploy.

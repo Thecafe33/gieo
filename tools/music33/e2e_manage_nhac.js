@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v2.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v3.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -294,7 +294,8 @@ const server = require('http').createServer((req, res) => {
     await f.p.close();
 
     // ===================== YouTube kẹt «đang tải» mãi + màn thấp =====================
-    const k = await moTrang(1280, 600, () => { localStorage.setItem('nhac_quan_bat', '1'); window.__ketTai = { khach000001: 1 }; });
+    const k = await moTrang(1280, 600, () => { localStorage.setItem('nhac_quan_bat', '1'); window.__ketTai = { khach000001: 1 };
+      window.__an = true; Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => window.__an === true }); });
     await k.p.waitForFunction(() => window.__ytLoad.some(x => x[1] === 'khach000001'));
     await k.p.waitForTimeout(1500);
     check(!(await T(k.p, 'nhac_tc33/dang_phat')) && (await T(k.p, 'nhac_tc33/yeu_cau/y1/tt')) === 'cho', 'đang tải chưa kêu → CHƯA ghi dang_phat, trang khách chưa báo «đang phát»');
@@ -304,6 +305,9 @@ const server = require('http').createServer((req, res) => {
       return { tran: r.bottom - s.bottom, cuon: q.scrollHeight > q.clientHeight, cuoiThay: rc.bottom <= r.bottom + 1 && rc.top >= r.top - 1 }; });
     check(hk.tran <= 1 && hk.cuon && hk.cuoiThay, 'màn thấp: khung nhạc nằm trong sidebar, cuộn bên trong tới được dòng cuối (' + JSON.stringify(hk) + ')');
     if (ANH) await k.p.screenshot({ path: path.join(ANH, 'manage_nhac_man_thap.png') });
+    await k.p.waitForTimeout(9000);
+    check(await k.p.evaluate(() => window.__ytTao === 1 && !window.__ytHuy), 'tab ở NỀN: kẹt quá 8 giây vẫn KHÔNG dựng lại player (player mới không được tự phát ở nền)');
+    await k.p.evaluate(() => { window.__an = false; document.dispatchEvent(new Event('visibilitychange')); });
     await k.p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).id === 'y1', null, { timeout: 12000 });
     const dk = await T(k.p, 'nhac_tc33/dang_phat');
     check(await k.p.evaluate(() => window.__ytTao === 2 && window.__ytHuy === 1 && document.querySelectorAll('iframe#nqVideo').length === 1), 'kẹt quá 8 giây → dựng lại player cho đúng bài (như F5, không tải lại trang)');
@@ -311,6 +315,13 @@ const server = require('http').createServer((req, res) => {
     await k.p.evaluate(() => window.__ytP.nqVideo.__het());
     await k.p.waitForFunction(() => window.__layRT('nhac_tc33/yeu_cau/y1/tt') === 'xong' && (window.__layRT('nhac_tc33/dang_phat') || {}).id === 'yx', null, { timeout: 5000 });
     check(true, 'player dựng lại vẫn chuyển bài bình thường (hết bài → bài khách kế)');
+    await k.p.waitForFunction(() => window.__ytP.nqVideo.getPlayerState() === 1);
+    await k.p.evaluate(() => { window.__an = true; window.__ytP.nqVideo.pauseVideo(); });
+    await k.p.waitForTimeout(2500);
+    check(await k.p.evaluate(() => window.__ytP.nqVideo.getPlayerState() === 1 && !window.NhacQuan.trangThai().dung), 'YouTube tự dừng giữa bài (tab nền) → tự phát lại, không cần mở tab bấm Phát');
+    await k.p.evaluate(() => { window.__an = false; });
+    await k.p.click('#nqPhat'); await k.p.waitForTimeout(2500);
+    check(await k.p.evaluate(() => window.__ytP.nqVideo.getPlayerState() === 2), 'chủ quán bấm Tạm dừng → giữ dừng, không tự phát lại');
     check(k.loi.length === 0, 'không lỗi JS (' + k.loi.join(' | ') + ')');
     await k.p.close();
 
