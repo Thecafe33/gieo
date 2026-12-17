@@ -9,7 +9,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function phoneNow() { var el = document.getElementById('kh-sdt'); return LiXi.normPhone(el ? el.value : ''); }
   function lixiLine() { for (var i = 0; i < cart.length; i++) if (cart[i] && cart[i]._lixiCode) return i; return -1; }
-  function bedLines() { return cart.filter(function (c) { var n = String(c && c.name || '').toLowerCase(); return !c._vKey && !c._discountId && (n === '1h bed' || n === '1h bed từ h5'); }); }
+  function bedLines() { return cart.filter(function (c) { var n = String(c && c.name || '').toLowerCase(); return !c._vKey && !c._discountId && n.indexOf('1h bed') === 0; }); }
 
   // ── panel ──
   var css = document.createElement('style');
@@ -76,10 +76,8 @@
     if (sub) sub.textContent = sub.textContent.replace(/·\s*[0-9:]+\s*–\s*[0-9:]*\s*$/, '· ' + (bk.start || '') + ' – ' + (bk.end || ''));
     if (dur && typeof getDurationLabel === 'function') dur.textContent = getDurationLabel(bk.start, bk.end);
   }
-  function lastHourPrice() {      // giờ được tặng = giờ CUỐI của lịch → giá "1h bed từ h5" nếu lịch > 4 giờ
-    var beds = bedLines(), h5 = beds.filter(function (l) { return String(l.name).toLowerCase() === '1h bed từ h5'; })[0];
-    var h1 = beds.filter(function (l) { return String(l.name).toLowerCase() === '1h bed'; })[0];
-    return Number((h5 || h1 || {}).price) || 0;
+  function lastHourPrice() {      // giờ được tặng = giờ CUỐI của lịch → dòng giờ bed giá cao nhất (bậc giá tăng dần theo giờ)
+    return bedLines().reduce(function (m, l) { return Math.max(m, Number(l.price) || 0); }, 0);
   }
   function bookingKey(bk) { return bk ? (bk.id || bk.key || '') : ''; }
   // ly đủ điều kiện upsize: món có size L đắt hơn M; ly M → L giữ giá M; ly đã bấm sẵn L → tính giá M

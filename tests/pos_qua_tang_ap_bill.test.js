@@ -63,22 +63,31 @@ const cache = { gift_A: BED, gift_B: { label: '1 Gấu bông', type: 'fixed', va
 
 // 7) Mở lại lịch bed sau khi đã áp quà → autoAddBedItems không được xoá dòng quà / thêm trùng giờ
 (() => {
-  const src2 = extract('pos.html', ['autoAddBedItems', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason']);
+  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason']);
   const run = new Function('cart0', 'bk', [
     "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var NO_PREBOOK_MIN = 15, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
-    'var cart = cart0; var menu = [{ name: "1h bed", priceM: 15000 }, { name: "1h bed từ h5", priceM: 20000 }];',
+    'var cart = cart0; var menu = [];',
     'function renderCart() {} function showToast() {}', src2,
     'autoAddBedItems(bk || { start: "14:05", end: "16:29" }); return cart;'].join('\n'));
   const after = run([{ name: '1h bed', size: 'M', price: 15000, qty: 2 },
     { name: '1h bed', size: 'M', price: 0, qty: 1, _vKey: 'gift_k1', _giftType: 'item', _originalPrice: 15000, _originalName: '1h bed' }]);
   const tot = after.reduce((s, i) => s + i.price * i.qty, 0), hours = after.reduce((s, i) => s + (/1h bed/.test(i.name) ? i.qty : 0), 0);
   const res = [tot, hours, after.filter(i => i._vKey).length];
-  if (JSON.stringify(res) !== JSON.stringify([30000, 3, 1])) { console.log('FAIL Mở lại lịch giữ dòng quà', JSON.stringify(res)); process.exitCode = 1; console.log('SOME FAIL'); }
-  else console.log('ok Mở lại lịch bed (3 giờ) sau khi áp quà → vẫn 2 × 15.000 + 1 dòng quà, không thêm trùng');
+  // [GIÁ BED 17/12] 3 giờ = giờ 1 (15K) + giờ 2 là dòng quà (0đ) + giờ 3 bậc "từ h3" (20K)
+  if (JSON.stringify(res) !== JSON.stringify([35000, 3, 1])) { console.log('FAIL Mở lại lịch giữ dòng quà', JSON.stringify(res)); process.exitCode = 1; console.log('SOME FAIL'); }
+  else console.log('ok Mở lại lịch bed (3 giờ) sau khi áp quà → 1 × 15.000 + 1 dòng quà + 1 × 20.000, không thêm trùng');
   const fresh = run([]);
   const r2 = [fresh.reduce((s, i) => s + i.price * i.qty, 0), fresh.length];
-  if (JSON.stringify(r2) !== JSON.stringify([45000, 1])) { console.log('FAIL Lịch mới', JSON.stringify(r2)); process.exitCode = 1; console.log('SOME FAIL'); }
-  else console.log('ok Lịch chưa áp quà → 3 × 1h bed như cũ');
+  if (JSON.stringify(r2) !== JSON.stringify([50000, 2])) { console.log('FAIL Lịch mới', JSON.stringify(r2)); process.exitCode = 1; console.log('SOME FAIL'); }
+  else console.log('ok Lịch 3 giờ chưa áp quà → 2 × 15.000 + 1 × 20.000');
+  // [GIÁ BED 17/12] Bậc giá: 1–2: 15K · 3–4: 20K · 5: 25K · 6: 30K · 7: 35K · 8: 40K
+  const tiers = [1, 2, 3, 4, 5, 6, 7, 8].map(n => run([], { start: '08:00', end: String(8 + n).padStart(2, '0') + ':00' }).reduce((s, i) => s + i.price * i.qty, 0));
+  const expT = [15000, 30000, 50000, 70000, 95000, 125000, 160000, 200000];
+  if (JSON.stringify(tiers) !== JSON.stringify(expT)) { console.log('FAIL Bậc giá bed', JSON.stringify(tiers)); process.exitCode = 1; console.log('SOME FAIL'); }
+  else console.log('ok Bậc giá bed 1→8 giờ: ' + expT.join(' / '));
+  const l8 = run([], { start: '08:00', end: '16:00' }).map(i => [i.name, i.qty, i.price]);
+  if (JSON.stringify(l8) !== JSON.stringify([['1h bed', 2, 15000], ['1h bed từ h3', 2, 20000], ['1h bed từ h5', 1, 25000], ['1h bed giờ 6', 1, 30000], ['1h bed giờ 7', 1, 35000], ['1h bed giờ 8', 1, 40000]])) { console.log('FAIL Dòng bill 8 giờ', JSON.stringify(l8)); process.exitCode = 1; console.log('SOME FAIL'); }
+  else console.log('ok Bill 8 giờ: mỗi bậc một dòng');
   // [14/10] Lịch tạo ở quầy → thêm đúng 1 dòng phí không đặt trước 10K (mở lại order không cộng trùng)
   let w = run([], { start: '14:00', end: '15:00', type: 'walk-in' });
   w = run(w, { start: '14:00', end: '15:00', type: 'walk-in' });

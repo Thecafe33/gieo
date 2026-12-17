@@ -5811,6 +5811,14 @@ function poBlanketUpdateUI(){
     el.textContent = price.toLocaleString('vi-VN')+'đ';
 }
 
+// Giá bed theo giờ thứ n: giờ 1–2 15K · giờ 3–4 20K · giờ 5 25K · giờ 6 30K · từ giờ 7 mỗi giờ +5K
+function _bedHourPrice(n){
+    if (n<=2) return 15000;
+    if (n<=4) return 20000;
+    if (n===5) return 25000;
+    return 30000+(n-6)*5000;
+}
+
 // ── Review ─────────────────────────────────────────────────
 function poRenderReview(){
     var el = document.getElementById('po-review');
@@ -5827,13 +5835,7 @@ function poRenderReview(){
     }
     // Phí bed
     var bedFee=0, hrs=_poBookingData.hours||0;
-    if (hrs>0){
-        var b1=_poMenuData.find(function(m){return (m.name||'').toLowerCase()==='1h bed';});
-        var b5=_poMenuData.find(function(m){return (m.name||'').toLowerCase()==='1h bed từ h5';});
-        var p1=b1?(b1.priceM>0?b1.priceM:b1.priceL||15000):15000;
-        var p5=b5?(b5.priceM>0?b5.priceM:b5.priceL||20000):20000;
-        bedFee=Math.min(hrs,4)*p1+Math.max(0,hrs-4)*p5;
-    }
+    for (var h=1; h<=hrs; h++) bedFee += _bedHourPrice(h);
     var food = _poItems.reduce(function(s,i){return s+i.price*i.qty;},0);
     var disc = _poAppliedVoucher ? _poAppliedVoucher.discount : 0;
     var grand= Math.max(0, bedFee+food-disc);
