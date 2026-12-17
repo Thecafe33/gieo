@@ -92,6 +92,12 @@ Chủ dự án báo: YouTube thường phát nền mượt, còn qua manage thì
 - Chưa thử được trên YouTube thật (mạng ở đây chặn) — e2e giả lập tab ẩn: 72 mục. Nếu vẫn đứng: báo lại kèm việc tab manage đang ở nền hay màn hình tắt.
 - Gói `giao_file/dot_17-12_music33_nen/`: `manage.html` + `nhac_quan.v3.js` + `music33.html` (gồm luôn bản sửa 16/12 — deploy gói này là đủ, dù đã hay chưa deploy gói `dot_16-12_music33_sua`).
 
+## 6d. Ảnh quảng cáo không tải lên được — `nhac_quan.v4.js` (17/12, CHƯA deploy)
+Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Không lưu được (ảnh hoặc mạng)». Lời báo cũ không nói mã lỗi. Nghi Storage rules chặn thư mục mới `nhac_tc33/qc/` (dự án đã gặp Storage bị chặn ở ảnh dụng cụ quanlygieo → có «tầng 3» nhúng ảnh vào Firestore).
+- v4: `taiStorage` (hạn 15 s) → hỏng thì `anhNhung` (≤ 640px, JPEG 0,72, ~40–90 KB) lưu `data:image/jpeg;base64` thẳng vào `quang_cao/{id}/anh`; lời báo ghi mã lỗi Storage (`maLoiKho`). `NQT.urlAnh` + `urlAnhHopLe` (music33) nhận thêm `data:image/(jpeg|png|webp);base64` (ký tự base64 thuần — không phá CSS / HTML).
+- Không đổi rules RTDB. Storage rules tuỳ chọn: `docs/nhac_tc33_rules_storage.txt`.
+- Gói `giao_file/dot_17-12_music33_anh_qc/` (manage.html + nhac_quan.v4.js + music33.html) — gộp luôn các gói 16/12 sửa và 17/12 nền.
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

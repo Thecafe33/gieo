@@ -346,7 +346,7 @@ var M33 = (function () {
   function ghiJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function bayGio() { return Date.now() + S.lech; }
   function anh(vid, co) { return 'https://i.ytimg.com/vi/' + vid + '/' + (co || 'mq') + 'default.jpg'; }
-  function urlAnhHopLe(u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/.test(u); }
+  function urlAnhHopLe(u) { return typeof u === 'string' && (/^https:\/\/[^\s"'<>]+$/.test(u) || /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(u)); }
 
   var baoHen = 0;
   var ICO = { ok: 'i-checkc', bo: 'i-skip', mang: 'i-wifi-off' };

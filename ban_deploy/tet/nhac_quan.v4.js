@@ -1,4 +1,7 @@
-/* nhac_quan.v3.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+/* nhac_quan.v4.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+ * v4 (17/12): ảnh quảng cáo không tải lên được (Firebase Storage chặn thư mục nhac_tc33/qc/ — dự án đã gặp ở quanlygieo).
+ *   Thử Storage (15 giây); hỏng → nén ảnh ≤ 640px rồi lưu THẲNG vào RTDB dạng data:image/jpeg (như tầng 3 ảnh dụng cụ
+ *   quanlygieo). Lời báo ghi rõ mã lỗi Storage. urlAnh nhận thêm data:image/…;base64 (music33.html cũng nhận).
  * v3 (17/12): tab manage ở NỀN (chủ quán mở tab / app khác) thì nhạc đứng sau 5–10 giây khi sang bài mới.
  *   - Không bao giờ phá / dựng lại player khi tab đang ẩn (Chrome không cho player MỚI tự phát ở tab nền → đứng tới khi mở tab);
  *     đang ẩn mà chưa kêu → chỉ gọi playVideo() lại trên player cũ (3 giây / lần). Mở lại tab → cho 3 giây rồi mới canh kẹt.
@@ -81,7 +84,7 @@
       return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (s < 10 ? '0' : '') + s; }
     function sdtDep(s) { s = String(s || '').replace(/\D/g, ''); return s.length === 10 ? s.slice(0, 4) + ' ' + s.slice(4, 7) + ' ' + s.slice(7) : s; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    function urlAnh(u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>()\\]+$/.test(u) ? u : ''; }
+    function urlAnh(u) { return typeof u === 'string' && (/^https:\/\/[^\s"'<>()\\]+$/.test(u) || /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/]+=*$/.test(u)) ? u : ''; }
     return { ytId: ytId, choKhach: choKhach, quyetDinh: quyetDinh, quanKeTiep: quanKeTiep, listQuan: listQuan,
       phut: phut, sdtDep: sdtDep, esc: esc, urlAnh: urlAnh, CHO_MS: CHO_MS, YT_ID: YT_ID };
   })();
@@ -774,16 +777,56 @@
     if (!v.tieuDe && !S.qcSua.blob && !cu.anh) { S.loiQc = 'Cần tiêu đề hoặc ảnh.'; veHop(); return; }
     var id = S.qcSua.id || ref(R + '/quang_cao').push().key, blob = S.qcSua.blob;
     S.dangLuuQc = true; S.loiQc = ''; veHop();
-    var buoc = blob ? napStorage().then(function () {
-      var r = firebase.storage().ref('nhac_tc33/qc/' + id + '_' + Date.now() + '.jpg');
-      return r.put(blob, { contentType: 'image/jpeg', cacheControl: 'public,max-age=31536000' }).then(function () { return r.getDownloadURL(); });
+    var loiKho = '';
+    var buoc = blob ? taiStorage(id, blob).catch(function (e) {
+      loiKho = maLoiKho(e); try { console.warn('[nhac_quan] Storage hỏng → lưu ảnh thẳng vào dữ liệu', e); } catch (x) {}
+      return anhNhung(blob);
     }) : Promise.resolve(cu.anh || '');
     buoc.then(function (url) {
       var up = { tieuDe: v.tieuDe, moTa: v.moTa, gia: v.gia, nhan: v.nhan, anh: NQT.urlAnh(url) || null };
       if (!S.qcSua.id) { up.bat = true; up.thuTu = dsQc().reduce(function (m, x) { return Math.max(m, x.thuTu || 0); }, 0) + 1; }
       return ref(R + '/quang_cao/' + id).update(up);
-    }).then(function () { S.dangLuuQc = false; S.qcSua = null; veHop(); bao('Đã lưu chương trình.'); },
-      function (e) { try { console.warn('[nhac_quan]', e); } catch (x) {} S.dangLuuQc = false; S.loiQc = 'Không lưu được (ảnh hoặc mạng) — thử lại.'; veHop(); });
+    }).then(function () {
+      S.dangLuuQc = false; S.qcSua = null; veHop();
+      bao(loiKho ? 'Đã lưu chương trình (ảnh lưu thẳng vào dữ liệu — Firebase Storage báo: ' + loiKho + ').' : 'Đã lưu chương trình.');
+    }, function (e) {
+      try { console.warn('[nhac_quan]', e); } catch (x) {}
+      S.dangLuuQc = false; S.loiQc = 'Không lưu được: ' + (loiKho ? 'Storage ' + loiKho + ', ' : '') + 'dữ liệu ' + maLoiKho(e) + ' — thử lại.'; veHop();
+    });
+  }
+  /** Tải ảnh lên Storage, hạn 15 giây (SDK mặc định tự thử lại tới 2 phút khi bị chặn). */
+  function taiStorage(id, blob) {
+    return new Promise(function (ok, hong) {
+      var xong = false, hen = setTimeout(function () { if (!xong) { xong = true; try { tac && tac.cancel(); } catch (e) {} hong({ code: 'het-gio' }); } }, 15000), tac = null;
+      napStorage().then(function () {
+        if (xong) return;
+        var r = firebase.storage().ref('nhac_tc33/qc/' + id + '_' + Date.now() + '.jpg');
+        tac = r.put(blob, { contentType: 'image/jpeg', cacheControl: 'public,max-age=31536000' });
+        return tac.then(function () { return r.getDownloadURL(); });
+      }).then(function (u) { if (!xong) { xong = true; clearTimeout(hen); ok(u); } },
+        function (e) { if (!xong) { xong = true; clearTimeout(hen); hong(e); } });
+    });
+  }
+  function maLoiKho(e) {
+    var c = e && (e.code || e.message) || 'không rõ';
+    return c === 'storage/unauthorized' ? 'bị rules chặn (storage/unauthorized)' : c === 'het-gio' ? 'không trả lời sau 15 giây'
+      : c === 'mang' ? 'không tải được thư viện Storage' : String(c).slice(0, 80);
+  }
+  /** Ảnh nhúng: ≤ 640px, JPEG 0,72 (~40–90 KB) → data:image/jpeg;base64 lưu thẳng vào quang_cao/{id}/anh. */
+  function anhNhung(blob) {
+    return new Promise(function (ok, hong) {
+      var u = URL.createObjectURL(blob), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        var d = c.toDataURL('image/jpeg', 0.72);
+        if (d.length > 300000) d = c.toDataURL('image/jpeg', 0.5);
+        ok(d);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); hong({ code: 'anh-hong' }); };
+      im.src = u;
+    });
   }
 
   window.NhacQuan = { thuan: NQT, trangThai: function () { return { laMay: S.laMay, hien: S.hien, dung: S.dung, maMay: maMay }; }, moHop: moHop };

@@ -1,4 +1,8 @@
-# 17/12 — Nhạc quán: `nhac_quan.v3.js` (nhạc đứng khi tab ở nền) — CHƯA deploy
+# 17/12 — Nhạc quán: `nhac_quan.v4.js` (ảnh quảng cáo) — CHƯA deploy
+
+Storage hỏng / bị rules chặn → ảnh quảng cáo nén lưu thẳng vào RTDB, lời báo ghi rõ mã lỗi. Gói `giao_file/dot_17-12_music33_anh_qc/` (gộp v2 + v3). Chi tiết mục 6d [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
+# 17/12 — Nhạc quán: `nhac_quan.v3.js` (nhạc đứng khi tab ở nền) — CHƯA deploy (thay bằng v4, xem trên)
 
 Tab ẩn: không dựng lại player (player mới không được tự phát ở nền), chỉ gọi phát lại; YouTube tự dừng giữa bài → tự phát lại. Gói `giao_file/dot_17-12_music33_nen/` (gộp luôn bản sửa 16/12). Chi tiết mục 6c [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
 

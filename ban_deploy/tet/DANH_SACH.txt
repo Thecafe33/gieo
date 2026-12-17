@@ -66,7 +66,7 @@ Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn
   lixi.v1.js
   manage.html
   music33.html
-  nhac_quan.v3.js
+  nhac_quan.v4.js
   niimbluelib.v1.js
   pos.html
   posgieo.html

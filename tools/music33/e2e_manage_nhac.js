@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v3.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v4.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -235,8 +235,15 @@ const server = require('http').createServer((req, res) => {
     await p.evaluate(() => __datRT('nhac_tc33/list_quan/l9', { vid: 'quan0000003', ten: 'x', thuTu: 9 }));   // dữ liệu đổi giữa lúc gõ
     await p.waitForTimeout(200);
     check((await p.inputValue('#nqhTieuDe')) === 'Matcha thứ Tư', 'dữ liệu đổi giữa lúc gõ không làm mất chữ');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+    await p.setInputFiles('#nqhAnh', { name: 'qc.png', mimeType: 'image/png', buffer: png });
+    await p.waitForSelector('#nqhAnhO img');
     await p.click('#nqhQcLuu');
-    await p.waitForFunction(() => Object.values(window.__layRT('nhac_tc33/quang_cao') || {}).some(x => x.tieuDe === 'Matcha thứ Tư'));
+    await p.waitForFunction(() => Object.values(window.__layRT('nhac_tc33/quang_cao') || {}).some(x => x.tieuDe === 'Matcha thứ Tư'), null, { timeout: 20000 });
+    const qa = Object.values(await T(p, 'nhac_tc33/quang_cao')).find(x => x.tieuDe === 'Matcha thứ Tư');
+    check(/^data:image\/jpeg;base64,/.test(qa.anh || ''), 'Storage hỏng (thư viện không nạp được) → ảnh nén lưu thẳng vào dữ liệu, chương trình vẫn lưu');
+    await p.waitForFunction(() => /Firebase Storage báo/.test((document.querySelector('.toast') || document.body).textContent));
+    check(true, 'lời báo ghi rõ Storage hỏng vì sao');
     const qm = Object.values(await T(p, 'nhac_tc33/quang_cao')).find(x => x.tieuDe === 'Matcha thứ Tư');
     check(qm.bat === true && qm.thuTu === 2 && qm.moTa === 'Giảm 20%', 'thêm chương trình → bật sẵn, xếp cuối');
     await p.locator('#nqHop [data-bat="q1"]').click();
@@ -284,8 +291,8 @@ const server = require('http').createServer((req, res) => {
     await f.p.evaluate(() => { __datRT('nhac_tc33/yeu_cau/y1/tt', 'dang'); __datRT('nhac_tc33/yeu_cau/yx/tt', 'xong');
       __datRT('nhac_tc33/dang_phat', { vid: 'khach000001', ten: 'Nàng Thơ', nguon: 'khach', id: 'y1', dai: 292, tenKhach: 'Lan', batDau: Date.now() - 20000 });
       __datRT('nhac_tc33/cau_hinh/cat', { id: 'l1', giay: 1234, luc: Date.now() - 60000 }); });
-    await f.p.waitForFunction(() => window.__ytLoad.some(x => x[0] === 'nqVideo' && x[1] === 'khach000001'));
-    await f.p.waitForTimeout(400);
+    await f.p.waitForFunction(() => { const h = window.NhacQuan.trangThai().hien; return h && h.id === 'y1' && window.__ytP.nqVideo && window.__ytP.nqVideo.getPlayerState() === 1; });
+    await f.p.waitForTimeout(300);
     await f.p.evaluate(() => window.__ytP.nqVideo.__het());
     await f.p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).nguon === 'quan', null, { timeout: 5000 });
     const lf = await f.p.evaluate(() => window.__ytLoad.filter(x => x[0] === 'nqVideo').slice(-1)[0]);
