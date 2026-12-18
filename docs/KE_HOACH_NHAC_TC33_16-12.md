@@ -124,6 +124,12 @@ Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Kh
 - Đây là chữa cháy (vẫn có thể ngắt vài giây mỗi ~15–30 giây khi tab ở nền). Cách gốc chưa làm, chờ chủ dự án chọn: (a) mở manage ở CỬA SỔ riêng, không thu nhỏ (Chrome Linux không coi cửa sổ bị che là ẩn) — không cần code; (b) cửa sổ phát nhạc nổi (Document Picture-in-Picture, Chrome ≥ 116) chứa player — cần mẫu duyệt.
 - Kiểm: `tools/music33/e2e_manage_nhac.js` (90 mục). Gói `giao_file/dot_17-12_music33_nen_v7/` (thay gói tieng_nen v6 chưa deploy).
 
+## 6i. Chuyển bài ở nền → bài kế đứng «chưa chạy» — `nhac_quan.v8.js` (18/12, CHƯA deploy)
+- Máy phát thật: **máy tính bảng Android, trình duyệt Cốc Cốc** (cho phát nền; UA bản máy tính nên trước tưởng Linux). Nhật ký 14:18: bài đang phát ở nền chạy tới hết; hết bài → nạp bài kế → YouTube «chưa chạy» (-1) → «đang tải» → «chưa chạy» mãi, gọi phát lại không ăn; mở tab → chạy ngay.
+- Trang iPod của chủ dự án (chuyển bài ở nền mượt): ENDED → `ipBuoc(1)` → `loadVideoById` NGAY trong sự kiện. v2–v7 thì chờ 250 ms + nhịp kế (ở nền còn bị hãm) → trình phát nằm yên giữa hai bài. Giả thuyết: trình phát nằm yên ở nền thì trình duyệt cho «ngủ», bài mới không được bắt đầu.
+- v8: hết bài → tính bài kế + `loadVideoById` ngay trong sự kiện ENDED (nhật ký «Hết bài → nạp bài kế sau N ms»); tab nền KHÔNG tự nạp lại bài nữa (bỏ hai đường nạp lại của v7), chỉ gọi phát lại; tab mở giữ nguyên (dựng lại player khi kẹt). Thứ tự bài / 5 giây / ghi `dang_phat` không đổi.
+- Kiểm: `tools/music33/e2e_manage_nhac.js` (91 mục). Gói `giao_file/dot_18-12_music33_chuyen_bai_v8/` (thay gói nen_v7 nếu chưa deploy).
+
 ## 7. Còn mở
 - Đề xuất chưa chốt: chặn gửi trùng bài đang chờ; bài bị chặn trả lại lượt. (chưa làm)
 - Duyệt danh sách từ cấm Claude thêm.

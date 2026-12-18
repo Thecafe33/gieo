@@ -1,3 +1,7 @@
+# 18/12 — Nhạc quán: `nhac_quan.v8.js` — hết bài ở nền, bài kế đứng «chưa chạy» — CHƯA deploy
+
+Máy phát thật là máy tính bảng Android (Cốc Cốc). v8 nạp bài kế ngay trong sự kiện hết bài (như trang iPod của chủ dự án), tab nền không tự nạp lại bài. Gói `giao_file/dot_18-12_music33_chuyen_bai_v8/`. Chi tiết mục 6i [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).
+
 # 17/12 — Nhạc quán: `nhac_quan.v7.js` — tab nền YouTube đứng «đang tải» sau 14–30 giây — CHƯA deploy
 
 Nhật ký chạy thật: không phải phát câm; YouTube nhúng ở tab nền không tải tiếp. v7 nạp lại bài đúng giây, nhịp bằng Worker, âm nền giữ tab thức. Cách gốc (cửa sổ riêng / cửa sổ phát nổi) chờ chủ dự án chọn. Gói `giao_file/dot_17-12_music33_nen_v7/`. Chi tiết mục 6h [KE_HOACH_NHAC_TC33_16-12.md](KE_HOACH_NHAC_TC33_16-12.md).

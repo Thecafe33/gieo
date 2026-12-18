@@ -1,4 +1,11 @@
-/* nhac_quan.v7.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+/* nhac_quan.v8.js — Nhạc quán The cafe 33 trong manage.html (16/12/2026, chủ dự án yêu cầu đích danh).
+ * v8 (18/12): nhật ký chạy thật (máy tính bảng Android, Cốc Cốc cho phát nền) — hết bài ở nền → bài kế nạp xong báo
+ *   «chưa chạy» (-1) mãi, gọi phát lại không ăn, mở tab là chạy. Trang iPod của chủ dự án nạp bài kế NGAY trong sự kiện
+ *   ENDED nên trình phát không lúc nào nằm yên ở nền → chuyển bài nền mượt. Làm theo:
+ *   - hết bài → tính bài kế + loadVideoById NGAY trong sự kiện ENDED (bỏ chờ 250 ms / chờ nhịp của v2);
+ *   - tab nền: KHÔNG tự nạp lại bài (bỏ «chưa kêu 25 s → nạp lại» và «giây đứng yên → nạp lại» của v7) — chỉ gọi phát lại
+ *     trên bài đang có; tab mở vẫn như cũ (dựng lại player khi kẹt);
+ *   - nhật ký ghi «Hết bài → nạp bài kế sau N ms» để đối chiếu.
  * v7 (17/12): nhật ký chạy thật (Chrome 156 máy tính) cho thấy KHÔNG phải phát câm mà: tab nền → YouTube phát ~30 giây
  *   (phần đã tải sẵn) rồi «đang tải» mãi; nhịp của trang cũng lặng 12 phút → Chrome làm chậm / đóng băng tab nền IM LẶNG
  *   (đang tải = im lặng → càng bị đóng băng → càng không tải tiếp). Bài MỚI nạp ở nền vẫn phát được (12:46:21).
@@ -454,7 +461,6 @@
     if (!S.hien || !S.chuaKeu || Date.now() - S.lenhLuc < KET_MS) return false;
     var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
     if (plSan && st === YT.PlayerState.PLAYING) { khiDangKeu(); return false; }
-    if (document.hidden && Date.now() - S.lenhLuc > 25000) { ghiNk('Chưa kêu sau 25 s (trạng thái ' + st + ') → nạp lại bài'); phat(S.hien, S.lenhGiay); return true; }   // v7: nạp lại ở nền vẫn chạy
     if (document.hidden) { if (Date.now() - thuLuc >= 3000) ghiNk('Chưa kêu sau ' + Math.round((Date.now() - S.lenhLuc) / 1000) + ' s (trạng thái ' + st + ') → gọi phát lại'); thuPhatLai(); return false; }   // tab nền: KHÔNG dựng lại player (player mới không được tự phát ở nền)
     var ket = st === YT.PlayerState.BUFFERING || !plSan;   // xoay «đang tải» mãi
     if (S.choCham && !ket) return false;                   // đang chờ chạm (bị chặn tự phát) → đợi người chạm
@@ -493,18 +499,19 @@
     try { pl.unMute(); if (am < 5) pl.setVolume(100); } catch (e) {}
     if (S.tatTieng >= 3 && !document.hidden) datCham(true);   // trình duyệt không cho bật bằng mã → chờ chạm
   }
-  /** Đã kêu mà giây đứng yên quá DUNG_GIAY_MS (xoay tải giữa bài) → nền: tua đúng chỗ + phát; mở tab: dựng lại player tại đó. */
+  /** Đã kêu mà giây đứng yên (xoay tải giữa bài) → nền (> 4 s): gọi phát lại; mở tab (> 10 s): dựng lại player tại đó. */
   function canhDungGiay() {
     if (!pl || !plSan || !S.hien || S.dung || S.chuaKeu) return;
     var t = giayPlayer(-1); if (t < 0) return;
     if (t > (S.tCu || 0) + 0.25 || t < (S.tCu || 0) - 1) { S.tCu = t; S.tLuc = Date.now(); return; }
-    var nguong = document.hidden ? DUNG_NEN_MS : DUNG_GIAY_MS;   // nền: nạp lại sớm cho khoảng lặng ngắn
+    var nguong = document.hidden ? DUNG_NEN_MS : DUNG_GIAY_MS;
     if (Date.now() - (S.tLuc || Date.now()) < nguong) return;
     var st = -9; try { st = pl.getPlayerState(); } catch (e) {}
     S.tLuc = Date.now();
-    var cach = !document.hidden && (S.hien.lanTao || 0) < TAO_LAI_TOI_DA + 2 ? 'dung' : 'nap';   // nhật ký 17/12: tua lại ở nền không ăn, nạp bài mới ở nền thì chạy
-    ghiNk('Giây đứng yên ở ' + Math.floor(t) + ' quá ' + nguong / 1000 + ' s (trạng thái ' + st + ') → ' + (cach === 'dung' ? 'dựng lại player' : 'nạp lại bài tại giây này'));
-    if (cach === 'nap') phat(S.hien, t);
+    var cach = document.hidden ? 'goi' : (S.hien.lanTao || 0) < TAO_LAI_TOI_DA + 2 ? 'dung' : 'nap';   // v8: tab nền không nạp lại (thêm một lần trình phát nằm yên)
+    ghiNk('Giây đứng yên ở ' + Math.floor(t) + ' quá ' + nguong / 1000 + ' s (trạng thái ' + st + ') → ' + (cach === 'goi' ? 'gọi phát lại' : cach === 'dung' ? 'dựng lại player' : 'nạp lại bài tại giây này'));
+    if (cach === 'goi') { thuLuc = 0; thuPhatLai(); }
+    else if (cach === 'nap') phat(S.hien, t);
     else { S.lenhGiay = Math.floor(t); dungLaiPlayer(); }
   }
   document.addEventListener('visibilitychange', function () {
@@ -547,10 +554,15 @@
     phat({ nguon: 'quan', id: b.id, vid: b.vid, ten: b.ten, tacGia: b.tacGia, dai: b.dai, quanI: i }, 0);
   }
   function sangBaiKe() { S.hien = null; S.dung = false; S.chuaKeu = false; nhip(); }
-  function hetBai() {
+  function hetBai() {   // v8: nạp bài kế NGAY trong sự kiện ENDED (như trang iPod) — trình phát không lúc nào nằm yên ở nền
     var h = S.hien; if (!h || S.chuaKeu) return;
-    if (h.nguon === 'khach') datTt(h.id, 'xong');
-    setTimeout(function () { if (S.hien === h) sangBaiKe(); }, 250);   // không loadVideoById ngay trong sự kiện ENDED
+    var t0 = Date.now();
+    if (h.nguon === 'khach') {
+      datTt(h.id, 'xong');
+      if (S.yeuCau[h.id] && S.yeuCau[h.id].tt === 'dang') S.yeuCau[h.id] = Object.assign({}, S.yeuCau[h.id], { tt: 'xong' });
+    }
+    sangBaiKe();
+    if (S.hien && S.hien !== h) ghiNk('Hết bài → nạp bài kế sau ' + (Date.now() - t0) + ' ms');
   }
   function loiBai(ma) {
     var h = S.hien; if (!h) return;

@@ -65,7 +65,7 @@ Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn
   lai_lo.v7.js
   manage.html
   music33.html
-  nhac_quan.v7.js
+  nhac_quan.v8.js
   niimbluelib.v1.js
   pos.html
   posgieo.html
