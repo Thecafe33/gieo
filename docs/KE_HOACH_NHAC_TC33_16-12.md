@@ -128,6 +128,7 @@ Chủ dự án báo: hộp Quảng cáo không tải ảnh lên, chỉ báo «Kh
 - Máy phát thật: **máy tính bảng Android, trình duyệt Cốc Cốc** (cho phát nền; UA bản máy tính nên trước tưởng Linux). Nhật ký 14:18: bài đang phát ở nền chạy tới hết; hết bài → nạp bài kế → YouTube «chưa chạy» (-1) → «đang tải» → «chưa chạy» mãi, gọi phát lại không ăn; mở tab → chạy ngay.
 - Trang iPod của chủ dự án (chuyển bài ở nền mượt): ENDED → `ipBuoc(1)` → `loadVideoById` NGAY trong sự kiện. v2–v7 thì chờ 250 ms + nhịp kế (ở nền còn bị hãm) → trình phát nằm yên giữa hai bài. Giả thuyết: trình phát nằm yên ở nền thì trình duyệt cho «ngủ», bài mới không được bắt đầu.
 - v8: hết bài → tính bài kế + `loadVideoById` ngay trong sự kiện ENDED (nhật ký «Hết bài → nạp bài kế sau N ms»); tab nền KHÔNG tự nạp lại bài nữa (bỏ hai đường nạp lại của v7), chỉ gọi phát lại; tab mở giữ nguyên (dựng lại player khi kẹt). Thứ tự bài / 5 giây / ghi `dang_phat` không đổi.
+- Chạy thật 18/12 (v8): chuyển bài ngay đã đúng (nhật ký «nạp bài kế sau 10 ms»), nhưng trên **Cốc Cốc** tab manage ở phía sau (tab khác đang mở, màn hình vẫn sáng) thì YouTube chỉ phát phần tải sẵn (4–19 giây) rồi «đang tải» mãi — Cốc Cốc không cho khung YouTube ở tab sau tải tiếp. Chuyển sang **Chrome** trên máy tính bảng: tự phát, không đứng. → Máy phát nhạc dùng Chrome. PWA không cho thêm quyền chạy nền trên Android (cùng engine Chrome) → không làm.
 - Kiểm: `tools/music33/e2e_manage_nhac.js` (91 mục). Gói `giao_file/dot_18-12_music33_chuyen_bai_v8/` (thay gói nen_v7 nếu chưa deploy).
 
 ## 7. Còn mở
