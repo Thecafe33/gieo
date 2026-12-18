@@ -1142,7 +1142,7 @@ function tcIsTransfer(method){
 function tcIsKhacLine(name, size){
   const n = String(name || '').trim().toLowerCase();
   return String(size || '').trim().toLowerCase() === 'phí' || n.indexOf('nợ cũ') === 0 || n.indexOf('phí ') === 0
-    || n === '1h bed' || n === '1h bed từ h5';
+    || n.indexOf('1h bed') === 0;   // [GIÁ BED 17/12] mọi bậc giờ bed: 1h bed / từ h3 / từ h5 / giờ 6, 7…
 }
 function tcAddOrder(sum, o, menu){
   const amount = Number(o && o.total) || 0;
