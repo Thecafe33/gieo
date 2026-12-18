@@ -65,7 +65,7 @@ const cache = { gift_A: BED, gift_B: { label: '1 Gấu bông', type: 'fixed', va
 (() => {
   const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason']);
   const run = new Function('cart0', 'bk', [
-    "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var NO_PREBOOK_MIN = 15, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
+    "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới'; var NO_PREBOOK_MIN = 15, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
     'var cart = cart0; var menu = [];',
     'function renderCart() {} function showToast() {}', src2,
     'autoAddBedItems(bk || { start: "14:05", end: "16:29" }); return cart;'].join('\n'));

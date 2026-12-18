@@ -1803,6 +1803,14 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
       <div id="bk-store-off" class="bk-off" style="display:none"></div>
       <div id="bk-upcoming"></div>
 
+      <div id="kmm-the" style="display:none">
+        <div class="kmb">
+          <span class="kmb-ico"><svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg></span>
+          <span class="kmb-chu"><b>Ưu đãi khách mới</b><small>Lần đặt bed đầu tiên</small></span>
+          <span class="kmb-gia">−10K</span>
+        </div>
+        <p class="kmb-luu">Mã chỉ dành cho khách mới — mọi quyết định áp dụng cuối cùng thuộc về The cafe 33.</p>
+      </div>
       <h3 class="text-2xl text-[#006241] mb-6 brand-font text-left">Đặt chỗ Cafe in Bed</h3>
       <div class="bg-white p-7 rounded-[2.5rem] shadow-sm border border-gray-100 space-y-7 text-left">
         <div class="space-y-4"><label class="text-[10px] font-bold text-gray-400 uppercase ml-2 tracking-widest">Ngày bạn đến</label><div class="bd-chips" id="bd-chips"><label class="bd-chip bd-other" id="bd-other"><span class="bd-t">Ngày</span><b class="bd-n" style="font-size:15px">khác</b><input type="date" id="book-date" class="bd-native" aria-label="Chọn ngày khác"></label></div><p class="bd-sum" id="bd-sum"></p>
@@ -2253,6 +2261,20 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
     <div class="pp-nut"><button class="chinh" onclick="dongPP('cs-pp')">Đã hiểu</button></div>
   </div>
 </div>
+<div id="kmm-pp" class="pp hidden" onclick="if(event.target===this)dongPP(this.id)">
+  <div class="kmc-wrap">
+    <div class="kmc">
+      <div class="kmc-dau"><span>The cafe 33</span><span class="kmc-nhan">Thành viên mới</span></div>
+      <div class="kmc-chao">Chào bạn mới,</div>
+      <div class="kmc-ten" id="kmc-ten">Bạn</div>
+      <div class="kmc-diem"><b>333</b><small>điểm</small></div>
+      <div class="kmc-qua"><svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg><span><b>Ưu đãi khách mới</b><small>Lần đặt bed đầu tiên</small></span><em>−10K</em></div>
+      <p class="kmc-luu">Mã chỉ dành cho khách mới — mọi quyết định áp dụng cuối cùng thuộc về The cafe 33.</p>
+    </div>
+    <button class="kmc-nut" onclick="dongPP('kmm-pp');showTab('bed')">Đặt bed ngay</button>
+    <button class="kmc-sau" onclick="dongPP('kmm-pp')">Để sau</button>
+  </div>
+</div>
 <div id="reschedule-modal" class="pp hidden" onclick="if(event.target===this)dongPP(this.id)">
   <div class="pp-hop nv">
     <div class="nv-dau"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="pp-ico"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="4"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div><div class="pp-tieu">Đổi giờ</div><button class="pp-x" onclick="dongPP('reschedule-modal')">✕</button></div>
@@ -2537,7 +2559,7 @@ function submitRegister() {
             hideRegister();
             _dnDat('o-login', 'loi-login', 'vang', 'Số này đã có tài khoản — bấm Vào để đăng nhập');
         } else {
-            return userRef.set({
+            return _kmmSoMoi(phone).then(function (moi) { return userRef.set({
                 name:             name,
                 nickname:         name,
                 phone:            phone,
@@ -2557,10 +2579,14 @@ function submitRegister() {
                 pendingCancelFee: 0,
                 myGifts:          {},
             }).then(() => {
+                if (!moi) return;
+                return fstore.collection(KMM_COLL).doc(phone).set({ trangThai: 'con', ten: name, taoLuc: new Date().toISOString() })
+                    .then(function () { _kmmChoHien = name; }).catch(function () {});
+            }).then(() => {
                 localStorage.setItem('member_phone', phone);
                 _dnSang(0);
                 showDashboard(phone);
-            });
+            }); });
         }
     }).catch((error) => {
         alert("Lỗi: " + error.message);
@@ -2964,6 +2990,7 @@ function login() {
 // --- [FIX FINAL] SHOW DASHBOARD (DÙNG ĐÚNG KEY CỦA FIREBASE) ---
 function showDashboard(phone) {
     curPhone = phone;
+    if (typeof _kmmTai === 'function') _kmmTai(phone);
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('main-app').classList.remove('hidden');
     document.getElementById('nav-bar').classList.remove('hidden');
@@ -4031,6 +4058,7 @@ function handleBooking() {
                     if (_bedVoucherApplied && _bedVoucherApplied.keys && _bedVoucherApplied.keys.length) {
                         bookingData.bedVoucherApplied = _bedVoucherApplied;
                     }
+                    if (_kmmCo) bookingData.uuDaiMoi = KMM_GIA;
                     // Nhúng preorder thẳng vào booking để POS đọc được ngay lập tức
                     if (_poPendingPreorder && _poPendingPreorder.items && _poPendingPreorder.items.length) {
                         bookingData.preorder = {
@@ -5347,6 +5375,11 @@ function dangXuatThat() {
 // Hiện welcome popup khi vào app (chỉ 1 lần mỗi session)
 (function() {
     function showWelcomePopup() {
+        if (_kmmChoHien) {
+            var tn = document.getElementById('kmc-ten'); if (tn) tn.textContent = String(_kmmChoHien === true ? 'Bạn' : _kmmChoHien);
+            _kmmChoHien = false;
+            moPP('kmm-pp'); return;
+        }
         const popup = document.getElementById('welcome-popup');
         if (popup) {
             popup.classList.remove('hidden');
@@ -5588,6 +5621,37 @@ function dangXuatThat() {
 .cs-muc-chu b{display:block;font-weight:400;font-size:14.5px;color:#121826}
 .cs-muc-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
 .cs-muc-mui{width:18px;height:18px;color:#9aa3b0;flex:none}
+.poc-dong.poc-km span,.poc-dong.poc-km span:last-child{color:#006241}.poc-dong.poc-km small{color:#8a93a3}
+.kmb{position:relative;display:flex;align-items:center;gap:14px;padding:14px 14px 14px 14px;border-radius:999px;background:linear-gradient(110deg,#1b2333 0%,#2b3a57 60%,#3d5279 100%);color:#fff;box-shadow:0 14px 30px -18px #0b0f18cc;overflow:hidden;text-align:left}
+.kmb::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 85% 0%,#ffffff24,transparent 70%);pointer-events:none}
+.kmb-ico{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff2e}
+.kmb-ico svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kmb-chu{flex:1;min-width:0}
+.kmb-chu b{display:block;font-weight:400;font-size:16px}
+.kmb-chu small{display:block;font-size:12.5px;color:#ffffffb3;margin-top:2px}
+.kmb-gia{flex:none;height:46px;padding:0 18px;border-radius:999px;background:#fff;color:#1b2333;display:grid;place-items:center;font-size:20px;letter-spacing:-.01em}
+.kmb-luu{margin:8px 18px 20px;font-size:11.5px;line-height:1.45;color:#8a93a3;text-align:left}
+.kmb-pp{margin-top:18px}
+.kmc-wrap{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:stretch;transform:translateY(14px) scale(.97);transition:transform .35s cubic-bezier(.2,1,.3,1)}
+.pp:not(.hidden) .kmc-wrap{transform:none}
+.kmc{position:relative;overflow:hidden;border-radius:40px;padding:22px 22px 18px;color:#fff;background:radial-gradient(260px 160px at 100% 0%,#4b6490 0%,transparent 70%),radial-gradient(220px 200px at 0% 100%,#2a3a5c 0%,transparent 70%),linear-gradient(150deg,#1b2333,#121826);box-shadow:0 30px 60px -28px #000,inset 0 0 0 1px #ffffff1f;text-align:left}
+.kmc::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#ffffff12 45%,transparent 60%);pointer-events:none}
+.kmc-dau{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ffffffb3}
+.kmc-nhan{height:26px;padding:0 12px;border-radius:999px;display:grid;place-items:center;background:#ffffff1a;box-shadow:inset 0 0 0 1px #ffffff26;font-size:11.5px;color:#fff}
+.kmc-chao{margin-top:26px;font-size:14px;color:#ffffffb3}
+.kmc-ten{font-size:30px;letter-spacing:-.02em;line-height:1.1;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kmc-diem{display:flex;align-items:baseline;gap:6px;margin-top:14px}
+.kmc-diem b{font-weight:400;font-size:22px}
+.kmc-diem small{font-size:13px;color:#ffffffb3}
+.kmc-qua{display:flex;align-items:center;gap:12px;margin-top:18px;padding:10px 10px 10px 14px;border-radius:999px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff1f}
+.kmc-qua svg{width:22px;height:22px;flex:none;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.kmc-qua span{flex:1;min-width:0}
+.kmc-qua b{display:block;font-weight:400;font-size:14.5px}
+.kmc-qua small{display:block;font-size:12px;color:#ffffffb3}
+.kmc-qua em{font-style:normal;height:38px;padding:0 14px;border-radius:999px;background:#fff;color:#1b2333;display:grid;place-items:center;font-size:17px}
+.kmc-luu{margin:12px 4px 0;font-size:11px;line-height:1.45;color:#ffffff80}
+.kmc-nut{margin-top:16px;height:58px;border-radius:999px;border:0;background:#fff;color:#121826;font-family:inherit;font-size:17px;cursor:pointer;box-shadow:0 16px 30px -20px #000}
+.kmc-sau{margin-top:4px;height:46px;border:0;background:none;color:#ffffffb3;font-family:inherit;font-size:15px;cursor:pointer}
 .ck2 + .bk-err-msg{color:#9a6512}
 .cb18{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px !important;font-size:12.5px;color:#9a6512}
 .cb18-ico{display:inline-grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;background:#fdf6e6;box-shadow:inset 0 0 0 1px #9a651233;font-size:10.5px;letter-spacing:.02em}
@@ -5849,6 +5913,42 @@ function setGuestCount(n) {
 
 // ── Inline Pre-order Card (trong tab Đặt Bed) ─────────────────
 var _poInlineOpen = false;
+// Ưu đãi khách mới: số điện thoại hoàn toàn mới (chưa có hồ sơ, chưa từng đi bed, kể cả với vai người đi cùng)
+// được giảm 10K cho lần đặt bed đầu tiên. Quầy tự thêm dòng giảm khi nhận bed; thanh toán xong thì đóng.
+var KMM_COLL = 'uu_dai_khach_moi', KMM_GIA = 10000;
+var _kmmCo = false, _kmmChoHien = false;
+function _kmmHien(co) {
+    _kmmCo = !!co;
+    var t = document.getElementById('kmm-the'); if (t) t.style.display = _kmmCo ? 'block' : 'none';
+    if (typeof poInlineUpdatePreview === 'function') poInlineUpdatePreview();
+}
+function _kmmTai(phone) {
+    _kmmHien(false);
+    if (!phone || typeof fstore === 'undefined') return;
+    fstore.collection(KMM_COLL).doc(phone).get().then(function (d) {
+        if (String(curPhone || '') !== String(phone)) return;
+        _kmmHien(d.exists && d.data() && d.data().trangThai === 'con');
+    }).catch(function () {});
+}
+function _kmmNgay(off) {
+    var d = new Date(Date.now() + 7 * 3600e3 + off * 86400e3);
+    return d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCDate()).padStart(2, '0');
+}
+// Số mới hoàn toàn? Lỗi đọc nào cũng coi như KHÔNG mới.
+function _kmmSoMoi(phone) {
+    var tach = function (x) { return (window.BedNoNhom ? BedNoNhom.tachSdt(x) : String(x || '').split(/[,;\/\n]+/).map(function (v) { return v.replace(/[^0-9]/g, ''); })); };
+    var viec = [
+        fstore.collection((window.BedNoNhom && BedNoNhom.COLL) || 'bed_no_nhom').doc(phone).get().then(function (d) { return !d.exists; }),
+        fstore.collection('customers').where('compPhone', '==', phone).limit(1).get().then(function (q) { return q.empty; })
+    ];
+    for (var i = -1; i <= 14; i++) {
+        viec.push(db.ref('bedBookings/' + _kmmNgay(i)).once('value').then(function (snap) {
+            var all = snap.val() || {};
+            return !Object.keys(all).some(function (k) { var b = all[k] || {}; return tach(b.compPhone).indexOf(phone) >= 0 || tach(b.phone).indexOf(phone) >= 0; });
+        }));
+    }
+    return Promise.all(viec).then(function (r) { return r.every(Boolean); }).catch(function () { return false; });
+}
 var _pocPhi = [];
 
 function poInlineToggle() { poInlineOpen(); }
@@ -5894,7 +5994,7 @@ function poInlineUpdatePreview() {
     var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
     var phi = (_pocPhi || []).slice();
     if (typeof _selectedBed !== 'undefined' && _selectedBed > 0) phi.push({ label: 'Chọn ô bed 0' + _selectedBed, note: 'Lần đặt này', amount: 25000 });
-    if (!items.length && !phi.length) {
+    if (!items.length && !phi.length && !_kmmCo) {
         panel.style.display = 'none';
         if (card) card.classList.remove('co');
         if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
@@ -5918,7 +6018,8 @@ function poInlineUpdatePreview() {
             return '<div class="poc-dong"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
         }).join('');
     }
-    h += '<div class="poc-tong"><span>Tạm tính<small>chưa gồm tiền giờ bed</small></span><b>' + (tienMon + tienPhi).toLocaleString('vi-VN') + 'đ</b></div>';
+    if (_kmmCo) h += '<div class="poc-nhom">Ưu đãi</div><div class="poc-dong poc-km"><span>Ưu đãi khách mới</span><span>−' + KMM_GIA.toLocaleString('vi-VN') + 'đ</span></div>';
+    h += '<div class="poc-tong"><span>Tạm tính<small>chưa gồm tiền giờ bed</small></span><b>' + Math.max(0, tienMon + tienPhi - (_kmmCo ? KMM_GIA : 0)).toLocaleString('vi-VN') + 'đ</b></div>';
     preview.innerHTML = h;
     panel.style.display = 'block';
     if (card) card.classList.add('co');
