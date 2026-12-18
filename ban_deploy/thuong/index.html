@@ -1666,7 +1666,7 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
           </div>
           <p class="loi" id="loi-login"></p>
         </form>
-        <div class="day"><button class="dk" type="button" onclick="showRegister()">Chưa có tài khoản? <b>Đăng ký</b></button></div>
+        <div class="day"><button class="dk" type="button" onclick="showRegister()">Chưa có tài khoản? <b>Đăng ký</b></button><p class="cs-dong">Khi tiếp tục, bạn đồng ý với <button type="button" onclick="moChinhSach()">Chính sách dữ liệu &amp; bảo mật</button></p></div>
       </section>
       <section class="man an" id="v-dk" aria-hidden="true">
         <div class="kinh"><h1>Tạo tài khoản<br><span>Tặng 333 điểm</span></h1></div>
@@ -1683,7 +1683,7 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
           <p class="goi" id="g-reg-phone"></p>
           <button class="nut" type="submit" id="btn-reg-submit">Đăng ký<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </form>
-        <div class="day"><button class="dk" type="button" onclick="hideRegister()">Đã có tài khoản? <b>Đăng nhập</b></button></div>
+        <div class="day"><button class="dk" type="button" onclick="hideRegister()">Đã có tài khoản? <b>Đăng nhập</b></button><p class="cs-dong">Khi tiếp tục, bạn đồng ý với <button type="button" onclick="moChinhSach()">Chính sách dữ liệu &amp; bảo mật</button></p></div>
       </section>
     </div>
   </main>
@@ -1790,6 +1790,7 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
     <button id="btn-update-profile" onclick="handleUpdate()" class="luu">Lưu thay đổi<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></button>
   </section>
 
+      <button type="button" class="cs-muc" onclick="moChinhSach()"><span class="cs-muc-ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="cs-muc-chu"><b>Chính sách dữ liệu &amp; bảo mật</b><small>Quán lưu gì và dùng vào việc gì</small></span><svg class="cs-muc-mui" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
       <button onclick="handleLogout()" class="thoat2"><svg class="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Đăng xuất</button>
       <p class="text-center text-[9px] text-gray-300 mt-4 mb-2 font-bold tracking-widest">THE CAFE 33 APP • V2026</p>
 
@@ -2196,6 +2197,60 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
             <button class="vpt-xem" onclick="dongPP('vpt-pp');moNoiQuy('nq')">Xem lại nội quy<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
           </div>
     <div class="pp-nut"><button class="chinh" onclick="vptDaHieu()">Đã hiểu, đặt bed</button><button class="nhe" onclick="dongPP('vpt-pp')">Để sau</button></div>
+  </div>
+</div>
+<div id="cs-pp" class="pp hidden" onclick="if(event.target===this)dongPP(this.id)">
+  <div class="pp-hop cs-hop">
+    <button class="pp-x" onclick="dongPP('cs-pp')" aria-label="Đóng">✕</button>
+    <div class="pp-ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+    <div class="pp-tieu">Chính sách dữ liệu<br>&amp; bảo mật</div>
+    <div class="cs-ngay">The cafe 33 · Cập nhật ngày 18/12/2026</div>
+    <div class="cs-noi">
+      <h4>1. Chúng tôi là ai</h4>
+      <p>Đây là app thành viên của The cafe 33, dùng chung chương trình thành viên với XOFA và Gieo Gieo (cùng chủ quản). Đơn vị chịu trách nhiệm dữ liệu: <b>Hộ kinh doanh The cafe 33</b>, 41 Trung Sơn, Óc Eo, An Giang.</p>
+      <h4>2. Dữ liệu chúng tôi lưu</h4>
+      <ul>
+        <li><b>Bạn cung cấp:</b> số điện thoại, tên hoặc biệt danh.</li>
+        <li><b>Khi đặt bed:</b> ngày giờ, số khách, ô bed bạn chọn, món gọi trước, tên và số điện thoại người đi cùng (nếu bạn nhập).</li>
+        <li><b>Khi dùng dịch vụ tại quán:</b> điểm, tem, quà đã đổi, lịch sử đặt bed, các khoản phí phát sinh (huỷ muộn, vệ sinh, chọn ô bed…) và ghi nhận khi quán phải nhắc nhở về nội quy.</li>
+        <li><b>Trên điện thoại của bạn:</b> app chỉ lưu số điện thoại để giữ đăng nhập. App không theo dõi vị trí, không truy cập danh bạ, ảnh hay camera, không có quảng cáo hay công cụ đo lường của bên thứ ba.</li>
+      </ul>
+      <h4>3. Gọi món trước (pre-order)</h4>
+      <p>Gọi món trước chỉ để quán chuẩn bị món sẵn, giúp bạn tận hưởng trọn vẹn thời gian sử dụng bed khi đến quán.</p>
+      <p><b>App không có chức năng thanh toán hay giỏ hàng.</b> App không thu tiền và không lưu thông tin thẻ hay tài khoản ngân hàng. Bạn thanh toán trực tiếp tại quán.</p>
+      <h4>4. Chúng tôi dùng dữ liệu để</h4>
+      <ul>
+        <li>Nhận diện thành viên, cộng điểm, cộng tem, đổi quà.</li>
+        <li>Giữ chỗ bed, chuẩn bị món, báo cho bạn khi lịch có thay đổi.</li>
+        <li>Tính đúng các khoản phí và giữ nội quy, để mọi khách có không gian nghỉ an toàn, dễ chịu.</li>
+      </ul>
+      <p>Chúng tôi <b>không bán</b> dữ liệu và <b>không dùng</b> dữ liệu cho quảng cáo của bên khác.</p>
+      <h4>5. Ai được xem dữ liệu</h4>
+      <ul>
+        <li>Nhân viên ca tại The cafe 33, XOFA, Gieo Gieo, khi phục vụ bạn.</li>
+        <li>Chủ quán, để quản lý.</li>
+        <li>Dữ liệu được lưu trên máy chủ Google Firebase.</li>
+        <li>Chúng tôi chỉ cung cấp dữ liệu cho cơ quan nhà nước khi pháp luật yêu cầu.</li>
+      </ul>
+      <h4>6. Thông tin người đi cùng</h4>
+      <p>Khi nhập tên, số điện thoại của người khác, bạn xác nhận người đó đồng ý cho quán lưu thông tin. Phí phát sinh của cả nhóm có thể được tính vào lần đặt hoặc thanh toán của người đặt.</p>
+      <h4>7. Lưu trong bao lâu</h4>
+      <p>Dữ liệu được lưu khi bạn còn là thành viên. Nếu bạn yêu cầu xoá tài khoản, chúng tôi xoá hồ sơ thành viên (tên, điểm, tem, quà, người đi cùng mặc định) trong <b>30–45 ngày làm việc</b>.</p>
+      <p><b>Lịch sử sử dụng dịch vụ được giữ lại</b> — gồm các lần đặt bed, ghi nhận về nội quy và các khoản phí — để quán tra soát khi có khiếu nại, tranh chấp hoặc sự cố. Phần lịch sử này chỉ dùng cho mục đích đó. Các khoản phí chưa thanh toán và chứng từ mà pháp luật bắt buộc lưu cũng được giữ lại.</p>
+      <h4>8. Bảo mật</h4>
+      <ul>
+        <li>Kết nối giữa app và máy chủ được mã hoá (HTTPS).</li>
+        <li>Chỉ nhân viên và hệ thống của quán được truy cập dữ liệu.</li>
+        <li>App đăng nhập bằng số điện thoại. Vì vậy, đừng để người khác dùng số của bạn, và hãy bấm «Đăng xuất» khi dùng máy chung.</li>
+        <li>Nếu xảy ra sự cố lộ dữ liệu, chúng tôi sẽ thông báo cho bạn và cơ quan có thẩm quyền theo quy định.</li>
+      </ul>
+      <h4>9. Quyền của bạn</h4>
+      <p>Bạn có quyền xem, sửa thông tin, yêu cầu ngừng sử dụng dữ liệu (rút lại sự đồng ý), yêu cầu xoá tài khoản hoặc khiếu nại. Yêu cầu cần gửi bằng tin nhắn đến số liên hệ bên dưới và có hiệu lực <b>kể từ khi quán nhận được</b>, không áp dụng cho các lần sử dụng trước đó. Khi bạn ngừng đồng ý, quán xoá tài khoản như mục 7.</p>
+      <a class="cs-lh" href="tel:0977570035"><span>Liên hệ</span><b>0977 570 035</b></a>
+      <h4>10. Thay đổi chính sách</h4>
+      <p>Khi chính sách thay đổi, chúng tôi sẽ ghi ngày cập nhật mới và thông báo trong app.</p>
+    </div>
+    <div class="pp-nut"><button class="chinh" onclick="dongPP('cs-pp')">Đã hiểu</button></div>
   </div>
 </div>
 <div id="reschedule-modal" class="pp hidden" onclick="if(event.target===this)dongPP(this.id)">
@@ -3567,6 +3622,7 @@ function renderBedMap() {
 }
 
 // Nội quy / Miễn trừ (popup giữa màn hình)
+function moChinhSach() { moPP('cs-pp'); var h = document.querySelector('#cs-pp .pp-hop'); if (h) h.scrollTop = 0; }
 function moNoiQuy(k) {
     document.getElementById('nqp-tieu').textContent = k === 'nq' ? 'Nội quy sử dụng dịch vụ bed' : 'Thoả thuận miễn trừ trách nhiệm';
     document.getElementById('nqp-nq').style.display = k === 'nq' ? '' : 'none';
@@ -5507,6 +5563,31 @@ function dangXuatThat() {
 #vpt-pp .pp-hop{padding:12px 12px 14px;border-radius:48px}
 #vpt-pp .vpt{border-radius:38px;box-shadow:none}
 #vpt-pp .pp-nut{margin-top:14px;padding:0 6px}
+
+#cs-pp{z-index:400}
+.cs-hop{max-width:440px}
+.cs-ngay{font-size:13px;color:#8a9099;margin-top:6px}
+.cs-noi{margin-top:16px;font-size:14px;line-height:1.55;color:#374151}
+.cs-noi h4{font-weight:400;font-size:16px;color:#111;margin:18px 0 6px}
+.cs-noi h4:first-child{margin-top:0}
+.cs-noi p{margin:0 0 8px}
+.cs-noi ul{margin:0 0 8px;padding:0;list-style:none}
+.cs-noi li{position:relative;padding-left:16px;margin-bottom:6px}
+.cs-noi li::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;border-radius:50%;background:#9aa3b0}
+.cs-noi b{font-weight:400;color:#111}
+.cs-lh{display:flex;align-items:center;justify-content:space-between;margin:4px 0 6px;padding:14px 18px;border-radius:24px;background:#f3f5f9;color:#4b5563;text-decoration:none}
+.cs-lh b{font-size:17px;color:#111}
+#login-screen .day{flex-direction:column;gap:10px}
+.cs-dong{margin:0;font-size:12px;color:#ffffff8c;text-align:center;padding:0 20px}
+.cs-dong button{background:none;border:0;padding:0;font:inherit;color:#ffffffd9;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cs-muc{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px;border:0;border-radius:28px;background:#fff;text-align:left;font-family:inherit;cursor:pointer;box-shadow:0 0 0 1px #0000000f,var(--bong-nho)}
+.cs-muc-ico{width:40px;height:40px;border-radius:50%;background:#eef1f6;color:#1b2333;display:grid;place-items:center;flex:none}
+.cs-muc-ico svg,.cs-muc-mui{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cs-muc-ico svg{width:19px;height:19px}
+.cs-muc-chu{flex:1;min-width:0}
+.cs-muc-chu b{display:block;font-weight:400;font-size:14.5px;color:#121826}
+.cs-muc-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
+.cs-muc-mui{width:18px;height:18px;color:#9aa3b0;flex:none}
 .ck2 + .bk-err-msg{color:#9a6512}
 .cb18{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px !important;font-size:12.5px;color:#9a6512}
 .cb18-ico{display:inline-grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;background:#fdf6e6;box-shadow:inset 0 0 0 1px #9a651233;font-size:10.5px;letter-spacing:.02em}

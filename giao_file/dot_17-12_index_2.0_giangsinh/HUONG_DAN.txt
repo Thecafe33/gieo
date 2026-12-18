@@ -17,6 +17,9 @@ FILE (2):
    Tab Đặt bed: card rộng hơn; thẻ «Gọi món trước» nằm ngay trên nút đặt, gộp luôn phụ phí + tạm tính;
    ô cam kết nội quy mới kèm dòng «Hành vi 18+ bị cấm tuyệt đối» (đỏ khi chưa tick, xanh khi đã tick);
    «Lưu ý từ lần đặt trước» không còn nằm trên trang — chỉ hiện popup khi bấm Xác nhận đặt chỗ, bấm «Đã hiểu, đặt bed» mới đặt.
+   Chính sách dữ liệu & bảo mật: dòng «Khi tiếp tục, bạn đồng ý với…» ở màn đăng nhập / đăng ký + mục trong trang tài khoản,
+   bấm mở popup giữa màn hình (Hộ kinh doanh The cafe 33, liên hệ 0977 570 035; xoá hồ sơ 30–45 ngày làm việc,
+   giữ lịch sử sử dụng để tra soát; pre-order không thanh toán, không giỏ hàng).
  - bed_no_nhom.v1.js — giống hệt file của gói dot_04-12_no_phi_bed_nhom; chép đè vô hại.
 
 CẦN CÓ SẴN TRÊN HOST: gau_noel_giangsinh.v6.js (đã deploy 04/12).
