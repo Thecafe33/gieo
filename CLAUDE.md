@@ -3,7 +3,7 @@
 ## Dự án
 - `posgieo.html` — app bán hàng Gieo Gieo (APK bọc `https://the-cafe-33.web.app/posgieo.html`); `quanlygieo.html` — app quản lý.
 - Mỗi app một file HTML, JS inline + file `*.vN.js` nạp kèm, không build step. Firebase **compat 10.13.2** (Firestore + RTDB + Auth + Storage), project `the-cafe-33`.
-- Host: Firebase Hosting. **Chủ dự án tự deploy, Claude không bao giờ chạy deploy.** Hosting: chép file vào `/sdcard/MyCafeWeb/public/` rồi `firebase deploy --only hosting`; Functions: `cd ~/MyCafeWeb && firebase deploy --only functions:gieo-automation`. Gói giải nén ở `/sdcard/Download/Giải nén codex/<tên gói>/` — đưa lệnh `cp` theo đúng các đường này.
+- Host: Firebase Hosting. **Chủ dự án tự deploy, Claude không bao giờ chạy deploy.** Hosting: chép file vào `/sdcard/MyCafeWeb/public/` rồi `firebase deploy --only hosting`; Functions: `cd ~/MyCafeWeb && firebase deploy --only functions:gieo-automation`. Gói giải nén ở `/sdcard/Download/Giải nén codex/<tên gói>/` — đưa lệnh `cp` theo đúng các đường này. **Zip gửi chủ dự án chỉ chứa file cần deploy** (`<gói>/public/…`), KHÔNG kèm `HUONG_DAN.txt` — hướng dẫn ghi trong tin nhắn.
 - Project và thư mục deploy **dùng chung với XOFA và The Cafe 33 (TC33)**. File của hai thương hiệu: không sửa / xoá / di chuyển, **trừ** `pos.html` (POS TC33), `PosX.html` (POS XOFA), `index.html` (app khách TC33), `manage.html` (quản lý TC33-XOFA) — chỉ sửa phần Ca làm việc (`cham_cong.v4.js`) và việc chủ dự án **yêu cầu đích danh** (ghi vào mục «Việc TC33 đã chốt» bên dưới).
 - **File SINH TỰ ĐỘNG — không sửa tay**: `index_giangsinh.html`, `*_tet.html`, `*_thu.html`, `lai_lo.v*.js`, `unit_engine2_params_v1.js`, mọi thứ trong `ban_deploy/`. Sửa file gốc → `sh tools/sinh_lai_tat_ca.sh`.
 
