@@ -25,6 +25,7 @@ FILE (3):
    tab Đặt bed có thẻ «Ưu đãi khách mới −10K», thẻ Gọi món trừ 10.000đ vào tạm tính; lịch đặt mang uuDaiMoi.
    Câu bắt buộc: «Mã chỉ dành cho khách mới — mọi quyết định áp dụng cuối cùng thuộc về The cafe 33.»
    Dữ liệu mới: Firestore collection uu_dai_khach_moi/{sđt} (rules «đã đăng nhập = toàn quyền» đã bao, không cần sửa rules).
+ - Sửa: nút X đóng popup Gọi món trước không bấm được (tiêu đề nằm đè lên nút).
  - pos.html — bản Giáng sinh, gồm giá bed theo bậc giờ + Ưu đãi khách mới: mở lịch có ưu đãi → tự thêm dòng
    «Ưu đãi khách mới» size Phí −10.000đ (khách lách luật → nhân viên xoá dòng); thanh toán đơn bed đầu tiên
    của số đó → ưu đãi đóng hẳn. Dòng Phí thuộc nhóm «khác» nên manage.html KHÔNG cần đổi.
