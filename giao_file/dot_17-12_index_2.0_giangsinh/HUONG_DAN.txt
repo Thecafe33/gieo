@@ -4,9 +4,10 @@ Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_index_2.0_giangsi
    cd /sdcard/MyCafeWeb && firebase deploy --only hosting
 
 THỨ TỰ: nếu còn deploy gói dot_17-12_gia_bed_bac_gio thì deploy gói đó TRƯỚC, gói này SAU
-(index.html của gói này đã gồm giá bed theo bậc giờ + font mới; chép gói cũ đè lên sẽ mất bản 2.0).
+(index.html + pos.html của gói này đã gồm giá bed theo bậc giờ + font mới; chép gói cũ đè lên sẽ mất bản 2.0
+ và mất ưu đãi khách mới ở POS).
 
-FILE (2):
+FILE (3):
  - index.html — bản 2.0 Giáng sinh: đăng nhập / đăng ký một màn (tuyết, cây thông), Tích điểm, Đặt bed,
    Đổi quà, lịch trình / lịch sử / kho quà, đang dùng bed, mọi popup ở giữa màn hình, màn tải mới.
    Huỷ lịch: còn hơn 10 phút = miễn phí; từ 10 phút trở xuống = phí huỷ muộn 10K (+ tiền pre-order nếu có).
@@ -20,9 +21,17 @@ FILE (2):
    Chính sách dữ liệu & bảo mật: dòng «Khi tiếp tục, bạn đồng ý với…» ở màn đăng nhập / đăng ký + mục trong trang tài khoản,
    bấm mở popup giữa màn hình (Hộ kinh doanh The cafe 33, liên hệ 0977 570 035; xoá hồ sơ 30–45 ngày làm việc,
    giữ lịch sử sử dụng để tra soát; pre-order không thanh toán, không giỏ hàng).
+ - Ưu đãi khách mới −10K (ẩn, chỉ số điện thoại HOÀN TOÀN mới): đăng ký xong hiện thẻ chào thành viên kèm ưu đãi,
+   tab Đặt bed có thẻ «Ưu đãi khách mới −10K», thẻ Gọi món trừ 10.000đ vào tạm tính; lịch đặt mang uuDaiMoi.
+   Câu bắt buộc: «Mã chỉ dành cho khách mới — mọi quyết định áp dụng cuối cùng thuộc về The cafe 33.»
+   Dữ liệu mới: Firestore collection uu_dai_khach_moi/{sđt} (rules «đã đăng nhập = toàn quyền» đã bao, không cần sửa rules).
+ - pos.html — bản Giáng sinh, gồm giá bed theo bậc giờ + Ưu đãi khách mới: mở lịch có ưu đãi → tự thêm dòng
+   «Ưu đãi khách mới» size Phí −10.000đ (khách lách luật → nhân viên xoá dòng); thanh toán đơn bed đầu tiên
+   của số đó → ưu đãi đóng hẳn. Dòng Phí thuộc nhóm «khác» nên manage.html KHÔNG cần đổi.
  - bed_no_nhom.v1.js — giống hệt file của gói dot_04-12_no_phi_bed_nhom; chép đè vô hại.
 
 CẦN CÓ SẴN TRÊN HOST: gau_noel_giangsinh.v6.js (đã deploy 04/12).
 
 SAU KHI DEPLOY: mở app khách → đăng nhập bằng SĐT → xem Lịch trình hôm nay, thử Đổi quà (chưa bấm đổi),
 mở tab Đặt bed xem ô chọn bed.
+Thử ưu đãi: đăng ký 1 số chưa từng dùng → thấy thẻ chào; đặt bed → mở lịch ở POS thấy dòng −10.000đ.
