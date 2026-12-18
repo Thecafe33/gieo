@@ -1944,19 +1944,6 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
             </div>
           </div>
         </div>
-        <!-- CARD PRE-ORDER TRƯỚC KHI ĐẶT BED -->
-        <div id="po-inline-card" class="poc" role="button" tabindex="0" onclick="poInlineOpen()">
-          <div class="poc-dau">
-            <span class="poc-ico"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg></span>
-            <div class="poc-chu"><b>Gọi món trước</b><small id="po-inline-sub">Mỗi khách tối thiểu 1 nước</small></div>
-            <span class="poc-mui" id="po-inline-chevron"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
-          </div>
-          <div id="po-inline-panel" class="poc-than" style="display:none;">
-            <div id="po-inline-items-preview"></div>
-            <span class="poc-sua" id="po-inline-btn-text">Sửa món</span>
-          </div>
-        </div>
-
         <hr class="border-gray-50">
         <div class="space-y-5"><p class="text-[10px] font-bold text-gray-400 uppercase ml-2 text-center tracking-widest">Nội quy & Miễn trừ trách nhiệm</p>
                     <div class="nqt-luoi">
@@ -1971,16 +1958,11 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
               <div class="nqt-chu bn-kinh"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></div>
             </div>
           </div>
-          <div id="bed-last-violation" class="vpt">
-            <div class="vpt-dau">
-              <div class="vpt-ico"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg></div>
-              <div><div class="vpt-tieu" id="vpt-tieu">Lưu ý từ lần đặt trước</div><div class="vpt-phu" id="vpt-phu"></div></div>
-            </div>
-            <div class="vpt-ds" id="vpt-ds"></div>
-            <div class="vpt-nhac">Lần này bạn vui lòng thực hiện đúng các nội quy đã cam kết để buổi nghỉ trọn vẹn nhé.</div>
-            <button class="vpt-xem" onclick="moNoiQuy('nq')">Xem lại nội quy<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
-          </div>
-          <div class="flex items-start gap-3 p-6 bg-gray-50 rounded-[2rem] border border-gray-100 text-left"><input type="checkbox" id="agree-rules" class="mt-1 w-7 h-7 accent-[#0c3f79]"><label for="agree-rules" class="text-[12px] leading-relaxed text-gray-600 font-medium italic">Tôi cam kết đã đọc và tuân thủ toàn bộ nội quy của <span class="brand-font">The cafe 33</span>.</label></div>
+          <label class="ck2" for="agree-rules">
+            <input type="checkbox" id="agree-rules">
+            <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <span class="ck2-chu"><b>Tôi đã đọc và cam kết tuân thủ</b><small>Nội quy &amp; thoả thuận miễn trừ của The cafe 33</small><span class="ck2-18"><i>18+</i>Hành vi 18+ bị cấm tuyệt đối</span></span>
+          </label>
         </div>
         <!-- CARD NỢ PHÍ -->
         <div id="debt-card" style="display:none;background:linear-gradient(135deg,#eef4fb 0%,#d5e5f6 100%);border:1.5px solid #79a8dc;border-radius:24px;padding:18px 20px;margin-bottom:0;">
@@ -2022,6 +2004,19 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
         </div>
 
         <div id="bed-voucher-apply-banner" style="display:none;align-items:flex-start;gap:10px;background:#fdf2f8;border:1.5px solid #f9a8d4;border-radius:18px;padding:12px 16px;margin-bottom:12px;"></div>
+
+        <!-- CARD PRE-ORDER TRƯỚC KHI ĐẶT BED -->
+        <div id="po-inline-card" class="poc" role="button" tabindex="0" onclick="poInlineOpen()">
+          <div class="poc-dau">
+            <span class="poc-ico"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg></span>
+            <div class="poc-chu"><b>Gọi món trước</b><small id="po-inline-sub">Mỗi khách tối thiểu 1 nước</small></div>
+            <span class="poc-mui" id="po-inline-chevron"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          </div>
+          <div id="po-inline-panel" class="poc-than" style="display:none;">
+            <div id="po-inline-items-preview"></div>
+            <span class="poc-sua" id="po-inline-btn-text">Sửa món</span>
+          </div>
+        </div>
 
         <button id="btn-booking" onclick="handleBooking()" class="w-full xn2 active:scale-95 transition-all">Xác nhận đặt chỗ<span class="xn2-mui"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
       </div>
@@ -2260,6 +2255,20 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
     <div class="dqh-tieu">Đổi quà này nhé?</div>
     <div class="dqh-phu" id="dq-hoi-chu"></div>
     <div class="dqh-hai"><button class="khong" onclick="dongHoi()">Để sau</button><button class="co" onclick="dongYDoi()">Đổi luôn</button></div>
+  </div>
+</div>
+<div id="vpt-pp" class="pp hidden" onclick="if(event.target===this)dongPP(this.id)">
+  <div class="pp-hop">
+          <div id="bed-last-violation" class="vpt">
+            <div class="vpt-dau">
+              <div class="vpt-ico"><svg viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg></div>
+              <div><div class="vpt-tieu" id="vpt-tieu">Lưu ý từ lần đặt trước</div><div class="vpt-phu" id="vpt-phu"></div></div>
+            </div>
+            <div class="vpt-ds" id="vpt-ds"></div>
+            <div class="vpt-nhac">Lần này bạn vui lòng thực hiện đúng các nội quy đã cam kết để buổi nghỉ trọn vẹn nhé.</div>
+            <button class="vpt-xem" onclick="dongPP('vpt-pp');moNoiQuy('nq')">Xem lại nội quy<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+          </div>
+    <div class="pp-nut"><button class="chinh" onclick="vptDaHieu()">Đã hiểu, đặt bed</button><button class="nhe" onclick="dongPP('vpt-pp')">Để sau</button></div>
   </div>
 </div>
 <div id="reschedule-modal" class="pp hidden" onclick="if(event.target===this)dongPP(this.id)">
@@ -3067,9 +3076,9 @@ function _renderDebtCard(data, nhom) {
             feeLabel = 'Phí đặt ô Bed'; feeColor = '#133f74';
         } else {
             iconSVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>';
-            feeLabel = reason || 'Phí khác'; feeColor = '#124785';
+            feeLabel = reason ? _escN(reason) : 'Phí khác'; feeColor = '#124785';
         }
-        fees.push({ icon: iconSVG, label: feeLabel, note: (reason && reason !== feeLabel) ? reason : '', amount: pending, color: feeColor });
+        fees.push({ icon: iconSVG, label: feeLabel, note: (reason && _escN(reason) !== feeLabel) ? _escN(reason) : '', amount: pending, color: feeColor });
     }
     if (parseInt(data.pendingCleanFee) > 0) {
         fees.push({ icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>', label: 'Phí vệ sinh', note: '', amount: parseInt(data.pendingCleanFee), color: '#124785' });
@@ -3084,6 +3093,7 @@ function _renderDebtCard(data, nhom) {
             fees.push({ icon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>', label: _escN(f.ten) + ' (người đi cùng)', note: 'Nợ của ' + ai + ' — tính vào lần đặt bed này', amount: f.amount, color: '#b45309' });
         });
     });
+    _pocPhi = fees; poInlineUpdatePreview();
     if (fees.length === 0) { card.style.display = 'none'; return; }
     var total = fees.reduce(function(s, f) { return s + f.amount; }, 0);
     var badge = document.getElementById('debt-total-badge');
@@ -3664,7 +3674,8 @@ function hienViPhamTruoc(v) {
     document.getElementById('vpt-ds').innerHTML = r;
     el.className = 'vpt hien' + (v.count >= 3 ? ' nang' : '');
 }
-var _vptPhone = null, _vptAt = 0;
+var _vptPhone = null, _vptAt = 0, _vptDaHieu = false;
+function vptDaHieu() { _vptDaHieu = true; dongPP('vpt-pp'); setTimeout(function () { handleBooking(); }, 250); }
 function _taiViPhamTruoc(force) {
     var phone = String(curPhone || '').replace(/[^0-9]/g, '');
     if (!phone || typeof db === 'undefined') { hienViPhamTruoc(null); return; }
@@ -3706,6 +3717,7 @@ function _taiViPhamTruoc(force) {
 
 function selectBedCell(n) {
     _selectedBed = (_selectedBed === n) ? 0 : n;
+    if (typeof poInlineUpdatePreview === 'function') setTimeout(poInlineUpdatePreview, 0);
     renderBedMap(); // dùng cache, không fetch lại
     updateBedPickToggle();
 }
@@ -3890,6 +3902,10 @@ function handleBooking() {
         var _sbOn = _sb.onclick; _sb.onclick = function () { _restore(); if (_sbOn) _sbOn(); var st = document.getElementById('book-start'); if (st) try { st.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} };
         return;
     }
+
+    // Lưu ý từ lần đặt trước: hiện một lần, khách bấm Đã hiểu mới đặt tiếp
+    var _vptEl = document.getElementById('bed-last-violation');
+    if (_vptEl && _vptEl.classList.contains('hien') && !_vptDaHieu) { moPP('vpt-pp'); return; }
 
     // --- CÁC BƯỚC TIẾP THEO (LOGIC CŨ) ---
     loading.classList.remove('hidden');
@@ -5528,6 +5544,46 @@ function dangXuatThat() {
 .poc-mui{width:32px;height:32px;border-radius:50%;background:#eef1f6;color:#1b2333;display:grid;place-items:center;flex:none}
 .poc.co{box-shadow:inset 0 0 0 1.5px #1b233359,var(--bong-nho)}
 .poc.co .poc-mui{display:none}
+#debt-card{display:none !important}
+#po-inline-card{margin-top:22px}
+.poc-nhom{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a93a3;margin:8px 0 2px}
+.poc-nhom:first-child{margin-top:0}
+.poc-dong{align-items:flex-start}
+.poc-dong span:first-child{color:#2a3346;text-align:left}
+.poc-dong i{font-style:normal;color:#8a93a3}
+.poc-dong small,.poc-tong small{display:block;font-size:11.5px;color:#8a93a3;margin-top:1px}
+.poc-dong span:last-child{white-space:nowrap;color:#2a3346}
+.poc-trong{font-size:13px;color:#6b7485;padding:2px 0 4px}
+.poc-tong span{text-align:left}
+.ck2{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:28px;background:#fff;box-shadow:0 0 0 1px #0000000f,var(--bong-nho);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:box-shadow .2s,background .2s}
+.ck2 input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ck2-o{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #c9d0db;transition:background .2s,box-shadow .2s}
+.ck2-o svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .3s .05s}
+.ck2-chu{flex:1;min-width:0;text-align:left}
+.ck2-chu b{display:block;font-weight:400;font-size:14.5px;color:#121826}
+.ck2-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
+.ck2:has(input:checked){background:#f3f5f9;box-shadow:inset 0 0 0 1.5px #1b233359}
+.ck2:has(input:checked) .ck2-o{background:#1b2333;box-shadow:none}
+.ck2:has(input:checked) .ck2-o svg{stroke-dashoffset:0}
+.ck2.bk-err-box{background:#fdf6e6 !important;box-shadow:inset 0 0 0 1.5px #9a651266 !important;border-radius:28px}
+
+.ck2-18{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;color:#d92d20;transition:color .2s}
+.ck2-18 i{font-style:normal;display:inline-grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;background:#d92d2014;box-shadow:inset 0 0 0 1px #d92d2033;font-size:10.5px;transition:background .2s,box-shadow .2s}
+.ck2:has(input:checked) .ck2-18{color:#0c3f79}
+.ck2:has(input:checked) .ck2-18 i{background:#0c3f7914;box-shadow:inset 0 0 0 1px #0c3f7933}
+#bed-booking-view{padding-left:12px !important;padding-right:12px !important}
+#bed-booking-view>h3{margin-left:10px}
+#bed-booking-view>.bg-white{padding:28px 18px !important;border-radius:44px !important}
+.bnp{padding:0 14px 0 8px}
+.bnp-chu{flex:1;text-align:center}
+
+#vpt-pp .pp-hop{padding:12px 12px 14px;border-radius:48px}
+#vpt-pp .vpt{border-radius:38px;box-shadow:none}
+#vpt-pp .pp-nut{margin-top:14px;padding:0 6px}
+.ck2 + .bk-err-msg{color:#9a6512}
+.cb18{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px !important;font-size:12.5px;color:#9a6512}
+.cb18-ico{display:inline-grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;background:#fdf6e6;box-shadow:inset 0 0 0 1px #9a651233;font-size:10.5px;letter-spacing:.02em}
+
 .poc-than{margin-top:14px;padding:12px 16px;border-radius:24px;background:#f3f5f9}
 .poc-dong{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:#2a3346;padding:3px 0}
 .poc-dong span:last-child{color:#6b7485}
@@ -5785,6 +5841,7 @@ function setGuestCount(n) {
 
 // ── Inline Pre-order Card (trong tab Đặt Bed) ─────────────────
 var _poInlineOpen = false;
+var _pocPhi = [];
 
 function poInlineToggle() { poInlineOpen(); }
 
@@ -5824,25 +5881,41 @@ function poInlineUpdatePreview() {
     var panel   = document.getElementById('po-inline-panel');
     var preview = document.getElementById('po-inline-items-preview');
     var sub     = document.getElementById('po-inline-sub');
+    var nut     = document.getElementById('po-inline-btn-text');
     if (!preview || !panel) return;
     var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
-    if (!items.length) {
+    var phi = (_pocPhi || []).slice();
+    if (typeof _selectedBed !== 'undefined' && _selectedBed > 0) phi.push({ label: 'Chọn ô bed 0' + _selectedBed, note: 'Lần đặt này', amount: 25000 });
+    if (!items.length && !phi.length) {
         panel.style.display = 'none';
         if (card) card.classList.remove('co');
         if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
         _poInlineOpen = false;
         return;
     }
-    var total = items.reduce(function(s,i){return s+i.qty;},0);
-    var totalVal = items.reduce(function(s,i){return s+i.price*i.qty;},0);
-    preview.innerHTML = items.map(function(i) {
+    var mon = items.reduce(function(s,i){return s+i.qty;},0);
+    var tienMon = items.reduce(function(s,i){return s+i.price*i.qty;},0);
+    var tienPhi = phi.reduce(function(s,f){return s+f.amount;},0);
+    var h = '';
+    if (items.length) {
+        h += '<div class="poc-nhom">Món đã gọi</div>' + items.map(function(i) {
             var sL = (i.size && i.size !== 'M') ? ' (' + i.size + ')' : '';
-            return '<div class="poc-dong"><span>' + _poEsc(i.name + sL) + '</span><span>×' + i.qty + '</span></div>';
-        }).join('')
-        + '<div class="poc-tong"><span>Tạm tính</span><b>' + totalVal.toLocaleString('vi-VN') + 'đ</b></div>';
+            return '<div class="poc-dong"><span>' + _poEsc(i.name + sL) + ' <i>×' + i.qty + '</i></span><span>' + (i.price*i.qty).toLocaleString('vi-VN') + 'đ</span></div>';
+        }).join('');
+    } else {
+        h += '<div class="poc-trong">Chưa gọi món · mỗi khách tối thiểu 1 nước</div>';
+    }
+    if (phi.length) {
+        h += '<div class="poc-nhom">Phụ phí</div>' + phi.map(function(f) {
+            return '<div class="poc-dong"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
+        }).join('');
+    }
+    h += '<div class="poc-tong"><span>Tạm tính<small>chưa gồm tiền giờ bed</small></span><b>' + (tienMon + tienPhi).toLocaleString('vi-VN') + 'đ</b></div>';
+    preview.innerHTML = h;
     panel.style.display = 'block';
     if (card) card.classList.add('co');
-    if (sub) sub.textContent = 'Đã chọn ' + total + ' món';
+    if (sub) sub.textContent = items.length ? ('Đã chọn ' + mon + ' món' + (phi.length ? ' · có phụ phí' : '')) : 'Có phụ phí · chưa gọi món';
+    if (nut) nut.textContent = items.length ? 'Sửa món' : 'Gọi món';
     _poInlineOpen = true;
 }
 

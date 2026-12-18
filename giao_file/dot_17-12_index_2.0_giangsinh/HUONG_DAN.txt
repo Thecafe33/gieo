@@ -14,6 +14,9 @@ FILE (2):
    Dòng «Bed chỉ có tại The cafe 33» chỉ hiện ở tab Đặt bed.
    Pre-order: bấm thẻ «Gọi món trước» là mở popup ngay (màu xanh navy); thẻ chỉ mở rộng khi đã chọn món;
    đầu popup thu gọn (số nước đã chọn cùng hàng ô tìm kiếm) để danh sách món rộng hơn.
+   Tab Đặt bed: card rộng hơn; thẻ «Gọi món trước» nằm ngay trên nút đặt, gộp luôn phụ phí + tạm tính;
+   ô cam kết nội quy mới kèm dòng «Hành vi 18+ bị cấm tuyệt đối» (đỏ khi chưa tick, xanh khi đã tick);
+   «Lưu ý từ lần đặt trước» không còn nằm trên trang — chỉ hiện popup khi bấm Xác nhận đặt chỗ, bấm «Đã hiểu, đặt bed» mới đặt.
  - bed_no_nhom.v1.js — giống hệt file của gói dot_04-12_no_phi_bed_nhom; chép đè vô hại.
 
 CẦN CÓ SẴN TRÊN HOST: gau_noel_giangsinh.v6.js (đã deploy 04/12).
