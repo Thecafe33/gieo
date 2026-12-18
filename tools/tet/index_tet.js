@@ -45,49 +45,17 @@ function doiMauToanBoTet(h) {
 const LOGIN_CSS = `
   <!-- [TẾT 2027] tông đỏ đô + vàng — chỉ phủ lên màn đăng nhập, sinh bởi tools/tao_ban_tet.js -->
   <style id="login-tet">
-  #login-screen{background:radial-gradient(ellipse 130% 75% at 50% 24%,#7a1228 0%,#4f0a18 40%,#2c040d 76%,#170209 100%);color:#fff8e7}
-  body:has(#login-screen:not(.hidden)){background:#170209!important}
-  html:has(#login-screen:not(.hidden)){background:#170209}
-  body.lc-on{background:#170209!important}
-  #login-screen:after{background:radial-gradient(ellipse 85% 70% at 50% 40%,transparent 45%,rgba(20,2,8,.55) 80%,rgba(12,1,5,.88) 100%)}
-  #login-screen .lc-b1>i{background:radial-gradient(circle at 40% 40%,#ffcf5a 0%,#a3172f 55%,transparent 100%);opacity:.24}
-  #login-screen .lc-b2>i{background:radial-gradient(circle at 60% 40%,#ff8a5c 0%,#7a1027 60%,transparent 100%);opacity:.2}
-  #login-screen .lc-b3>i{background:radial-gradient(circle,#ffe08a 0%,#7a1027 65%,transparent 100%);opacity:.12}
-  #login-screen .lc-b4>i{background:radial-gradient(circle,#ff6a6a 0%,#5c0d1f 70%,transparent 100%);opacity:.14}
-  #login-screen .lc-star{background:#ffe9b0;box-shadow:0 0 6px #ffd27a}
-  #login-screen .lc-shoot{background:linear-gradient(90deg,transparent,#ffe9b0cc)}
-  #login-screen .lc-gieo-img,#login-screen .lc-xofa-img{filter:drop-shadow(0 0 14px rgba(255,200,90,.3))}
-  #login-screen .lc-logo,#login-screen .lc-xofa{text-shadow:0 0 22px rgba(255,200,90,.45)}
-  #login-screen .lc-cosmos:before{background:radial-gradient(ellipse at center,rgba(255,190,80,.22) 0%,rgba(200,40,50,.14) 40%,transparent 70%)}
-  #login-screen .lc-33{background:linear-gradient(115deg,#fff3c4 0%,#f5c96a 22%,#ffffff 30%,#e8b04b 38%,#ffffff22 52%,#c9932e 70%,#fff0b8 88%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;
-    filter:drop-shadow(0 0 26px rgba(255,190,80,.35)) drop-shadow(0 16px 24px rgba(30,0,8,.55))}
-  #login-screen .lc-ring{border-color:rgba(255,222,150,.42);box-shadow:0 0 16px rgba(255,200,110,.2)}
-  #login-screen .lc-ring.b{border-color:rgba(255,222,150,.18)}
-  #login-screen .lc-planet{background:radial-gradient(circle at 35% 35%,#fffbe6,#ffd36b 45%,#c8901f 100%);box-shadow:0 0 14px 4px rgba(255,200,90,.55)}
-  #login-screen .lc-run.slow .lc-planet{background:radial-gradient(circle at 35% 35%,#fff,#ff7a6a 50%,#c8202f);box-shadow:0 0 10px 3px rgba(255,100,90,.5)}
-  #login-screen .lc-spark{color:#ffd36b;text-shadow:0 0 18px rgba(255,200,90,.85)}
-  #login-screen .lc-eyebrow{color:#f5d48a}
-  #login-screen .lc-eyebrow .lc-tet{color:#ffcf4d;text-shadow:0 0 12px rgba(255,190,60,.45)}
-  #login-screen .lc-h1{color:#fff8e7}
-  #login-screen .lc-h1 span{color:#ffd36b}
-  #login-screen .lc-caption{color:#f3dcc0}
-  #login-screen .lc-caption i{background:#e9b949}
-  #login-screen #login-sdt{background:rgba(255,255,255,.08);border-color:rgba(255,214,140,.35)}
-  #login-screen #login-sdt:focus{border-color:rgba(255,220,150,.75);background:rgba(255,255,255,.12);box-shadow:0 0 0 4px rgba(255,200,100,.14)}
-  #login-screen #btn-login{background:linear-gradient(135deg,#ffe08a 0%,#e9b949 50%,#c8901f 100%)!important;color:#5c0d1f!important;box-shadow:0 0 30px rgba(255,190,70,.32),0 6px 18px rgba(0,0,0,.4)}
-  #login-screen .lc-reg-q{color:rgba(255,236,210,.5)}
-  #login-screen .lc-reg{color:#ffd36b;text-shadow:0 0 12px rgba(255,200,90,.4)}
-  #login-screen .lc-footer{color:rgba(255,230,200,.42)}
+  #login-screen .kinh h1 .lc-tet{color:#ffcf4d;text-shadow:0 0 12px rgba(255,190,60,.45)}
   /* đèn lồng đung đưa (transform — GPU) */
   #login-screen .lc-lantern{position:absolute;top:0;width:34px;z-index:1;pointer-events:none;transform-origin:50% 0;animation:lc-swing var(--t,3.2s) ease-in-out var(--d,0s) infinite alternate}
-  #login-screen .lc-lantern.l1{left:22%;--t:3.4s}
-  #login-screen .lc-lantern.l2{right:22%;--t:2.9s;--d:-1.2s}
+  #login-screen .lc-lantern.l1{left:9%;--t:3.4s}
+  #login-screen .lc-lantern.l2{left:34%;--t:2.9s;--d:-1.2s}
   #login-screen .lc-lantern .str{width:2px;height:var(--h,30px);margin:0 auto;background:linear-gradient(#b8862e,#f5d48a)}
   #login-screen .lc-lantern .cap{width:18px;height:6px;margin:0 auto;border-radius:3px;background:linear-gradient(#f5d48a,#c8901f)}
   #login-screen .lc-lantern .bd{width:34px;height:40px;margin:-1px auto;border-radius:50%/46%;background:repeating-linear-gradient(90deg,transparent 0 7px,rgba(255,210,120,.28) 7px 8px),radial-gradient(circle at 40% 35%,#ff7a62,#d4202f 55%,#8e0c1c);box-shadow:0 0 22px rgba(255,90,60,.55)}
   #login-screen .lc-lantern .tas{width:4px;height:16px;margin:0 auto;border-radius:2px;background:linear-gradient(#f5d48a,#c8901f)}
   @keyframes lc-swing{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
-  @media(min-width:800px){#login-screen .lc-lantern.l1{left:30%}#login-screen .lc-lantern.l2{right:30%}}
+  @media(min-width:800px){#login-screen .lc-lantern.l1{left:30%}#login-screen .lc-lantern.l2{left:auto;right:22%}}
   /* hoa mai rơi (transform — GPU; keyframes không dùng var()) */
   #login-screen .lc-maifall{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   #login-screen .lc-mai{position:absolute;top:-20px;left:var(--x);font-size:var(--s);line-height:1;color:#ffcf3f;opacity:var(--o);text-shadow:0 0 8px rgba(255,200,60,.5);animation:lc-mai1 var(--d) linear var(--dl) infinite}
@@ -157,17 +125,16 @@ function taoIndexTet(src, ROOT) {
   };
   if (/lixi\.v\d+\.js/.test(h) || /id="login-tet"/.test(h)) throw new Error('index.html đã có bản Tết — phải sinh từ bản BÌNH THƯỜNG');
   // 1. màn đăng nhập
-  const iC = h.indexOf('<style id="login-cosmos">');
-  if (iC < 0) throw new Error('index.html: không thấy <style id="login-cosmos">');
+  const iC = h.indexOf('<style id="dang-nhap-2">');
+  if (iC < 0) throw new Error('index.html: không thấy <style id="dang-nhap-2">');
   const iE = h.indexOf('</style>', iC) + '</style>'.length;
   h = h.slice(0, iE) + LOGIN_CSS + h.slice(iE);
-  thay('<div class="lc-shoot" aria-hidden="true"></div>', '<div class="lc-shoot" aria-hidden="true"></div>' + LOGIN_DECO, 'lc-shoot');
-  thay('<span class="lc-spark">✳</span><span class="lc-spark sm">✳</span>', '<span class="lc-spark">✿︎</span><span class="lc-spark sm">✿︎</span>', 'lc-spark');
-  thay('<p class="lc-eyebrow">Một tài khoản · Ba chốn quen</p>', '<p class="lc-eyebrow"><span class="lc-tet">Chúc Mừng Năm Mới</span> · Ba chốn quen</p>', 'lc-eyebrow');
+  const NEN = '<div class="nen" aria-hidden="true"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>';
+  thay(NEN, NEN + LOGIN_DECO, 'nền màn đăng nhập');
+  thay('<span>Relax your day</span>', '<span class="lc-tet">Chúc Mừng Năm Mới</span>', 'Relax your day');
   // 2. Bé Gạo dê
   const BG = /<!-- \[BÉ GẠO\][\s\S]*?<!-- \[\/BÉ GẠO\] -->\n?/;
-  const m = h.match(BG); if (!m) throw new Error('index.html: không thấy khối [BÉ GẠO]');
-  h = h.replace(BG, () => beGaoTet(m[0], ROOT));
+  const m = h.match(BG); if (m) h = h.replace(BG, () => beGaoTet(m[0], ROOT));   // 18/12: index.html đã bỏ Bé Gạo → không chèn
   // 3. thẻ Túi lì xì (chỗ thẻ voucher bed cũ — thẻ đó đã ẩn hẳn từ 16/10)
   thay('      <!-- HỢP TÁC XOFA & THE CAFE 33 — VOUCHER BED 1H MIỄN PHÍ -->', LIXI_CARD + '      <!-- HỢP TÁC XOFA & THE CAFE 33 — VOUCHER BED 1H MIỄN PHÍ -->', 'chỗ thẻ voucher');
   thay('</body>', '<!-- [LÌ XÌ TẾT 2027] lõi dùng chung + túi lì xì (tools/tet/index_lixi.js) -->\n<script src="lixi.v1.js"></script>\n<script>\n' + LIXI_UI + '\n</script>\n</body>', '</body>');

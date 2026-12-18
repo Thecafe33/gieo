@@ -1,0 +1,21 @@
+ĐỢT 17/12/2026 (7) — The cafe 33: GIÁ BED THEO BẬC GIỜ. CHỈ Hosting. Bản Giáng sinh.
+Giải nén vào: /sdcard/Download/Giải nén codex/dot_17-12_gia_bed_bac_gio/
+   cp -r "/sdcard/Download/Giải nén codex/dot_17-12_gia_bed_bac_gio/public/." /sdcard/MyCafeWeb/public/
+   cd /sdcard/MyCafeWeb && firebase deploy --only hosting
+
+GIÁ MỚI (cố định trong code, không lấy từ menu nữa):
+   giờ 1–2: 15K · giờ 3–4: 20K · giờ 5: 25K · giờ 6: 30K · từ giờ 7: mỗi giờ +5K (35K, 40K…)
+   Lịch đặt trước ngày đổi giá cũng tính giá mới lúc thanh toán.
+
+FILE (3):
+ - pos.html — mở lịch bed / trả bed quá giờ / gia hạn đều tính theo giờ thứ mấy (gia hạn trước đây luôn 15K).
+   Hoá đơn: «1h bed», «1h bed từ h3», «1h bed từ h5», «1h bed giờ 6», «1h bed giờ 7»…
+ - index.html — tiền tạm tính khi khách đặt bed theo giá mới.
+ - manage.html — các dòng giờ bed mới không bị tính nhầm vào doanh thu nước.
+
+CẦN CÓ SẴN TRÊN HOST (không nằm trong gói vì đợt này không sửa):
+ - nhac_quan.v7.js — manage.html bản này đã gồm Nhạc quán v7. Chưa deploy gói dot_17-12_music33_nen_v7
+   thì deploy gói đó trước (hoặc cùng lượt).
+ - bed_no_nhom.v1.js — của gói dot_04-12_no_phi_bed_nhom (pos.html + index.html nạp file này).
+
+SAU KHI DEPLOY: mở lại POS, mở 1 lịch bed 3 giờ → hoá đơn 2 × 15.000 + 1 × 20.000 = 50.000.

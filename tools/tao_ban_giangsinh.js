@@ -1,6 +1,6 @@
 // Sinh BẢN GIÁNG SINH của app khách The Cafe 33: index.html → index_giangsinh.html
 // Chỉ đổi GIAO DIỆN, không đổi logic / dữ liệu / lượt đọc:
-//   • màn đăng nhập: tông lạnh (xanh băng / bạc), tuyết rơi, đồi tuyết, bông tuyết thay ✳, "Merry Christmas";
+//   • màn đăng nhập: tông lạnh (xanh băng / bạc), tuyết rơi, đồi tuyết, cây thông, "Merry Christmas";
 //   • trong app: mọi màu thuộc dải XANH LÁ (hex, rgb/rgba, lớp Tailwind green/emerald/teal) đổi sang dải XANH BĂNG
 //     — giữ độ sáng tối nên chữ / nền vẫn tương phản như cũ; đỏ (lỗi), vàng / cam (hạng, cảnh báo), ảnh: giữ nguyên;
 //   • tuyết rơi thưa ở đầu màn hình trong app (không chặn bấm, mờ dần xuống dưới).
@@ -20,38 +20,6 @@ const GAU_NOEL = '<!-- [GIÁNG SINH] quay trúng gấu Noel 2026 (gau_noel_giang
 const CSS = `
   <!-- [GIÁNG SINH] tông lạnh — chỉ phủ lên màn đăng nhập, sinh bởi tools/tao_ban_giangsinh.js -->
   <style id="login-xmas">
-  #login-screen{background:radial-gradient(ellipse 130% 75% at 50% 24%,#1b3d66 0%,#0d2342 40%,#061229 76%,#030914 100%);color:#f2f8ff}
-  body:has(#login-screen:not(.hidden)){background:#030914!important}
-  html:has(#login-screen:not(.hidden)){background:#030914}
-  body.lc-on{background:#030914!important}
-  #login-screen:after{background:radial-gradient(ellipse 85% 70% at 50% 40%,transparent 45%,rgba(2,6,16,.55) 80%,rgba(1,4,12,.88) 100%)}
-  #login-screen .lc-b1>i{background:radial-gradient(circle at 40% 40%,#8fd3ff 0%,#2a5f9e 55%,transparent 100%);opacity:.24}
-  #login-screen .lc-b2>i{background:radial-gradient(circle at 60% 40%,#b8c8ff 0%,#2b3f8a 60%,transparent 100%);opacity:.2}
-  #login-screen .lc-b3>i{background:radial-gradient(circle,#c9f1ff 0%,#24548a 65%,transparent 100%);opacity:.12}
-  #login-screen .lc-b4>i{background:radial-gradient(circle,#9fe7ff 0%,#163a66 70%,transparent 100%);opacity:.12}
-  #login-screen .lc-star{background:#eef7ff;box-shadow:0 0 6px #bfe0ff}
-  #login-screen .lc-shoot{background:linear-gradient(90deg,transparent,#eef7ffcc)}
-  #login-screen .lc-gieo-img,#login-screen .lc-xofa-img{filter:drop-shadow(0 0 14px rgba(150,205,255,.3))}
-  #login-screen .lc-logo,#login-screen .lc-xofa{text-shadow:0 0 22px rgba(150,205,255,.45)}
-  #login-screen .lc-cosmos:before{background:radial-gradient(ellipse at center,rgba(120,180,255,.24) 0%,rgba(60,110,200,.12) 40%,transparent 70%)}
-  #login-screen .lc-33{background:linear-gradient(115deg,#e8f4ff 0%,#b9d3ef 22%,#ffffff 30%,#a6c8ec 38%,#ffffff22 52%,#86b2e0 70%,#f0f8ff 88%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;
-    filter:drop-shadow(0 0 26px rgba(150,200,255,.32)) drop-shadow(0 16px 24px rgba(0,10,30,.5))}
-  #login-screen .lc-ring{border-color:rgba(214,232,255,.42);box-shadow:0 0 16px rgba(160,205,255,.2)}
-  #login-screen .lc-ring.b{border-color:rgba(214,232,255,.18)}
-  #login-screen .lc-planet{background:radial-gradient(circle at 35% 35%,#ffffff,#cfe8ff 45%,#6fa8e6 100%);box-shadow:0 0 14px 4px rgba(170,215,255,.55)}
-  #login-screen .lc-run.slow .lc-planet{background:#eaf4ff;box-shadow:0 0 10px 3px rgba(220,236,255,.5)}
-  #login-screen .lc-spark{color:#e6f2ff;text-shadow:0 0 18px rgba(200,228,255,.85)}
-  #login-screen .lc-eyebrow{color:#bcd6f2}
-  #login-screen .lc-h1{color:#f5faff}
-  #login-screen .lc-h1 span{color:#a9d2ff}
-  #login-screen .lc-caption{color:#cfe0f3}
-  #login-screen .lc-caption i{background:#9cc3ea}
-  #login-screen #login-sdt{background:rgba(255,255,255,.08);border-color:rgba(170,210,255,.3)}
-  #login-screen #login-sdt:focus{border-color:rgba(190,225,255,.7);background:rgba(255,255,255,.12);box-shadow:0 0 0 4px rgba(140,195,255,.14)}
-  #login-screen #btn-login{background:linear-gradient(135deg,rgba(110,175,235,.95) 0%,rgba(38,92,160,.97) 100%)!important;box-shadow:0 0 30px rgba(90,160,240,.32),0 6px 18px rgba(0,0,0,.4)}
-  #login-screen .lc-reg-q{color:rgba(225,238,255,.5)}
-  #login-screen .lc-reg{color:#a8d6ff;text-shadow:0 0 12px rgba(150,205,255,.4)}
-  #login-screen .lc-footer{color:rgba(214,230,250,.42)}
   /* tuyết rơi: mỗi bông chỉ animate transform (GPU), dựng 1 lần; màn đăng nhập ẩn (display:none) = dừng hẳn */
   #login-screen .lc-snow{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   #login-screen .lc-flake{position:absolute;top:-12px;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:var(--o);animation:lc-fall1 var(--d) linear var(--dl) infinite}
@@ -64,10 +32,8 @@ const CSS = `
   #login-screen .lc-hills{position:absolute;left:0;right:0;bottom:0;height:120px;z-index:0;pointer-events:none}
   #login-screen .lc-hills svg{display:block;width:100%;height:100%}
   @media(min-width:800px){#login-screen .lc-hills{height:170px}}
-  /* điểm nhấn ĐỎ: chữ Merry Christmas + quả châu đỏ chạy trên quỹ đạo thay hành tinh */
-  #login-screen .lc-xm{color:#ff5a6a;text-shadow:0 0 12px rgba(255,70,90,.45)}
-  #login-screen .lc-planet{background:radial-gradient(circle at 34% 30%,#fff 0 8%,#ff6b78 22%,#d6213a 58%,#7d0c1b 100%);box-shadow:0 0 14px 3px rgba(255,60,80,.5)}
-  #login-screen .lc-run.slow .lc-planet{background:radial-gradient(circle at 34% 30%,#fff 0 10%,#ff8a95 30%,#c81e35 100%);box-shadow:0 0 10px 2px rgba(255,80,100,.45)}
+  /* điểm nhấn ĐỎ: chữ Merry Christmas trong khung kính */
+  #login-screen .kinh h1 .lc-xm{color:#ff5a6a;text-shadow:0 0 12px rgba(255,70,90,.45)}
   /* cây thông mờ: đung đưa nhẹ, thỉnh thoảng rung → rụng tuyết. Chỉ transform/opacity (GPU) */
   #login-screen .lc-tree{position:absolute;bottom:0;z-index:0;pointer-events:none;transform-origin:50% 100%;animation:lc-tree var(--t,8s) ease-in-out var(--td,0s) infinite}
   #login-screen .lc-tree svg{display:block;width:100%;height:100%;overflow:visible}
@@ -170,7 +136,7 @@ const APP_SNOW = `
 // Bé Gạo (khối [BÉ GẠO] … [/BÉ GẠO] trong index.html). Bản Giáng sinh (16/10, chủ dự án duyệt): Bé Gạo CÂY THÔNG
 // (tools/be_gao/be_gao_giangsinh_sheet.png — vẽ bằng ve_be_gao.py xsheet()), sao lấp lánh, câu nói Giáng sinh + đếm ngày tới 25/12 (giờ VN).
 // false = bỏ hẳn bé khỏi bản Giáng sinh.
-const BE_GAO = true;
+const BE_GAO = false;   // 18/12 chủ dự án: bỏ Bé Gạo ở cả 3 bản (thường / Giáng sinh / Tết)
 const BE_GAO_RE = /<!-- \[BÉ GẠO\][\s\S]*?<!-- \[\/BÉ GẠO\] -->\n?/;
 function beGaoGiangSinh(block) {
   let b = block;
@@ -218,16 +184,15 @@ function taoGiangSinh(src) {
   };
   if (/id="login-xmas"/.test(h)) throw new Error('index.html đã có khối Giáng sinh — phải sinh từ bản THƯỜNG');
   // 1. CSS Giáng sinh ngay sau khối CSS màn đăng nhập (đè màu, thêm tuyết)
-  const iC = h.indexOf('<style id="login-cosmos">');
-  if (iC < 0) throw new Error('index.html: không thấy <style id="login-cosmos">');
+  const iC = h.indexOf('<style id="dang-nhap-2">');
+  if (iC < 0) throw new Error('index.html: không thấy <style id="dang-nhap-2">');
   const iE = h.indexOf('</style>', iC) + '</style>'.length;
   h = h.slice(0, iE) + CSS + h.slice(iE);
   // 2. lớp tuyết + đồi tuyết (dưới nội dung)
-  thay('<div class="lc-shoot" aria-hidden="true"></div>', '<div class="lc-shoot" aria-hidden="true"></div>' + SNOW, 'lc-shoot');
-  // 3. ✳ → bông tuyết
-  thay('<span class="lc-spark">✳</span><span class="lc-spark sm">✳</span>', '<span class="lc-spark">❄\uFE0E</span><span class="lc-spark sm">❄\uFE0E</span>', 'lc-spark');
-  // 4. dòng chào
-  thay('<p class="lc-eyebrow">Một tài khoản · Ba chốn quen</p>', '<p class="lc-eyebrow"><span class="lc-xm">Merry Christmas</span> · Ba chốn quen</p>', 'lc-eyebrow');
+  const NEN = '<div class="nen" aria-hidden="true"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>';
+  thay(NEN, NEN + SNOW, 'nền màn đăng nhập');
+  // 3. dòng chào trong khung kính
+  thay('<span>Relax your day</span>', '<span class="lc-xm">Merry Christmas</span>', 'Relax your day');
   // 5. tuyết trong app (ngay đầu #main-app)
   thay('<div id="main-app" class="hidden">', '<div id="main-app" class="hidden">' + APP_SNOW, 'main-app');
   // 6. đổi màu xanh lá → xanh băng toàn file

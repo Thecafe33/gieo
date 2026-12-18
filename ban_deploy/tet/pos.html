@@ -4201,7 +4201,7 @@ function openRevenue(mode) {
 function _isKhacLine(name, size) {
     var n = String(name || '').trim().toLowerCase();
     return String(size || '').trim().toLowerCase() === 'phí' || n.indexOf('nợ cũ') === 0 || n.indexOf('phí ') === 0
-        || n === '1h bed' || n === '1h bed từ h5';
+        || n.indexOf('1h bed') === 0;   // [GIÁ BED 17/12] mọi bậc giờ bed: 1h bed / từ h3 / từ h5 / giờ 6, 7…
 }
 function calculateStats(orders, mode, customStart, customEnd) {
     var now = vnDate();
@@ -6361,6 +6361,7 @@ function confirmExtendTime() {
     var booking = _extendBookingData;
     var newEndStr = _extendNewEndTime;
     var callback = _extendCallback;
+    var hoursBefore = _bedBookedHours(booking.start, booking.end);   // [GIÁ BED 17/12] số giờ đã đặt TRƯỚC khi gia hạn
 
     var bookingId = booking.id || booking.key;
     if (bookingId) {
@@ -6377,9 +6378,8 @@ function confirmExtendTime() {
     }
 
     if (typeof callback === 'function' && _extendDurationHours > 0) {
-        for (var i = 0; i < _extendDurationHours; i++) {
-            if (typeof autoAddMenuItemToCart === 'function') autoAddMenuItemToCart('1h bed');
-        }
+        // [GIÁ BED 17/12] trước đây luôn thêm "1h bed" 15K bất kể giờ thứ mấy → nay theo bậc giá
+        for (var i = 1; i <= _extendDurationHours; i++) addBedHourToCart(hoursBefore + i);
     }
 
     closeExtendModal();
@@ -6897,9 +6897,7 @@ function confirmCheckoutAuto() {
 
     if (extraHoursQty > 0) {
         for (let i = 1; i <= extraHoursQty; i++) {
-            let currentHourIndex = paidHours + i;
-            if (currentHourIndex <= 4) autoAddMenuItemToCart("1h bed");
-            else autoAddMenuItemToCart("1h bed từ h5");
+            addBedHourToCart(paidHours + i);   // [GIÁ BED 17/12] giá theo giờ thứ mấy
         }
         showAppModal("Đã cộng tiền", `Hệ thống đã tự động thêm ${extraHoursQty}h vào hóa đơn.`, "🤖");
     }
@@ -7209,6 +7207,42 @@ function showPreorderModal(data, bookingId, onConfirm) {   // [MOBILE 03/11] onC
     });
 }
 
+// [GIÁ BED 17/12] Giá bed CỐ ĐỊNH theo giờ thứ n (không lấy từ menu nữa — chủ dự án chốt 17/12):
+// giờ 1–2: 15K · giờ 3–4: 20K · giờ 5: 25K · giờ 6: 30K · từ giờ 7 mỗi giờ +5K (35K, 40K…).
+// Mỗi bậc một tên dòng, đều bắt đầu bằng "1h bed" (nhận diện dòng giờ bed: _isBedHourLine).
+function bedHourPrice(n) {
+    n = Math.max(1, parseInt(n) || 1);
+    if (n <= 2) return 15000;
+    if (n <= 4) return 20000;
+    if (n === 5) return 25000;
+    return 30000 + (n - 6) * 5000;
+}
+function bedHourName(n) {
+    n = Math.max(1, parseInt(n) || 1);
+    if (n <= 2) return '1h bed';
+    if (n <= 4) return '1h bed từ h3';
+    if (n === 5) return '1h bed từ h5';
+    return '1h bed giờ ' + n;
+}
+function _isBedHourLine(name) {
+    return String(name || '').trim().toLowerCase().indexOf('1h bed') === 0;
+}
+function _bedBookedHours(start, end) {
+    try {
+        var ps = String(start).split(':'), pe = String(end).split(':');
+        var d = (parseInt(pe[0]) * 60 + parseInt(pe[1])) - (parseInt(ps[0]) * 60 + parseInt(ps[1]));
+        if (d <= 0) d += 24 * 60;
+        return isNaN(d) ? 0 : Math.ceil(d / 60);
+    } catch (e) { return 0; }
+}
+function _pushBedHour(n) {   // thêm 1 giờ (giờ thứ n) vào giỏ, gộp với dòng cùng bậc
+    var name = bedHourName(n), price = bedHourPrice(n);
+    var ex = cart.find(function(c) { return !c._vKey && !c._discountId && c.name === name && c.size === 'M'; });
+    if (ex) ex.qty++;
+    else cart.push({ name: name, size: 'M', price: price, qty: 1 });
+}
+function addBedHourToCart(n) { _pushBedHour(n); renderCart(); if (typeof updateCartPadding === 'function') updateCartPadding(); }
+
 function autoAddBedItems(booking) {
     if (!booking) return;
 
@@ -7242,32 +7276,22 @@ function autoAddBedItems(booking) {
             return s + ((c._vKey && String(c._originalName || c.name || '').toLowerCase() === nm) ? (c.qty || 1) : 0);
         }, 0);
     };
-    var giftNormal = _bedGiftHours('1h bed'), giftExtra = _bedGiftHours('1h bed từ h5');
-
-    cart = cart.filter(i => {
-        if (i._vKey) return true;
-        var n = (i.name || '').toLowerCase();
-        return n !== '1h bed' && n !== '1h bed từ h5';
+    // [GIÁ BED 17/12] Mỗi giờ một dòng theo bậc giá (bedHourName / bedHourPrice). Giờ đã có dòng quà
+    // cùng tên thì bỏ qua (dòng quà giữ nguyên) — mỗi dòng quà "đổi" đúng 1 giờ cùng bậc.
+    var giftLeft = {};
+    cart.forEach(function(c) {
+        if (!c._vKey) return;
+        var nm = String(c._originalName || c.name || '').toLowerCase();
+        if (_isBedHourLine(nm)) giftLeft[nm] = (giftLeft[nm] || 0) + (c.qty || 1);
     });
 
-    var hoursNormal = Math.min(totalHours, 4);
-    var hoursExtra  = Math.max(0, totalHours - 4);
+    cart = cart.filter(i => i._vKey || !_isBedHourLine(i.name));
 
-    var addItem = function(name) {
-        var item = menu.find(function(m) {
-            return m.name.toLowerCase() === name.toLowerCase();
-        });
-        if (!item) {
-            return;
-        }
-        var price = (item.priceM > 0) ? item.priceM : item.priceL;
-        var ex = cart.find(function(c) { return !c._vKey && c.name === item.name && c.size === 'M'; });
-        if (ex) ex.qty++;
-        else cart.push({ name: item.name, size: 'M', price: price, qty: 1 });
-    };
-
-    for (var i = giftNormal; i < hoursNormal; i++) addItem('1h bed');
-    for (var j = giftExtra;  j < hoursExtra;  j++) addItem('1h bed từ h5');
+    for (var h = 1; h <= totalHours; h++) {
+        var hn = bedHourName(h).toLowerCase();
+        if (giftLeft[hn] > 0) { giftLeft[hn]--; continue; }
+        _pushBedHour(h);
+    }
 
     // ── Voucher Bed 1h miễn phí (Hợp tác XOFA & The cafe 33) — [16/10/2026] chủ dự án: NGỪNG + huỷ voucher cũ.
     // Không trừ giá theo booking.bedVoucherApplied nữa (lịch cũ có áp voucher vẫn tính đủ giờ bed).
@@ -7288,13 +7312,26 @@ function autoAddBedItems(booking) {
         cart.push({ name: bedPickName, size: 'Phí', price: bedPickFee, qty: 1 });
     }
 
+    // [ƯU ĐÃI KHÁCH MỚI 18/12] lịch App có nhãn uuDaiMoi → dòng giảm 10K (nhân viên xoá dòng nếu khách lách luật).
+    // Voucher đã dùng / không còn → tự gỡ dòng.
+    cart = cart.filter(function(c) { return c.name !== KMM_TEN; });
+    var _kmmGiam = parseInt(booking.uuDaiMoi) || 0;
+    if (_kmmGiam > 0 && booking.phone) {
+        cart.push({ name: KMM_TEN, size: 'Phí', price: -_kmmGiam, qty: 1 });
+        fstore.collection(KMM_COLL).doc(normalizePhone(booking.phone)).get().then(function(d) {
+            if (d.exists && d.data() && d.data().trangThai === 'con') return;
+            cart = cart.filter(function(c) { return c.name !== KMM_TEN; }); renderCart();
+        }).catch(function() {});
+    }
+
     renderCart();
 
-    var msg = totalHours <= 4
-        ? `Đã thêm ${totalHours} × 1h Bed`
-        : `Đã thêm 4 × 1h Bed + ${hoursExtra} × 1h Bed (h5+)`;
+    var bedTotal = 0;
+    for (var t = 1; t <= totalHours; t++) bedTotal += bedHourPrice(t);
+    var msg = `Đã thêm ${totalHours} giờ bed · ${bedTotal.toLocaleString()}đ`;
     if (bedPickFee > 0) msg += ` · +${bedPickFee.toLocaleString()}đ phí chọn Bed 0${booking.preferredBed}`;
     if (_npReason) msg += ` · +10.000đ phí không đặt trước (${_npReason})`;
+    if (_kmmGiam > 0) msg += ` · −${_kmmGiam.toLocaleString()}đ ưu đãi khách mới`;
     if (typeof showToast === 'function') showToast('🛏️ ' + msg);
 }
 
@@ -7302,6 +7339,25 @@ function autoAddBedItems(booking) {
 // Tính 10K khi: lịch tạo ở quầy (walk-in) · App đã báo & khách đồng ý (noPrebookFee) · đặt < 15 phút trước
 // giờ bắt đầu · hoặc lúc nhận bed (mở order) < 15 phút sau lúc đặt (đặt xong mới tới / cố tình tới sớm).
 var NO_PREBOOK_MIN = 15, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';
+// [ƯU ĐÃI KHÁCH MỚI 18/12] App ghi uu_dai_khach_moi/{sđt} {trangThai:'con'} khi số hoàn toàn mới đăng ký.
+// Đơn đầu tiên có giờ bed của số đó thanh toán xong → đóng voucher (dù dòng giảm còn hay đã bị xoá).
+var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới';
+function _kmmDong(orderData, finalSdt, booking) {
+    try {
+        var items = (orderData && Array.isArray(orderData.itemsArray)) ? orderData.itemsArray : [];
+        var coBed = items.some(function(i) { return i && (_isBedHourLine(i.name) || i.name === KMM_TEN); });
+        if (!coBed) return;
+        var sdt = normalizePhone((booking && booking.phone) || finalSdt);
+        if (!sdt) return;
+        var ref = fstore.collection(KMM_COLL).doc(sdt);
+        ref.get().then(function(d) {
+            if (!d.exists || !d.data() || d.data().trangThai !== 'con') return;
+            return ref.update({ trangThai: 'da_dung', dungLuc: vnDate().toISOString(),
+                coGiam: items.some(function(i) { return i && i.name === KMM_TEN; }),
+                lich: (booking && (booking.id || booking.key)) || '' });
+        }).catch(function(e) { console.warn('kmm:', e); });
+    } catch (e) { console.warn('kmm:', e); }
+}
 function _bookingCreatedMs(b) {
     if (!b) return 0;
     if (b.createdAt) { var t = (typeof b.createdAt === 'number') ? b.createdAt : Date.parse(b.createdAt); if (!isNaN(t)) return t; }
@@ -7883,6 +7939,7 @@ function _pushPaidOrder(orderData, finalSdt, currentBooking, isCheckout, done) {
             const pcStatusLabel = document.getElementById('sdt-status');
             if (pcStatusLabel) pcStatusLabel.innerText = "";
             clearDebtAfterPayment(orderData);
+            _kmmDong(orderData, finalSdt, currentBooking);
 
             // Ghi preorder/status = 'loaded' SAU KHI thanh toán thành công
             if (currentBooking && _hasActivePreorder(currentBooking)) {
@@ -14506,7 +14563,7 @@ window.alert = function (msg) { _posDlg({ kind: 'alert', msg: msg }); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function phoneNow() { var el = document.getElementById('kh-sdt'); return LiXi.normPhone(el ? el.value : ''); }
   function lixiLine() { for (var i = 0; i < cart.length; i++) if (cart[i] && cart[i]._lixiCode) return i; return -1; }
-  function bedLines() { return cart.filter(function (c) { var n = String(c && c.name || '').toLowerCase(); return !c._vKey && !c._discountId && (n === '1h bed' || n === '1h bed từ h5'); }); }
+  function bedLines() { return cart.filter(function (c) { var n = String(c && c.name || '').toLowerCase(); return !c._vKey && !c._discountId && n.indexOf('1h bed') === 0; }); }
 
   // ── panel ──
   var css = document.createElement('style');
@@ -14573,10 +14630,8 @@ window.alert = function (msg) { _posDlg({ kind: 'alert', msg: msg }); };
     if (sub) sub.textContent = sub.textContent.replace(/·\s*[0-9:]+\s*–\s*[0-9:]*\s*$/, '· ' + (bk.start || '') + ' – ' + (bk.end || ''));
     if (dur && typeof getDurationLabel === 'function') dur.textContent = getDurationLabel(bk.start, bk.end);
   }
-  function lastHourPrice() {      // giờ được tặng = giờ CUỐI của lịch → giá "1h bed từ h5" nếu lịch > 4 giờ
-    var beds = bedLines(), h5 = beds.filter(function (l) { return String(l.name).toLowerCase() === '1h bed từ h5'; })[0];
-    var h1 = beds.filter(function (l) { return String(l.name).toLowerCase() === '1h bed'; })[0];
-    return Number((h5 || h1 || {}).price) || 0;
+  function lastHourPrice() {      // giờ được tặng = giờ CUỐI của lịch → dòng giờ bed giá cao nhất (bậc giá tăng dần theo giờ)
+    return bedLines().reduce(function (m, l) { return Math.max(m, Number(l.price) || 0); }, 0);
   }
   function bookingKey(bk) { return bk ? (bk.id || bk.key || '') : ''; }
   // ly đủ điều kiện upsize: món có size L đắt hơn M; ly M → L giữ giá M; ly đã bấm sẵn L → tính giá M
