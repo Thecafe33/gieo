@@ -5693,7 +5693,11 @@ function tbgDong() { try { localStorage.setItem(TBG_KEY, '1'); } catch (e) {} do
 .cs-muc-chu b{display:block;font-weight:400;font-size:14.5px;color:#121826}
 .cs-muc-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
 .cs-muc-mui{width:18px;height:18px;color:#9aa3b0;flex:none}
-.poc-dong.poc-km span,.poc-dong.poc-km span:last-child{color:#006241}.poc-dong.poc-km small{color:#8a93a3}
+.poc-dong.poc-km span,.poc-dong.poc-km span:last-child{color:#f26b1d}.poc-dong.poc-km small{color:#8a93a3}
+.poc-dong.poc-phi span,.poc-dong.poc-phi span:last-child{color:#e0313b}.poc-dong.poc-phi small{color:#8a93a3}
+.poc-diem{display:flex;align-items:center;gap:10px;margin-top:10px;padding:9px 14px;border-radius:18px;background:linear-gradient(120deg,#fff8e4,#fbecc2);box-shadow:inset 0 0 0 1px #e7c66f66;color:#8d6517;font-size:12.5px;line-height:1.35}
+.poc-diem svg{flex:none;width:20px;height:20px;fill:#d9a93a;stroke:#b8862a;stroke-width:1;stroke-linejoin:round}
+.poc-diem b{font-weight:400;color:#a8741a}.poc-diem small{display:block;font-size:11px;color:#a98a4f}
 .nhb{position:relative;display:flex;align-items:center;gap:14px;padding:14px;border-radius:999px;background:#fff;color:#121826;box-shadow:0 14px 30px -22px #1b233399,inset 0 0 0 1px #1b23331a;overflow:hidden;transition:background .25s,color .25s}
 .nhb-ico{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#eef1f6}
 .nhb-ico svg{width:22px;height:22px;fill:none;stroke:#1b2333;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -6142,7 +6146,7 @@ function poInlineUpdatePreview() {
     }
     if (phi.length) {
         h += '<div class="poc-nhom">Phụ phí</div>' + phi.map(function(f) {
-            return '<div class="poc-dong"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
+            return '<div class="poc-dong poc-phi"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>+' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
         }).join('');
     }
     var _gio = _ddGioBed(), tienGio = 0;
@@ -6154,7 +6158,13 @@ function poInlineUpdatePreview() {
     if (_giam) h += '<div class="poc-dong poc-km"><span>' + (_gNhom ? 'Giảm 50% giờ đầu' : 'Ưu đãi khách mới') + '</span><span>−' + _giam.toLocaleString('vi-VN') + 'đ</span></div>';
     if (_ddGiam) h += '<div class="poc-dong poc-km"><span>Đổi ' + _ddGiam.toLocaleString('vi-VN') + ' điểm</span><span>−' + _ddGiam.toLocaleString('vi-VN') + 'đ</span></div>';
     if (_ddDx) h += '<button type="button" class="poc-dd' + (_ddBat ? ' on' : '') + '" onclick="event.stopPropagation();ddDoi()" onkeydown="event.stopPropagation()" aria-pressed="' + (_ddBat ? 'true' : 'false') + '"><span><b>Giảm ' + (_ddDx.diem / 1000) + 'K với ' + _ddDx.diem.toLocaleString('vi-VN') + ' điểm</b><small>Bạn đang có ' + _ddDx.co.toLocaleString('vi-VN') + ' điểm</small></span><i></i></button>';
-    h += '<div class="poc-tong"><span>Tạm tính<small>' + (_gio ? 'gồm ' + _gio + ' giờ bed đã chọn' : 'chưa gồm tiền giờ bed') + '</small></span><b>' + Math.max(0, tienGio + tienMon + tienPhi - _giam - _ddGiam).toLocaleString('vi-VN') + 'đ</b></div>';
+    var _tam = Math.max(0, tienGio + tienMon + tienPhi - _giam - _ddGiam);
+    h += '<div class="poc-tong"><span>Tạm tính<small>' + (_gio ? 'gồm ' + _gio + ' giờ bed đã chọn' : 'chưa gồm tiền giờ bed') + '</small></span><b>' + _tam.toLocaleString('vi-VN') + 'đ</b></div>';
+    // Điểm tích khi hoàn thành lịch: 100đ = 5 điểm trên số tiền thực trả, không tính ăn vặt
+    var _anVat = items.reduce(function(s, i) { var m = (_poMenuData || []).find(function(x) { return x.name === i.name; }); var t = String((m && m.type) || '').toLowerCase();
+        return (t.indexOf('ăn vặt') > -1 || t.indexOf('đồ ăn') > -1 || t.indexOf('snack') > -1) ? s + i.price * i.qty : s; }, 0);
+    var _diem = Math.floor(Math.max(0, _tam - _anVat) / 100) * 5;
+    if (_diem > 0 && _gio) h += '<div class="poc-diem"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><span>Tích <b>+' + _diem.toLocaleString('vi-VN') + ' điểm</b> khi hoàn thành lịch bed này' + (_anVat ? '<small>Không tính món ăn vặt</small>' : '') + '</span></div>';
     preview.innerHTML = h;
     panel.style.display = 'block';
     if (card) card.classList.add('co');

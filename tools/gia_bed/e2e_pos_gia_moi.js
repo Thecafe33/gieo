@@ -1,6 +1,6 @@
 // E2E pos.html (TC33): giá bed 19/12 — giờ 1–2: 20K, giờ 3: 25K, giờ 4: 30K, từ giờ 5 +5K; nhóm ≥ 2 người đặt trước
 // → dòng «Giảm 50% giờ đầu» −10K; phí 10K chỉ cho lịch tạo tại quầy; quá giờ: ≤ 5 phút miễn, 5–<15 phút 15K (giờ 1–4) /
-// 20K (từ giờ 5), ≥ 15 phút đủ giờ; đổi điểm (doiDiem) → dòng «Đổi điểm tích luỹ». Firebase giả (tools/tet/e2e/mockfb.js), đồng hồ cố định 14:00 giờ VN, chặn mạng ngoài.
+// 20K (từ giờ 5), ≥ 15 phút đủ giờ; đổi điểm (doiDiem) → dòng «Đổi điểm tích luỹ»; điểm tích không tính ăn vặt (_diemTich). Firebase giả (tools/tet/e2e/mockfb.js), đồng hồ cố định 14:00 giờ VN, chặn mạng ngoài.
 //   node tools/gia_bed/e2e_pos_gia_moi.js
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
@@ -62,6 +62,12 @@ mock += "\nfirebase.database.ServerValue={TIMESTAMP:0}; firebase.firestore.Field
     chk(JSON.stringify(ghi) === JSON.stringify([-3000]), 'thanh toán → trừ 3.000 điểm ở SĐT của lịch (kể cả bill ghi khách vãng lai)', ghi);
     cart = []; autoAddBedItems(lich({ type: 'walk-in', isWalkIn: true, doiDiem: 3000 })); await sleep(300);
     chk(!cart.some(i => i.name === DD_TEN), 'lịch tại quầy → không đổi điểm', cart);
+    // 3c) Điểm tích: 100đ = 5 điểm trên số tiền thực trả, không tính ăn vặt
+    const menu0 = menu; menu = [{ name: 'Bánh tráng trộn', type: 'Ăn vặt', priceM: 20000 }, { name: 'Trà đào', type: 'Trà', priceM: 30000 }];
+    const its = [{ name: 'Trà đào', size: 'M', price: 30000, qty: 1 }, { name: 'Bánh tráng trộn', size: 'M', price: 20000, qty: 2 }, { name: '1h bed', size: 'M', price: 20000, qty: 1 }, { name: DD_TEN, size: 'Phí', price: -4000, qty: 1 }];
+    chk(_diemTich(86000, its) === Math.floor((86000 - 40000) / 100) * 5, 'bill 86.000 có 40.000 ăn vặt → tích 2.300 điểm', _diemTich(86000, its));
+    chk(_diemTich(15000, [{ name: 'Bánh tráng trộn', price: 20000, qty: 1 }, { name: 'Giảm', size: 'Phí', price: -5000, qty: 1 }]) === 0, 'bill toàn ăn vặt → 0 điểm (không âm)');
+    menu = menu0;
     // 4) Quá giờ qua màn kết thúc lịch thật
     const calls = []; window.proceedToCheckoutFlow = bk => calls.push('flow'); window.calculateAndSaveCheckout = () => calls.push('free');
     const tra = async (gio, qua) => {   // lịch `gio` giờ, kết thúc cách đây `qua` phút → cart sau khi bấm tự cộng

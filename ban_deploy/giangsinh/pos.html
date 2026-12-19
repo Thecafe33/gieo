@@ -7375,6 +7375,16 @@ var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí kh�
 var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới';
 // [ĐỔI ĐIỂM 19/12] 1.000 điểm = 1.000đ, mỗi lịch tối đa 4.000 điểm (App đề xuất để bill tròn 5.000đ).
 var DD_TEN = 'Đổi điểm tích luỹ', DD_TOI_DA = 4000;
+/** [19/12] Điểm tích của bill: 100đ = 5 điểm trên số tiền thực trả, KHÔNG tính phần ăn vặt (cùng cách nhận ăn vặt của thống kê). */
+function _diemTich(total, items) {
+    var anVat = (Array.isArray(items) ? items : []).reduce(function(s, i) {
+        if (!i || !(Number(i.price) > 0)) return s;
+        var m = (typeof menu !== 'undefined' && Array.isArray(menu)) ? menu.find(function(x) { return x && String(x.name || '').toLowerCase() === String(i.name || '').toLowerCase(); }) : null;
+        var t = m ? String(m.type || '').toLowerCase() : '';
+        return (t.indexOf('ăn vặt') > -1 || t.indexOf('đồ ăn') > -1 || t.indexOf('snack') > -1) ? s + Number(i.price) * (Number(i.qty) || 1) : s;
+    }, 0);
+    return Math.floor(Math.max(0, (Number(total) || 0) - anVat) / 100) * 5;
+}
 /** Thanh toán xong: trừ số điểm đã đổi trong bill khỏi customers/{sđt của lịch}. */
 function _ddTruDiem(orderData, finalSdt, booking) {
     try {
@@ -7933,7 +7943,7 @@ function saveOrderToFirebase(method) {
         paid: paid,
         change: Math.max(0, paid - currentTotal),
         method: method,
-        points: Math.floor(currentTotal / 100) * 5,
+        points: _diemTich(currentTotal, cart),
         bedId: currentBedId,
         customerName: finalCustName
     };
@@ -7967,7 +7977,7 @@ function _pushPaidOrder(orderData, finalSdt, currentBooking, isCheckout, done) {
         } else {
 
             // ── Cộng điểm vào customers/ ──
-            const earnedPoints = Math.floor(currentTotal / 100) * 5;
+            const earnedPoints = Number(orderData.points) || 0;   // [19/12] không tích cho ăn vặt (_diemTich)
             const normalizedSdt = (typeof normalizePhone === 'function') ? normalizePhone(finalSdt) : finalSdt;
             if (finalSdt && finalSdt !== "Khách vãng lai" && earnedPoints > 0) {
                 fstore.collection('customers').doc(normalizedSdt).update({
