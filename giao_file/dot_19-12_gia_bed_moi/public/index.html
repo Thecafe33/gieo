@@ -6171,7 +6171,7 @@ function _ddTinh(tong) {
     var diem = Math.min(Math.floor(le / DD_BUOC) * DD_BUOC, Math.floor(co / DD_BUOC) * DD_BUOC, DD_TOI_DA);
     return diem > 0 ? { diem: diem, co: co } : null;
 }
-function ddDoi() { _ddBat = !_ddBat; poInlineUpdatePreview(); }
+function ddDoi() { _ddBat = !_ddBat; poInlineUpdatePreview(); }   // nút nằm trong thẻ Gọi món: chặn nổi bọt để không mở popup gọi món
 function _ddDiemDangDung() {   // số điểm sẽ đổi cho lịch đang đặt (0 nếu không bật / không đủ điều kiện)
     var t = _ddTamTinh(); var d = _ddBat ? _ddTinh(t) : null; return d ? d.diem : 0;
 }
@@ -6226,7 +6226,7 @@ function poInlineUpdatePreview() {
     if (_giam || _ddGiam) h += '<div class="poc-nhom">Ưu đãi</div>';
     if (_giam) h += '<div class="poc-dong poc-km"><span>' + (_gNhom ? 'Giảm 50% giờ đầu' : 'Ưu đãi khách mới') + '</span><span>−' + _giam.toLocaleString('vi-VN') + 'đ</span></div>';
     if (_ddGiam) h += '<div class="poc-dong poc-km"><span>Đổi ' + _ddGiam.toLocaleString('vi-VN') + ' điểm</span><span>−' + _ddGiam.toLocaleString('vi-VN') + 'đ</span></div>';
-    if (_ddDx) h += '<button type="button" class="poc-dd' + (_ddBat ? ' on' : '') + '" onclick="ddDoi()" aria-pressed="' + (_ddBat ? 'true' : 'false') + '"><span><b>Giảm ' + (_ddDx.diem / 1000) + 'K với ' + _ddDx.diem.toLocaleString('vi-VN') + ' điểm</b><small>Bạn đang có ' + _ddDx.co.toLocaleString('vi-VN') + ' điểm</small></span><i></i></button>';
+    if (_ddDx) h += '<button type="button" class="poc-dd' + (_ddBat ? ' on' : '') + '" onclick="event.stopPropagation();ddDoi()" onkeydown="event.stopPropagation()" aria-pressed="' + (_ddBat ? 'true' : 'false') + '"><span><b>Giảm ' + (_ddDx.diem / 1000) + 'K với ' + _ddDx.diem.toLocaleString('vi-VN') + ' điểm</b><small>Bạn đang có ' + _ddDx.co.toLocaleString('vi-VN') + ' điểm</small></span><i></i></button>';
     h += '<div class="poc-tong"><span>Tạm tính<small>' + (_gio ? 'gồm ' + _gio + ' giờ bed đã chọn' : 'chưa gồm tiền giờ bed') + '</small></span><b>' + Math.max(0, tienGio + tienMon + tienPhi - _giam - _ddGiam).toLocaleString('vi-VN') + 'đ</b></div>';
     preview.innerHTML = h;
     panel.style.display = 'block';
