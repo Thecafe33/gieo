@@ -1,4 +1,4 @@
-// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v7.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
+// manage.html — khung «Nhạc quán» nửa dưới sidebar (nhac_quan.v8.js; docs/KE_HOACH_NHAC_TC33_16-12.md mục 5).
 // Chromium thật + Firebase giả (mock chung của manage; riêng nhánh nhac_tc33 / .info là RTDB trong bộ nhớ GHI ĐƯỢC)
 // + YouTube IFrame API giả có phát / dừng / hết bài / chặn tự phát. Chặn mạng ngoài, không chạm dữ liệu thật.
 //   node tools/music33/e2e_manage_nhac.js [thư mục lưu ảnh]
@@ -153,8 +153,9 @@ const server = require('http').createServer((req, res) => {
     await p.waitForFunction(() => (window.__layRT('nhac_tc33/dang_phat') || {}).dungTai === undefined);
     check(await p.locator('#nqPhat').getAttribute('aria-label') === 'Tạm dừng', 'Phát tiếp → bỏ dungTai');
 
-    // Hết bài khách → bài khách kế tiếp
-    await p.evaluate(() => window.__ytP.nqVideo.__het());
+    // Hết bài khách → bài khách kế tiếp — v8: nạp NGAY trong sự kiện ENDED (cùng lượt gọi, không chờ hẹn giờ)
+    const dongBo = await p.evaluate(() => { const n = window.__ytLoad.length; window.__ytP.nqVideo.__het(); return window.__ytLoad.slice(n).filter(x => x[0] === 'nqVideo').map(x => x[1]); });
+    check(dongBo.length === 1 && dongBo[0] === 'khach000003' && await p.evaluate(() => window.NhacQuan.nhatKy().some(x => /Hết bài → nạp bài kế sau \d+ ms/.test(x))), 'v8: hết bài → loadVideoById bài kế NGAY trong sự kiện ENDED (' + dongBo + '), có ghi nhật ký');
     await p.waitForFunction(() => window.__layRT('nhac_tc33/yeu_cau/y2/tt') === 'dang');
     check((await T(p, 'nhac_tc33/yeu_cau/y1/tt')) === 'xong' && (await T(p, 'nhac_tc33/dang_phat')).id === 'y2', 'hết bài khách → «xong», phát bài khách kế');
 
@@ -373,10 +374,9 @@ const server = require('http').createServer((req, res) => {
     check((await m.p.evaluate(() => window.NhacQuan.nhatKy().join('\n'))).includes('CÂM'), 'v6: YouTube tự phát CÂM (tab nền) → tự bật tiếng lại, có ghi nhật ký');
     check(await m.p.evaluate(() => window.NhacQuan.trangThai().nhipWorker), 'v7: nhịp 1 giây chạy bằng Web Worker (không bị hãm ở tab nền)');
     const nap0 = await m.p.evaluate(() => { window.__tatTieng = false; const pv = window.__ytP.nqVideo; const n = window.__ytLoad.length; pv.__dong(); return { n, t: pv.getCurrentTime(), vid: window.NhacQuan.trangThai().hien.vid }; });
-    await m.p.waitForFunction(n => window.__ytLoad.slice(n.n).some(x => x[0] === 'nqVideo' && x[1] === n.vid), nap0, { timeout: 16000 });
-    const lai = await m.p.evaluate(n => window.__ytLoad.slice(n.n).find(x => x[0] === 'nqVideo'), nap0);
-    await m.p.waitForTimeout(1200);
-    check(lai[2] === Math.floor(nap0.t) && await m.p.evaluate(() => window.__ytTao === 1 && window.__ytP.nqVideo.getPlayerState() === 1), 'v7: tab nền, giây đứng yên > 10 s → NẠP LẠI đúng bài tại đúng giây (' + lai + '), không dựng player mới');
+    await m.p.waitForFunction(() => window.NhacQuan.nhatKy().some(x => /Giây đứng yên.*gọi phát lại/.test(x)), null, { timeout: 16000 });
+    check(await m.p.evaluate(n => !window.__ytLoad.slice(n.n).some(x => x[0] === 'nqVideo') && window.__ytTao === 1, nap0), 'v8: tab nền, giây đứng yên → chỉ gọi phát lại, KHÔNG nạp lại bài / dựng player mới');
+    await m.p.evaluate(() => { const pv = window.__ytP.nqVideo; pv.seekTo(pv.getCurrentTime()); });
     await m.p.evaluate(() => { window.__khoaTieng = true; window.__ytP.nqVideo.mute(); window.__an = false; document.dispatchEvent(new Event('visibilitychange')); });
     await m.p.waitForFunction(() => window.NhacQuan.trangThai().choCham, null, { timeout: 8000 });
     check(await m.p.locator('#nqCham').isVisible(), 'v6: mở tab mà trình duyệt không cho bật tiếng bằng mã → hiện «Chạm để bật nhạc»');
@@ -387,7 +387,7 @@ const server = require('http').createServer((req, res) => {
     check(['running', 'suspended'].includes(await m.p.evaluate(() => window.NhacQuan.trangThai().giuThuc)), 'v7: sau lần chạm đã tạo âm nền giữ tab thức (' + await m.p.evaluate(() => window.NhacQuan.trangThai().giuThuc) + ')');
     await m.p.click('#nqCaiDat'); await m.p.click('#nqHop [data-tab="nk"]');
     const nk = await m.p.locator('#nqhNk').innerText();
-    check(/Phát bài/.test(nk) && /Giây đứng yên/.test(nk) && /nạp lại bài/.test(nk) && /đang phát/.test(nk), 'v6: ⚙ → Nhật ký phát hiện các bước (phát, YouTube báo, đứng giây)');
+    check(/Phát bài/.test(nk) && /Giây đứng yên/.test(nk) && /gọi phát lại/.test(nk) && /đang phát/.test(nk), 'v6: ⚙ → Nhật ký phát hiện các bước (phát, YouTube báo, đứng giây)');
     if (ANH) await m.p.screenshot({ path: path.join(ANH, 'manage_nhac_nhat_ky.png') });
     await m.p.reload(); await m.p.waitForFunction(() => window.NhacQuan && window.NhacQuan.nhatKy().length > 3);
     check(true, 'v6: nhật ký còn sau F5');
