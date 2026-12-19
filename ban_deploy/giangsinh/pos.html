@@ -7342,6 +7342,19 @@ function autoAddBedItems(booking) {
         }).catch(function() {});
     }
 
+    // [ĐỔI ĐIỂM 19/12] lịch App khách bật đổi điểm (doiDiem, 1 điểm = 1đ, ≤ 4.000) → dòng giảm; trừ điểm khi thanh toán.
+    // Khách không còn đủ điểm → tự gỡ dòng.
+    cart = cart.filter(function(c) { return c.name !== DD_TEN; });
+    var _ddDiem = (booking.type === 'walk-in' || booking.isWalkIn) ? 0 : Math.min(DD_TOI_DA, Math.max(0, parseInt(booking.doiDiem) || 0));
+    if (_ddDiem > 0 && booking.phone) {
+        cart.push({ name: DD_TEN, size: 'Phí', price: -_ddDiem, qty: 1 });
+        fstore.collection('customers').doc(normalizePhone(booking.phone)).get().then(function(d) {
+            if (d.exists && d.data() && (Number(d.data().total_points) || 0) >= _ddDiem) return;
+            cart = cart.filter(function(c) { return c.name !== DD_TEN; }); renderCart();
+            if (typeof showToast === 'function') showToast('Khách không còn đủ ' + _ddDiem.toLocaleString() + ' điểm — đã bỏ dòng đổi điểm');
+        }).catch(function() {});
+    }
+
     renderCart();
 
     var bedTotal = 0;
@@ -7351,6 +7364,7 @@ function autoAddBedItems(booking) {
     if (_npReason) msg += ` · +10.000đ phí không đặt trước (${_npReason})`;
     if (_kmmGiam > 0) msg += ` · −${_kmmGiam.toLocaleString()}đ ưu đãi khách mới`;
     if (_nhomGiam > 0) msg += ` · −${_nhomGiam.toLocaleString()}đ giảm 50% giờ đầu (nhóm)`;
+    if (_ddDiem > 0) msg += ` · −${_ddDiem.toLocaleString()}đ đổi ${_ddDiem.toLocaleString()} điểm`;
     if (typeof showToast === 'function') showToast('🛏️ ' + msg);
 }
 
@@ -7359,6 +7373,23 @@ var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí kh�
 // [ƯU ĐÃI KHÁCH MỚI 18/12] App ghi uu_dai_khach_moi/{sđt} {trangThai:'con'} khi số hoàn toàn mới đăng ký.
 // Đơn đầu tiên có giờ bed của số đó thanh toán xong → đóng voucher (dù dòng giảm còn hay đã bị xoá).
 var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới';
+// [ĐỔI ĐIỂM 19/12] 1.000 điểm = 1.000đ, mỗi lịch tối đa 4.000 điểm (App đề xuất để bill tròn 5.000đ).
+var DD_TEN = 'Đổi điểm tích luỹ', DD_TOI_DA = 4000;
+/** Thanh toán xong: trừ số điểm đã đổi trong bill khỏi customers/{sđt của lịch}. */
+function _ddTruDiem(orderData, finalSdt, booking) {
+    try {
+        var dung = _ddDaDung(orderData && orderData.itemsArray);
+        var sdt = normalizePhone((booking && booking.phone) || finalSdt);
+        if (!(dung > 0) || !sdt || sdt === 'Khách vãng lai') return;
+        fstore.collection('customers').doc(sdt).update({
+            total_points: firebase.firestore.FieldValue.increment(-dung)
+        }).catch(function(e) { console.warn('doiDiem:', e); });
+    } catch (e) { console.warn('doiDiem:', e); }
+}
+/** Số điểm bill đã đổi (tổng các dòng «Đổi điểm tích luỹ»). */
+function _ddDaDung(items) {
+    return (Array.isArray(items) ? items : []).reduce(function(s, i) { return s + ((i && i.name === DD_TEN) ? -(Number(i.price) || 0) * (Number(i.qty) || 1) : 0); }, 0);
+}
 function _kmmDong(orderData, finalSdt, booking) {
     try {
         var items = (orderData && Array.isArray(orderData.itemsArray)) ? orderData.itemsArray : [];
@@ -7944,6 +7975,8 @@ function _pushPaidOrder(orderData, finalSdt, currentBooking, isCheckout, done) {
                     lastVisit:    vnDate().toISOString(),
                 }).catch(e => console.warn('earnPoints:', e));
             }
+            // [ĐỔI ĐIỂM 19/12] trừ điểm khách đã đổi trong bill (điểm mới ở trên đã tính trên số tiền thực trả)
+            _ddTruDiem(orderData, finalSdt, currentBooking);
             // ─────────────────────────────
 
             cart = [];

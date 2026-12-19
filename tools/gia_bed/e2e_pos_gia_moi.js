@@ -1,6 +1,6 @@
 // E2E pos.html (TC33): giá bed 19/12 — giờ 1–2: 20K, giờ 3: 25K, giờ 4: 30K, từ giờ 5 +5K; nhóm ≥ 2 người đặt trước
 // → dòng «Giảm 50% giờ đầu» −10K; phí 10K chỉ cho lịch tạo tại quầy; quá giờ: ≤ 5 phút miễn, 5–<15 phút 15K (giờ 1–4) /
-// 20K (từ giờ 5), ≥ 15 phút đủ giờ. Firebase giả (tools/tet/e2e/mockfb.js), đồng hồ cố định 14:00 giờ VN, chặn mạng ngoài.
+// 20K (từ giờ 5), ≥ 15 phút đủ giờ; đổi điểm (doiDiem) → dòng «Đổi điểm tích luỹ». Firebase giả (tools/tet/e2e/mockfb.js), đồng hồ cố định 14:00 giờ VN, chặn mạng ngoài.
 //   node tools/gia_bed/e2e_pos_gia_moi.js
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
@@ -39,6 +39,29 @@ mock += "\nfirebase.database.ServerValue={TIMESTAMP:0}; firebase.firestore.Field
     chk(cart.some(i => i.name === 'Phí không đặt trước' && i.price === 10000) && !cart.some(i => i.name === NHOM_TEN) && sum() === 30000, 'lịch tại quầy → phí 10.000, không giảm nhóm', cart);
     cart = []; autoAddBedItems(lich({ guestCount: 1, createdAt: new Date(Date.now() - 60e3).toISOString(), end: '15:00' })); await sleep(200);
     chk(!cart.some(i => i.name === 'Phí không đặt trước') && sum() === 20000, 'đi 1 người đặt qua app sát giờ → không phí', cart);
+    // 3b) Đổi điểm (doiDiem): đủ điểm → dòng giảm; thiếu điểm → tự gỡ; lịch tại quầy bỏ qua; tối đa 4.000
+    const KH = id => fstore.collection('customers').doc(id);
+    await KH('0912000111').set({ total_points: 21000 });
+    cart = []; autoAddBedItems(lich({ doiDiem: 3000 })); await sleep(300);
+    const dd = cart.filter(i => i.name === DD_TEN);
+    chk(dd.length === 1 && dd[0].price === -3000 && dd[0].size === 'Phí' && sum() === 37000 && _ddDaDung(cart) === 3000, 'lịch đổi 3.000 điểm, khách có 21.000 → dòng «Đổi điểm tích luỹ» −3.000', cart);
+    chk(_isKhacLine(DD_TEN, 'Phí'), 'dòng đổi điểm thuộc nhóm «khác»');
+    autoAddBedItems(lich({ doiDiem: 3000 })); await sleep(300);
+    chk(cart.filter(i => i.name === DD_TEN).length === 1, 'mở lại lịch → không nhân đôi dòng đổi điểm');
+    await KH('0912000111').set({ total_points: 2500 });
+    cart = []; autoAddBedItems(lich({ doiDiem: 3000 })); await sleep(300);
+    chk(!cart.some(i => i.name === DD_TEN), 'khách không còn đủ điểm → tự gỡ dòng', cart);
+    await KH('0912000111').set({ total_points: 21000 });
+    cart = []; autoAddBedItems(lich({ doiDiem: 9000 })); await sleep(300);
+    chk(_ddDaDung(cart) === 4000, 'doiDiem lớn hơn 4.000 → chỉ đổi 4.000', cart);
+    cart = []; autoAddBedItems(lich({ doiDiem: 3000 })); await sleep(300);
+    const w0 = window.__WRITES.length;
+    _ddTruDiem({ total: sum(), itemsArray: cart.map(i => ({ name: i.name, size: i.size, price: i.price, qty: i.qty })) }, 'Khách vãng lai', lich({ doiDiem: 3000 }));
+    await sleep(300);
+    const ghi = window.__WRITES.slice(w0).filter(x => x[1] === 'customers' && x[2] === '0912000111' && x[3] && 'total_points' in x[3]).map(x => x[3].total_points);   // mock: increment(n) = n
+    chk(JSON.stringify(ghi) === JSON.stringify([-3000]), 'thanh toán → trừ 3.000 điểm ở SĐT của lịch (kể cả bill ghi khách vãng lai)', ghi);
+    cart = []; autoAddBedItems(lich({ type: 'walk-in', isWalkIn: true, doiDiem: 3000 })); await sleep(300);
+    chk(!cart.some(i => i.name === DD_TEN), 'lịch tại quầy → không đổi điểm', cart);
     // 4) Quá giờ qua màn kết thúc lịch thật
     const calls = []; window.proceedToCheckoutFlow = bk => calls.push('flow'); window.calculateAndSaveCheckout = () => calls.push('free');
     const tra = async (gio, qua) => {   // lịch `gio` giờ, kết thúc cách đây `qua` phút → cart sau khi bấm tự cộng

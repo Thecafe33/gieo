@@ -2758,7 +2758,7 @@ function _bdRenderDur() {
 function _bdSync() {
     var d = (document.getElementById('book-date') || {}).value, st = (document.getElementById('book-start') || {}).value, en = (document.getElementById('book-end') || {}).value;
     if (d !== _bdLast.date) _bdRenderChips();
-    if (st !== _bdLast.start || en !== _bdLast.end) _bdRenderDur();
+    if (st !== _bdLast.start || en !== _bdLast.end) { _bdRenderDur(); if (typeof poInlineUpdatePreview === 'function') poInlineUpdatePreview(); }
     _bdLast = { date: d, start: st, end: en };
     // Giảm 50% giờ đầu (nhóm) đổi trạng thái khi đổi ngày / giờ / số người, hoặc khi giờ bắt đầu trở nên quá sát
     var nk = _nhomCo() ? 1 : 0;
@@ -4160,6 +4160,7 @@ function handleBooking() {
                         bookingData.bedVoucherApplied = _bedVoucherApplied;
                     }
                     if (_kmmCo && !bookingData.giamNhom) bookingData.uuDaiMoi = KMM_GIA;
+                    var _ddD = _ddDiemDangDung(); if (_ddD > 0) bookingData.doiDiem = _ddD;
                     // Nhúng preorder thẳng vào booking để POS đọc được ngay lập tức
                     if (_poPendingPreorder && _poPendingPreorder.items && _poPendingPreorder.items.length) {
                         bookingData.preorder = {
@@ -5815,6 +5816,11 @@ function tbgDong() { try { localStorage.setItem(TBG_KEY, '1'); } catch (e) {} do
 .poc-dong span:last-child{color:#6b7485}
 .poc-tong{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #dde2ea;margin-top:8px;padding-top:8px;font-size:13px;color:#6b7485}
 .poc-tong b{font-weight:400;font-size:17px;color:#121826}
+.poc-dd{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 2px;padding:10px 12px 10px 16px;border:0;border-radius:22px;background:#fff;box-shadow:inset 0 0 0 1px #dde2ea;text-align:left;font:inherit;color:#121826;cursor:pointer}
+.poc-dd span{flex:1;min-width:0}.poc-dd b{display:block;font-weight:400;font-size:14px}.poc-dd small{display:block;font-size:12px;color:#6b7485;margin-top:1px}
+.poc-dd i{flex:none;position:relative;width:44px;height:26px;border-radius:999px;background:#d5dae3;transition:background .2s}
+.poc-dd i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0003;transition:transform .2s}
+.poc-dd.on{background:#1b2333;color:#fff;box-shadow:none}.poc-dd.on small{color:#ffffffb3}.poc-dd.on i{background:#ffffff40}.poc-dd.on i::after{transform:translateX(18px)}
 .poc-sua{display:flex;align-items:center;justify-content:center;height:44px;margin-top:10px;border-radius:999px;background:#1b2333;color:#fff;font-size:14px}
 
 #po-overlay,#po-size-overlay{--ink:#121826;--bg:#f3f5f9;--card:#fff;--sub:#6b7485;--line:#e3e7ee;
@@ -5951,6 +5957,7 @@ function tbgDong() { try { localStorage.setItem(TBG_KEY, '1'); } catch (e) {} do
         <div class="l"><span>Đồ uống / ăn</span><span id="po-food-sum">---</span></div>
         <div class="l" id="po-disc-row" style="display:none"><span>Giảm giá</span><span id="po-disc-val"></span></div>
         <div class="l" id="po-nhom-row" style="display:none"><span>Giảm 50% giờ đầu (nhóm)</span><span>−10.000đ</span></div>
+        <div class="l" id="po-dd-row" style="display:none"><span id="po-dd-ten">Đổi điểm</span><span id="po-dd-val"></span></div>
         <div class="g"><span>Tổng tạm tính</span><b id="po-grand">---</b></div>
         <div class="note">Tạm tính · có thể đổi khi thanh toán tại quán</div>
       </div>
@@ -6143,6 +6150,39 @@ function poInlineOpen() {
     poOpen();
 }
 
+// [ĐỔI ĐIỂM 19/12] 1.000 điểm = 1.000đ. Lịch đặt trước: đề xuất đổi điểm để tạm tính về số chia hết cho 5.000đ —
+// mỗi lần tối đa 4.000 điểm, theo bậc 1.000 (thiếu điểm thì đổi phần có được). Khách tự bật, POS trừ điểm khi thanh toán.
+var DD_BUOC = 1000, DD_TOI_DA = 4000, _ddBat = false;
+function _ddGioBed() {
+    var st = _bdMin((document.getElementById('book-start') || {}).value), en = _bdMin((document.getElementById('book-end') || {}).value);
+    if (st == null || en == null || en <= st) return 0;
+    return Math.ceil((en - st) / 60);
+}
+function _ddDatTruoc() {
+    var dv = (document.getElementById('book-date') || {}).value || '', sv = (document.getElementById('book-start') || {}).value || '';
+    var m = _noPrebookMinsLeft(dv, sv);
+    return !(m !== null && m < NO_PREBOOK_MIN);
+}
+/** tong: tạm tính trước khi đổi điểm → { diem, co } hoặc null nếu không đề xuất. */
+function _ddTinh(tong) {
+    var co = Math.floor(Number((userData && userData.total_points) || 0));
+    if (!(tong > 0) || !_ddDatTruoc() || _ddGioBed() < 1) return null;
+    var le = tong % 5000;
+    var diem = Math.min(Math.floor(le / DD_BUOC) * DD_BUOC, Math.floor(co / DD_BUOC) * DD_BUOC, DD_TOI_DA);
+    return diem > 0 ? { diem: diem, co: co } : null;
+}
+function ddDoi() { _ddBat = !_ddBat; poInlineUpdatePreview(); }
+function _ddDiemDangDung() {   // số điểm sẽ đổi cho lịch đang đặt (0 nếu không bật / không đủ điều kiện)
+    var t = _ddTamTinh(); var d = _ddBat ? _ddTinh(t) : null; return d ? d.diem : 0;
+}
+function _ddTamTinh() {
+    var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
+    var phi = (_pocPhi || []).reduce(function(s,f){return s+f.amount;},0) + ((typeof _selectedBed !== 'undefined' && _selectedBed > 0) ? 25000 : 0);
+    var gio = 0, n = _ddGioBed(); for (var h = 1; h <= n; h++) gio += _bedHourPrice(h);
+    var giam = _nhomCo() ? NHOM_GIAM : (_kmmCo ? KMM_GIA : 0);
+    return Math.max(0, gio + items.reduce(function(s,i){return s+i.price*i.qty;},0) + phi - giam);
+}
+
 function poInlineUpdatePreview() {
     var card    = document.getElementById('po-inline-card');
     var panel   = document.getElementById('po-inline-panel');
@@ -6153,7 +6193,8 @@ function poInlineUpdatePreview() {
     var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
     var phi = (_pocPhi || []).slice();
     if (typeof _selectedBed !== 'undefined' && _selectedBed > 0) phi.push({ label: 'Chọn ô bed 0' + _selectedBed, note: 'Lần đặt này', amount: 25000 });
-    if (!items.length && !phi.length && !_kmmCo && !_nhomCo()) {
+    var _ddDx = _ddTinh(_ddTamTinh());
+    if (!items.length && !phi.length && !_kmmCo && !_nhomCo() && !_ddDx) {
         panel.style.display = 'none';
         if (card) card.classList.remove('co');
         if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
@@ -6177,9 +6218,16 @@ function poInlineUpdatePreview() {
             return '<div class="poc-dong"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
         }).join('');
     }
+    var _gio = _ddGioBed(), tienGio = 0;
+    for (var gh = 1; gh <= _gio; gh++) tienGio += _bedHourPrice(gh);
+    if (_gio) h += '<div class="poc-nhom">Giờ bed</div><div class="poc-dong"><span>' + _gio + ' giờ</span><span>' + tienGio.toLocaleString('vi-VN') + 'đ</span></div>';
     var _gNhom = _nhomCo(), _giam = _gNhom ? NHOM_GIAM : (_kmmCo ? KMM_GIA : 0);
-    if (_giam) h += '<div class="poc-nhom">Ưu đãi</div><div class="poc-dong poc-km"><span>' + (_gNhom ? 'Giảm 50% giờ đầu' : 'Ưu đãi khách mới') + '</span><span>−' + _giam.toLocaleString('vi-VN') + 'đ</span></div>';
-    h += '<div class="poc-tong"><span>Tạm tính<small>chưa gồm tiền giờ bed</small></span><b>' + Math.max(0, tienMon + tienPhi - _giam).toLocaleString('vi-VN') + 'đ</b></div>';
+    var _ddGiam = (_ddBat && _ddDx) ? _ddDx.diem : 0;
+    if (_giam || _ddGiam) h += '<div class="poc-nhom">Ưu đãi</div>';
+    if (_giam) h += '<div class="poc-dong poc-km"><span>' + (_gNhom ? 'Giảm 50% giờ đầu' : 'Ưu đãi khách mới') + '</span><span>−' + _giam.toLocaleString('vi-VN') + 'đ</span></div>';
+    if (_ddGiam) h += '<div class="poc-dong poc-km"><span>Đổi ' + _ddGiam.toLocaleString('vi-VN') + ' điểm</span><span>−' + _ddGiam.toLocaleString('vi-VN') + 'đ</span></div>';
+    if (_ddDx) h += '<button type="button" class="poc-dd' + (_ddBat ? ' on' : '') + '" onclick="ddDoi()" aria-pressed="' + (_ddBat ? 'true' : 'false') + '"><span><b>Giảm ' + (_ddDx.diem / 1000) + 'K với ' + _ddDx.diem.toLocaleString('vi-VN') + ' điểm</b><small>Bạn đang có ' + _ddDx.co.toLocaleString('vi-VN') + ' điểm</small></span><i></i></button>';
+    h += '<div class="poc-tong"><span>Tạm tính<small>' + (_gio ? 'gồm ' + _gio + ' giờ bed đã chọn' : 'chưa gồm tiền giờ bed') + '</small></span><b>' + Math.max(0, tienGio + tienMon + tienPhi - _giam - _ddGiam).toLocaleString('vi-VN') + 'đ</b></div>';
     preview.innerHTML = h;
     panel.style.display = 'block';
     if (card) card.classList.add('co');
@@ -6198,6 +6246,7 @@ function poInlineReset() {
     if (card) card.classList.remove('co');
     if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
     _poInlineOpen = false;
+    _ddBat = false;
 }
 // ── END Inline Pre-order Card ─────────────────────────────────
 
@@ -6474,7 +6523,9 @@ function poRenderReview(){
     var disc = _poAppliedVoucher ? _poAppliedVoucher.discount : 0;
     var nhom = (hrs > 0 && _nhomCo()) ? NHOM_GIAM : 0;
     var nr = document.getElementById('po-nhom-row'); if (nr) nr.style.display = nhom ? 'flex' : 'none';
-    var grand= Math.max(0, bedFee+food-disc-nhom);
+    var dd = hrs > 0 ? _ddDiemDangDung() : 0, ddr = document.getElementById('po-dd-row');
+    if (ddr) { ddr.style.display = dd ? 'flex' : 'none'; if (dd) { document.getElementById('po-dd-ten').textContent = 'Đổi ' + dd.toLocaleString('vi-VN') + ' điểm'; document.getElementById('po-dd-val').textContent = '−' + dd.toLocaleString('vi-VN') + 'đ'; } }
+    var grand= Math.max(0, bedFee+food-disc-nhom-dd);
     document.getElementById('po-bed-fee').textContent  = hrs>0 ? bedFee.toLocaleString('vi-VN')+'đ · '+hrs+' giờ' : 'Xác nhận khi đến';
     document.getElementById('po-food-sum').textContent = food>0 ? food.toLocaleString('vi-VN')+'đ' : '0đ';
     document.getElementById('po-grand').textContent    = grand.toLocaleString('vi-VN')+'đ';
