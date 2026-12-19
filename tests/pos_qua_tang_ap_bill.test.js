@@ -63,35 +63,57 @@ const cache = { gift_A: BED, gift_B: { label: '1 Gấu bông', type: 'fixed', va
 
 // 7) Mở lại lịch bed sau khi đã áp quà → autoAddBedItems không được xoá dòng quà / thêm trùng giờ
 (() => {
-  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason']);
-  const run = new Function('cart0', 'bk', [
-    "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới'; var NO_PREBOOK_MIN = 15, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
+  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason', '_qgPhiNgan', '_qgTinh']);
+  const mk = tail => new Function('cart0', 'bk', 'arg', [
+    "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới'; var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
+    "var NHOM_TEN = 'Giảm 50% giờ đầu'; var QG_MIEN_MS = 5*60000, QG_NGAN_MS = 15*60000, QG_TEN = 'Quá giờ dưới 15 phút';",
     'var cart = cart0; var menu = [];',
-    'function renderCart() {} function showToast() {}', src2,
-    'autoAddBedItems(bk || { start: "14:05", end: "16:29" }); return cart;'].join('\n'));
-  const after = run([{ name: '1h bed', size: 'M', price: 15000, qty: 2 },
-    { name: '1h bed', size: 'M', price: 0, qty: 1, _vKey: 'gift_k1', _giftType: 'item', _originalPrice: 15000, _originalName: '1h bed' }]);
-  const tot = after.reduce((s, i) => s + i.price * i.qty, 0), hours = after.reduce((s, i) => s + (/1h bed/.test(i.name) ? i.qty : 0), 0);
-  const res = [tot, hours, after.filter(i => i._vKey).length];
-  // [GIÁ BED 17/12] 3 giờ = giờ 1 (15K) + giờ 2 là dòng quà (0đ) + giờ 3 bậc "từ h3" (20K)
-  if (JSON.stringify(res) !== JSON.stringify([35000, 3, 1])) { console.log('FAIL Mở lại lịch giữ dòng quà', JSON.stringify(res)); process.exitCode = 1; console.log('SOME FAIL'); }
-  else console.log('ok Mở lại lịch bed (3 giờ) sau khi áp quà → 1 × 15.000 + 1 dòng quà + 1 × 20.000, không thêm trùng');
+    'function renderCart() {} function showToast() {}', src2, tail].join('\n'));
+  const run = mk('autoAddBedItems(bk || { start: "14:05", end: "16:29" }); return cart;');
+  const fail = (m, v) => { console.log('FAIL ' + m, JSON.stringify(v)); process.exitCode = 1; console.log('SOME FAIL'); };
+  const sum = c => c.reduce((s, i) => s + i.price * i.qty, 0);
+  const after = run([{ name: '1h bed', size: 'M', price: 20000, qty: 2 },
+    { name: '1h bed', size: 'M', price: 0, qty: 1, _vKey: 'gift_k1', _giftType: 'item', _originalPrice: 20000, _originalName: '1h bed' }]);
+  const hours = after.reduce((s, i) => s + (/1h bed/.test(i.name) ? i.qty : 0), 0);
+  const res = [sum(after), hours, after.filter(i => i._vKey).length];
+  // [GIÁ BED 19/12] 3 giờ = giờ 1 (20K) + giờ 2 là dòng quà (0đ) + giờ 3 (25K)
+  if (JSON.stringify(res) !== JSON.stringify([45000, 3, 1])) fail('Mở lại lịch giữ dòng quà', res);
+  else console.log('ok Mở lại lịch bed (3 giờ) sau khi áp quà → 1 × 20.000 + 1 dòng quà + 1 × 25.000, không thêm trùng');
   const fresh = run([]);
-  const r2 = [fresh.reduce((s, i) => s + i.price * i.qty, 0), fresh.length];
-  if (JSON.stringify(r2) !== JSON.stringify([50000, 2])) { console.log('FAIL Lịch mới', JSON.stringify(r2)); process.exitCode = 1; console.log('SOME FAIL'); }
-  else console.log('ok Lịch 3 giờ chưa áp quà → 2 × 15.000 + 1 × 20.000');
-  // [GIÁ BED 17/12] Bậc giá: 1–2: 15K · 3–4: 20K · 5: 25K · 6: 30K · 7: 35K · 8: 40K
-  const tiers = [1, 2, 3, 4, 5, 6, 7, 8].map(n => run([], { start: '08:00', end: String(8 + n).padStart(2, '0') + ':00' }).reduce((s, i) => s + i.price * i.qty, 0));
-  const expT = [15000, 30000, 50000, 70000, 95000, 125000, 160000, 200000];
-  if (JSON.stringify(tiers) !== JSON.stringify(expT)) { console.log('FAIL Bậc giá bed', JSON.stringify(tiers)); process.exitCode = 1; console.log('SOME FAIL'); }
+  if (JSON.stringify([sum(fresh), fresh.length]) !== JSON.stringify([65000, 2])) fail('Lịch mới', fresh);
+  else console.log('ok Lịch 3 giờ chưa áp quà → 2 × 20.000 + 1 × 25.000');
+  // [GIÁ BED 19/12] Giờ 1–2: 20K · 3: 25K · 4: 30K · từ giờ 5 +5K mỗi giờ
+  const tiers = [1, 2, 3, 4, 5, 6, 7, 8].map(n => sum(run([], { start: '08:00', end: String(8 + n).padStart(2, '0') + ':00' })));
+  const expT = [20000, 40000, 65000, 95000, 130000, 170000, 215000, 265000];
+  if (JSON.stringify(tiers) !== JSON.stringify(expT)) fail('Bậc giá bed', tiers);
   else console.log('ok Bậc giá bed 1→8 giờ: ' + expT.join(' / '));
   const l8 = run([], { start: '08:00', end: '16:00' }).map(i => [i.name, i.qty, i.price]);
-  if (JSON.stringify(l8) !== JSON.stringify([['1h bed', 2, 15000], ['1h bed từ h3', 2, 20000], ['1h bed từ h5', 1, 25000], ['1h bed giờ 6', 1, 30000], ['1h bed giờ 7', 1, 35000], ['1h bed giờ 8', 1, 40000]])) { console.log('FAIL Dòng bill 8 giờ', JSON.stringify(l8)); process.exitCode = 1; console.log('SOME FAIL'); }
-  else console.log('ok Bill 8 giờ: mỗi bậc một dòng');
-  // [14/10] Lịch tạo ở quầy → thêm đúng 1 dòng phí không đặt trước 10K (mở lại order không cộng trùng)
-  let w = run([], { start: '14:00', end: '15:00', type: 'walk-in' });
-  w = run(w, { start: '14:00', end: '15:00', type: 'walk-in' });
+  const expL = [['1h bed', 2, 20000], ['1h bed giờ 3', 1, 25000], ['1h bed giờ 4', 1, 30000], ['1h bed giờ 5', 1, 35000], ['1h bed giờ 6', 1, 40000], ['1h bed giờ 7', 1, 45000], ['1h bed giờ 8', 1, 50000]];
+  if (JSON.stringify(l8) !== JSON.stringify(expL)) fail('Dòng bill 8 giờ', l8);
+  else console.log('ok Bill 8 giờ: mỗi giờ khác giá một dòng');
+  // Lịch tạo ở quầy → đúng 1 dòng phí 10K (mở lại order không cộng trùng), không giảm nhóm dù có giamNhom
+  let w = run([], { start: '14:00', end: '15:00', type: 'walk-in', guestCount: 2, giamNhom: 10000 });
+  w = run(w, { start: '14:00', end: '15:00', type: 'walk-in', guestCount: 2, giamNhom: 10000 });
   const fee = w.filter(i => i.name === 'Phí không đặt trước');
-  if (fee.length !== 1 || fee[0].price !== 10000 || w.reduce((s, i) => s + i.price * i.qty, 0) !== 25000) { console.log('FAIL Phí không đặt trước walk-in', JSON.stringify(w)); process.exitCode = 1; console.log('SOME FAIL'); }
-  else console.log('ok Lịch tại quầy: 1h bed 15.000 + phí không đặt trước 10.000, mở lại order không cộng trùng');
+  if (fee.length !== 1 || fee[0].price !== 10000 || sum(w) !== 30000 || w.some(i => i.name === 'Giảm 50% giờ đầu')) fail('Phí không đặt trước walk-in', w);
+  else console.log('ok Lịch tại quầy: 1h bed 20.000 + phí 10.000, không giảm nhóm, mở lại order không cộng trùng');
+  // Lịch app nhóm đặt trước: 1 dòng «Giảm 50% giờ đầu» −10K (size Phí), không phí, không cộng trùng khi mở lại
+  let g = run([], { start: '14:00', end: '16:00', type: 'app', guestCount: 2, giamNhom: 10000 });
+  g = run(g, { start: '14:00', end: '16:00', type: 'app', guestCount: 2, giamNhom: 10000 });
+  const gl = g.filter(i => i.name === 'Giảm 50% giờ đầu');
+  if (gl.length !== 1 || gl[0].price !== -10000 || gl[0].size !== 'Phí' || sum(g) !== 30000 || g.some(i => i.name === 'Phí không đặt trước')) fail('Giảm nhóm', g);
+  else console.log('ok Nhóm đặt trước 2 giờ: 20.000 + 20.000 − 10.000 = 30.000, một dòng giảm');
+  // Lịch app đặt sát giờ (không giamNhom) → không phí, không giảm
+  const s1 = run([], { date: '14/10/2026', start: '14:00', end: '15:00', type: 'app', guestCount: 2, createdAt: new Date(Date.now() - 60000).toISOString() });
+  if (sum(s1) !== 20000) fail('App sát giờ', s1); else console.log('ok Lịch app sát giờ: chỉ giá giờ, không phí');
+  // Không cộng dồn: có cả giảm nhóm và ưu đãi khách mới → chỉ giảm nhóm
+  const kk = run([], { start: '14:00', end: '15:00', type: 'app', guestCount: 2, giamNhom: 10000, uuDaiMoi: 10000, phone: '0901' });
+  if (kk.some(i => i.name === 'Ưu đãi khách mới') || kk.filter(i => i.name === 'Giảm 50% giờ đầu').length !== 1) fail('Không cộng dồn', kk);
+  else console.log('ok Giảm nhóm + ưu đãi khách mới → chỉ giảm nhóm');
+  // Quá giờ: ≤ 5 phút miễn · 5–<15 phút 15K (giờ 1–4) / 20K (từ giờ 5) · ≥ 15 phút đủ giờ
+  const qg = mk('return _qgTinh(arg[0] * 60000, arg[1]);');
+  const ca = [[[5, 2], { gio: [], ngan: 0, tien: 0 }], [[5.02, 2], { gio: [], ngan: 3, tien: 15000 }], [[14.98, 2], { gio: [], ngan: 3, tien: 15000 }],
+    [[15, 2], { gio: [3], ngan: 0, tien: 25000 }], [[6, 4], { gio: [], ngan: 5, tien: 20000 }], [[10, 3], { gio: [], ngan: 4, tien: 15000 }],
+    [[68, 2], { gio: [3], ngan: 4, tien: 40000 }], [[63, 2], { gio: [3], ngan: 0, tien: 25000 }], [[80, 2], { gio: [3, 4], ngan: 0, tien: 55000 }], [[0, 2], { gio: [], ngan: 0, tien: 0 }]];
+  ca.forEach(([a, e]) => { const r = qg(null, null, a); if (JSON.stringify(r) !== JSON.stringify(e)) fail('Quá giờ ' + a[0] + ' phút sau ' + a[1] + ' giờ', r); else console.log('ok Quá giờ ' + a[0] + ' phút sau lịch ' + a[1] + ' giờ → ' + r.tien); });
 })();

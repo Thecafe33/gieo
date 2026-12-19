@@ -1840,6 +1840,14 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
       <div id="bk-store-off" class="bk-off" style="display:none"></div>
       <div id="bk-upcoming"></div>
 
+      <div id="nhom-the">
+        <div class="nhb" id="nhb">
+          <span class="nhb-ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/></svg></span>
+          <span class="nhb-chu"><b id="nhb-t">Đi từ 2 người · đặt trước</b><small id="nhb-s">Giảm 50% giờ đầu</small></span>
+          <span class="nhb-gia" id="nhb-g">10K</span>
+        </div>
+        <p class="nhb-luu">Áp dụng khi đặt trước ít nhất 10 phút so với giờ bắt đầu.</p>
+      </div>
       <div id="kmm-the" style="display:none">
         <div class="kmb">
           <span class="kmb-ico"><svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 21V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg></span>
@@ -1862,8 +1870,8 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
           <label class="text-[10px] font-bold text-gray-400 uppercase ml-2 tracking-widest">Bạn đi mấy người? (tối đa 3 người/bed)</label>
           <div style="display:flex;gap:10px;">
             <button type="button" onclick="setGuestCount(1)" id="guest-btn-1" style="flex:1;padding:14px;border-radius:999px;border:1px solid transparent;background:linear-gradient(135deg, #de778c 0%, #a30d2b 55%, #760a1f 100%);color:#fff;font-weight:800;cursor:pointer;transition:all 0.3s;box-shadow:0 8px 20px rgba(118,10,31,0.30), inset 0 1px 0 rgba(255,255,255,0.25);">1 người</button>
-            <button type="button" onclick="setGuestCount(2)" id="guest-btn-2" style="flex:1;padding:14px;border-radius:999px;border:1px solid transparent;background:rgba(0,0,0,0.035);color:#6b7280;font-weight:800;cursor:pointer;transition:all 0.3s;">2 người</button>
-            <button type="button" onclick="setGuestCount(3)" id="guest-btn-3" style="flex:1;padding:14px;border-radius:999px;border:1px solid transparent;background:rgba(0,0,0,0.035);color:#6b7280;font-weight:800;cursor:pointer;transition:all 0.3s;">3 người</button>
+            <button type="button" onclick="setGuestCount(2)" id="guest-btn-2" style="flex:1;padding:14px;border-radius:999px;border:1px solid transparent;background:rgba(0,0,0,0.035);color:#6b7280;font-weight:800;cursor:pointer;transition:all 0.3s;">2 người<span class="gtag">giờ đầu −50%</span></button>
+            <button type="button" onclick="setGuestCount(3)" id="guest-btn-3" style="flex:1;padding:14px;border-radius:999px;border:1px solid transparent;background:rgba(0,0,0,0.035);color:#6b7280;font-weight:800;cursor:pointer;transition:all 0.3s;">3 người<span class="gtag">giờ đầu −50%</span></button>
           </div>
         </div>
         <div id="companion-section" style="display:none;" class="space-y-3">
@@ -2716,7 +2724,11 @@ function _bdSync() {
     if (d !== _bdLast.date) _bdRenderChips();
     if (st !== _bdLast.start || en !== _bdLast.end) _bdRenderDur();
     _bdLast = { date: d, start: st, end: en };
+    // Giảm 50% giờ đầu (nhóm) đổi trạng thái khi đổi ngày / giờ / số người, hoặc khi giờ bắt đầu trở nên quá sát
+    var nk = _nhomCo() ? 1 : 0;
+    if (nk !== _bdNhomLast) { _bdNhomLast = nk; _nhomThe(); if (typeof poInlineUpdatePreview === 'function') poInlineUpdatePreview(); }
 }
+var _bdNhomLast = -1;
 (function _bdInit() {
     function go() {
         var r = document.getElementById('bdur-range'), st = document.getElementById('book-start'), en = document.getElementById('book-end');
@@ -2858,9 +2870,25 @@ function _upAct(key, act) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
 
-// [14/10] PHÍ KHÔNG ĐẶT TRƯỚC — đặt lịch sát giờ (< 15 phút trước giờ bắt đầu) không bị chặn,
-// nhưng báo sẽ tính 10K (quán cần thời gian nhận lịch, chuẩn bị nước, dọn bed). POS dùng cùng mốc 15 phút.
-var NO_PREBOOK_MIN = 15, _noPrebookOkFor = null;
+// [19/12] ĐẶT TRƯỚC = giờ bắt đầu còn ít nhất 10 phút. Đi từ 2 người + đặt trước → giảm 50% giờ đầu (giamNhom).
+// Đặt sát giờ: đi 1 người không sao; nhóm được báo mất giảm 50% (không tính phí). Chỉ lịch tạo tại quầy mới có phí.
+var NO_PREBOOK_MIN = 10, _noPrebookOkFor = null, NHOM_GIAM = 10000;
+/** Lịch nhóm (≥ 2 người) đặt trước đủ 10 phút → được giảm 50% giờ đầu. */
+function _nhomCo(nowMs) {
+    if ((_guestCount || 1) < 2) return false;
+    var dv = (document.getElementById('book-date') || {}).value || '', sv = (document.getElementById('book-start') || {}).value || '';
+    var m = _noPrebookMinsLeft(dv, sv, nowMs);
+    return !(m !== null && m < NO_PREBOOK_MIN);
+}
+/** Thẻ ưu đãi nhóm ở đầu tab Đặt bed: sáng lên khi lịch đang chọn đủ điều kiện. */
+function _nhomThe() {
+    var b = document.getElementById('nhb'); if (!b) return;
+    var on = _nhomCo(), nhom = (_guestCount || 1) >= 2;
+    b.classList.toggle('on', on);
+    document.getElementById('nhb-t').textContent = on ? 'Giảm 50% giờ đầu' : 'Đi từ 2 người · đặt trước';
+    document.getElementById('nhb-s').textContent = on ? 'Đã áp dụng cho lịch nhóm này' : (nhom ? 'Giờ bắt đầu quá sát — chưa được giảm' : 'Giảm 50% giờ đầu');
+    document.getElementById('nhb-g').textContent = on ? '−10K' : '10K';
+}
 /** Số phút từ BÂY GIỜ (giờ VN) tới giờ bắt đầu của lịch; null nếu không phải hôm nay / thiếu giờ. */
 function _noPrebookMinsLeft(dateYmd, startHm, nowMs) {
     if (!dateYmd || !startHm || dateYmd !== _vnTodayYmd(nowMs)) return null;
@@ -3931,20 +3959,20 @@ function handleBooking() {
         }
     }
 
-    // [14/10] Đặt quá sát giờ (< 15 phút trước giờ bắt đầu): KHÔNG chặn, báo sẽ tính phí không đặt trước 10K.
-    // Khách đồng ý → đánh dấu lịch (noPrebookFee) để POS cộng phí. Đổi ngày/giờ → hỏi lại.
+    // [19/12] Nhóm đặt quá sát giờ (< 10 phút trước giờ bắt đầu): KHÔNG chặn, báo không được giảm 50% giờ đầu.
+    // Đi 1 người: đặt bình thường. Không còn phí sát giờ. Đổi ngày/giờ → hỏi lại.
     var _npMins = _noPrebookMinsLeft(dateVal, startVal);
-    if (_npMins !== null && _npMins < NO_PREBOOK_MIN && _noPrebookOkFor !== dateVal + '|' + startVal) {
+    if ((_guestCount || 1) >= 2 && _npMins !== null && _npMins < NO_PREBOOK_MIN && _noPrebookOkFor !== dateVal + '|' + startVal) {
         var _mb = document.getElementById('modal-btn-main'), _sb = document.getElementById('modal-btn-sub');
         var _mbT = _mb.textContent, _sbT = _sb.textContent;
         var _restore = function () { _mb.textContent = _mbT; _sb.textContent = _sbT; };
         showAppModal("Lịch hơi sát giờ",
             'Giờ bắt đầu <b>' + _bdHm(_bdMin(startVal)) + '</b> chỉ còn <b>' + Math.max(0, _npMins) + ' phút</b> nữa — quán cần khoảng ' + NO_PREBOOK_MIN + ' phút để nhận lịch, chuẩn bị nước và dọn bed.'
-            + '<br><br>Bạn vẫn đặt được, nhưng sẽ tính thêm <b>phí không đặt trước 10.000đ</b>. Hoặc chọn giờ bắt đầu muộn hơn để không mất phí.',
+            + '<br><br>Lịch đặt quá sát giờ nên <b>không áp dụng được giảm 50% giờ đầu</b> cho nhóm. Chọn giờ bắt đầu muộn hơn để giữ ưu đãi.',
             "⏱️",
             function () { _restore(); _noPrebookOkFor = dateVal + '|' + startVal; setTimeout(function () { handleBooking(); }, 250); },
             true);
-        _mb.textContent = 'Vẫn đặt · +10.000đ';
+        _mb.textContent = 'Vẫn đặt, không giảm giá';
         _sb.textContent = 'Chọn giờ khác';
         var _sbOn = _sb.onclick; _sb.onclick = function () { _restore(); if (_sbOn) _sbOn(); var st = document.getElementById('book-start'); if (st) try { st.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} };
         return;
@@ -4082,8 +4110,8 @@ function handleBooking() {
                         bedId: "", status: "chờ xếp bed", type: "app",
                         createdAt: new Date().toISOString()
                     };
-                    // [14/10] Khách đã đồng ý phí không đặt trước (đặt < 15 phút trước giờ bắt đầu) → POS cộng 10K
-                    if (_noPrebookOkFor === dateVal + '|' + startVal) bookingData.noPrebookFee = 10000;
+                    // [19/12] Nhóm đặt trước đủ 10 phút → POS thêm dòng giảm 50% giờ đầu (không cộng dồn ưu đãi khách mới)
+                    if (_nhomCo()) bookingData.giamNhom = NHOM_GIAM;
                     if (finalPreferredBed > 0) {
                         bookingData.preferredBed = finalPreferredBed;
                         bookingData.preferBedFee = finalPreferBedFee;
@@ -4095,7 +4123,7 @@ function handleBooking() {
                     if (_bedVoucherApplied && _bedVoucherApplied.keys && _bedVoucherApplied.keys.length) {
                         bookingData.bedVoucherApplied = _bedVoucherApplied;
                     }
-                    if (_kmmCo) bookingData.uuDaiMoi = KMM_GIA;
+                    if (_kmmCo && !bookingData.giamNhom) bookingData.uuDaiMoi = KMM_GIA;
                     // Nhúng preorder thẳng vào booking để POS đọc được ngay lập tức
                     if (_poPendingPreorder && _poPendingPreorder.items && _poPendingPreorder.items.length) {
                         bookingData.preorder = {
@@ -5310,15 +5338,21 @@ function dangXuatThat() {
           <li>Huỷ miễn phí khi còn hơn <b>10 phút</b> trước giờ bắt đầu; huỷ sát giờ phí <b>10.000đ</b> vào lần sau và vẫn thanh toán món đã pre-order.</li>
           <li>Đổi giờ tối đa <b>2 lần</b>, chậm nhất <b>10 phút</b> trước giờ bắt đầu.</li>
           <li>Món đặt trước đã chế biến vẫn được tính; quán liên hệ trong <b>24 giờ</b> để thanh toán.</li></ul></section>
-        <section class="nq-m"><h4><i>3</i>Phí thêm</h4>
-          <div class="nq-bang"><div><span>Chọn ô bed yêu thích</span><b>25.000đ</b></div><div><span>Đặt sát giờ (dưới 15 phút)</span><b>10.000đ</b></div><div><span>Vệ sinh (nệm, vật dụng bị làm bẩn)</span><b>30.000–50.000đ</b></div></div></section>
-        <section class="nq-m"><h4><i>4</i>Luôn bật đèn bed</h4><p>Không tắt đèn bed trong suốt thời gian sử dụng. Nếu đèn tắt, The cafe 33 có quyền <b>yêu cầu kết thúc lịch</b> và <b>không hoàn phí</b> phần thời gian chưa sử dụng.</p></section>
-        <section class="nq-m"><h4><i>5</i>Camera an ninh</h4><p>Bên trong bed <b>không có camera</b>. Khu vực chung có camera an ninh, dữ liệu được lưu trữ tối thiểu <b>3 ngày</b>.</p></section>
+        <section class="nq-m"><h4><i>3</i>Giá giờ bed</h4>
+          <div class="nq-bang"><div><span>Giờ 1 và giờ 2</span><b>20.000đ / giờ</b></div><div><span>Giờ 3</span><b>25.000đ</b></div><div><span>Giờ 4</span><b>30.000đ</b></div><div><span>Từ giờ 5</span><b>+5.000đ mỗi giờ</b></div><div><span>Đi từ 2 người, đặt trước tối thiểu 10 phút</span><b>Giờ đầu −50%</b></div></div></section>
+        <section class="nq-m"><h4><i>4</i>Quá giờ</h4>
+          <p>Tính từ giờ kết thúc của lịch đặt:</p>
+          <div class="nq-bang"><div><span>Quá đến 5 phút</span><b>Miễn phí</b></div><div><span>Quá từ 5 đến dưới 15 phút (giờ 1–4)</span><b>15.000đ</b></div><div><span>Quá từ 5 đến dưới 15 phút (từ giờ 5)</span><b>20.000đ</b></div><div><span>Quá từ 15 phút</span><b>Tính đủ 1 giờ</b></div></div>
+          <p>Quá hơn 1 giờ: mỗi giờ trọn tính theo bảng giá, phần lẻ còn lại tính như trên. Ví dụ lịch 2 giờ, quá 1 giờ 08 phút: giờ 3 (25.000đ) + 15.000đ.</p></section>
+        <section class="nq-m"><h4><i>5</i>Phí thêm</h4>
+          <div class="nq-bang"><div><span>Chọn ô bed yêu thích</span><b>25.000đ</b></div><div><span>Không đặt trước (tạo lịch tại quầy)</span><b>10.000đ</b></div><div><span>Vệ sinh (nệm, vật dụng bị làm bẩn)</span><b>30.000–50.000đ</b></div></div></section>
+        <section class="nq-m"><h4><i>6</i>Luôn bật đèn bed</h4><p>Không tắt đèn bed trong suốt thời gian sử dụng. Nếu đèn tắt, The cafe 33 có quyền <b>yêu cầu kết thúc lịch</b> và <b>không hoàn phí</b> phần thời gian chưa sử dụng.</p></section>
+        <section class="nq-m"><h4><i>7</i>Camera an ninh</h4><p>Bên trong bed <b>không có camera</b>. Khu vực chung có camera an ninh, dữ liệu được lưu trữ tối thiểu <b>3 ngày</b>.</p></section>
         <div class="nq-hai">
-          <section class="nq-m"><h4><i>6</i>Giữ vệ sinh</h4><p>Bed được chụp ảnh trước và sau mỗi lượt để đối chiếu.</p></section>
-          <section class="nq-m"><h4><i>7</i>Không tự ý đổi bed</h4><p>Không đổi bed, lấy vật dụng bed khác khi chưa được nhân viên đồng ý.</p></section>
-          <section class="nq-m"><h4><i>8</i>Giữ trật tự</h4><p>Nói chuyện, nghe nhạc vừa phải, không làm phiền bed bên cạnh.</p></section>
-          <section class="nq-m"><h4><i>9</i>Tài sản cá nhân</h4><p>Quý khách tự bảo quản; quán không chịu trách nhiệm đồ thất lạc nếu không gửi nhân viên.</p></section>
+          <section class="nq-m"><h4><i>8</i>Giữ vệ sinh</h4><p>Bed được chụp ảnh trước và sau mỗi lượt để đối chiếu.</p></section>
+          <section class="nq-m"><h4><i>9</i>Không tự ý đổi bed</h4><p>Không đổi bed, lấy vật dụng bed khác khi chưa được nhân viên đồng ý.</p></section>
+          <section class="nq-m"><h4><i>10</i>Giữ trật tự</h4><p>Nói chuyện, nghe nhạc vừa phải, không làm phiền bed bên cạnh.</p></section>
+          <section class="nq-m"><h4><i>11</i>Tài sản cá nhân</h4><p>Quý khách tự bảo quản; quán không chịu trách nhiệm đồ thất lạc nếu không gửi nhân viên.</p></section>
         </div>
         <div class="nq-cam">
           <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M6 13h9M17 13h1.5"/><path d="M16 9.5c0-1.2 1-1.5 1-2.7"/></svg></span>Không hút thuốc, thuốc lá điện tử, chất kích thích</div>
@@ -5387,6 +5421,7 @@ function dangXuatThat() {
     </div>
     <div id="bs-ticket"></div>
     <div class="dtc-nhac"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2.5h6"/></svg><span>Nhớ đến đúng giờ nhé! Sau <b>30 phút</b> chưa nhận bed, lịch sẽ tự huỷ.</span></div>
+    <div class="dtc-nhac"><svg viewBox="0 0 24 24"><path d="M12 3l9.5 16.5h-19z"/><path d="M12 10v4M12 17.2v.1"/></svg><span>Quá giờ: đến <b>5 phút</b> miễn phí · từ 5 đến dưới 15 phút <b>15.000đ</b> (từ giờ 5: 20.000đ) · từ 15 phút tính đủ <b>1 giờ</b>.</span></div>
     <div class="dtc-xe" onclick="moAnh(this.querySelector('img').src)">
       <div class="dtc-xe-dau"><span><i>P</i>Đậu xe ở khu màu xanh ★</span><small>Chạm để xem</small></div>
       <img alt="Hướng dẫn đậu xe" src="https://firebasestorage.googleapis.com/v0/b/the-cafe-33.firebasestorage.app/o/%C4%90%E1%BB%81%20m%E1%BB%A5c_20260225_161744_0000.png?alt=media&token=c7ecb95d-6449-4724-b9dd-345683c71bad">
@@ -5408,8 +5443,42 @@ function dangXuatThat() {
   </div>
 </div>
 
+<!-- ===== THÔNG BÁO GIÁ BED MỚI (thay popup chào khi mở app, hiện tới khi bấm X) ===== -->
+<style id="tb-gia-moi">
+.tbc .kmc{padding:0;border-radius:40px}
+.tbc-x{position:absolute;top:16px;right:16px;width:38px;height:38px;border-radius:50%;border:0;background:#ffffff1a;color:#fff;display:grid;place-items:center;cursor:pointer;z-index:3}
+.tbc-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.tbc-hero{position:relative;padding:24px 22px 26px;min-height:300px;display:flex;flex-direction:column}
+.tbc-hero .kmc-dau{padding-right:48px}
+.tbc-tag{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px 0 12px;border-radius:999px;background:#fff;color:#1b2333;font-size:12.5px;box-shadow:0 8px 20px -10px #ffffffaa}
+.tbc-tag svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tbc-tag i{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;background:#f5b83d;box-shadow:0 0 0 3px #1b2333}
+.tbc-h{font-size:40px;letter-spacing:-.03em;line-height:1.02;margin-top:auto;padding-top:22px}
+.tbc-gia{display:flex;align-items:flex-end;gap:10px;margin-top:10px}
+.tbc-chi{font-size:22px !important;color:#ffffffcc !important;padding-bottom:16px}
+.tbc-gia b.tbc-so{height:auto;padding:0;background:none;box-shadow:none;font-size:104px;line-height:.9;letter-spacing:-.04em;color:#ffffff4d;-webkit-text-stroke:1px #ffffffb3;text-shadow:0 1px 0 #ffffffcc,0 -1px 0 #00000040,0 2px 3px #00000033,0 10px 24px #0000004d,0 0 18px #ffffff40}
+.tbc-gia > span:last-child{padding-bottom:12px}
+.tbc-gia b{font-weight:400;height:84px;padding:0 26px;border-radius:999px;background:#fff;color:#1b2333;display:grid;place-items:center;font-size:52px;letter-spacing:-.04em;box-shadow:0 18px 40px -18px #ffffff80}
+.tbc-gia span{display:flex;flex-direction:column;gap:2px;font-size:14px;color:#ffffffb3}
+.tbc-gia span s{font-size:20px;color:#ffffff73}
+.tbc-gia span em{font-style:normal;font-size:22px;color:#fff}
+.tbc-dk{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.tbc-dk span{height:28px;padding:0 12px;border-radius:999px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff26;display:grid;place-items:center;font-size:12.5px}
+.tbc-bang{margin:0 14px 14px;padding:12px 12px 14px;border-radius:26px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff14}
+.tbc-bang p{margin:0 0 6px;font-size:11px;color:#ffffff80;letter-spacing:.04em}
+.tbc-luoi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;text-align:center}
+.tbc-luoi div{font-size:11px;color:#ffffff99}
+.tbc-luoi div b{display:block;font-weight:400;font-size:15px;color:#fff;margin-top:2px}
+.tbc-luoi .mot b{color:#fff}.tbc-luoi .mot b small{display:block;font-size:10px;color:#ffffff80;text-decoration:line-through}
+.tbc-luoi div b small.sau{display:block;text-decoration:none;white-space:nowrap;font-size:9.5px;color:#ffffff99;margin-top:2px}
+</style>
+<div id="tbc-pp" class="pp hidden tbc"><div class="kmc-wrap"><div class="kmc"><div class="tbc-hero"><button class="tbc-x" onclick="tbgDong()"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="kmc-dau"><span>The cafe 33</span><span class="tbc-tag"><i></i><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 003.4 0"/></svg>Thông báo giá mới</span></div><div class="tbc-h">Giảm 50%<br>giờ đầu</div><div class="tbc-gia"><span class="tbc-chi">chỉ</span><b class="tbc-so">10K</b><span><s>20K</s><em>−10K</em></span></div><div class="tbc-dk"><span>Từ 2 người</span><span>Đặt trước tối thiểu 10 phút</span></div></div><div class="tbc-bang"><p>BẢNG GIÁ MỚI</p><div class="tbc-luoi"><div class="mot">Giờ 1<b>10K<small>20K</small></b></div><div>Giờ 2<b>20K</b></div><div>Giờ 3<b>25K</b></div><div>Giờ 4<b>30K</b></div><div>Giờ 5<b>35K<small class="sau">+5K / giờ sau</small></b></div></div></div></div></div></div>
+
 <script>
 // Hiện welcome popup khi vào app (chỉ 1 lần mỗi session)
+// [19/12] Thông báo giá bed mới: hiện thay popup chào cho tới khi khách bấm X.
+var TBG_KEY = 'tb_gia_bed_1912';
+function tbgDong() { try { localStorage.setItem(TBG_KEY, '1'); } catch (e) {} dongPP('tbc-pp'); }
 (function() {
     function showWelcomePopup() {
         if (_kmmChoHien) {
@@ -5417,6 +5486,8 @@ function dangXuatThat() {
             _kmmChoHien = false;
             moPP('kmm-pp'); return;
         }
+        var daXem = false; try { daXem = localStorage.getItem(TBG_KEY) === '1'; } catch (e) {}
+        if (!daXem && document.getElementById('tbc-pp')) { moPP('tbc-pp'); return; }
         const popup = document.getElementById('welcome-popup');
         if (popup) {
             popup.classList.remove('hidden');
@@ -5659,6 +5730,16 @@ function dangXuatThat() {
 .cs-muc-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
 .cs-muc-mui{width:18px;height:18px;color:#9aa3b0;flex:none}
 .poc-dong.poc-km span,.poc-dong.poc-km span:last-child{color:#760a1f}.poc-dong.poc-km small{color:#8a93a3}
+.nhb{position:relative;display:flex;align-items:center;gap:14px;padding:14px;border-radius:999px;background:#fff;color:#121826;box-shadow:0 14px 30px -22px #1b233399,inset 0 0 0 1px #1b23331a;overflow:hidden;transition:background .25s,color .25s}
+.nhb-ico{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#eef1f6}
+.nhb-ico svg{width:22px;height:22px;fill:none;stroke:#1b2333;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nhb-chu{flex:1;min-width:0}.nhb-chu b{display:block;font-weight:400;font-size:16px}.nhb-chu small{display:block;font-size:12.5px;color:#6b7384;margin-top:2px}
+.nhb-gia{flex:none;height:46px;padding:0 16px;border-radius:999px;background:#1b2333;color:#fff;display:grid;place-items:center;font-size:19px}
+.nhb.on{background:linear-gradient(110deg,#1b2333 0%,#2b3a57 60%,#3d5279 100%);color:#fff;box-shadow:0 14px 30px -18px #0b0f18cc}
+.nhb.on .nhb-ico{background:#ffffff1f}.nhb.on .nhb-ico svg{stroke:#fff}.nhb.on .nhb-chu small{color:#ffffffb3}
+.nhb.on .nhb-gia{background:#fff;color:#1b2333}
+.nhb-luu{margin:8px 18px 20px;font-size:11.5px;line-height:1.45;color:#8a93a3}
+#guest-btn-2 .gtag,#guest-btn-3 .gtag{display:block;font-size:10px;margin-top:3px;opacity:.85;font-weight:400;letter-spacing:0;text-transform:none}
 .kmb{position:relative;display:flex;align-items:center;gap:14px;padding:14px 14px 14px 14px;border-radius:999px;background:linear-gradient(110deg,#1b2333 0%,#2b3a57 60%,#3d5279 100%);color:#fff;box-shadow:0 14px 30px -18px #0b0f18cc;overflow:hidden;text-align:left}
 .kmb::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 85% 0%,#ffffff24,transparent 70%);pointer-events:none}
 .kmb-ico{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff2e}
@@ -5833,6 +5914,7 @@ function dangXuatThat() {
         <div class="l"><span>Phí bed</span><span id="po-bed-fee">---</span></div>
         <div class="l"><span>Đồ uống / ăn</span><span id="po-food-sum">---</span></div>
         <div class="l" id="po-disc-row" style="display:none"><span>Giảm giá</span><span id="po-disc-val"></span></div>
+        <div class="l" id="po-nhom-row" style="display:none"><span>Giảm 50% giờ đầu (nhóm)</span><span>−10.000đ</span></div>
         <div class="g"><span>Tổng tạm tính</span><b id="po-grand">---</b></div>
         <div class="note">Tạm tính · có thể đổi khi thanh toán tại quán</div>
       </div>
@@ -5949,6 +6031,7 @@ function setGuestCount(n) {
     if (block2) block2.style.display = (n === 3) ? 'block' : 'none';
     // Cập nhật lại yêu cầu số nước nếu overlay pre-order đang mở
     if (typeof poUpdateBtn1 === 'function') poUpdateBtn1();
+    if (typeof _bdSync === 'function') _bdSync();   // thẻ giảm 50% giờ đầu (nhóm) + tạm tính
 }
 
 // ── Inline Pre-order Card (trong tab Đặt Bed) ─────────────────
@@ -6034,7 +6117,7 @@ function poInlineUpdatePreview() {
     var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
     var phi = (_pocPhi || []).slice();
     if (typeof _selectedBed !== 'undefined' && _selectedBed > 0) phi.push({ label: 'Chọn ô bed 0' + _selectedBed, note: 'Lần đặt này', amount: 25000 });
-    if (!items.length && !phi.length && !_kmmCo) {
+    if (!items.length && !phi.length && !_kmmCo && !_nhomCo()) {
         panel.style.display = 'none';
         if (card) card.classList.remove('co');
         if (sub) sub.textContent = 'Mỗi khách tối thiểu 1 nước';
@@ -6058,8 +6141,9 @@ function poInlineUpdatePreview() {
             return '<div class="poc-dong"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
         }).join('');
     }
-    if (_kmmCo) h += '<div class="poc-nhom">Ưu đãi</div><div class="poc-dong poc-km"><span>Ưu đãi khách mới</span><span>−' + KMM_GIA.toLocaleString('vi-VN') + 'đ</span></div>';
-    h += '<div class="poc-tong"><span>Tạm tính<small>chưa gồm tiền giờ bed</small></span><b>' + Math.max(0, tienMon + tienPhi - (_kmmCo ? KMM_GIA : 0)).toLocaleString('vi-VN') + 'đ</b></div>';
+    var _gNhom = _nhomCo(), _giam = _gNhom ? NHOM_GIAM : (_kmmCo ? KMM_GIA : 0);
+    if (_giam) h += '<div class="poc-nhom">Ưu đãi</div><div class="poc-dong poc-km"><span>' + (_gNhom ? 'Giảm 50% giờ đầu' : 'Ưu đãi khách mới') + '</span><span>−' + _giam.toLocaleString('vi-VN') + 'đ</span></div>';
+    h += '<div class="poc-tong"><span>Tạm tính<small>chưa gồm tiền giờ bed</small></span><b>' + Math.max(0, tienMon + tienPhi - _giam).toLocaleString('vi-VN') + 'đ</b></div>';
     preview.innerHTML = h;
     panel.style.display = 'block';
     if (card) card.classList.add('co');
@@ -6327,12 +6411,10 @@ function poBlanketUpdateUI(){
     el.textContent = price.toLocaleString('vi-VN')+'đ';
 }
 
-// Giá bed theo giờ thứ n: giờ 1–2 15K · giờ 3–4 20K · giờ 5 25K · giờ 6 30K · từ giờ 7 mỗi giờ +5K
+// Giá bed theo giờ thứ n: giờ 1–2 20K · giờ 3 25K · giờ 4 30K · từ giờ 5 mỗi giờ +5K (35K, 40K…)
 function _bedHourPrice(n){
-    if (n<=2) return 15000;
-    if (n<=4) return 20000;
-    if (n===5) return 25000;
-    return 30000+(n-6)*5000;
+    if (n<=2) return 20000;
+    return 25000+(n-3)*5000;
 }
 
 // ── Review ─────────────────────────────────────────────────
@@ -6354,7 +6436,9 @@ function poRenderReview(){
     for (var h=1; h<=hrs; h++) bedFee += _bedHourPrice(h);
     var food = _poItems.reduce(function(s,i){return s+i.price*i.qty;},0);
     var disc = _poAppliedVoucher ? _poAppliedVoucher.discount : 0;
-    var grand= Math.max(0, bedFee+food-disc);
+    var nhom = (hrs > 0 && _nhomCo()) ? NHOM_GIAM : 0;
+    var nr = document.getElementById('po-nhom-row'); if (nr) nr.style.display = nhom ? 'flex' : 'none';
+    var grand= Math.max(0, bedFee+food-disc-nhom);
     document.getElementById('po-bed-fee').textContent  = hrs>0 ? bedFee.toLocaleString('vi-VN')+'đ · '+hrs+' giờ' : 'Xác nhận khi đến';
     document.getElementById('po-food-sum').textContent = food>0 ? food.toLocaleString('vi-VN')+'đ' : '0đ';
     document.getElementById('po-grand').textContent    = grand.toLocaleString('vi-VN')+'đ';

@@ -134,14 +134,14 @@ const twJs = 'document.head.insertAdjacentHTML("beforeend", ' + JSON.stringify('
     chk(/BED 02/.test(pillTxt()) && /13:00 – 15:00/.test(pillTxt()), '6d2. đang có pill order bed ở đầu giỏ', pillTxt());
     await ap('TETG10K1');
     const iBed = cart.findIndex(c => c.name === '1h bed'), iLx = cart.indexOf(lixiLine());
-    chk(lixiLine() && lixiLine().price === -10000 && sum() === 45000 && iLx === iBed + 1, '6e. giảm 10K → 55.000 − 10.000; dòng lì xì nằm NGAY DƯỚI giờ bed', [sum(), cart.map(c => c.name)]);
+    chk(lixiLine() && lixiLine().price === -10000 && sum() === 55000 && iLx === iBed + 1, '6e. giảm 10K → 65.000 − 10.000; dòng lì xì nằm NGAY DƯỚI giờ bed', [sum(), cart.map(c => c.name)]);
     chk(rowOf(lixiLine()).classList.contains('lx-bedrow') && /Giảm 10K lịch bed/.test(rowOf(lixiLine()).textContent), '6f. dòng lì xì hiển thị gắn vào giờ bed ("Lì xì Tết · Giảm 10K lịch bed")');
     const keep6 = pendingBedOrder; pendingBedOrder = null; renderCart(); await sleep(50);
     chk(!lixiLine() && /chỉ áp khi order cho bed/.test(await dl()), '6g. bill không còn gắn lịch bed (giỏ vẫn còn món) → mã bed tự gỡ + báo');
     resetOrderingMode(true);
     await openBooking(bk); addToCart('Bạc xỉu', 'M', 25000); await ap('TETG10K1');
     o = await pay(); await sleep(300);
-    chk(o && o.total === 45000 && DB['lixi_tet_2027/' + P].codes.TETG10K1.used === true && DB['lixi_tet_2027/' + P].codes.TETG10K1.usedAmount === 10000, '6h. thanh toán lịch bed → đơn 45.000, mã đã dùng', o && o.total);
+    chk(o && o.total === 55000 && DB['lixi_tet_2027/' + P].codes.TETG10K1.used === true && DB['lixi_tet_2027/' + P].codes.TETG10K1.usedAmount === 10000, '6h. thanh toán lịch bed → đơn 55.000, mã đã dùng', o && o.total);
 
     // ── 7. +1h bed áp ở quầy: lịch 13:00–15:00 (2 giờ) → kéo dài tới 16:00, trả 2 giờ ──
     reset(); P = mkPhone(); seed(P, { TETB1H01: { type: 'bed1h', at: 'x' } });
@@ -154,14 +154,14 @@ const twJs = 'document.head.insertAdjacentHTML("beforeend", ' + JSON.stringify('
     chk(/13:00 – 16:00/.test(pillTxt()), '7c2. pill order bed đổi thành 13:00 – 16:00', pillTxt());
     // [GIÁ BED 17/12] 3 giờ = 2 × 15K + 1 × 20K (giờ 3) − 20K (tặng giờ cuối) = 30.000
     const bedQty = nm => cart.filter(c => c.name === nm).reduce((s, c) => s + c.qty, 0);
-    chk(bedQty('1h bed') === 2 && bedQty('1h bed từ h3') === 1 && lixiLine() && lixiLine().price === -20000 && sum() === 30000, '7d. bill: 3 giờ bed − 1 giờ tặng (giờ 3 = 20K) = 30.000', [sum(), cart]);
-    chk(cart.indexOf(lixiLine()) === cart.findIndex(c => c.name === '1h bed từ h3') + 1 && /Tặng 1 giờ bed/.test(rowOf(lixiLine()).textContent) && rowOf(lixiLine()).classList.contains('lx-bedrow'), '7d2. dòng "Lì xì Tết · Tặng 1 giờ bed (giờ cuối)" nằm ngay dưới giờ bed');
+    chk(bedQty('1h bed') === 2 && bedQty('1h bed giờ 3') === 1 && lixiLine() && lixiLine().price === -25000 && sum() === 40000, '7d. bill: 3 giờ bed − 1 giờ tặng (giờ 3 = 25K) = 40.000', [sum(), cart]);
+    chk(cart.indexOf(lixiLine()) === cart.findIndex(c => c.name === '1h bed giờ 3') + 1 && /Tặng 1 giờ bed/.test(rowOf(lixiLine()).textContent) && rowOf(lixiLine()).classList.contains('lx-bedrow'), '7d2. dòng "Lì xì Tết · Tặng 1 giờ bed (giờ cuối)" nằm ngay dưới giờ bed');
     document.getElementById('app-modal').classList.add('hidden'); await sleep(2600); await window.__shot('lx_pos_bed1h');
     o = await pay(); await sleep(400);
-    chk(o && o.total === 30000 && DB['lixi_tet_2027/' + P].codes.TETB1H01.used === true, '7e. thanh toán → 30.000, mã đã dùng', o && o.total);
+    chk(o && o.total === 40000 && DB['lixi_tet_2027/' + P].codes.TETB1H01.used === true, '7e. thanh toán → 40.000, mã đã dùng', o && o.total);
     chk(__RT2.get('bedBookings/2027/02/09/BK7/lixiBed1h/used') === true, '7f. lịch được đánh dấu mã +1h đã dùng');
     bk.lixiBed1h.used = true; reset(); await openBooking(bk);
-    chk(!lixiLine() && bedQty('1h bed') === 2 && bedQty('1h bed từ h3') === 1, '7g. mở lại lịch đã thanh toán → KHÔNG trừ 1 giờ lần 2', cart);
+    chk(!lixiLine() && bedQty('1h bed') === 2 && bedQty('1h bed giờ 3') === 1, '7g. mở lại lịch đã thanh toán → KHÔNG trừ 1 giờ lần 2', cart);
     await dl();
 
     // ── 8. +1h bed: lịch chỉ 1 giờ → từ chối ──
@@ -177,12 +177,12 @@ const twJs = 'document.head.insertAdjacentHTML("beforeend", ' + JSON.stringify('
     reset(); P = mkPhone(); seed(P, { TETB1H03: { type: 'bed1h', at: 'x', reservedBooking: 'BK10', reservedPath: 'bedBookings/2027/02/09/BK10', reservedInfo: '09/02 13:00–18:00' } });
     await phone(P); chk(!btn('TETB1H03'), '10a. mã đã giữ cho lịch → bill thường KHÔNG thấy mã');
     reset(); bk = mkBooking('BK10', '13:00', '18:00', P, { lixiBed1h: { code: 'TETB1H03', phone: P, freeMin: 60, baseEnd: '17:00', by: 'app' } }); await openBooking(bk); await sleep(200);
-    // [GIÁ BED 17/12] 5 giờ = 2 × 15K + 2 × 20K + 25K (giờ 5) = 95K − 25K tặng giờ cuối = 70.000 (mock không có món nước)
-    const h1 = cart.filter(c => c.name === '1h bed').reduce((s, c) => s + c.qty, 0), h3 = cart.filter(c => c.name === '1h bed từ h3').reduce((s, c) => s + c.qty, 0), h5 = cart.filter(c => c.name === '1h bed từ h5').reduce((s, c) => s + c.qty, 0);
-    chk(h1 === 2 && h3 === 2 && h5 === 1 && lixiLine() && lixiLine().price === -25000 && sum() === 70000, '10b. mở lịch → tự trừ giờ CUỐI (giá giờ thứ 5 = 25.000) → 70.000', [h1, h3, h5, sum()]);
+    // [GIÁ BED 19/12] 5 giờ = 2 × 20K + 25K + 30K + 35K (giờ 5) = 130K − 35K tặng giờ cuối = 95.000 (mock không có món nước)
+    const h1 = cart.filter(c => c.name === '1h bed').reduce((s, c) => s + c.qty, 0), h3 = ['1h bed giờ 3', '1h bed giờ 4'].map(n => cart.filter(c => c.name === n).reduce((s, c) => s + c.qty, 0)).reduce((a, b) => a + b, 0), h5 = cart.filter(c => c.name === '1h bed giờ 5').reduce((s, c) => s + c.qty, 0);
+    chk(h1 === 2 && h3 === 2 && h5 === 1 && lixiLine() && lixiLine().price === -35000 && sum() === 95000, '10b. mở lịch → tự trừ giờ CUỐI (giá giờ thứ 5 = 35.000) → 95.000', [h1, h3, h5, sum()]);
     chk(btn('TETB1H03') && btn('TETB1H03').textContent === 'Bỏ', '10c. tính đúng lịch đó: khung hiện mã đang áp');
     o = await pay(); await sleep(400);
-    chk(o && o.total === 70000 && DB['lixi_tet_2027/' + P].codes.TETB1H03.used === true, '10d. thanh toán → 70.000, mã đã dùng', o && o.total);
+    chk(o && o.total === 95000 && DB['lixi_tet_2027/' + P].codes.TETB1H03.used === true, '10d. thanh toán → 95.000, mã đã dùng', o && o.total);
 
     // ── 11. Bỏ +1h bed ở quầy → lịch trả về giờ cũ ──
     reset(); P = mkPhone(); seed(P, { TETB1H04: { type: 'bed1h', at: 'x' }, TETB1H05: { type: 'bed1h', at: 'x', reservedBooking: 'BK11B' } });
@@ -197,14 +197,14 @@ const twJs = 'document.head.insertAdjacentHTML("beforeend", ' + JSON.stringify('
     reset(); P = mkPhone(); seed(P, { TETB1H06: { type: 'bed1h', at: 'x' }, TETG10K2: { type: 'giam10k_bed', at: 'x' } });
     bk = mkBooking('BK12', '13:00', '15:00', P); await openBooking(bk); await ap('TETB1H06'); await sleep(300);
     await ap('TETG10K2'); await sleep(300);
-    chk(cart.filter(c => c._lixiCode).length === 1 && lixiLine()._lixiCode === 'TETG10K2' && __RT2.get('bedBookings/2027/02/09/BK12').end === '15:00' && sum() === 20000, '12. 1 bill 1 mã: đổi sang giảm 10K → +1h gỡ, lịch về 15:00, 30.000 − 10.000', [sum(), cart]);
+    chk(cart.filter(c => c._lixiCode).length === 1 && lixiLine()._lixiCode === 'TETG10K2' && __RT2.get('bedBookings/2027/02/09/BK12').end === '15:00' && sum() === 30000, '12. 1 bill 1 mã: đổi sang giảm 10K → +1h gỡ, lịch về 15:00, 40.000 − 10.000', [sum(), cart]);
 
     // ── 13. Mã vừa dùng ở máy khác → bấm Áp báo, không trừ ──
     reset(); P = mkPhone(); seed(P, { TETG10K3: { type: 'giam10k_bed', at: 'x' } });
     bk = mkBooking('BK13', '13:00', '15:00', P); await openBooking(bk);
     DB['lixi_tet_2027/' + P].codes.TETG10K3.used = true;           // máy khác vừa dùng
     await ap('TETG10K3'); await sleep(200);
-    chk(!lixiLine() && sum() === 30000 && /vừa được dùng/.test(await dl()), '13. mã vừa dùng ở máy khác → báo, không trừ tiền');
+    chk(!lixiLine() && sum() === 40000 && /vừa được dùng/.test(await dl()), '13. mã vừa dùng ở máy khác → báo, không trừ tiền');
 
     // ── 14. Lịch +1h đặt qua app nhưng mã đã dùng (lỗi dữ liệu) → tự gỡ dòng trừ ──
     reset(); P = mkPhone(); seed(P, { TETB1H07: { type: 'bed1h', at: 'x', used: true, reservedBooking: 'BK14' } });

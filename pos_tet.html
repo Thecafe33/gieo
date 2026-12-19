@@ -6850,7 +6850,8 @@ function handleBedCheckout(booking) {
     let endTime = vnDate();
     endTime.setHours(parseInt(endParts[0]), parseInt(endParts[1]), 0);
 
-    let diffMinutes = Math.floor((now - endTime) / 60000);
+    let overMs = now - endTime;
+    let diffMinutes = Math.floor(overMs / 60000);
 
     let startParts = booking.start.split(':');
     let startTime = vnDate();
@@ -6862,10 +6863,10 @@ function handleBedCheckout(booking) {
         booking: booking,
         diffMinutes: diffMinutes,
         paidHours: paidHours,
-        extraHoursQty: (diffMinutes > 5) ? Math.ceil(diffMinutes / 60) : 0
+        qg: _qgTinh(overMs, paidHours)
     };
 
-    if (diffMinutes <= 5) {
+    if (!(overMs > QG_MIEN_MS)) {
         let realTimeStr = vnDate().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
         calculateAndSaveCheckout(booking, realTimeStr);
         return;
@@ -6879,7 +6880,8 @@ function handleBedCheckout(booking) {
 
     otEl.innerText = `${diffMinutes} phút`;
     otEl.className = "text-2xl font-black text-red-500";
-    feeEl.innerText = `+ ${tempCheckoutData.extraHoursQty} giờ`;
+    var _qg = tempCheckoutData.qg;
+    feeEl.innerText = '+ ' + _qg.tien.toLocaleString() + 'đ' + (_qg.gio.length ? ' · ' + _qg.gio.length + ' giờ' : '') + (_qg.ngan ? ' · quá dưới 15 phút' : '');
 
     const modal = document.getElementById('modal-smart-checkout');
     modal.classList.remove('hidden');
@@ -6891,15 +6893,15 @@ function handleBedCheckout(booking) {
 
 function confirmCheckoutAuto() {
     if(!tempCheckoutData) return;
-    const { booking, extraHoursQty, paidHours } = tempCheckoutData;
+    const { booking, qg } = tempCheckoutData;
 
     closeSmartCheckout();
 
-    if (extraHoursQty > 0) {
-        for (let i = 1; i <= extraHoursQty; i++) {
-            addBedHourToCart(paidHours + i);   // [GIÁ BED 17/12] giá theo giờ thứ mấy
-        }
-        showAppModal("Đã cộng tiền", `Hệ thống đã tự động thêm ${extraHoursQty}h vào hóa đơn.`, "🤖");
+    if (qg && qg.tien > 0) {
+        qg.gio.forEach(function (n) { _pushBedHour(n); });   // [GIÁ BED] giá theo giờ thứ mấy
+        if (qg.ngan) cart.push({ name: QG_TEN, size: 'Phí', price: _qgPhiNgan(qg.ngan), qty: 1 });
+        renderCart(); if (typeof updateCartPadding === 'function') updateCartPadding();
+        showAppModal("Đã cộng tiền", 'Quá giờ: thêm ' + qg.tien.toLocaleString() + 'đ vào hóa đơn.', "🤖");
     }
 
     proceedToCheckoutFlow(booking);
@@ -7207,22 +7209,35 @@ function showPreorderModal(data, bookingId, onConfirm) {   // [MOBILE 03/11] onC
     });
 }
 
-// [GIÁ BED 17/12] Giá bed CỐ ĐỊNH theo giờ thứ n (không lấy từ menu nữa — chủ dự án chốt 17/12):
-// giờ 1–2: 15K · giờ 3–4: 20K · giờ 5: 25K · giờ 6: 30K · từ giờ 7 mỗi giờ +5K (35K, 40K…).
+// [GIÁ BED 19/12] Giá bed CỐ ĐỊNH theo giờ thứ n (không lấy từ menu — chủ dự án chốt 19/12):
+// giờ 1–2: 20K · giờ 3: 25K · giờ 4: 30K · từ giờ 5 mỗi giờ +5K (35K, 40K…).
 // Mỗi bậc một tên dòng, đều bắt đầu bằng "1h bed" (nhận diện dòng giờ bed: _isBedHourLine).
 function bedHourPrice(n) {
     n = Math.max(1, parseInt(n) || 1);
-    if (n <= 2) return 15000;
-    if (n <= 4) return 20000;
-    if (n === 5) return 25000;
-    return 30000 + (n - 6) * 5000;
+    if (n <= 2) return 20000;
+    return 25000 + (n - 3) * 5000;
 }
 function bedHourName(n) {
     n = Math.max(1, parseInt(n) || 1);
     if (n <= 2) return '1h bed';
-    if (n <= 4) return '1h bed từ h3';
-    if (n === 5) return '1h bed từ h5';
     return '1h bed giờ ' + n;
+}
+// [GIẢM NHÓM 19/12] Đi từ 2 người + đặt trước trên App ≥ 10 phút → giảm 50% giờ đầu (lịch mang giamNhom).
+// Một dòng riêng size «Phí» (nhân viên xoá nếu tới không đủ người). Không cộng dồn ưu đãi khách mới.
+var NHOM_TEN = 'Giảm 50% giờ đầu';
+// [QUÁ GIỜ 19/12] Quá giờ ≤ 5 phút: miễn · 5 phút–dưới 15 phút: 15K (giờ bị lấn ≤ 4) / 20K (giờ 5 trở đi)
+// · từ 15 phút: đủ giá giờ đó. Quá hơn 1 giờ: đủ các giờ đã qua, phần lẻ cuối theo cùng quy tắc.
+var QG_MIEN_MS = 5 * 60000, QG_NGAN_MS = 15 * 60000, QG_TEN = 'Quá giờ dưới 15 phút';
+function _qgPhiNgan(n) { return n <= 4 ? 15000 : 20000; }
+function _qgTinh(overMs, paidHours) {   // → { gio: [n…] đủ giờ, ngan: n | 0, tien }
+    var r = { gio: [], ngan: 0, tien: 0 };
+    if (!(overMs > QG_MIEN_MS)) return r;
+    var du = Math.floor(overMs / 3600000), le = overMs - du * 3600000;
+    for (var i = 1; i <= du; i++) { r.gio.push(paidHours + i); r.tien += bedHourPrice(paidHours + i); }
+    var n = paidHours + du + 1;
+    if (le >= QG_NGAN_MS) { r.gio.push(n); r.tien += bedHourPrice(n); }
+    else if (le > QG_MIEN_MS) { r.ngan = n; r.tien += _qgPhiNgan(n); }
+    return r;
 }
 function _isBedHourLine(name) {
     return String(name || '').trim().toLowerCase().indexOf('1h bed') === 0;
@@ -7298,8 +7313,7 @@ function autoAddBedItems(booking) {
     // Giữ lệnh lọc: giỏ còn sót dòng voucher cũ thì bỏ đi.
     cart = cart.filter(function(c) { return c.name !== '🎁 Voucher Bed miễn phí (XOFA)'; });
 
-    // [14/10] Phí không đặt trước 10K — lịch tạo ở quầy (walk-in), hoặc đặt qua App < 15 phút trước giờ
-    // bắt đầu / trước lúc nhận bed (đặt xong mới tới). Xem _noPrebookFeeReason.
+    // Phí không đặt trước 10K — chỉ lịch tạo ở quầy (walk-in). Xem _noPrebookFeeReason.
     cart = cart.filter(function(c) { return c.name !== NO_PREBOOK_FEE_NAME; });
     var _npReason = _noPrebookFeeReason(booking, Date.now());
     if (_npReason) cart.push({ name: NO_PREBOOK_FEE_NAME, size: 'Phí', price: NO_PREBOOK_FEE, qty: 1 });
@@ -7314,8 +7328,13 @@ function autoAddBedItems(booking) {
 
     // [ƯU ĐÃI KHÁCH MỚI 18/12] lịch App có nhãn uuDaiMoi → dòng giảm 10K (nhân viên xoá dòng nếu khách lách luật).
     // Voucher đã dùng / không còn → tự gỡ dòng.
+    // [GIẢM NHÓM 19/12] lịch App nhóm ≥ 2 người đặt trước ≥ 10 phút → dòng giảm 50% giờ đầu (không cộng dồn ưu đãi khách mới)
+    cart = cart.filter(function(c) { return c.name !== NHOM_TEN; });
+    var _nhomGiam = (booking.type === 'walk-in' || booking.isWalkIn) ? 0 : (parseInt(booking.giamNhom) || 0);
+    if (_nhomGiam > 0) cart.push({ name: NHOM_TEN, size: 'Phí', price: -_nhomGiam, qty: 1 });
+
     cart = cart.filter(function(c) { return c.name !== KMM_TEN; });
-    var _kmmGiam = parseInt(booking.uuDaiMoi) || 0;
+    var _kmmGiam = _nhomGiam > 0 ? 0 : (parseInt(booking.uuDaiMoi) || 0);
     if (_kmmGiam > 0 && booking.phone) {
         cart.push({ name: KMM_TEN, size: 'Phí', price: -_kmmGiam, qty: 1 });
         fstore.collection(KMM_COLL).doc(normalizePhone(booking.phone)).get().then(function(d) {
@@ -7332,13 +7351,12 @@ function autoAddBedItems(booking) {
     if (bedPickFee > 0) msg += ` · +${bedPickFee.toLocaleString()}đ phí chọn Bed 0${booking.preferredBed}`;
     if (_npReason) msg += ` · +10.000đ phí không đặt trước (${_npReason})`;
     if (_kmmGiam > 0) msg += ` · −${_kmmGiam.toLocaleString()}đ ưu đãi khách mới`;
+    if (_nhomGiam > 0) msg += ` · −${_nhomGiam.toLocaleString()}đ giảm 50% giờ đầu (nhóm)`;
     if (typeof showToast === 'function') showToast('🛏️ ' + msg);
 }
 
-// [14/10] PHÍ KHÔNG ĐẶT TRƯỚC (chủ dự án): quán cần ~15 phút để nhận lịch, chuẩn bị nước, dọn bed.
-// Tính 10K khi: lịch tạo ở quầy (walk-in) · App đã báo & khách đồng ý (noPrebookFee) · đặt < 15 phút trước
-// giờ bắt đầu · hoặc lúc nhận bed (mở order) < 15 phút sau lúc đặt (đặt xong mới tới / cố tình tới sớm).
-var NO_PREBOOK_MIN = 15, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';
+// [14/10 → 19/12] PHÍ KHÔNG ĐẶT TRƯỚC 10K: chỉ lịch tạo tại quầy. NO_PREBOOK_MIN = mốc «đặt trước» (10 phút).
+var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';
 // [ƯU ĐÃI KHÁCH MỚI 18/12] App ghi uu_dai_khach_moi/{sđt} {trangThai:'con'} khi số hoàn toàn mới đăng ký.
 // Đơn đầu tiên có giờ bed của số đó thanh toán xong → đóng voucher (dù dòng giảm còn hay đã bị xoá).
 var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới';
@@ -7370,13 +7388,10 @@ function _bookingStartMs(b) {
 }
 /** Lý do tính phí (chuỗi ngắn) hoặc '' nếu không tính. */
 function _noPrebookFeeReason(b, nowMs) {
+    // [19/12] Chỉ lịch tạo tại quầy (luồng Đặt mới ở POS → walk-in) mới tính phí không đặt trước.
+    // Đặt qua App dù sát giờ cũng không tính — nhóm đặt sát giờ chỉ mất giảm 50% giờ đầu (App không gắn giamNhom).
     if (!b) return '';
     if (b.type === 'walk-in' || b.isWalkIn) return 'khách tại quầy';
-    if (b.noPrebookFee) return 'khách đặt sát giờ, đã đồng ý trên App';
-    var created = _bookingCreatedMs(b); if (!created) return '';
-    var lim = NO_PREBOOK_MIN * 60000, start = _bookingStartMs(b);
-    if (start && start - created < lim) return 'đặt chưa tới ' + NO_PREBOOK_MIN + ' phút trước giờ bắt đầu';
-    if (nowMs - created < lim) return 'nhận bed chưa tới ' + NO_PREBOOK_MIN + ' phút sau lúc đặt';
     return '';
 }
 
@@ -10105,9 +10120,12 @@ function copyBedEndNotice(bookingId) {
     else if (left > 0) head = 'Lịch đặt bed của bạn sẽ kết thúc sau ' + left + ' phút nữa (lúc ' + b.end + ').';
     else if (left === 0) head = 'Lịch đặt bed của bạn đã đến giờ kết thúc (' + b.end + ').';
     else head = 'Lịch đặt bed của bạn đã quá ' + (-left) + ' phút so với giờ kết thúc (' + b.end + ').';
+    // [QUÁ GIỜ 19/12] phí theo giờ bị lấn: quá 5–dưới 15 phút 15K (20K từ giờ 5), từ 15 phút tính đủ giờ đó
+    var _n = (_bedBookedHours(b.start, b.end) || 0) + 1, _ngan = _qgPhiNgan(_n), _du = bedHourPrice(_n);
+    var _k = function (v) { return (v / 1000) + 'K'; };
     var fee = (left !== null && left < -5)
-        ? 'Đã quá 5 phút kể từ giờ kết thúc, quán sẽ tính phí 15K.'
-        : 'Nếu quá 5 phút kể từ thời gian kết thúc mà vẫn chưa rời bed, quán sẽ tính phí 15K.';
+        ? 'Đã quá 5 phút kể từ giờ kết thúc: quá dưới 15 phút quán tính ' + _k(_ngan) + ', từ 15 phút tính đủ 1 giờ (' + _k(_du) + ').'
+        : 'Nếu quá 5 phút kể từ giờ kết thúc mà vẫn chưa rời bed: quá dưới 15 phút quán tính ' + _k(_ngan) + ', từ 15 phút tính đủ 1 giờ (' + _k(_du) + ').';
     _bedCopyNotice('Thông báo sắp hết / quá giờ bed', 'Chào ' + n + ',\n' + head + '\n'
         + 'Vui lòng chuẩn bị rời khỏi bed, The Cafe 33 cần chuẩn bị cho khách hàng tiếp theo.\n'
         + 'Lịch bed của bạn không thể gia hạn thêm. ' + fee + '\n'
