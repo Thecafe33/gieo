@@ -5882,6 +5882,9 @@ function _poIsDrinkType(type) {
 function _poDrinkCount(items) {
     if (!items || !items.length) return 0;
     return items.reduce(function(s, i) {
+        // Chăn bed không phải nước — không tính vào "mỗi khách 1 nước"
+        var nm = (i.name || '').toLowerCase();
+        if (nm.indexOf('chăn') > -1 || nm.indexOf('chan bed') > -1 || (_poBlanketItem && i.name === _poBlanketItem.name)) return s;
         var m = _poMenuData.find(function(x) { return x.name === i.name; });
         var type = m ? m.type : '';
         return s + (_poIsDrinkType(type) ? (i.qty || 0) : 0);
