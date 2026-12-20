@@ -1,0 +1,81 @@
+# Kế hoạch — posgieo & quanlygieo giao diện mới theo thiết kế `index_giangsinh.html` (20/12/2026)
+
+> Trạng thái: **KẾ HOẠCH — chờ chủ dự án duyệt + trả lời 4 câu hỏi ở mục 6.** Chưa sửa file nào.
+
+## 1. Đã khảo sát (phản biện trước khi làm)
+
+| | `index_giangsinh.html` (mẫu thiết kế) | `posgieo.html` | `quanlygieo.html` |
+|---|---|---|---|
+| Kích thước | 7.693 dòng — **file SINH** từ `index.html` bằng `tools/tao_ban_giangsinh.js` | 7.125 dòng + ~22 module `js/posgieo/*.vN.js` + engine | 32.819 dòng (một file gốc, đã gộp quanlygieo2) |
+| Khung | Màn đăng nhập «kính» (`<style id="dang-nhap-2">` + `login-xmas`: tuyết, đồi tuyết, «Merry Christmas»); app: **thanh điều hướng nổi đáy** bo `2.5rem`, nền trắng mờ `backdrop-blur`; tab nội dung đầy màn | Điện thoại `max-width:430px`, tab ngang `.tbb`, nút viên `.bch` / `.bco` | PC: sidebar kính bo 34px; điện thoại: `#bottomNav` nổi (Hôm nay · Vận hành · Báo cáo · Thêm) — **đã gần với ngôn ngữ index** |
+| Màu | Xanh băng `#0c3f79` (đổi từ xanh lá `#006241` bằng `doiMauToanBo`), chữ `#2f3d4f`, nền `#f8f9fa`, thẻ `card-gradient` | **Hồng `#E23A5D`** (`--gd/--gm/--gl`), nền kem `#FFFCF0` | **Hồng `#E23A5D`**, nền hồng `#F8EFF2` (`docs/GIAO_DIEN_QUANLY.md`: *đổi màu = hỏi trước*) |
+| Font | `-apple-system, 'SF Pro Text', 'Cal Sans'`; League Spartan cho số/tiêu đề lớn | Google Sans / Google Sans Display | Inter nhúng sẵn (`Inter Local`) |
+| CSS | Tailwind CDN + CSS riêng | CSS thuần | CSS thuần (khối MANAGE-SKIN, widget `.wdg`) |
+| Mùa | Tuyết rơi trong app (`#app-snow`), Gấu Noel | Gấu Noel (`gau_noel_giangsinh.v6.js`) | — |
+
+Ràng buộc đã có, kế hoạch phải giữ:
+- **JS đã phát hành không sửa** (`tools/js_da_phat_hanh.json`): giao diện mới phải giữ nguyên mọi `id` / class / tên hàm mà `js/posgieo/*.js`, `unit_engine.v22.js`, `gieo_engine2_pos_v5.js`, `data_access.v9.js`… đang gọi. Đổi gì trong JS = lên `vN+1`.
+- **Không đổi nghiệp vụ** (tiền, luồng bán, khoá, tem = sự thật, B1–B16). Đây là việc **chỉ giao diện**.
+- Luồng bán phải trơn: **không thêm Tailwind CDN** vào posgieo (nặng, phụ thuộc mạng lúc mở APK) — chép ngôn ngữ thiết kế sang CSS thuần bằng biến (token).
+- Không thêm lượt đọc Firebase; dữ liệu người ngoài vẫn escape.
+- Test e2e hiện có khoá nhiều id (`tools/tach_posgieo/e2e_*.js`, `tools/ql_giao_dien/e2e_*.js`) → dùng chính chúng để chứng minh không vỡ.
+
+## 2. Hướng làm đề xuất
+
+**Không viết lại từ đầu** (posgieo + 22 module + 32k dòng quanlygieo: viết lại = rủi ro nghiệp vụ rất lớn). Làm **«bộ da + khung mới»**:
+
+1. Trích **hệ thiết kế** từ index Giáng sinh thành token CSS: màu, nền, bo góc (`2.5rem` / `2rem` / `1.5rem`), kính mờ, bóng `0 10px 40px rgba(0,0,0,.1)`, thẻ gradient, nút viên, pill luân phiên, popup giữa màn, font stack, tuyết.
+2. File mới **chạy song song**, app thật không đổi cho tới khi chủ dự án duyệt:
+   - `posgieo_moi.html`, `quanlygieo_moi.html` — **SINH tự động** từ file gốc bằng `tools/tao_ban_moi.js` (cùng cách `tao_ban_giangsinh.js`): chèn `<style id="da-moi">` + thay khung (header, điều hướng) bằng các điểm neo bắt buộc «đúng 1 chỗ» — sửa nghiệp vụ ở file gốc thì bản mới tự theo, **không có hai nguồn**.
+   - Đăng ký vào `tools/sinh_lai_tat_ca.sh`, `tao_ban_thu.js` (bản `_thu`), `tao_bo_deploy.js`.
+3. Khi chủ dự án dùng thử ổn → **gộp vào file gốc** (bỏ bước sinh), APK vẫn trỏ `posgieo.html` — không phải phát hành APK mới.
+
+## 3. Các đợt
+
+### Đợt 0 — Hệ thiết kế (0,5 ngày)
+- `docs/mau/he_thiet_ke_index_gs_v1.html`: bảng token + các thành phần mẫu (thẻ, nút, chip, ô nhập, popup, thanh nổi đáy, bảng, widget) vẽ bằng CSS thuần, chụp ở 390 / 1366.
+- Kiểm kê **selector bắt buộc giữ**: công cụ `tools/giao_dien_moi/selector_giu.js` quét `js/posgieo/*.js` + inline lấy mọi `getElementById` / `querySelector` / `classList` → danh sách khoá (test sẽ đối chiếu bản mới).
+
+### Đợt 1 — Mẫu render cho chủ dự án duyệt (quy tắc 4, BẮT BUỘC trước khi sửa file thật)
+- `docs/mau/mau_posgieo_moi_v1.html` (390px): Đăng nhập / chọn ca · **Bán hàng** (menu lưới, lọc nhóm, giỏ, topping, thanh toán tiền mặt / VietQR, bill xong) · Khách & tem · Đơn trong ngày · Ca / chốt ca / quỹ · Kho (nhận hàng, kiểm kê, BTP, HSD) · Quản lý.
+- `docs/mau/mau_quanlygieo_moi_v1.html` (1366 + 390): khung sidebar / thanh nổi đáy · Hôm nay (widget bill, kho, BTP, lãi/lỗ) · một màn Báo cáo · Kho ▸ Đặt hàng · Nhân sự · popup / form.
+- Chủ dự án góp ý → v2, v3… tới khi chốt.
+
+### Đợt 2 — Hạ tầng sinh bản mới
+- `tools/tao_ban_moi.js` + test `tests/ban_moi.test.js` (điểm neo đúng 1 chỗ, selector khoá còn đủ, không chèn CDN, không có `che_do_thu`).
+- Nối vào `sinh_lai_tat_ca.sh` / bộ deploy; mốc test giữ nguyên (6 FAIL sẵn ở `tools/tach_posgieo` test 8, 11).
+
+### Đợt 3 — posgieo mới (theo nhóm màn, mỗi nhóm chạy e2e rồi mới sang nhóm sau)
+1. Khung: header, thanh điều hướng nổi đáy kiểu index (tab chính của POS), nền, font, tuyết (nếu chọn).
+2. Bán hàng + thanh toán (ưu tiên số 1 — chạy `tools/tach_posgieo/e2e_ban.js`, `e2e_0d.js`).
+3. Khách / tem / ly miễn phí.
+4. Ca, giao ca, chốt ca, quỹ tiền mặt.
+5. Kho: nhận hàng, kiểm kê, BTP, HSD, refill (`e2e_kho.js`).
+6. Quản lý / cài đặt / máy in / Gấu Noel (chỉ đổi khung chứa, không đụng `gau_noel_giangsinh.v6.js`).
+
+### Đợt 4 — quanlygieo mới
+1. Khung: sidebar kính + thanh nổi đáy điện thoại theo đúng dáng index (`e2e_khung.js`).
+2. Hôm nay + widget (`e2e_bill_realtime.js`, `e2e_widgets_toan_app.js`, `e2e_thong_bao.js`).
+3. Báo cáo (`e2e_bao_cao*.js`), Vận hành (Chi phí / Tiền mặt / Bill), Kho (`e2e_kiem_toan_kho.js`, `e2e_goi_y_dat_hang.js`), Nhân sự (`e2e_nhan_su.js`), Menu / KM (`e2e_menu_cogs.js`), Tự động & Engine 2.
+
+### Đợt 5 — Kiểm toàn bộ + giao
+- Toàn bộ e2e chạy trên **cả bản cũ lẫn bản mới**; ảnh 390 / 853 / 1366 so cạnh nhau; `check_boundaries` «RANH GIỚI SẠCH», `check_paths` «ĐƯỜNG DẪN SẠCH».
+- Gói `giao_file/dot_xx_giao_dien_moi/`: chỉ thêm `posgieo_moi.html`, `quanlygieo_moi.html` (bản `ban_deploy/giangsinh/`) — chạy song song, không đè app thật.
+- Sau khi dùng thật ổn → đợt gộp vào gốc, cập nhật `CLAUDE.md`, `docs/TRANG_THAI.md`, `docs/GIAO_DIEN_QUANLY.md`.
+
+## 4. Không làm (ngoài phạm vi)
+- Không đổi chức năng, không thêm / bớt màn, không đổi dữ liệu, không sửa JS đã phát hành, không đụng `index.html` / file TC33–XOFA.
+
+## 5. Rủi ro & cách chặn
+| Rủi ro | Chặn |
+|---|---|
+| Đổi khung làm JS module không tìm thấy phần tử | Danh sách selector khoá (Đợt 0) + test đối chiếu |
+| Bản mới lệch file gốc khi sửa nghiệp vụ | Bản mới là file SINH, điểm neo «đúng 1 chỗ» báo lỗi ngay |
+| Chậm luồng bán | Không CDN mới; hiệu ứng (kính, tuyết) tắt được và có `prefers-reduced-motion` |
+| Màn quanlygieo quá nhiều (51 mục) | Làm theo cụm, mỗi cụm duyệt ảnh trước khi sang cụm sau |
+
+## 6. Cần chủ dự án quyết định trước khi bắt đầu
+1. **Màu**: (a) giữ hồng Gieo `#E23A5D`, chỉ lấy *dáng* của index (kính, thẻ, nav nổi, font, bo góc) — đề xuất; hay (b) dùng luôn xanh băng `#0c3f79` của bản Giáng sinh?
+2. **Yếu tố Giáng sinh** (tuyết, chữ Merry Christmas): có đưa vào bản mới không, hay làm bản thường + bản Giáng sinh sinh tự động như index?
+3. **Cách triển khai**: file mới chạy song song `posgieo_moi.html` / `quanlygieo_moi.html` (đề xuất) hay sửa thẳng file gốc?
+4. **Thứ tự**: posgieo trước (đề xuất — nhỏ hơn, ảnh hưởng nhân viên bán hằng ngày) hay quanlygieo trước?
