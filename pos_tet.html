@@ -7239,6 +7239,23 @@ function _qgTinh(overMs, paidHours) {   // → { gio: [n…] đủ giờ, ngan: 
     else if (le > QG_MIEN_MS) { r.ngan = n; r.tien += _qgPhiNgan(n); }
     return r;
 }
+// [MORNING IN BED 20/12] Thứ 2 – thứ 6 (tới hết 31/1/2027, nghỉ 24/12, 25/12, 1/1), lịch App bắt đầu 9:00 – 9:59 đặt trước
+// ≥ 10 phút (App kiểm, gắn mib) → phần giờ trong khung 9:00 – 12:00 một dòng 39K size «Phí» (nhóm «khác» như các dòng phí).
+var MIB_TEN = 'Morning in Bed 9:00–12:00', MIB_GIA = 39000, MIB_HET = '2027-01-31', MIB_NGHI = ['2026-12-24', '2026-12-25', '2027-01-01'];
+/** Số giờ đầu của lịch được gộp vào dòng Morning in Bed (0 = không áp). */
+function _mibSoGio(b, totalHours) {
+    if (!b || !(parseInt(b.mib) > 0) || b.type === 'walk-in' || b.isWalkIn || !b.start || !b.end) return 0;
+    var d = _parseDateKey(String(b.date || '')); if (!d) return 0;
+    var ymd = d.year + '-' + d.month + '-' + d.day;
+    if (ymd > MIB_HET || MIB_NGHI.indexOf(ymd) > -1) return 0;
+    var thu = new Date(+d.year, +d.month - 1, +d.day).getDay(); if (thu < 1 || thu > 5) return 0;
+    var ps = String(b.start).split(':'), pe = String(b.end).split(':');
+    var st = parseInt(ps[0]) * 60 + parseInt(ps[1]), en = parseInt(pe[0]) * 60 + parseInt(pe[1]);
+    if (isNaN(st) || isNaN(en) || st < 540 || st >= 600 || en <= st) return 0;
+    var k = Math.min(totalHours, Math.ceil((Math.min(en, 720) - st) / 60)), le = 0;
+    for (var h = 1; h <= k; h++) le += bedHourPrice(h);
+    return MIB_GIA < le ? k : 0;
+}
 function _isBedHourLine(name) {
     return String(name || '').trim().toLowerCase().indexOf('1h bed') === 0;
 }
@@ -7301,8 +7318,13 @@ function autoAddBedItems(booking) {
     });
 
     cart = cart.filter(i => i._vKey || !_isBedHourLine(i.name));
+    cart = cart.filter(function(c) { return c.name !== MIB_TEN; });
 
-    for (var h = 1; h <= totalHours; h++) {
+    // [MORNING IN BED 20/12] Lịch App mang mib → các giờ nằm trong khung 9:00–12:00 gộp thành một dòng 39K
+    // (chỉ khi rẻ hơn giá lẻ của các giờ đó), giờ sau 12:00 tính tiếp bậc. Lịch đã có giờ quà thì tính như thường.
+    var _mibK = Object.keys(giftLeft).length ? 0 : _mibSoGio(booking, totalHours);
+    if (_mibK) cart.push({ name: MIB_TEN, size: 'Phí', price: MIB_GIA, qty: 1 });
+    for (var h = _mibK + 1; h <= totalHours; h++) {
         var hn = bedHourName(h).toLowerCase();
         if (giftLeft[hn] > 0) { giftLeft[hn]--; continue; }
         _pushBedHour(h);
@@ -7330,7 +7352,7 @@ function autoAddBedItems(booking) {
     // Voucher đã dùng / không còn → tự gỡ dòng.
     // [GIẢM NHÓM 19/12] lịch App nhóm ≥ 2 người đặt trước ≥ 10 phút → dòng giảm 50% giờ đầu (không cộng dồn ưu đãi khách mới)
     cart = cart.filter(function(c) { return c.name !== NHOM_TEN; });
-    var _nhomGiam = (booking.type === 'walk-in' || booking.isWalkIn) ? 0 : (parseInt(booking.giamNhom) || 0);
+    var _nhomGiam = (booking.type === 'walk-in' || booking.isWalkIn || _mibK) ? 0 : (parseInt(booking.giamNhom) || 0);
     if (_nhomGiam > 0) cart.push({ name: NHOM_TEN, size: 'Phí', price: -_nhomGiam, qty: 1 });
 
     cart = cart.filter(function(c) { return c.name !== KMM_TEN; });
@@ -7358,9 +7380,9 @@ function autoAddBedItems(booking) {
 
     renderCart();
 
-    var bedTotal = 0;
-    for (var t = 1; t <= totalHours; t++) bedTotal += bedHourPrice(t);
-    var msg = `Đã thêm ${totalHours} giờ bed · ${bedTotal.toLocaleString()}đ`;
+    var bedTotal = _mibK ? MIB_GIA : 0;
+    for (var t = _mibK + 1; t <= totalHours; t++) bedTotal += bedHourPrice(t);
+    var msg = `Đã thêm ${totalHours} giờ bed · ${bedTotal.toLocaleString()}đ` + (_mibK ? ' (Morning in Bed)' : '');
     if (bedPickFee > 0) msg += ` · +${bedPickFee.toLocaleString()}đ phí chọn Bed 0${booking.preferredBed}`;
     if (_npReason) msg += ` · +10.000đ phí không đặt trước (${_npReason})`;
     if (_kmmGiam > 0) msg += ` · −${_kmmGiam.toLocaleString()}đ ưu đãi khách mới`;
@@ -7404,7 +7426,7 @@ function _ddDaDung(items) {
 function _kmmDong(orderData, finalSdt, booking) {
     try {
         var items = (orderData && Array.isArray(orderData.itemsArray)) ? orderData.itemsArray : [];
-        var coBed = items.some(function(i) { return i && (_isBedHourLine(i.name) || i.name === KMM_TEN); });
+        var coBed = items.some(function(i) { return i && (_isBedHourLine(i.name) || i.name === KMM_TEN || i.name === MIB_TEN); });
         if (!coBed) return;
         var sdt = normalizePhone((booking && booking.phone) || finalSdt);
         if (!sdt) return;

@@ -1543,6 +1543,29 @@ html,body,body :not(svg):not(svg *){font-family:"Cal Sans",system-ui,-apple-syst
 .bav2-demo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:18px;padding-top:14px;border-top:1px dashed #d1d5db}
 .bav2-demo span{width:100%;text-align:center;font-size:11px;color:#9ca3af}
 .bav2-demo button{font-family:inherit;font-size:12px;padding:6px 11px;border-radius:999px;border:0;background:#e9ece9;color:#374151}
+/* Morning in Bed — thẻ khung sáng ở tab Đặt bed */
+.mib{text-align:left;position:relative;overflow:hidden;isolation:isolate;border-radius:30px;padding:18px 18px 16px;color:#1e2d3c;box-shadow:0 16px 34px -22px #092e59a6}
+.mib.dau{margin:-8px 0 22px}
+.mib-mo{position:absolute;inset:0;z-index:-2;background:radial-gradient(130% 120% at 15% 0%,#f3f6f8 0%,#dde2e8 38%,#abb7c2 62%,#394e65 88%,#1a324b 100%)}
+.mib-mo:after{content:"";position:absolute;inset:0;opacity:.16;mix-blend-mode:multiply;background-image:radial-gradient(#0003 1px,#0000 1px);background-size:3px 3px}
+.mib-nang{position:absolute;z-index:-1;inset:0;pointer-events:none;transform-origin:92% 6%;background:conic-gradient(from 180deg at 92% 6%,#fff8dc00 0deg,#fff8dc00 18deg,#fff8dcc4 21deg,#fff8dc00 25deg,#fff8dc00 33deg,#fff8dc99 37deg,#fff8dc00 43deg,#fff8dc00 50deg,#fff8dcb8 53deg,#fff8dc00 57deg,#fff8dc00 64deg,#fff8dc8c 69deg,#fff8dc00 75deg,#fff8dc00 83deg,#fff8dc80 86deg,#fff8dc00 90deg,#fff8dc00 360deg);-webkit-mask:radial-gradient(120% 140% at 92% 6%,#000 0%,#0009 45%,#0000 85%);mask:radial-gradient(120% 140% at 92% 6%,#000 0%,#0009 45%,#0000 85%);filter:blur(1.5px);animation:mibToa 6s ease-in-out infinite}
+.mib-mt{position:absolute;z-index:-1;right:-34px;top:-34px;width:130px;height:130px;border-radius:50%;background:radial-gradient(closest-side,#fffbe6 0%,#ffeeb0cc 35%,#ffe08a00 100%);animation:mibTho 5s ease-in-out infinite}
+@keyframes mibToa{0%,100%{opacity:.55;transform:rotate(-2deg)}50%{opacity:1;transform:rotate(2deg)}}
+@keyframes mibTho{50%{transform:scale(1.12);opacity:.85}}
+@media (prefers-reduced-motion:reduce){.mib-nang,.mib-mt{animation:none}}
+.mib-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mib-ten{font-family:'Cal Sans',sans-serif;font-size:22px;letter-spacing:-.01em;line-height:1.05}
+.mib-sub{margin-top:5px;font-size:12.5px;color:#1e2d3cb3}
+.mib-gia{text-align:right;font-family:'Cal Sans',sans-serif;flex:none}
+.mib-gia b{display:block;font-weight:400;font-size:34px;line-height:.95;letter-spacing:-.03em}
+.mib-gia s{font-size:13px;color:#1e2d3c80}
+.mib-ko{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:28px;padding:4px 12px;border-radius:999px;background:#ffffffb3;color:#1b3857;font-size:12px}
+.mib-ko i{width:6px;height:6px;border-radius:50%;background:#e0313b;flex:none}
+.mib-bot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+.mib-note{font-size:12px;color:#fff;opacity:.92;line-height:1.35}
+.mib-btn{flex:none;height:40px;padding:0 18px;border:0;border-radius:999px;background:#fff;color:#1b3857;font-family:'Cal Sans',sans-serif;font-size:14px;box-shadow:0 6px 16px -8px #092e5999;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.mib.on .mib-btn{background:#1b3857;color:#fff;cursor:default}
+.mib-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 </style>
 
 </head>
@@ -2756,6 +2779,7 @@ function _bdSync() {
     // Giảm 50% giờ đầu (nhóm) đổi trạng thái khi đổi ngày / giờ / số người, hoặc khi giờ bắt đầu trở nên quá sát
     var nk = _nhomCo() ? 1 : 0;
     if (nk !== _bdNhomLast) { _bdNhomLast = nk; _nhomThe(); if (typeof poInlineUpdatePreview === 'function') poInlineUpdatePreview(); }
+    try { _mibVe(); } catch (e) { console.warn('mib:', e); }
 }
 var _bdNhomLast = -1;
 (function _bdInit() {
@@ -2902,13 +2926,15 @@ function _upAct(key, act) {
 // [19/12] ĐẶT TRƯỚC = giờ bắt đầu còn ít nhất 10 phút. Đi từ 2 người + đặt trước → giảm 50% giờ đầu (giamNhom).
 // Đặt sát giờ: đi 1 người không sao; nhóm được báo mất giảm 50% (không tính phí). Chỉ lịch tạo tại quầy mới có phí.
 var NO_PREBOOK_MIN = 10, _noPrebookOkFor = null, NHOM_GIAM = 10000;
-/** Lịch nhóm (≥ 2 người) đặt trước đủ 10 phút → được giảm 50% giờ đầu. */
-function _nhomCo(nowMs) {
+/** Lịch nhóm (≥ 2 người) đặt trước đủ 10 phút → đủ điều kiện giảm 50% giờ đầu. */
+function _nhomDuDk(nowMs) {
     if ((_guestCount || 1) < 2) return false;
     var dv = (document.getElementById('book-date') || {}).value || '', sv = (document.getElementById('book-start') || {}).value || '';
     var m = _noPrebookMinsLeft(dv, sv, nowMs);
     return !(m !== null && m < NO_PREBOOK_MIN);
 }
+/** Được giảm 50% giờ đầu: đủ điều kiện nhóm và lịch không tính giá Morning in Bed (hai ưu đãi không cộng dồn). */
+function _nhomCo(nowMs) { return _nhomDuDk(nowMs) && !_tienGioBed(nowMs).mib; }
 /** Thẻ ưu đãi nhóm ở đầu tab Đặt bed: sáng lên khi lịch đang chọn đủ điều kiện. */
 function _nhomThe() {
     var b = document.getElementById('nhb'); if (!b) return;
@@ -2931,6 +2957,110 @@ function _noPrebookMinsLeft(dateYmd, startHm, nowMs) {
     var st = _bdMin(startHm); if (st == null) return null;
     var vn = new Date((nowMs == null ? Date.now() : nowMs) + 7 * 3600000);
     return st - (vn.getUTCHours() * 60 + vn.getUTCMinutes());
+}
+
+// [MORNING IN BED 20/12] Thứ 2 – thứ 6, giờ bắt đầu 9:00 – 9:59, đặt trước trên app ít nhất 10 phút → phần giờ nằm trong
+// khung 9:00 – 12:00 tính 39K mỗi bed (giá lẻ rẻ hơn thì tính giá lẻ), giờ sau 12:00 tính tiếp bậc giờ. Không cộng dồn giảm 50%
+// giờ đầu của nhóm (chọn cách rẻ hơn cho khách); ưu đãi khách mới và đổi điểm vẫn áp. Chạy tới hết 31/1/2027, nghỉ 24/12, 25/12, 1/1.
+var MIB_GIA = 39000, MIB_TU = 540, MIB_BD_DEN = 600, MIB_DEN = 720, MIB_HET = '2027-01-31', MIB_NGHI = ['2026-12-24', '2026-12-25', '2027-01-01'];
+var _mibBoQua = null, _mibVeKey = '';
+function _mibNgay(ymd) {
+    if (!ymd || ymd > MIB_HET || MIB_NGHI.indexOf(ymd) > -1) return false;
+    var p = ymd.split('-'), t = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+    return t >= 1 && t <= 5;
+}
+/** Giờ bắt đầu sớm nhất (phút) còn được Morning in Bed ở ngày ymd — null nếu ngày đó không áp dụng / đã quá giờ. */
+function _mibSomNhat(ymd, nowMs) {
+    if (!_mibNgay(ymd)) return null;
+    var hom = _vnTodayYmd(nowMs);
+    if (ymd < hom) return null;
+    var s = MIB_TU;
+    if (ymd === hom) {
+        var vn = new Date((nowMs == null ? Date.now() : nowMs) + 7 * 3600000);
+        s = Math.max(s, Math.ceil((vn.getUTCHours() * 60 + vn.getUTCMinutes() + NO_PREBOOK_MIN) / 5) * 5);
+    }
+    return s < MIB_BD_DEN ? s : null;
+}
+/** Ngày + giờ bắt đầu đang chọn đủ điều kiện khung sáng. */
+function _mibCo(nowMs) {
+    var dv = (document.getElementById('book-date') || {}).value || '', st = _bdMin((document.getElementById('book-start') || {}).value);
+    if (st == null || st < MIB_TU || st >= MIB_BD_DEN || !_mibNgay(dv) || dv < _vnTodayYmd(nowMs)) return false;
+    var m = _noPrebookMinsLeft(dv, _bdHm(st), nowMs);
+    return !(m !== null && m < NO_PREBOOK_MIN);
+}
+/** Tiền giờ bed của lịch đang chọn → { gio, tien, mib } — mib: đang tính giá Morning in Bed. */
+function _tienGioBed(nowMs) {
+    var st = _bdMin((document.getElementById('book-start') || {}).value), en = _bdMin((document.getElementById('book-end') || {}).value);
+    if (st == null || en == null || en <= st) return { gio: 0, tien: 0, mib: false };
+    var n = Math.ceil((en - st) / 60), le = 0, h;
+    for (h = 1; h <= n; h++) le += _bedHourPrice(h);
+    if (!_mibCo(nowMs)) return { gio: n, tien: le, mib: false };
+    var k = Math.min(n, Math.ceil((Math.min(en, MIB_DEN) - st) / 60)), leK = 0;
+    for (h = 1; h <= k; h++) leK += _bedHourPrice(h);
+    var nhom = _nhomDuDk(nowMs) ? NHOM_GIAM : 0;
+    if (!(MIB_GIA < leK - nhom)) return { gio: n, tien: le, mib: false };
+    return { gio: n, tien: le - leK + MIB_GIA, mib: true };
+}
+/** Ngày gần nhất (từ hôm nay) còn đặt được khung sáng, khác ngày bo. */
+function _mibNgayKe(bo, nowMs) {
+    var t = _vnTodayParts(nowMs);
+    for (var i = 0; i < 60; i++) {
+        var y = _bdYmd(new Date(t[0], t[1], t[2] + i));
+        if (y > MIB_HET) return null;
+        if (y !== bo && _mibSomNhat(y, nowMs) != null) return y;
+    }
+    return null;
+}
+function _mibNhanNgay(ymd, nowMs) {
+    var t = _vnTodayParts(nowMs), p = ymd.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var cach = Math.round((d - new Date(t[0], t[1], t[2])) / 86400000);
+    if (cach === 0) return 'hôm nay';
+    if (cach === 1) return 'mai';
+    if (cach < 7) return 'thứ ' + (d.getDay() + 1);
+    return _bdP2(d.getDate()) + '/' + _bdP2(d.getMonth() + 1);
+}
+/** Điền khung sáng: ngày ymd (bỏ trống = ngày đang chọn), giờ sớm nhất còn được → 12:00. */
+function mibChon(ymd) {
+    var inp = document.getElementById('book-date'), st = document.getElementById('book-start'), en = document.getElementById('book-end');
+    if (!inp || !st || !en) return;
+    if (ymd || !inp.value) { inp.value = ymd || _vnTodayYmd(); _bdFire(inp); }
+    var som = _mibSomNhat(inp.value); if (som == null) return;
+    en.value = _bdHm(MIB_DEN); st.value = _bdHm(som);
+    _bdFire(st); _bdFire(en); _bdSync();
+    var el = document.getElementById('mib'); if (ymd && el) try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+}
+/** Thẻ Morning in Bed: trong form khi ngày đang chọn còn đặt được khung sáng; lên đầu tab (ngoài form) khi không. */
+function _mibVe() {
+    var tab = document.getElementById('tab-bed'), sum = document.getElementById('bd-sum'); if (!tab || !sum) return;
+    var dv = (document.getElementById('book-date') || {}).value || _vnTodayYmd();
+    var stv = (document.getElementById('book-start') || {}).value || '', env = (document.getElementById('book-end') || {}).value || '';
+    var som = _mibSomNhat(dv), ke = som == null ? _mibNgayKe(dv) : null, tg = _tienGioBed();
+    var vt = som != null ? 'trong' : (ke ? 'dau' : '');
+    var key = [vt, dv, som, ke, stv, env, tg.mib, _mibCo(), _guestCount].join('|');
+    if (key === _mibVeKey) return;
+    _mibVeKey = key;
+    if (typeof poInlineUpdatePreview === 'function') poInlineUpdatePreview();
+    var el = document.getElementById('mib');
+    if (!vt) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'mib'; }
+    var ko = '', nut = 'Chọn khung sáng', on = false, ngayChon = '';
+    if (vt === 'trong') {
+        if (tg.mib) { on = true; nut = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Đã áp dụng'; }
+        else if (_mibCo() && tg.gio) ko = 'Giờ đã chọn đang có giá tốt hơn';
+        else if (stv) ko = 'Không áp dụng cho khung giờ này';
+    } else {
+        ko = !_mibNgay(dv) ? (dv === _vnTodayYmd() ? 'Hiện không áp dụng cho hôm nay' : 'Không áp dụng cho ngày này') : 'Hiện không áp dụng cho khung giờ này';
+        nut = 'Đặt sáng ' + _mibNhanNgay(ke); ngayChon = ke;
+    }
+    var ghi = (vt === 'trong' && som > MIB_TU) ? 'Bắt đầu sớm nhất ' + _bdHm(som).replace(/^0/, '') + ',<br>trước 10:00' : 'Đặt trên app,<br>bắt đầu trước 10:00';
+    el.className = 'mib ' + vt + (on ? ' on' : '');
+    el.innerHTML = '<div class="mib-mo"></div><div class="mib-nang"></div><div class="mib-mt"></div>'
+        + '<div class="mib-top"><div><div class="mib-ten">Morning in Bed</div><div class="mib-sub">Trọn buổi sáng 9:00 – 12:00 · Thứ 2 – Thứ 6</div>'
+        + (ko ? '<div class="mib-ko"><i></i>' + ko + '</div>' : '') + '</div><div class="mib-gia"><b>39K</b><s>65K</s></div></div>'
+        + '<div class="mib-bot"><div class="mib-note">' + ghi + '</div><button type="button" class="mib-btn"' + (on ? ' aria-disabled="true"' : '') + '>' + nut + '</button></div>';
+    el.querySelector('.mib-btn').onclick = on ? null : function () { mibChon(ngayChon); };
+    if (vt === 'trong') { if (el.previousElementSibling !== sum) sum.parentNode.insertBefore(el, sum.nextSibling); }
+    else { var h3 = tab.querySelector('h3'); if (h3 && el.previousElementSibling !== h3) h3.insertAdjacentElement('afterend', el); }
 }
 
 // [13/10] Thẻ thành viên — nhãn hạng gọn (thẻ đã ghi MEMBER CARD nên bỏ chữ "Thành viên" ở đầu;
@@ -3995,6 +4125,33 @@ function handleBooking() {
         }
     }
 
+    // [MORNING IN BED 20/12] Giờ bắt đầu trong khung sáng nhưng còn chưa tới 10 phút → đề nghị dời sang giờ sớm nhất còn được 39K.
+    var _mibSt = _bdMin(startVal), _mibSom = _mibSomNhat(dateVal);
+    if (_mibSom != null && dateVal === _vnTodayYmd() && _mibSt != null && _mibSt >= MIB_TU && _mibSt < MIB_BD_DEN && !_mibCo() && _mibBoQua !== dateVal + '|' + startVal) {
+        var _mm = document.getElementById('modal-btn-main'), _ms = document.getElementById('modal-btn-sub');
+        var _mmT = _mm.textContent, _msT = _ms.textContent;
+        var _mRestore = function () { _mm.textContent = _mmT; _ms.textContent = _msT; };
+        var _mibKey = dateVal + '|' + startVal;
+        showAppModal("Morning in Bed",
+            'Morning in Bed cần <b>đặt trước ít nhất ' + NO_PREBOOK_MIN + ' phút</b>. Chọn giờ bắt đầu <b>' + _bdHm(_mibSom).replace(/^0/, '') + '</b> để giữ giá <b>39K</b> cho khung 9:00 – 12:00.'
+            + '<br><br>Giữ giờ <b>' + _bdHm(_mibSt).replace(/^0/, '') + '</b> thì lịch tính theo giá giờ bình thường.',
+            "☀️",
+            function () {
+                _mRestore();
+                var st = document.getElementById('book-start'), en = document.getElementById('book-end');
+                var dur = (_bdMin(en.value) || 0) - _mibSt;
+                st.value = _bdHm(_mibSom);
+                if (!(_bdMin(en.value) > _mibSom)) en.value = _bdHm(Math.max(MIB_DEN, _mibSom + Math.max(dur, 60)));
+                _bdFire(st); _bdFire(en); _bdSync();
+                setTimeout(function () { handleBooking(); }, 250);
+            },
+            true);
+        _mm.textContent = 'Đổi sang ' + _bdHm(_mibSom).replace(/^0/, '');
+        _ms.textContent = 'Vẫn đặt ' + _bdHm(_mibSt).replace(/^0/, '');
+        var _msOn = _ms.onclick; _ms.onclick = function () { _mRestore(); if (_msOn) _msOn(); _mibBoQua = _mibKey; setTimeout(function () { handleBooking(); }, 250); };
+        return;
+    }
+
     // [19/12] Nhóm đặt quá sát giờ (< 10 phút trước giờ bắt đầu): KHÔNG chặn, báo không được giảm 50% giờ đầu.
     // Đi 1 người: đặt bình thường. Không còn phí sát giờ. Đổi ngày/giờ → hỏi lại.
     var _npMins = _noPrebookMinsLeft(dateVal, startVal);
@@ -4148,6 +4305,8 @@ function handleBooking() {
                     };
                     // [19/12] Nhóm đặt trước đủ 10 phút → POS thêm dòng giảm 50% giờ đầu (không cộng dồn ưu đãi khách mới)
                     if (_nhomCo()) bookingData.giamNhom = NHOM_GIAM;
+                    // [MORNING IN BED 20/12] khung sáng 39K — POS gộp các giờ trong khung 9:00–12:00 thành một dòng
+                    if (_tienGioBed().mib) bookingData.mib = MIB_GIA;
                     if (finalPreferredBed > 0) {
                         bookingData.preferredBed = finalPreferredBed;
                         bookingData.preferBedFee = finalPreferBedFee;
@@ -6173,7 +6332,7 @@ function _ddDiemDangDung() {   // số điểm sẽ đổi cho lịch đang đ�
 function _ddTamTinh() {
     var items = (_poPendingPreorder && _poPendingPreorder.items) || [];
     var phi = (_pocPhi || []).reduce(function(s,f){return s+f.amount;},0) + ((typeof _selectedBed !== 'undefined' && _selectedBed > 0) ? 25000 : 0);
-    var gio = 0, n = _ddGioBed(); for (var h = 1; h <= n; h++) gio += _bedHourPrice(h);
+    var gio = _tienGioBed().tien;
     var giam = _nhomCo() ? NHOM_GIAM : (_kmmCo ? KMM_GIA : 0);
     return Math.max(0, gio + items.reduce(function(s,i){return s+i.price*i.qty;},0) + phi - giam);
 }
@@ -6208,9 +6367,8 @@ function poInlineUpdatePreview() {
     } else {
         h += '<div class="poc-trong">Chưa gọi món · mỗi khách tối thiểu 1 nước</div>';
     }
-    var _gio = _ddGioBed(), tienGio = 0;
-    for (var gh = 1; gh <= _gio; gh++) tienGio += _bedHourPrice(gh);
-    if (_gio) h += '<div class="poc-nhom">Giờ bed</div><div class="poc-dong"><span>' + _gio + ' giờ</span><span>' + tienGio.toLocaleString('vi-VN') + 'đ</span></div>';
+    var _tg = _tienGioBed(), _gio = _tg.gio, tienGio = _tg.tien;
+    if (_gio) h += '<div class="poc-nhom">Giờ bed</div><div class="poc-dong"><span>' + _gio + ' giờ' + (_tg.mib ? '<small>Morning in Bed · khung 9:00 – 12:00 giá 39K</small>' : '') + '</span><span>' + tienGio.toLocaleString('vi-VN') + 'đ</span></div>';
     if (phi.length) {
         h += '<div class="poc-nhom">Phụ phí</div>' + phi.map(function(f) {
             return '<div class="poc-dong poc-phi"><span>' + f.label + (f.note ? '<small>' + f.note + '</small>' : '') + '</span><span>+' + f.amount.toLocaleString('vi-VN') + 'đ</span></div>';
@@ -6520,6 +6678,7 @@ function poRenderReview(){
     // Phí bed
     var bedFee=0, hrs=_poBookingData.hours||0;
     for (var h=1; h<=hrs; h++) bedFee += _bedHourPrice(h);
+    var _tgR = _tienGioBed(); if (hrs > 0 && _tgR.mib && _tgR.gio === hrs) bedFee = _tgR.tien;   // Morning in Bed
     var food = _poItems.reduce(function(s,i){return s+i.price*i.qty;},0);
     var disc = _poAppliedVoucher ? _poAppliedVoucher.discount : 0;
     var nhom = (hrs > 0 && _nhomCo()) ? NHOM_GIAM : 0;

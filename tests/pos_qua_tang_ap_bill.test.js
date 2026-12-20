@@ -63,10 +63,12 @@ const cache = { gift_A: BED, gift_B: { label: '1 Gấu bông', type: 'fixed', va
 
 // 7) Mở lại lịch bed sau khi đã áp quà → autoAddBedItems không được xoá dòng quà / thêm trùng giờ
 (() => {
-  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason', '_qgPhiNgan', '_qgTinh']);
+  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason', '_qgPhiNgan', '_qgTinh', '_mibSoGio']);
   const mk = tail => new Function('cart0', 'bk', 'arg', [
     "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới'; var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
     "var NHOM_TEN = 'Giảm 50% giờ đầu'; var QG_MIEN_MS = 5*60000, QG_NGAN_MS = 15*60000, QG_TEN = 'Quá giờ dưới 15 phút';",
+    "var MIB_TEN = 'Morning in Bed 9:00–12:00', MIB_GIA = 39000, MIB_HET = '2027-01-31', MIB_NGHI = ['2026-12-24', '2026-12-25', '2027-01-01'];",
+    "var DD_TEN = 'Đổi điểm tích luỹ', DD_TOI_DA = 4000;",
     'var cart = cart0; var menu = [];',
     'function renderCart() {} function showToast() {}', src2, tail].join('\n'));
   const run = mk('autoAddBedItems(bk || { start: "14:05", end: "16:29" }); return cart;');
