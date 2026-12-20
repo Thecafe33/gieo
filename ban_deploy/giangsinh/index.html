@@ -2926,9 +2926,27 @@ function _upAct(key, act) {
 // [19/12] ĐẶT TRƯỚC = giờ bắt đầu còn ít nhất 10 phút. Đi từ 2 người + đặt trước → giảm 50% giờ đầu (giamNhom).
 // Đặt sát giờ: đi 1 người không sao; nhóm được báo mất giảm 50% (không tính phí). Chỉ lịch tạo tại quầy mới có phí.
 var NO_PREBOOK_MIN = 10, _noPrebookOkFor = null, NHOM_GIAM = 10000;
+// Một số tài khoản không nhận ưu đãi nhóm / khung sáng — đọc một lần khi vào app, lỗi đọc thì coi như nhận bình thường.
+var _ctTat = { nhom: false, mib: false };
+function _ctTai(phone) {
+    _ctTat = { nhom: false, mib: false }; _ctAp();
+    if (!phone || typeof fstore === 'undefined') return;
+    fstore.collection('ct_bed_tat').doc(String(phone)).get().then(function (d) {
+        if (String(curPhone || '') !== String(phone) || !d.exists) return;
+        var r = d.data() || {};
+        _ctTat = { nhom: !!r.nhom, mib: !!r.mib }; _ctAp();
+    }).catch(function () {});
+}
+function _ctAp() {
+    if (document.body) document.body.classList.toggle('ct-nhom-an', !!_ctTat.nhom);
+    if (_ctTat.nhom) { var p = document.getElementById('bed-note-pill'); if (p) p.classList.remove('doi'); }
+    _mibVeKey = '';
+    try { _mibVe(); } catch (e) {}
+    if (typeof poInlineUpdatePreview === 'function') try { poInlineUpdatePreview(); } catch (e) {}
+}
 /** Lịch nhóm (≥ 2 người) đặt trước đủ 10 phút → đủ điều kiện giảm 50% giờ đầu. */
 function _nhomDuDk(nowMs) {
-    if ((_guestCount || 1) < 2) return false;
+    if (_ctTat.nhom || (_guestCount || 1) < 2) return false;
     var dv = (document.getElementById('book-date') || {}).value || '', sv = (document.getElementById('book-start') || {}).value || '';
     var m = _noPrebookMinsLeft(dv, sv, nowMs);
     return !(m !== null && m < NO_PREBOOK_MIN);
@@ -2946,7 +2964,7 @@ function _nhomThe() {
 }
 // Pill đầu tab Đặt bed: luân phiên «Bed chỉ có tại The cafe 33» ↔ «Giảm 50% giờ đầu…» mỗi 6 giây
 setInterval(function() {
-    var p = document.getElementById('bed-note-pill'); if (!p || p.style.display === 'none') return;
+    var p = document.getElementById('bed-note-pill'); if (!p || p.style.display === 'none' || _ctTat.nhom) return;
     var doi = p.classList.toggle('doi');
     var a = p.querySelector('.bnp-a'), b = p.querySelector('.bnp-b');
     if (a) a.setAttribute('aria-hidden', doi ? 'true' : 'false'); if (b) b.setAttribute('aria-hidden', doi ? 'false' : 'true');
@@ -2971,7 +2989,7 @@ function _mibNgay(ymd) {
 }
 /** Giờ bắt đầu sớm nhất (phút) còn được Morning in Bed ở ngày ymd — null nếu ngày đó không áp dụng / đã quá giờ. */
 function _mibSomNhat(ymd, nowMs) {
-    if (!_mibNgay(ymd)) return null;
+    if (_ctTat.mib || !_mibNgay(ymd)) return null;
     var hom = _vnTodayYmd(nowMs);
     if (ymd < hom) return null;
     var s = MIB_TU;
@@ -2984,7 +3002,7 @@ function _mibSomNhat(ymd, nowMs) {
 /** Ngày + giờ bắt đầu đang chọn đủ điều kiện khung sáng. */
 function _mibCo(nowMs) {
     var dv = (document.getElementById('book-date') || {}).value || '', st = _bdMin((document.getElementById('book-start') || {}).value);
-    if (st == null || st < MIB_TU || st >= MIB_BD_DEN || !_mibNgay(dv) || dv < _vnTodayYmd(nowMs)) return false;
+    if (_ctTat.mib || st == null || st < MIB_TU || st >= MIB_BD_DEN || !_mibNgay(dv) || dv < _vnTodayYmd(nowMs)) return false;
     var m = _noPrebookMinsLeft(dv, _bdHm(st), nowMs);
     return !(m !== null && m < NO_PREBOOK_MIN);
 }
@@ -3222,6 +3240,7 @@ function login() {
 function showDashboard(phone) {
     curPhone = phone;
     if (typeof _kmmTai === 'function') _kmmTai(phone);
+    _ctTai(phone);
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('main-app').classList.remove('hidden');
     document.getElementById('nav-bar').classList.remove('hidden');
@@ -4155,7 +4174,7 @@ function handleBooking() {
     // [19/12] Nhóm đặt quá sát giờ (< 10 phút trước giờ bắt đầu): KHÔNG chặn, báo không được giảm 50% giờ đầu.
     // Đi 1 người: đặt bình thường. Không còn phí sát giờ. Đổi ngày/giờ → hỏi lại.
     var _npMins = _noPrebookMinsLeft(dateVal, startVal);
-    if ((_guestCount || 1) >= 2 && _npMins !== null && _npMins < NO_PREBOOK_MIN && _noPrebookOkFor !== dateVal + '|' + startVal) {
+    if (!_ctTat.nhom && (_guestCount || 1) >= 2 && _npMins !== null && _npMins < NO_PREBOOK_MIN && _noPrebookOkFor !== dateVal + '|' + startVal) {
         var _mb = document.getElementById('modal-btn-main'), _sb = document.getElementById('modal-btn-sub');
         var _mbT = _mb.textContent, _sbT = _sb.textContent;
         var _restore = function () { _mb.textContent = _mbT; _sb.textContent = _sbT; };
@@ -5930,6 +5949,7 @@ function tbgDong() { try { localStorage.setItem(TBG_KEY, '1'); } catch (e) {} do
 .poc-dong.poc-km span,.poc-dong.poc-km span:last-child{color:#f26b1d}.poc-dong.poc-km small{color:#8a93a3}
 .poc-dong.poc-phi span,.poc-dong.poc-phi span:last-child{color:#e0313b}.poc-dong.poc-phi small{color:#8a93a3}
 .poc-diem{margin-top:4px;font-size:clamp(10.5px,3vw,12px);line-height:1.4;color:#b8862a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ct-nhom-an #guest-btn-2 .gtag,body.ct-nhom-an #guest-btn-3 .gtag,body.ct-nhom-an .bnp-b{display:none!important}
 #guest-btn-2 .gtag,#guest-btn-3 .gtag{display:block;font-size:10px;margin-top:3px;opacity:.85;font-weight:400;letter-spacing:0;text-transform:none}
 .kmb{position:relative;display:flex;align-items:center;gap:14px;padding:14px 14px 14px 14px;border-radius:999px;background:linear-gradient(110deg,#1b2333 0%,#2b3a57 60%,#3d5279 100%);color:#fff;box-shadow:0 14px 30px -18px #0b0f18cc;overflow:hidden;text-align:left}
 .kmb::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 85% 0%,#ffffff24,transparent 70%);pointer-events:none}

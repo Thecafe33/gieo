@@ -1759,6 +1759,7 @@ luv u</textarea></div>
                     <span class="text-xs uppercase tracking-wider font-black">Reputation</span>
                     <span id="rep-alert-dot" class="hidden absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-yellow-300 animate-pulse"></span>
                 </button>
+                <button onclick="ctTatMo()" id="btn-ct-tat" class="w-full py-4 rounded-[20px] font-bold shadow-md transform active:scale-95 transition-all flex flex-col items-center justify-center gap-1" style="background:#1b2333; color:white;"><span class="text-xs uppercase tracking-wider font-black">Tắt ưu đãi theo SĐT</span></button>
                 <div class="flex-1 bg-white rounded-[20px] shadow-sm border border-gray-100 p-3 flex flex-col overflow-hidden"><h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 text-center">Live Map</h3><div class="flex-1 flex flex-col gap-2 overflow-y-auto custom-scrollbar" id="vertical-map-container"></div>
                     <button id="btn-store-status" onclick="handleStoreStatusClick()" class="w-full py-4 rounded-[20px] font-black text-xs uppercase shadow-md active:scale-95 transition-all mt-3 bg-white text-gray-400 border border-gray-100">
     Đang Hoạt Động
@@ -7242,8 +7243,76 @@ function _qgTinh(overMs, paidHours) {   // → { gio: [n…] đủ giờ, ngan: 
 // ≥ 10 phút (App kiểm, gắn mib) → phần giờ trong khung 9:00 – 12:00 một dòng 39K size «Phí» (nhóm «khác» như các dòng phí).
 var MIB_TEN = 'Morning in Bed 9:00–12:00', MIB_GIA = 39000, MIB_HET = '2027-01-31', MIB_NGHI = ['2026-12-24', '2026-12-25', '2027-01-01'];
 /** Số giờ đầu của lịch được gộp vào dòng Morning in Bed (0 = không áp). */
+// [TẮT ƯU ĐÃI THEO SĐT 20/12] Danh sách SĐT người đặt bị tắt từng chương trình (nhom = Giảm 50% giờ đầu, mib = Morning in Bed).
+// Firestore ct_bed_tat/{sđt} { nhom, mib, ten, capNhat } — cả hai tắt hết thì xoá doc. Nghe trực tiếp để autoAddBedItems đọc ngay.
+var CT_TAT_COLL = 'ct_bed_tat', CT_TAT_TEN = { nhom: 'Giảm 50% giờ đầu', mib: 'Morning in Bed' };
+var _ctTat = {}, _ctTatHuy = null;
+function _ctTatNghe() {
+    if (_ctTatHuy || typeof fstore === 'undefined') return;
+    _ctTatHuy = fstore.collection(CT_TAT_COLL).onSnapshot(function (q) {
+        var m = {}; q.forEach(function (d) { m[d.id] = d.data() || {}; });
+        _ctTat = m;
+        var md = document.getElementById('modal-ct-tat'); if (md && md.style.display === 'flex') ctTatVe();
+    }, function () { _ctTatHuy = null; });
+}
+try { auth.onAuthStateChanged(function (u) { if (u) _ctTatNghe(); }); } catch (e) {}
+/** SĐT người đặt của lịch có bị tắt chương trình ct ('nhom' | 'mib') không. */
+function _ctTatCo(b, ct) {
+    var p = b && b.phone ? normalizePhone(b.phone) : '';
+    return !!(p && _ctTat[p] && _ctTat[p][ct]);
+}
+function ctTatMo() {
+    _ctTatNghe();
+    var m = document.getElementById('modal-ct-tat'); if (!m) return;
+    m.style.display = 'flex'; ctTatVe();
+    setTimeout(function () { var i = document.getElementById('ct-tat-sdt'); if (i) i.focus(); }, 50);
+}
+function ctTatDong() { var m = document.getElementById('modal-ct-tat'); if (m) m.style.display = 'none'; }
+function _ctTatEsc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function ctTatVe() {
+    var box = document.getElementById('ct-tat-list'); if (!box) return;
+    var ds = Object.keys(_ctTat).sort(function (a, b) { return (Number(_ctTat[b].capNhat) || 0) - (Number(_ctTat[a].capNhat) || 0); });
+    if (!ds.length) { box.innerHTML = '<div style="padding:40px 24px; text-align:center; color:#9ca3af; font-size:14px;">Chưa có SĐT nào bị tắt ưu đãi</div>'; return; }
+    box.innerHTML = ds.map(function (p) {
+        var r = _ctTat[p] || {};
+        var nut = ['nhom', 'mib'].map(function (ct) {
+            var tat = !!r[ct];
+            return '<button onclick="ctTatDoi(\'' + p + '\',\'' + ct + '\')" title="' + (tat ? 'Đang tắt — bấm để bật lại' : 'Đang áp dụng — bấm để tắt') + '" style="padding:8px 12px; border-radius:99px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; border:1px solid ' + (tat ? '#fecaca' : '#d1fae5') + '; background:' + (tat ? '#fef2f2' : '#ecfdf5') + '; color:' + (tat ? '#dc2626' : '#047857') + ';">' + CT_TAT_TEN[ct] + ': ' + (tat ? 'Tắt' : 'Bật') + '</button>';
+        }).join('');
+        return '<div style="padding:14px 24px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #f9fafb;">'
+            + '<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:15px; color:#111; font-family:monospace;">' + _ctTatEsc(p) + '</div>'
+            + '<div style="font-size:12px; color:#6b7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (_ctTatEsc(r.ten) || '—') + '</div></div>'
+            + '<div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">' + nut + '</div>'
+            + '<button onclick="ctTatXoa(\'' + p + '\')" title="Bật lại tất cả và bỏ khỏi danh sách" style="width:34px; height:34px; border-radius:50%; border:none; background:#f3f4f6; color:#6b7280; font-weight:800; cursor:pointer; flex-shrink:0;">×</button>'
+            + '</div>';
+    }).join('');
+}
+function _ctTatGhi(p, r) {
+    var ref = fstore.collection(CT_TAT_COLL).doc(p);
+    var viec = (r.nhom || r.mib) ? ref.set({ nhom: !!r.nhom, mib: !!r.mib, ten: r.ten || '', capNhat: Date.now() }) : ref.delete();
+    return viec.catch(function (e) { alert('Không lưu được: ' + (e && e.message || e)); });
+}
+function ctTatThem() {
+    var i = document.getElementById('ct-tat-sdt'); if (!i) return;
+    var p = normalizePhone(i.value || '');
+    if (!/^0\d{9}$/.test(p)) { alert('SĐT không hợp lệ (cần 10 số, bắt đầu bằng 0)'); return; }
+    if (_ctTat[p]) { alert('SĐT này đã có trong danh sách'); return; }
+    i.value = '';
+    fstore.collection('customers').doc(p).get().then(function (d) { return d.exists ? String((d.data() || {}).name || '') : ''; }).catch(function () { return ''; })
+        .then(function (ten) { return _ctTatGhi(p, { nhom: true, mib: true, ten: ten }); });
+}
+function ctTatDoi(p, ct) {
+    var r = Object.assign({}, _ctTat[p] || {}); r[ct] = !r[ct];
+    if (!r.nhom && !r.mib && !confirm('Cả hai ưu đãi đều bật lại — bỏ SĐT ' + p + ' khỏi danh sách?')) return;
+    _ctTatGhi(p, r);
+}
+function ctTatXoa(p) {
+    if (!confirm('Bật lại tất cả ưu đãi cho ' + p + ' và bỏ khỏi danh sách?')) return;
+    _ctTatGhi(p, {});
+}
+
 function _mibSoGio(b, totalHours) {
-    if (!b || !(parseInt(b.mib) > 0) || b.type === 'walk-in' || b.isWalkIn || !b.start || !b.end) return 0;
+    if (!b || !(parseInt(b.mib) > 0) || b.type === 'walk-in' || b.isWalkIn || !b.start || !b.end || _ctTatCo(b, 'mib')) return 0;
     var d = _parseDateKey(String(b.date || '')); if (!d) return 0;
     var ymd = d.year + '-' + d.month + '-' + d.day;
     if (ymd > MIB_HET || MIB_NGHI.indexOf(ymd) > -1) return 0;
@@ -7351,7 +7420,7 @@ function autoAddBedItems(booking) {
     // Voucher đã dùng / không còn → tự gỡ dòng.
     // [GIẢM NHÓM 19/12] lịch App nhóm ≥ 2 người đặt trước ≥ 10 phút → dòng giảm 50% giờ đầu (không cộng dồn ưu đãi khách mới)
     cart = cart.filter(function(c) { return c.name !== NHOM_TEN; });
-    var _nhomGiam = (booking.type === 'walk-in' || booking.isWalkIn || _mibK) ? 0 : (parseInt(booking.giamNhom) || 0);
+    var _nhomGiam = (booking.type === 'walk-in' || booking.isWalkIn || _mibK || _ctTatCo(booking, 'nhom')) ? 0 : (parseInt(booking.giamNhom) || 0);
     if (_nhomGiam > 0) cart.push({ name: NHOM_TEN, size: 'Phí', price: -_nhomGiam, qty: 1 });
 
     cart = cart.filter(function(c) { return c.name !== KMM_TEN; });
@@ -12782,6 +12851,24 @@ async function showRepDetail(phone, name, bookingId) {
       <div style="display:flex; align-items:center; justify-content:center; height:100%; color:#9ca3af; font-size:16px;">Đang tải...</div>
     </div>
 
+  </div>
+</div>
+
+<!-- [TẮT ƯU ĐÃI THEO SĐT 20/12] ctTatMo / ctTatVe -->
+<div id="modal-ct-tat" onclick="if(event.target===this)ctTatDong()" style="display:none; position:fixed; inset:0; z-index:9990; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:32px;">
+  <div style="background:white; border-radius:32px; box-shadow:0 25px 60px rgba(0,0,0,0.25); width:100%; max-width:640px; max-height:80vh; display:flex; flex-direction:column; overflow:hidden;">
+    <div style="padding:18px 24px; border-bottom:1px solid #f3f4f6; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+      <div>
+        <div style="font-size:22px; font-weight:900; color:#111; letter-spacing:-0.5px;">Tắt ưu đãi theo SĐT</div>
+        <div style="font-size:12px; color:#9ca3af; margin-top:2px;">Xét theo SĐT người đặt. App khách sẽ không hiện ưu đãi đã tắt.</div>
+      </div>
+      <button onclick="ctTatDong()" style="width:36px; height:36px; border-radius:50%; background:#f3f4f6; border:none; cursor:pointer; font-size:18px; font-weight:700; color:#6b7280; flex-shrink:0;">×</button>
+    </div>
+    <div style="padding:16px 24px; display:flex; gap:10px; border-bottom:1px solid #f3f4f6;">
+      <input id="ct-tat-sdt" type="tel" inputmode="numeric" placeholder="Nhập SĐT khách" onkeydown="if(event.key==='Enter')ctTatThem()" style="flex:1; padding:12px 16px; border-radius:16px; border:1px solid #e5e7eb; font-size:15px; font-weight:700; outline:none;">
+      <button onclick="ctTatThem()" style="padding:12px 20px; border-radius:16px; border:none; background:#1b2333; color:white; font-weight:800; font-size:13px; cursor:pointer;">Thêm</button>
+    </div>
+    <div id="ct-tat-list" style="flex:1; overflow-y:auto; min-height:120px;"></div>
   </div>
 </div>
 
