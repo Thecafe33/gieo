@@ -1760,6 +1760,7 @@ luv u</textarea></div>
                     <span id="rep-alert-dot" class="hidden absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-yellow-300 animate-pulse"></span>
                 </button>
                 <button onclick="ctTatMo()" id="btn-ct-tat" class="w-full py-4 rounded-[20px] font-bold shadow-md transform active:scale-95 transition-all flex flex-col items-center justify-center gap-1" style="background:#1b2333; color:white;"><span class="text-xs uppercase tracking-wider font-black">Tắt ưu đãi theo SĐT</span></button>
+                <button onclick="camBedMo()" id="btn-cam-bed" class="w-full py-4 rounded-[20px] font-bold shadow-md transform active:scale-95 transition-all flex flex-col items-center justify-center gap-1" style="background:#b91c1c; color:white;"><span class="text-xs uppercase tracking-wider font-black">Cấm đặt bed theo SĐT</span></button>
                 <div class="flex-1 bg-white rounded-[20px] shadow-sm border border-gray-100 p-3 flex flex-col overflow-hidden"><h3 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 text-center">Live Map</h3><div class="flex-1 flex flex-col gap-2 overflow-y-auto custom-scrollbar" id="vertical-map-container"></div>
                     <button id="btn-store-status" onclick="handleStoreStatusClick()" class="w-full py-4 rounded-[20px] font-black text-xs uppercase shadow-md active:scale-95 transition-all mt-3 bg-white text-gray-400 border border-gray-100">
     Đang Hoạt Động
@@ -5800,6 +5801,16 @@ function submitNewBooking() {
     if (!phoneDigits.startsWith('0')) {
         return alert("Số điện thoại Việt Nam phải bắt đầu bằng số 0!\nVí dụ: 0901234567");
     }
+    // [CẤM ĐẶT BED] người đặt / người đi cùng nằm trong danh sách cấm → không tạo lịch
+    if (submitNewBooking._camOk !== phoneDigits + '|' + compPhone) {
+        var _camDs = [phoneDigits].concat(_camTachSdt(compPhone));
+        _camBedTim(_camDs).then(function (bi) {
+            if (bi) return alert(bi === phoneDigits ? 'SĐT ' + bi + ' không được sử dụng Cafe in Bed của The cafe 33.' : 'SĐT người đi cùng ' + bi + ' không được sử dụng Cafe in Bed của The cafe 33. Vui lòng thay đổi người đi cùng.');
+            submitNewBooking._camOk = phoneDigits + '|' + compPhone; submitNewBooking();
+        });
+        return;
+    }
+    submitNewBooking._camOk = null;
 
     var durationMinutes = 60;
     var now = vnDate();
@@ -7243,6 +7254,67 @@ function _qgTinh(overMs, paidHours) {   // → { gio: [n…] đủ giờ, ngan: 
 // ≥ 10 phút (App kiểm, gắn mib) → phần giờ trong khung 9:00 – 12:00 một dòng 39K size «Phí» (nhóm «khác» như các dòng phí).
 var MIB_TEN = 'Morning in Bed 9:00–12:00', MIB_GIA = 39000, MIB_HET = '2027-01-31', MIB_NGHI = ['2026-12-24', '2026-12-25', '2027-01-01'];
 /** Số giờ đầu của lịch được gộp vào dòng Morning in Bed (0 = không áp). */
+// [CẤM ĐẶT BED THEO SĐT 20/12] Firestore cam_bed/{sđt} { ten, capNhat } — có doc = SĐT không được dùng Cafe in Bed
+// (người đặt hoặc người đi cùng). App khách khoá tab Đặt bed / báo đổi người đi cùng; POS không cho tạo lịch tại quầy.
+var CAM_BED_COLL = 'cam_bed', CAM_BED_NGDC = 'Người đi cùng này không thể sử dụng Cafe in Bed của The cafe 33, vui lòng thay đổi người đi cùng.';
+var _camBed = {}, _camBedHuy = null, _camBedSan = false;
+function _camBedNghe() {
+    if (_camBedHuy || typeof fstore === 'undefined') return;
+    _camBedHuy = fstore.collection(CAM_BED_COLL).onSnapshot(function (q) {
+        var m = {}; q.forEach(function (d) { m[d.id] = d.data() || {}; });
+        _camBed = m; _camBedSan = true;
+        var md = document.getElementById('modal-cam-bed'); if (md && md.style.display === 'flex') camBedVe();
+    }, function () { _camBedHuy = null; });
+}
+try { auth.onAuthStateChanged(function (u) { if (u) _camBedNghe(); }); } catch (e) {}
+/** Tách chuỗi SĐT (có thể nhiều số «a, b») → mảng số 10 chữ số. */
+function _camTachSdt(x) { return String(x || '').split(/[,;\/\n]+/).map(function (v) { return v.replace(/[^0-9]/g, ''); }).filter(function (v) { return v.length >= 9; }); }
+/** Trả về số bị cấm đầu tiên trong danh sách (đọc thẳng Firestore nếu bộ nghe chưa sẵn), '' nếu không có. */
+function _camBedTim(ds) {
+    ds = (ds || []).filter(Boolean);
+    if (_camBedSan || !ds.length) return Promise.resolve(ds.find(function (p) { return !!_camBed[p]; }) || '');
+    return Promise.all(ds.map(function (p) { return fstore.collection(CAM_BED_COLL).doc(p).get().then(function (d) { return d.exists ? p : ''; }).catch(function () { return ''; }); }))
+        .then(function (r) { return r.find(Boolean) || ''; });
+}
+function camBedMo() {
+    _camBedNghe();
+    var m = document.getElementById('modal-cam-bed'); if (!m) return;
+    m.style.display = 'flex'; camBedVe();
+    setTimeout(function () { var i = document.getElementById('cam-bed-sdt'); if (i) i.focus(); }, 50);
+}
+function camBedDong() { var m = document.getElementById('modal-cam-bed'); if (m) m.style.display = 'none'; }
+function camBedVe() {
+    var box = document.getElementById('cam-bed-list'); if (!box) return;
+    var ds = Object.keys(_camBed).sort(function (a, b) { return (Number(_camBed[b].capNhat) || 0) - (Number(_camBed[a].capNhat) || 0); });
+    if (!ds.length) { box.innerHTML = '<div style="padding:40px 24px; text-align:center; color:#9ca3af; font-size:14px;">Chưa có SĐT nào bị cấm đặt bed</div>'; return; }
+    box.innerHTML = ds.map(function (p) {
+        var r = _camBed[p] || {}, ngay = r.capNhat ? new Date(Number(r.capNhat)).toLocaleDateString('vi-VN') : '';
+        return '<div style="padding:14px 24px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #f9fafb;">'
+            + '<div style="flex:1; min-width:0;"><div style="font-weight:800; font-size:15px; color:#111; font-family:monospace;">' + _ctTatEsc(p) + '</div>'
+            + '<div style="font-size:12px; color:#6b7280; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + (_ctTatEsc(r.ten) || '—') + (ngay ? ' · cấm từ ' + ngay : '') + '</div></div>'
+            + '<button onclick="camBedXoa(\'' + p + '\')" style="padding:8px 14px; border-radius:99px; font-size:12px; font-weight:800; cursor:pointer; border:1px solid #e5e7eb; background:#fff; color:#374151;">Bỏ cấm</button>'
+            + '</div>';
+    }).join('');
+}
+function camBedThem() {
+    var i = document.getElementById('cam-bed-sdt'); if (!i) return;
+    var p = normalizePhone(i.value || '');
+    if (!/^0\d{9}$/.test(p)) { alert('SĐT không hợp lệ (cần 10 số, bắt đầu bằng 0)'); return; }
+    if (_camBed[p]) { alert('SĐT này đã bị cấm đặt bed'); return; }
+    i.value = '';
+    fstore.collection('customers').doc(p).get().then(function (d) { return d.exists ? String((d.data() || {}).name || '') : ''; }).catch(function () { return ''; })
+        .then(function (ten) {
+            return _posConfirm('Cấm SĐT ' + p + (ten ? ' (' + ten + ')' : '') + ' đặt Cafe in Bed?', 'Cấm', 'Huỷ').then(function (ok) {
+                if (ok) return fstore.collection(CAM_BED_COLL).doc(p).set({ ten: ten, capNhat: Date.now() });
+            });
+        }).catch(function (e) { alert('Không lưu được: ' + (e && e.message || e)); });
+}
+function camBedXoa(p) {
+    _posConfirm('Bỏ cấm đặt bed cho ' + p + '?', 'Bỏ cấm', 'Huỷ').then(function (ok) {
+        if (ok) return fstore.collection(CAM_BED_COLL).doc(p).delete();
+    }).catch(function (e) { alert('Không lưu được: ' + (e && e.message || e)); });
+}
+
 // [TẮT ƯU ĐÃI THEO SĐT 20/12] Danh sách SĐT người đặt bị tắt từng chương trình (nhom = Giảm 50% giờ đầu, mib = Morning in Bed).
 // Firestore ct_bed_tat/{sđt} { nhom, mib, ten, capNhat } — cả hai tắt hết thì xoá doc. Nghe trực tiếp để autoAddBedItems đọc ngay.
 var CT_TAT_COLL = 'ct_bed_tat', CT_TAT_TEN = { nhom: 'Giảm 50% giờ đầu', mib: 'Morning in Bed' };
@@ -12859,6 +12931,24 @@ async function showRepDetail(phone, name, bookingId) {
       <div style="display:flex; align-items:center; justify-content:center; height:100%; color:#9ca3af; font-size:16px;">Đang tải...</div>
     </div>
 
+  </div>
+</div>
+
+<!-- [CẤM ĐẶT BED THEO SĐT 20/12] camBedMo / camBedVe -->
+<div id="modal-cam-bed" onclick="if(event.target===this)camBedDong()" style="display:none; position:fixed; inset:0; z-index:9990; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:32px;">
+  <div style="background:white; border-radius:32px; box-shadow:0 25px 60px rgba(0,0,0,0.25); width:100%; max-width:600px; max-height:80vh; display:flex; flex-direction:column; overflow:hidden;">
+    <div style="padding:18px 24px; border-bottom:1px solid #f3f4f6; display:flex; align-items:center; justify-content:space-between; gap:16px;">
+      <div>
+        <div style="font-size:22px; font-weight:900; color:#111; letter-spacing:-0.5px;">Cấm đặt bed theo SĐT</div>
+        <div style="font-size:12px; color:#9ca3af; margin-top:2px;">SĐT trong danh sách không đặt được Cafe in Bed (kể cả làm người đi cùng), vẫn dùng các ưu đãi khác.</div>
+      </div>
+      <button onclick="camBedDong()" style="width:36px; height:36px; border-radius:50%; background:#f3f4f6; border:none; cursor:pointer; font-size:18px; font-weight:700; color:#6b7280; flex-shrink:0;">×</button>
+    </div>
+    <div style="padding:16px 24px; display:flex; gap:10px; border-bottom:1px solid #f3f4f6;">
+      <input id="cam-bed-sdt" type="tel" inputmode="numeric" placeholder="Nhập SĐT khách" onkeydown="if(event.key==='Enter')camBedThem()" style="flex:1; padding:12px 16px; border-radius:16px; border:1px solid #e5e7eb; font-size:15px; font-weight:700; outline:none;">
+      <button onclick="camBedThem()" style="padding:12px 20px; border-radius:16px; border:none; background:#b91c1c; color:white; font-weight:800; font-size:13px; cursor:pointer;">Cấm</button>
+    </div>
+    <div id="cam-bed-list" style="flex:1; overflow-y:auto; min-height:120px;"></div>
   </div>
 </div>
 

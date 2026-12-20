@@ -1857,6 +1857,15 @@ body.lc-on,html:has(#login-screen:not(.hidden)),body:has(#login-screen:not(.hidd
 
     </div>
     <div id="tab-bed" class="tab-content hidden" style="padding-top:0;">
+      <div id="cam-khoa" class="cbk" style="display:none"><div class="mc2 cbk-the">
+        <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+        <div class="bn-chu" aria-hidden="true"><small>The cafe</small>33</div>
+        <div class="mc2-tren"><div><p class="mc2-nhan">Cafe in Bed</p><p class="mc2-ten">Tài khoản không thể đặt bed</p></div></div>
+        <div class="bn-kinh mc2-kinh cbk-kinh">
+          <div class="cbk-dau"><span class="cbk-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><b>Số điện thoại của bạn hiện không thể đặt Cafe in Bed</b></div>
+          <p class="mc2-ghi cbk-ghi">Bạn vẫn tích điểm, tích tem To Go, đổi quà và dùng các ưu đãi thành viên khác của The cafe 33 như bình thường.</p>
+        </div>
+      </div></div>
       <!-- VIEW 1: Đặt bed bình thường -->
       <div id="bed-booking-view" class="p-6 pb-40" style="padding-top:72px;">
 
@@ -2891,6 +2900,38 @@ function _upAct(key, act) {
 // Đặt sát giờ: đi 1 người không sao; nhóm được báo mất giảm 50% (không tính phí). Chỉ lịch tạo tại quầy mới có phí.
 var NO_PREBOOK_MIN = 10, _noPrebookOkFor = null, NHOM_GIAM = 10000;
 // Một số tài khoản không nhận ưu đãi nhóm / khung sáng — đọc một lần khi vào app, lỗi đọc thì coi như nhận bình thường.
+// Số không được dùng Cafe in Bed: khoá tab Đặt bed; số người đi cùng nằm trong danh sách → báo đổi người đi cùng.
+var CAM_COLL = 'cam_bed', CAM_NGDC = 'Người đi cùng này không thể sử dụng Cafe in Bed của The cafe 33, vui lòng thay đổi người đi cùng.';
+var _camBan = null, _camNgdc = {};
+function _camAp() { var t = document.getElementById('tab-bed'); if (t) t.classList.toggle('cam-on', _camBan === true); if (document.body) document.body.classList.toggle('cam-an', _camBan === true); }
+function _camDoc(p) { return fstore.collection(CAM_COLL).doc(p).get().then(function (d) { return d.exists; }).catch(function () { return false; }); }
+function _camTai(phone) {
+    _camBan = null; _camAp();
+    if (!phone || typeof fstore === 'undefined') { _camBan = false; return Promise.resolve(false); }
+    return _camDoc(String(phone).replace(/\D/g, '')).then(function (co) { if (String(curPhone || '') === String(phone)) { _camBan = co; _camAp(); } return co; });
+}
+function _camSo(id) { return ((document.getElementById(id) || {}).value || '').replace(/\D/g, ''); }
+function _camKiemO(id) {
+    var p = _camSo(id); if (p.length !== 10) return;
+    var hien = function () { if (_camNgdc[p] && _camSo(id) === p) _bkFieldErr(id, CAM_NGDC); };
+    if (_camNgdc[p] !== undefined) return hien();
+    _camDoc(p).then(function (co) { _camNgdc[p] = co; hien(); });
+}
+document.addEventListener('input', function (e) { var id = e.target && e.target.id; if (id === 'book-cphone' || id === 'book-cphone2') _camKiemO(id); });
+/** Chặn đặt: true = đã báo / đang tải lại, handleBooking dừng. */
+function _camChan() {
+    if (_camBan === null && curPhone) { _camTai(curPhone).then(function () { handleBooking(); }); return true; }
+    if (_camBan) { _camAp(); return true; }
+    var o = [];
+    if ((_guestCount || 1) >= 2) o.push('book-cphone');
+    if ((_guestCount || 1) >= 3) o.push('book-cphone2');
+    o = o.filter(function (id) { return _camSo(id).length >= 9; });
+    var thieu = o.map(_camSo).filter(function (p) { return _camNgdc[p] === undefined; });
+    if (thieu.length) { Promise.all(thieu.map(function (p) { return _camDoc(p).then(function (co) { _camNgdc[p] = co; }); })).then(function () { handleBooking(); }); return true; }
+    var bi = o.find(function (id) { return _camNgdc[_camSo(id)]; });
+    if (bi) { _bkFieldErr(bi, CAM_NGDC); return true; }
+    return false;
+}
 var _ctTat = { nhom: false, mib: false };
 function _ctTai(phone) {
     _ctTat = { nhom: false, mib: false }; _ctAp();
@@ -3205,6 +3246,7 @@ function showDashboard(phone) {
     curPhone = phone;
     if (typeof _kmmTai === 'function') _kmmTai(phone);
     _ctTai(phone);
+    _camTai(phone);
     document.getElementById('login-screen').classList.add('hidden');
     document.getElementById('main-app').classList.remove('hidden');
     document.getElementById('nav-bar').classList.remove('hidden');
@@ -4010,6 +4052,7 @@ function _checkActiveBooking(phone, dateYMD, callback) {
 }
 
 function handleBooking() {
+    if (_camChan()) return;
     // A. Validate Input (Giữ nguyên)
     if (!document.getElementById('agree-rules').checked) return _bkFieldErr('agree-rules', 'Bạn tick vào đây để đồng ý nội quy nhé');
 
@@ -5914,6 +5957,16 @@ function tbgDong() { try { localStorage.setItem(TBG_KEY, '1'); } catch (e) {} do
 .poc-dong.poc-phi span,.poc-dong.poc-phi span:last-child{color:#e0313b}.poc-dong.poc-phi small{color:#8a93a3}
 .poc-diem{margin-top:4px;font-size:clamp(10.5px,3vw,12px);line-height:1.4;color:#b8862a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.ct-nhom-an #guest-btn-2 .gtag,body.ct-nhom-an #guest-btn-3 .gtag,body.ct-nhom-an .bnp-b{display:none!important}
+body.cam-an #bed-note-pill{display:none!important}
+#tab-bed.cam-on>:not(#cam-khoa){display:none!important}
+#tab-bed.cam-on>#cam-khoa{display:block!important}
+.cbk{padding:72px 20px 160px}
+.cbk-the{min-height:360px}
+.cbk-kinh{padding:22px 22px 24px}
+.cbk-dau{display:flex;align-items:center;gap:12px}
+.cbk-dau b{font-weight:400;font-size:17px;line-height:1.3;letter-spacing:-.01em}
+.cbk-ico{flex-shrink:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#ffffff1f;box-shadow:inset 0 0 0 1px #ffffff33;color:#fff}
+.cbk-ghi{margin-top:12px;font-size:12px}
 #guest-btn-2 .gtag,#guest-btn-3 .gtag{display:block;font-size:10px;margin-top:3px;opacity:.85;font-weight:400;letter-spacing:0;text-transform:none}
 .kmb{position:relative;display:flex;align-items:center;gap:14px;padding:14px 14px 14px 14px;border-radius:999px;background:linear-gradient(110deg,#1b2333 0%,#2b3a57 60%,#3d5279 100%);color:#fff;box-shadow:0 14px 30px -18px #0b0f18cc;overflow:hidden;text-align:left}
 .kmb::after{content:"";position:absolute;inset:0;background:radial-gradient(120px 60px at 85% 0%,#ffffff24,transparent 70%);pointer-events:none}
