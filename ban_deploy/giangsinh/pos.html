@@ -7406,7 +7406,8 @@ function autoAddBedItems(booking) {
     // Phí không đặt trước 10K — chỉ lịch tạo ở quầy (walk-in). Xem _noPrebookFeeReason.
     cart = cart.filter(function(c) { return c.name !== NO_PREBOOK_FEE_NAME; });
     var _npReason = _noPrebookFeeReason(booking, Date.now());
-    if (_npReason) cart.push({ name: NO_PREBOOK_FEE_NAME, size: 'Phí', price: NO_PREBOOK_FEE, qty: 1 });
+    var _npSoKhach = _npReason ? _soKhachLich(booking) : 0;
+    if (_npReason) cart.push({ name: NO_PREBOOK_FEE_NAME, size: 'Phí', price: NO_PREBOOK_FEE, qty: _npSoKhach });
 
     // Thêm phí chọn ô bed nếu khách có yêu cầu và phí > 0
     var bedPickFee = parseInt(booking.preferBedFee) || 0;
@@ -7452,7 +7453,7 @@ function autoAddBedItems(booking) {
     for (var t = _mibK + 1; t <= totalHours; t++) bedTotal += bedHourPrice(t);
     var msg = `Đã thêm ${totalHours} giờ bed · ${bedTotal.toLocaleString()}đ` + (_mibK ? ' (Morning in Bed)' : '');
     if (bedPickFee > 0) msg += ` · +${bedPickFee.toLocaleString()}đ phí chọn Bed 0${booking.preferredBed}`;
-    if (_npReason) msg += ` · +10.000đ phí không đặt trước (${_npReason})`;
+    if (_npReason) msg += ` · +${(NO_PREBOOK_FEE * _npSoKhach).toLocaleString()}đ phí không đặt trước${_npSoKhach > 1 ? ' (' + _npSoKhach + ' khách)' : ''} (${_npReason})`;
     if (_kmmGiam > 0) msg += ` · −${_kmmGiam.toLocaleString()}đ ưu đãi khách mới`;
     if (_nhomGiam > 0) msg += ` · −${_nhomGiam.toLocaleString()}đ giảm 50% giờ đầu (nhóm)`;
     if (_ddDiem > 0) msg += ` · −${_ddDiem.toLocaleString()}đ đổi ${_ddDiem.toLocaleString()} điểm`;
@@ -7460,7 +7461,14 @@ function autoAddBedItems(booking) {
 }
 
 // [14/10 → 19/12] PHÍ KHÔNG ĐẶT TRƯỚC 10K: chỉ lịch tạo tại quầy. NO_PREBOOK_MIN = mốc «đặt trước» (10 phút).
+// [20/12] chủ dự án: 10K MỖI NGƯỜI — dòng phí qty = số khách của lịch (_soKhachLich).
 var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';
+/** Số khách của lịch: guestCount, không có thì 1 + số tên người đi cùng (lịch tại quầy ghi «Tên A, Tên B»). */
+function _soKhachLich(b) {
+    var n = parseInt(b && b.guestCount);
+    if (n > 0) return n;
+    return 1 + String((b && b.compName) || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).length;
+}
 // [ƯU ĐÃI KHÁCH MỚI 18/12] App ghi uu_dai_khach_moi/{sđt} {trangThai:'con'} khi số hoàn toàn mới đăng ký.
 // Đơn đầu tiên có giờ bed của số đó thanh toán xong → đóng voucher (dù dòng giảm còn hay đã bị xoá).
 var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới';

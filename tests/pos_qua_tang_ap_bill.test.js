@@ -63,12 +63,12 @@ const cache = { gift_A: BED, gift_B: { label: '1 Gấu bông', type: 'fixed', va
 
 // 7) Mở lại lịch bed sau khi đã áp quà → autoAddBedItems không được xoá dòng quà / thêm trùng giờ
 (() => {
-  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason', '_qgPhiNgan', '_qgTinh', '_mibSoGio']);
+  const src2 = extract('pos.html', ['autoAddBedItems', 'bedHourPrice', 'bedHourName', '_isBedHourLine', '_pushBedHour', '_parseDateKey', '_pushKeyTimeMs', '_bookingCreatedMs', '_bookingStartMs', '_noPrebookFeeReason', '_qgPhiNgan', '_qgTinh', '_mibSoGio', '_soKhachLich']);
   const mk = tail => new Function('cart0', 'bk', 'arg', [
     "var _PUSH_CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz'; var KMM_COLL = 'uu_dai_khach_moi', KMM_TEN = 'Ưu đãi khách mới'; var NO_PREBOOK_MIN = 10, NO_PREBOOK_FEE = 10000, NO_PREBOOK_FEE_NAME = 'Phí không đặt trước';",
     "var NHOM_TEN = 'Giảm 50% giờ đầu'; var QG_MIEN_MS = 5*60000, QG_NGAN_MS = 15*60000, QG_TEN = 'Quá giờ dưới 15 phút';",
     "var MIB_TEN = 'Morning in Bed 9:00–12:00', MIB_GIA = 39000, MIB_HET = '2027-01-31', MIB_NGHI = ['2026-12-24', '2026-12-25', '2027-01-01'];",
-    "var DD_TEN = 'Đổi điểm tích luỹ', DD_TOI_DA = 4000;",
+    "var DD_TEN = 'Đổi điểm tích luỹ', DD_TOI_DA = 4000; function _ctTatCo() { return false; }",
     'var cart = cart0; var menu = [];',
     'function renderCart() {} function showToast() {}', src2, tail].join('\n'));
   const run = mk('autoAddBedItems(bk || { start: "14:05", end: "16:29" }); return cart;');
@@ -97,8 +97,10 @@ const cache = { gift_A: BED, gift_B: { label: '1 Gấu bông', type: 'fixed', va
   let w = run([], { start: '14:00', end: '15:00', type: 'walk-in', guestCount: 2, giamNhom: 10000 });
   w = run(w, { start: '14:00', end: '15:00', type: 'walk-in', guestCount: 2, giamNhom: 10000 });
   const fee = w.filter(i => i.name === 'Phí không đặt trước');
-  if (fee.length !== 1 || fee[0].price !== 10000 || sum(w) !== 30000 || w.some(i => i.name === 'Giảm 50% giờ đầu')) fail('Phí không đặt trước walk-in', w);
-  else console.log('ok Lịch tại quầy: 1h bed 20.000 + phí 10.000, không giảm nhóm, mở lại order không cộng trùng');
+  if (fee.length !== 1 || fee[0].price !== 10000 || fee[0].qty !== 2 || sum(w) !== 40000 || w.some(i => i.name === 'Giảm 50% giờ đầu')) fail('Phí không đặt trước walk-in 2 khách = 2 × 10K', w);
+  else console.log('ok Lịch tại quầy: 1h bed 20.000 + phí 2 × 10.000, không giảm nhóm, mở lại order không cộng trùng');
+  const w1 = run([], { start: '14:00', end: '15:00', type: 'walk-in', compName: 'An, Bình' });
+  if (sum(w1) !== 50000) fail('walk-in không có guestCount, 2 người đi cùng → 3 khách × 10K', w1);
   // Lịch app nhóm đặt trước: 1 dòng «Giảm 50% giờ đầu» −10K (size Phí), không phí, không cộng trùng khi mở lại
   let g = run([], { start: '14:00', end: '16:00', type: 'app', guestCount: 2, giamNhom: 10000 });
   g = run(g, { start: '14:00', end: '16:00', type: 'app', guestCount: 2, giamNhom: 10000 });

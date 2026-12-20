@@ -36,7 +36,7 @@ mock += "\nfirebase.database.ServerValue={TIMESTAMP:0}; firebase.firestore.Field
     chk(!cart.some(i => i.name === NHOM_TEN || i.name === 'Phí không đặt trước') && sum() === 40000, 'nhóm đặt sát giờ (không giamNhom) → không giảm, không phí', cart);
     // 3) Phí chỉ cho lịch tại quầy
     cart = []; autoAddBedItems(lich({ type: 'walk-in', isWalkIn: true, guestCount: 2, giamNhom: 10000, end: '15:00' })); await sleep(200);
-    chk(cart.some(i => i.name === 'Phí không đặt trước' && i.price === 10000) && !cart.some(i => i.name === NHOM_TEN) && sum() === 30000, 'lịch tại quầy → phí 10.000, không giảm nhóm', cart);
+    chk(cart.some(i => i.name === 'Phí không đặt trước' && i.price === 10000 && i.qty === 2) && !cart.some(i => i.name === NHOM_TEN) && sum() === 40000, 'lịch tại quầy 2 khách → phí 2 × 10.000, không giảm nhóm', cart);
     cart = []; autoAddBedItems(lich({ guestCount: 1, createdAt: new Date(Date.now() - 60e3).toISOString(), end: '15:00' })); await sleep(200);
     chk(!cart.some(i => i.name === 'Phí không đặt trước') && sum() === 20000, 'đi 1 người đặt qua app sát giờ → không phí', cart);
     // 3b) Đổi điểm (doiDiem): đủ điểm → dòng giảm; thiếu điểm → tự gỡ; lịch tại quầy bỏ qua; tối đa 4.000
