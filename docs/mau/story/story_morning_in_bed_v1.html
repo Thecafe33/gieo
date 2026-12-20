@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Story fanpage — Morning in Bed v1</title>
+<link href="https://fonts.googleapis.com/css2?family=Cal+Sans&display=swap" rel="stylesheet">
+<style>
+/* Story 1080×1920 (9:16) — cùng phong cách banner «Cafe in bed» (ảnh chụp mờ + kính lỏng + chữ kính The cafe 33) và thẻ Morning in Bed (tia nắng). */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+body{font-family:"Cal Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:#fff}
+.st{position:relative;width:1080px;height:1920px;overflow:hidden;isolation:isolate}
+/* ảnh chụp mờ: chăn trắng buổi sáng, gối, ly cà phê nhoè, đáy chìm xanh đậm */
+.mo{position:absolute;inset:0;z-index:-3;overflow:hidden;background:radial-gradient(120% 75% at 70% 8%,#fffaf0 0%,#f2f1ea 22%,#dfe6e2 40%,#aec4b8 58%,#3d6452 78%,#0b2a1c 92%,#06140d 100%)}
+.mo i{position:absolute;display:block;border-radius:50%}
+.mo .chan1{width:150%;height:46%;left:-40%;top:16%;background:radial-gradient(closest-side,#fff 0%,#f6f5ef 55%,#f6f5ef00 100%);filter:blur(30px)}
+.mo .nep1{width:110%;height:13%;left:-20%;top:34%;border-radius:60%;background:linear-gradient(180deg,#fff0,#cdd7d1 45%,#fff0);transform:rotate(-14deg);filter:blur(26px)}
+.mo .nep2{width:95%;height:10%;left:5%;top:46%;border-radius:60%;background:linear-gradient(180deg,#fff0,#a9bdb2 50%,#fff0);transform:rotate(-9deg);filter:blur(30px)}
+.mo .goi{width:70%;height:26%;right:-18%;top:6%;border-radius:42%;background:radial-gradient(circle at 40% 40%,#fff,#eef0ea 60%,#cfd8d2);filter:blur(22px);transform:rotate(12deg)}
+.mo .ly{width:20%;height:14%;left:12%;top:24%;border-radius:22% 22% 38% 38%;background:radial-gradient(circle at 45% 30%,#8a6a52,#3b2b21 70%);filter:blur(26px);opacity:.7}
+.mo .bot{width:16%;height:4%;left:14%;top:22.5%;background:#f6efe6;filter:blur(16px);opacity:.9}
+.mo .den{width:140%;height:50%;left:-20%;bottom:-18%;background:radial-gradient(closest-side,#06140d 0%,#06140de6 45%,#0000 100%);filter:blur(30px)}
+.mo:after{content:"";position:absolute;inset:0;opacity:.16;mix-blend-mode:multiply;background-image:radial-gradient(#0003 1.4px,#0000 1.4px);background-size:5px 5px}
+/* tia nắng + mặt trời góc trên phải */
+.nang{position:absolute;inset:0;z-index:-2;pointer-events:none;background:conic-gradient(from 180deg at 90% 4%,#fff8dc00 0deg,#fff8dc00 18deg,#fff8dcc4 21deg,#fff8dc00 25deg,#fff8dc00 33deg,#fff8dc99 37deg,#fff8dc00 43deg,#fff8dc00 50deg,#fff8dcb8 53deg,#fff8dc00 57deg,#fff8dc00 64deg,#fff8dc8c 69deg,#fff8dc00 75deg,#fff8dc00 83deg,#fff8dc80 86deg,#fff8dc00 90deg,#fff8dc00 360deg);
+ -webkit-mask:radial-gradient(85% 70% at 90% 4%,#000 0%,#0008 55%,#0000 100%);mask:radial-gradient(85% 70% at 90% 4%,#000 0%,#0008 55%,#0000 100%);filter:blur(5px);mix-blend-mode:screen}
+.mt{position:absolute;z-index:-1;right:-150px;top:-170px;width:560px;height:560px;border-radius:50%;background:radial-gradient(closest-side,#fffbe6 0%,#ffeeb0cc 35%,#ffe08a00 100%)}
+/* chữ kính The cafe 33 */
+.chu-kinh{position:absolute;left:84px;top:200px;font-weight:400;line-height:.88;letter-spacing:-.03em;font-size:118px;
+ color:#ffffff59;-webkit-text-stroke:1.4px #ffffffc4;
+ text-shadow:0 2px 0 #ffffffcc,0 -2px 0 #00000026,0 4px 6px #0000001f,0 20px 48px #00301f33,0 0 36px #ffffff66}
+.chu-kinh small{display:block;font-size:.42em;letter-spacing:-.01em;margin-bottom:.1em}
+/* tiêu đề lớn */
+.duoi{position:absolute;left:64px;right:64px;bottom:120px;display:flex;flex-direction:column}
+.tieu{padding:0 20px;color:#0b1a12;margin-bottom:56px}
+.nhan{display:inline-flex;align-items:center;gap:14px;height:62px;padding:0 28px;border-radius:999px;background:#ffffffb8;color:#0d3b27;font-size:28px;letter-spacing:.01em;box-shadow:0 10px 30px -18px #00301f99}
+.nhan i{width:14px;height:14px;border-radius:50%;background:#f2a516;box-shadow:0 0 0 6px #f2a51633}
+.tieu h1{font-weight:400;font-size:150px;line-height:.92;letter-spacing:-.035em;margin-top:30px;text-shadow:0 2px 30px #ffffff80}
+.tieu p{font-size:44px;line-height:1.28;margin-top:30px;color:#0b1a12d9;max-width:860px}
+/* thẻ kính lỏng giá */
+.kinh{position:relative;border-radius:64px;overflow:hidden;padding:52px 56px 50px;
+ background:linear-gradient(160deg,#1e3a2e59 0%,#0b2219a6 55%,#04100ad0 100%);
+ -webkit-backdrop-filter:blur(36px) saturate(160%);backdrop-filter:blur(36px) saturate(160%);
+ box-shadow:inset 0 2px 0 #ffffff80,inset 0 0 0 2px #ffffff33,0 50px 90px -40px #000c}
+.kinh:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:3px;pointer-events:none;
+ background:conic-gradient(from 210deg,#fff0 0deg,#ff7ac680 40deg,#ffd36e80 80deg,#7affc880 120deg,#6ec8ff99 160deg,#fff0 200deg,#fff0 290deg,#b48bff80 330deg,#fff0 360deg);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:blur(1px)}
+.kinh:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(90% 50% at 15% 0%,#ffffff33,#fff0 60%)}
+.kinh>*{position:relative;z-index:2}
+.hang{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.gia b{display:block;font-weight:400;font-size:190px;line-height:.82;letter-spacing:-.04em}
+.gia span{display:block;font-size:34px;color:#ffffffb3;margin-top:18px}
+.khung{text-align:right}
+.khung b{display:block;font-weight:400;font-size:66px;letter-spacing:-.02em;line-height:1}
+.khung span{display:block;font-size:32px;color:#ffffffb3;margin-top:12px}
+.gach{height:2px;background:#ffffff26;margin:42px 0 34px}
+.dk{font-size:34px;line-height:1.42;color:#ffffffe0}
+.dk em{font-style:normal;color:#ffe9a8}
+/* nút + chú thích */
+.nut{margin-top:40px;height:120px;border-radius:999px;background:#fff;color:#0d3b27;display:flex;align-items:center;justify-content:center;gap:20px;font-size:46px;box-shadow:0 24px 50px -24px #000}
+.nut svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.phu{margin-top:28px;text-align:center;font-size:27px;line-height:1.4;color:#ffffff99}
+</style></head>
+<body><div class="st">
+ <div class="mo"><i class="chan1"></i><i class="goi"></i><i class="nep1"></i><i class="nep2"></i><i class="den"></i></div>
+ <div class="nang"></div><div class="mt"></div>
+ <div class="chu-kinh"><small>The cafe</small>33</div>
+ <div class="duoi"><div class="tieu">
+  <span class="nhan"><i></i>Ưu đãi buổi sáng</span>
+  <h1>Morning<br>in Bed</h1>
+  <p>Sáng nay chẳng cần vội. Nắng sớm, chăn êm, cứ thong thả nằm dài cả buổi.</p>
+ </div>
+ <div class="kinh">
+  <div class="hang">
+   <div class="gia"><b>39K</b><span>cho cả buổi sáng / bed</span></div>
+   <div class="khung"><b>9:00 – 12:00</b><span>Thứ Hai – Thứ Sáu</span></div>
+  </div>
+  <div class="gach"></div>
+  <p class="dk">Đặt trên app <em>trước ít nhất 10 phút</em> và vào bed <em>trước 10 giờ</em> là được giá này. Ở lại sau 12 giờ thì tính tiếp theo giờ như bình thường nha.</p>
+ </div>
+ <div class="nut">Đặt bed trên app <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></div>
+ <div class="phu">the-cafe-33.web.app · Áp dụng tới 31/01/2027<br>Nghỉ ưu đãi các ngày 24/12, 25/12 và 01/01</div>
+</div></div></body></html>
