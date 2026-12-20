@@ -1,6 +1,9 @@
 # Kế hoạch — posgieo & quanlygieo giao diện mới theo thiết kế `index_giangsinh.html` (20/12/2026)
 
-> Trạng thái: **KẾ HOẠCH — chờ chủ dự án duyệt + trả lời 4 câu hỏi ở mục 6.** Chưa sửa file nào.
+> **ĐỔI HƯỚNG 20/12 (chủ dự án):** hệ thống cũ sẽ ngừng, app mới chạy dữ liệu + nghiệp vụ hoàn toàn mới → **VIẾT MỚI**, không đắp giao diện lên app cũ. Mục 2–5 bên dưới (bộ da + giữ id cũ) KHÔNG còn áp dụng.
+> Thứ tự chủ dự án chốt: **làm VỎ trước** (dựng lại đủ các màn của app cũ theo thiết kế index Giáng sinh, duyệt từng đợt), **ruột sau** (nối nghiệp vụ mới khi đã đủ màn, tránh chắp vá).
+> - Đợt vỏ 1 — posgieo: header, sidebar, màn bán, popup size, giỏ, thanh toán, tiền mặt, chuyển khoản, tách bill, thanh toán xong, hộp hỏi lại + toast → mẫu `docs/mau/mau_posgieo_moi_vo_v1.html` (CHỜ DUYỆT; có nút đổi màu hồng / xanh băng và bật / tắt Giáng sinh).
+> - Còn phải giữ: tài nguyên dùng chung TC33 / XOFA (`customers`, `rewards`, `bank_confirmations`, tài khoản, rules) không đổi cấu trúc; dữ liệu app mới dùng tên riêng.
 
 ## 1. Đã khảo sát (phản biện trước khi làm)
 
