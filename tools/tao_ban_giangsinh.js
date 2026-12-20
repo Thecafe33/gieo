@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, '..');
 const GAU_NOEL = '<!-- [GIÁNG SINH] quay trúng gấu Noel 2026 (gau_noel_giangsinh.v6.js) -->\n<script src="gau_noel_giangsinh.v6.js" data-quan="khach"></script>\n';
 
 const CSS = `
-  <!-- [GIÁNG SINH] tông lạnh — chỉ phủ lên màn đăng nhập, sinh bởi tools/tao_ban_giangsinh.js -->
+  <!-- [GIÁNG SINH] tông lạnh — chỉ phủ lên màn đăng nhập -->
   <style id="login-xmas">
   /* tuyết rơi: mỗi bông chỉ animate transform (GPU), dựng 1 lần; màn đăng nhập ẩn (display:none) = dừng hẳn */
   #login-screen .lc-snow{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -200,7 +200,7 @@ function taoGiangSinh(src) {
   // 7. dấu nhận biết
   // [GẤU NOEL 2026] quay trúng gấu (gau_noel_giangsinh.v6.js — tự tắt khi chương trình TẮT ở pos › Quản lý › Gấu Noel)
   thay('</body>', GAU_NOEL + '</body>', '</body>');
-  thay('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- BẢN GIÁNG SINH — sinh tự động từ index.html bằng tools/tao_ban_giangsinh.js. KHÔNG sửa tay: sửa index.html rồi chạy lại. -->', 'DOCTYPE');
+  thay('<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- BẢN GIÁNG SINH -->', 'DOCTYPE');
   return h;
 }
 

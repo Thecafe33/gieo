@@ -24,9 +24,9 @@ function thayDung1(h, tim, moi, ten, nguon) {
 function ganLixi(h, glueFile, nguon) {
   if (/lixi\.v\d+\.js/.test(h)) throw new Error(nguon + ': đã có lì xì — phải sinh từ bản BÌNH THƯỜNG');
   const glue = fs.readFileSync(path.join(__dirname, 'tet', glueFile), 'utf8');
-  h = thayDung1(h, '</body>', '<!-- [LÌ XÌ TẾT 2027] lõi dùng chung + phần gắn riêng app này (tools/tet/' + glueFile + ') -->\n' +
+  h = thayDung1(h, '</body>', '<!-- [LÌ XÌ TẾT 2027] -->\n' +
     '<script src="' + LIXI + '"></script>\n<script>\n' + glue + '\n</script>\n</body>', '</body>', nguon);
-  return thayDung1(h, '<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- BẢN TẾT 2027 — sinh tự động từ ' + nguon + ' bằng tools/tao_ban_tet.js. KHÔNG sửa tay: sửa ' + nguon + ' rồi chạy lại. -->', 'DOCTYPE', nguon);
+  return thayDung1(h, '<!DOCTYPE html>', '<!DOCTYPE html>\n<!-- BẢN TẾT 2027 -->', 'DOCTYPE', nguon);
 }
 
 function taoPosTet(src) {

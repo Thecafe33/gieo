@@ -1,4 +1,4 @@
-// [LÌ XÌ TẾT 2027 — index_tet.html] Sinh bởi tools/tao_ban_tet.js — KHÔNG sửa tay trong index_tet.html.
+// [LÌ XÌ TẾT 2027] Túi lì xì của app khách.
 // Thẻ "Túi lì xì Tết 2027" (tab Tích điểm) + popup mở bao. Đọc Firestore CHỈ trong giai đoạn phát / dùng (1 lần khi vào app).
 // Trước đợt: thẻ đếm ngày (không đọc gì). Sau mùng 10: thẻ ẩn.
 (function () {
