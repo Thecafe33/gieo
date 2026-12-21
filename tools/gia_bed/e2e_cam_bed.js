@@ -42,6 +42,8 @@ async function mo(b, file, body, vp) {
   const taoLich = async (sdt, ngdc) => { alerts.length = 0; await p.evaluate(([s, n]) => {
       document.getElementById('new_cust_phone').value = s; document.getElementById('new_cust_name').value = 'Khách';
       document.getElementById('new_comp_name').value = n ? 'Bạn' : ''; document.getElementById('new_comp_phone').value = n || '';
+      // 21/12: lịch tại quầy bắt khách đồng ý nội quy 3 màn (tools/noi_quy/) — ở đây tự đồng ý
+      window.NoiQuyTaiQuay.mo = () => Promise.resolve({ noiQuy: 1, mienTru: 1, luuY: Date.now() });
       submitNewBooking(); }, [sdt, ngdc]); await p.waitForTimeout(500);
     const dl = await p.evaluate(() => { const e = document.querySelector('.pd-msg'); const t = e && e.closest('.open') ? e.textContent : ''; const ok = document.querySelector('.pd-ok'); if (t && ok) ok.click(); return t; }); if (dl) alerts.push(dl);
     return p.evaluate(() => { const o = []; (function w(x) { Object.keys(x || {}).forEach(k => { const v = x[k]; if (v && v.type === 'walk-in') o.push(v.phone); else if (v && typeof v === 'object') w(v); }); })(window.__RT2 ? __RT2.tree().bedBookings : {}); return o; }).catch(() => null); };

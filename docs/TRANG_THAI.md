@@ -1,3 +1,7 @@
+# 21/12 — Nội quy tại quầy ngay trên `pos.html` (thay screen.html) — CHƯA deploy
+
+Lịch tạo tại quầy: khách bắt buộc đồng ý 3 màn (Nội quy, Miễn trừ, 3 lưu ý + QR) ngay trên POS trước khi lịch được lưu; lịch cũ chưa đồng ý thì bắt đồng ý lúc thanh toán. Mẫu duyệt `docs/mau/mau_pos_noi_quy_tai_quay_v3.html`; chi tiết CLAUDE.md «Việc TC33 đã chốt». Kiểm `tools/noi_quy/e2e_pos_noi_quy.js`.
+
 # 21/12 — Sổ doanh thu 3 quán ghi từ tab Tiền mặt `manage.html` (Cloud Function `gieo-sodoanhthu`) — CHƯA deploy
 
 Bỏ tự ghi mỗi sáng + khoá service account trong `pos.html`; ghi lúc Xác nhận thực nhận / ghi bù, qua hàm `functions/sodoanhthu`. Sổ TC33 có tab `The cafe 33`, `Gieo Gieo`, `S1a-HKD` (= tổng hai tab). Trang ghi bù `ghi_so_doanh_thu.html`. Gói `giao_file/dot_21-12_so_doanh_thu/`. **Cập nhật 21/12 (tối): Hosting + hàm bản đầu ĐÃ deploy; tab theo năm** (`… 2026`, tab 2027 tạo sẵn, năm sau hàm tự tạo) — hàm bản tab-năm CHƯA deploy, gói `giao_file/dot_21-12_so_doanh_thu_tab_nam/`. Chi tiết [KE_HOACH_SO_DOANH_THU_21-12.md](KE_HOACH_SO_DOANH_THU_21-12.md). Lỗi có sẵn (không do đợt này): `xuyen_app_thanh_toan_ngay` báo `_diemTich is not defined`.
