@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mẫu pos.html 2.0 — Màn 1: Bán hàng (điện thoại) — v1</title>
+<link href="https://fonts.googleapis.com/css2?family=Cal+Sans&display=swap" rel="stylesheet">
+<style>
+/* ===== Ngôn ngữ index 2.0 (TC33): xanh #006241, Cal Sans một độ đậm 400, thẻ trắng bo lớn + viền mảnh, bóng một lớp mềm ===== */
+:root{--xanh:#006241;--xanh-dam:#0b3d2a;--muc:#111;--phu:#8a8a8a;--nen:#f2f2f2;--vien:0 0 0 1px #0000000f;
+ --bong-nho:0 8px 18px -10px #00000033,0 1px 2px #0000000d}
+[hidden]{display:none!important}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"Cal Sans",system-ui,-apple-system,sans-serif;font-weight:400;background:#e9ebe9;color:var(--muc);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.ico{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* trang trình bày mẫu */
+.trang{max-width:1320px;margin:0 auto;padding:28px 20px 60px}
+.trang>h1{font-weight:400;font-size:30px;letter-spacing:-.02em}
+.trang>p{color:#5b5b5b;font-size:14px;margin-top:6px;max-width:820px;line-height:1.5}
+.hang{display:flex;gap:28px;flex-wrap:wrap;margin-top:26px;align-items:flex-start}
+.khung-o{display:flex;flex-direction:column;gap:10px;align-items:center}
+.khung-o>small{font-size:13px;color:#5b5b5b}
+.dt{width:390px;height:844px;border-radius:46px;overflow:hidden;position:relative;background:var(--nen);box-shadow:0 0 0 10px #1b1b1b,0 30px 60px -30px #0008}
+
+/* ===== header ===== */
+.dau{position:absolute;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:14px 16px 12px;background:var(--nen)}
+.tron{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--muc);box-shadow:var(--vien);position:relative;transition:transform .12s}
+.tron:active{transform:scale(.92)}
+.tron .so{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#e0313b;color:#fff;font-size:11px;display:grid;place-items:center;box-shadow:0 0 0 2px var(--nen)}
+.dau-trai{display:flex;gap:8px}
+.ten-quan{position:absolute;left:50%;transform:translateX(-50%);font-size:23px;letter-spacing:-.02em;color:var(--xanh);white-space:nowrap}
+.nut-bed{height:44px;padding:0 16px 0 13px;border-radius:999px;background:var(--xanh);color:#fff;display:flex;align-items:center;gap:7px;font-size:15px;transition:transform .12s}
+.nut-bed:active{transform:scale(.95)}
+
+/* ===== chọn danh mục (giữ vị trí cũ: viên nổi góc phải, mở danh sách thả xuống) ===== */
+.dm{position:absolute;top:70px;right:14px;z-index:15}
+.dm-nut{height:42px;padding:0 14px 0 18px;border-radius:999px;background:#fff;box-shadow:var(--vien),var(--bong-nho);display:flex;align-items:center;gap:10px;font-size:15px}
+.dm-nut small{font-size:12px;color:var(--phu)}
+.dm-nut i{width:1px;height:16px;background:#e3e3e3}
+.dm-nut .ico{width:16px;height:16px;color:var(--phu);transition:transform .2s}
+.dm.mo .dm-nut .ico{transform:rotate(180deg)}
+.dm-phu{position:absolute;inset:0;z-index:14;background:#0000002e;opacity:0;pointer-events:none;transition:opacity .2s}
+.dt.dm-mo .dm-phu{opacity:1;pointer-events:auto}
+.dm-ds{position:absolute;top:50px;right:0;width:250px;background:#fff;border-radius:30px;padding:8px;box-shadow:var(--vien),0 24px 48px -20px #0006;
+ transform-origin:top right;transform:scale(.92);opacity:0;pointer-events:none;transition:transform .2s cubic-bezier(.16,1,.3,1),opacity .15s}
+.dm.mo .dm-ds{transform:none;opacity:1;pointer-events:auto}
+.dm-ds button{width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-radius:22px;font-size:16px;text-align:left}
+.dm-ds button small{font-size:12px;color:var(--phu)}
+.dm-ds button.on{background:#0062411a;color:var(--xanh)}
+.dm-ds button.on small{color:var(--xanh)}
+
+/* ===== lưới món (3 cột như bản điện thoại hiện tại; màu ô = màu món cấu hình trong Quản lý) ===== */
+.than{position:absolute;inset:0;overflow-y:auto;padding:124px 12px 130px}
+.than::-webkit-scrollbar{display:none}
+.luoi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mon{height:116px;border-radius:26px;padding:14px 12px 12px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;color:#fff;background:var(--mc);position:relative;transition:transform .12s}
+.mon:active{transform:scale(.95)}
+.mon b{font-weight:400;font-size:14.5px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mon .gia{align-self:flex-start;background:#ffffffeb;color:var(--mc);font-size:13px;padding:4px 10px;border-radius:99px}
+.mon .sl{position:absolute;bottom:12px;right:12px;min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:#fff;color:var(--mc);font-size:13px;display:grid;place-items:center}
+.mon .sl.nay{animation:nay .3s}
+@keyframes nay{40%{transform:scale(1.3)}}
+
+/* ===== thanh tổng nổi đáy (giữ: chạm trái = mở giỏ, nút phải = Thanh toán) ===== */
+.day{position:absolute;left:12px;right:12px;bottom:22px;z-index:10;height:76px;border-radius:999px;background:#fff;box-shadow:var(--vien),var(--bong-nho);display:flex;align-items:center;padding:8px;gap:8px}
+.day-trai{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:12px;padding-left:10px;border-radius:999px;text-align:left}
+.gio{width:44px;height:44px;border-radius:50%;background:#0062411a;color:var(--xanh);display:grid;place-items:center;position:relative;flex-shrink:0}
+.gio .so{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--xanh);color:#fff;font-size:11.5px;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.day-trai small{display:block;font-size:12px;color:var(--phu)}
+.day-trai strong{display:block;font-weight:400;font-size:24px;letter-spacing:-.02em;line-height:1.1}
+.tt{height:60px;padding:0 22px 0 26px;border-radius:999px;background:var(--xanh);color:#fff;font-size:17px;display:flex;align-items:center;gap:8px;transition:transform .12s,opacity .2s}
+.tt:active{transform:scale(.96)}
+.tt[disabled]{opacity:.35;cursor:default}
+.trong .gio{background:#f2f2f2;color:#bdbdbd}
+
+/* ghi chú dưới mẫu */
+.ghi{margin-top:34px;background:#fff;border-radius:28px;padding:22px 26px;max-width:1260px;box-shadow:var(--vien)}
+.ghi h2{font-weight:400;font-size:20px}
+.ghi ul{margin:10px 0 0 18px;font-size:14px;line-height:1.65;color:#333}
+.ghi b{font-weight:400;color:var(--xanh)}
+</style>
+</head>
+<body>
+<div class="trang">
+  <h1>pos.html 2.0 — Màn 1: Bán hàng (điện thoại)</h1>
+  <p>Mẫu duyệt v1. Chỉ đổi giao diện theo index 2.0, luồng giữ nguyên: nút ☰ mở menu trái, chuông lịch bed chờ nhận, nút BED, viên chọn danh mục ở góc phải, chạm món → thêm vào giỏ (món có 2 size vẫn hỏi size — màn 2), thanh tổng đáy: chạm bên trái mở giỏ, nút Thanh toán sang màn thanh toán. Khung giữa và khung phải bấm thử được.</p>
+
+  <div class="hang">
+    <div class="khung-o"><small>① Giỏ trống</small><div class="dt" data-mau="trong"></div></div>
+    <div class="khung-o"><small>② Đã có món (chạm món để thêm)</small><div class="dt" data-mau="co"></div></div>
+    <div class="khung-o"><small>③ Mở chọn danh mục</small><div class="dt" data-mau="dm"></div></div>
+  </div>
+
+  <div class="ghi">
+    <h2>Thay đổi so với bản hiện tại</h2>
+    <ul>
+      <li>Toàn màn dùng <b>Cal Sans</b> một độ đậm (như index 2.0), bỏ chữ IN HOA đậm; tên quán «The cafe 33» Cal Sans xanh.</li>
+      <li>Nút ☰ / chuông: viên tròn trắng viền mảnh; nút BED giữ xanh <b>#006241</b>, bỏ bóng xanh.</li>
+      <li>Viên danh mục đổi sang nền trắng («Menu | Tất cả»), danh sách thả xuống là thẻ trắng bo 30px, mục đang chọn nền xanh nhạt + số món.</li>
+      <li>Ô món: giữ <b>màu món</b> đang cấu hình và lưới 3 cột, bo 26px, tên món chữ thường, viên giá trắng; thêm <b>số ly đã chọn</b> ở góc dưới phải ô (nảy nhẹ khi chạm).</li>
+      <li>Thanh tổng đáy: viên trắng bo tròn hẳn, biểu tượng giỏ có số món, «Tạm tính» + tổng tiền, nút «Thanh toán» xanh cao 60px; giỏ trống thì nút mờ.</li>
+      <li>Bỏ kính mờ (backdrop-blur) và bóng đậm của bản cũ để POS chạy mượt; chỉ còn viền mảnh + một lớp bóng nhẹ dưới các phần nổi.</li>
+    </ul>
+  </div>
+</div>
+
+<template id="tpl">
+  <div class="dau">
+    <div class="dau-trai">
+      <button class="tron" aria-label="Menu"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <button class="tron" aria-label="Lịch bed chờ nhận"><svg class="ico" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="so">2</span></button>
+    </div>
+    <div class="ten-quan">The cafe 33</div>
+    <button class="nut-bed"><svg class="ico" viewBox="0 0 24 24"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M2 16h20M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4M12 4v6"/></svg>Bed</button>
+  </div>
+  <div class="dm-phu"></div>
+  <div class="dm">
+    <button class="dm-nut"><small>Menu</small><i></i><span class="dm-ten">Tất cả</span><svg class="ico" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="dm-ds"></div>
+  </div>
+  <div class="than"><div class="luoi"></div></div>
+  <div class="day">
+    <button class="day-trai">
+      <span class="gio"><svg class="ico" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg><span class="so" hidden>0</span></span>
+      <span><small>Tạm tính</small><strong class="tong">0đ</strong></span>
+    </button>
+    <button class="tt">Thanh toán<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+  </div>
+</template>
+
+<script>
+const MENU=[
+ ['Cà phê sữa','Cà phê',25000,'#6b4a3a'],['Cà phê đen','Cà phê',20000,'#4a3428'],['Bạc xỉu','Cà phê',29000,'#8a6a52'],
+ ['Cold brew cam sả','Cà phê',39000,'#b5651d'],['Trà đào cam sả','Trà',35000,'#e0803a'],['Trà vải hoa hồng','Trà',35000,'#c94b6d'],
+ ['Matcha latte','Đá xay & latte',39000,'#4f7a3a'],['Cacao sữa','Đá xay & latte',32000,'#5d3b2e'],['Sữa chua việt quất','Đá xay & latte',35000,'#5b4b8a'],
+ ['Nước ép cam','Nước ép',30000,'#e89a1c'],['Bánh tráng trộn','Ăn vặt',15000,'#006241'],['Hướng dương','Ăn vặt',10000,'#006241'],
+ ['Thuê mền','Khác',10000,'#1b2333'],['Nước suối','Khác',10000,'#2f6f9f'],['Trà đá','Khác',5000,'#7a8a3a']];
+const DM=['Tất cả',...new Set(MENU.map(m=>m[1]))];
+const fmt=n=>n.toLocaleString('vi-VN')+'đ';
+document.querySelectorAll('.dt').forEach(dt=>{
+  dt.appendChild(document.getElementById('tpl').content.cloneNode(true));
+  const gio={}; let dmChon='Tất cả';
+  const luoi=dt.querySelector('.luoi'),ds=dt.querySelector('.dm-ds'),dm=dt.querySelector('.dm');
+  function veLuoi(){
+    luoi.innerHTML='';
+    MENU.filter(m=>dmChon==='Tất cả'||m[1]===dmChon).forEach(m=>{
+      const b=document.createElement('button');b.className='mon';b.style.setProperty('--mc',m[3]);
+      b.innerHTML=`<b></b><span class="gia">${m[2]/1000}k</span>`+(gio[m[0]]?`<span class="sl">${gio[m[0]]}</span>`:'');
+      b.querySelector('b').textContent=m[0];
+      b.onclick=()=>{gio[m[0]]=(gio[m[0]]||0)+1;veLuoi();veDay();const s=[...luoi.children].find(x=>x.querySelector('b').textContent===m[0]).querySelector('.sl');s&&s.classList.add('nay');};
+      luoi.appendChild(b);});
+  }
+  function veDs(){
+    ds.innerHTML='';
+    DM.forEach(d=>{const n=d==='Tất cả'?MENU.length:MENU.filter(m=>m[1]===d).length;
+      const b=document.createElement('button');if(d===dmChon)b.className='on';b.innerHTML=`<span></span><small>${n} món</small>`;b.firstChild.textContent=d;
+      b.onclick=()=>{dmChon=d;dt.querySelector('.dm-ten').textContent=d;dong();veDs();veLuoi();};ds.appendChild(b);});
+  }
+  function veDay(){
+    const sl=Object.values(gio).reduce((a,b)=>a+b,0),tong=Object.entries(gio).reduce((a,[k,v])=>a+v*MENU.find(m=>m[0]===k)[2],0);
+    dt.querySelector('.tong').textContent=fmt(tong);const so=dt.querySelector('.gio .so');so.hidden=!sl;so.textContent=sl;
+    dt.querySelector('.tt').disabled=!sl;dt.querySelector('.day').classList.toggle('trong',!sl);
+  }
+  const mo=()=>{dm.classList.add('mo');dt.classList.add('dm-mo')},dong=()=>{dm.classList.remove('mo');dt.classList.remove('dm-mo')};
+  dt.querySelector('.dm-nut').onclick=()=>dm.classList.contains('mo')?dong():mo();
+  dt.querySelector('.dm-phu').onclick=dong;
+  const kieu=dt.dataset.mau;
+  if(kieu!=='trong'){gio['Cà phê sữa']=2;gio['Trà đào cam sả']=1;gio['Bánh tráng trộn']=1;}
+  if(kieu==='dm'){dmChon='Cà phê';dt.querySelector('.dm-ten').textContent='Cà phê';}
+  veDs();veLuoi();veDay();
+  if(kieu==='dm')mo();
+});
+</script>
+</body>
+</html>
