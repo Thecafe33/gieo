@@ -1,0 +1,12 @@
+{
+  "quanLyEmails": ["cafe33@xolifa.com", "elio@thecafe33.com"],
+  "rtUrl": "https://the-cafe-33-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "trangThai": "so_doanh_thu_ghi",
+  "toiDaNgay": 400,
+  "so": {
+    "tc33": { "ten": "The cafe 33", "file": "1QvFE_9jcjtP5ky-iAC9P-kn6AgMRt6osYPRhzjUPvDU", "tab": "The cafe 33", "chung": true },
+    "gg01": { "ten": "Gieo Gieo", "file": "1QvFE_9jcjtP5ky-iAC9P-kn6AgMRt6osYPRhzjUPvDU", "tab": "Gieo Gieo", "chung": true },
+    "xofa": { "ten": "XOFA", "file": "1HG4MIyUTjD8t6fODEfRp4ixWbi7OuQTQ6V03j1OPIcw", "tab": "S1a-HKD", "chung": false }
+  },
+  "chung": { "file": "1QvFE_9jcjtP5ky-iAC9P-kn6AgMRt6osYPRhzjUPvDU", "tab": "S1a-HKD", "thanhPhan": ["The cafe 33", "Gieo Gieo"] }
+}

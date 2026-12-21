@@ -998,6 +998,14 @@ html[data-theme="dark"] .nqh-chip{background:var(--ink);color:var(--bg)}
   .nqh-tb{left:50%;max-width:calc(100% - 24px)}
 }
 </style>
+<style id="manage-so-doanh-thu">
+/* [SỔ DOANH THU 21/12] Trạng thái ghi Sổ doanh thu (S1a-HKD) dưới phần thực nhận của tab Tiền mặt + hộp «Ghi Sổ doanh thu». */
+.sdt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px;font-weight:650;color:var(--sub)}
+.sdt .sdt-t{flex:1;min-width:150px}.sdt.ok .sdt-t{color:#0f766e}.sdt.err .sdt-t{color:#b4232f}.sdt.busy .sdt-t{color:var(--sub)}
+.sdt button{font-size:12px;font-weight:700;color:var(--green);padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:var(--panel)}
+.sdt-kq{margin-top:14px;max-height:280px;overflow:auto;font-size:12px}.sdt-kq .detail-row b{font-weight:650}
+.sdt-kq .err{color:#b4232f;font-weight:650;line-height:1.6}
+</style>
 <style id="manage-bao-mat">
 /* Mục «Bảo mật» — mẫu duyệt docs/mau/mau_manage_bao_mat_v4.html. Thẻ quán cùng màu với thẻ ở Tổng quan (--tc / --xo / --gg). */
 .bm-stores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
@@ -2139,6 +2147,18 @@ async function readBaoMat(){
   const [m, c] = await Promise.all([fstore.collection(BM_MAY).get(), fstore.collection(BM_CFG[0]).doc(BM_CFG[1]).get()]);
   return { may: m.docs.map(d => Object.assign({ id: d.id }, d.data())), ma: c.exists ? (c.data() || {}) : {}, email: (auth.currentUser && auth.currentUser.email) || '' };
 }
+// [SỔ DOANH THU 21/12] Hàm gieoSoDoanhThu (functions/sodoanhthu) — tab Tiền mặt gọi khi Xác nhận / Ghi bù.
+const SDT_URL = 'https://asia-southeast1-the-cafe-33.cloudfunctions.net/gieoSoDoanhThu';
+async function soDoanhThuGoi(body){
+  await ensureAuth();
+  const token = await auth.currentUser.getIdToken();
+  let r, j = {};
+  try { r = await fetch(SDT_URL, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token }, body: JSON.stringify(body) }); j = await r.json(); }
+  catch(e){ throw { message:'Chưa gọi được máy chủ ghi sổ — kiểm tra mạng (hoặc hàm gieoSoDoanhThu chưa được deploy).' }; }
+  if(!j || !j.ok) throw Object.assign({ message:'Máy chủ từ chối (' + r.status + ').' }, j || {});
+  return j;
+}
+async function soDoanhThuTrangThai(id, d){ await ensureAuth(); validDate(d); const doc = await fstore.collection('so_doanh_thu_ghi').doc(id + '_' + d).get(); return doc.exists ? doc.data() : null; }
 async function bmGoi(viec, body){
   await ensureAuth();
   const token = await auth.currentUser.getIdToken();
@@ -2860,7 +2880,7 @@ async function billLivePL(id,day){
     return result;
   }finally{PL_FILL_BUSY.delete(id)}
 }
-return{mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
+return{soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
 
 })();
 
@@ -3520,7 +3540,7 @@ async function loadCurrent(force=false){
   if(view==='lich'){employees=result.employees.map(mapEmployee);for(const k of Object.keys(schedules))if(k.startsWith(result.store+'|'))delete schedules[k];for(const s of result.records)schedules[result.store+'|'+safeId(s.employeeId)+'|'+s.date]={off:!!s.isOff,start:s.startTime||'',end:s.endTime||'',assigned:true}}
   if(view==='cc'){employees=result.people.map(mapEmployee);live.lateGrace=Number(result.settings.lateGraceMinutes)||0;shifts=[];live.stale=[];live.ccSchedules=new Map();for(const group of result.groups){shifts.push(...group.day.map(s=>mapShift(s,group.store)));live.stale.push(...group.open.filter(s=>s.businessDate<currentDate()).map(s=>mapShift(s,group.store)));for(const s of group.schedules)live.ccSchedules.set(group.store+'|'+safeId(s.employeeId),s)}}
   if(view==='luong'){live.payroll=result;employees=result.employees.map(mapEmployee)}
-  live.ready[view]=key;live.updates[view]=Date.now();live.updatedAt=live.updates[view];live.loadingKey=null;live.error=null;render();if(view==='tienmat'){cashLoadGieoDay(result);cashAutoBulk(result)}
+  live.ready[view]=key;live.updates[view]=Date.now();live.updatedAt=live.updates[view];live.loadingKey=null;live.error=null;render();if(view==='tienmat'){cashLoadGieoDay(result);cashAutoBulk(result);sdtTai(result)}
  }catch(error){if(token!==live.request)return;live.loadingKey=null;live.error={key,message:friendlyError(error)};render()}
 }
 function friendlyError(error){const code=String(error?.code||'');if(/permission-denied|unauthorized/.test(code))return'Không có quyền đọc hoặc ghi dữ liệu. Hãy kiểm tra tài khoản và quyền truy cập.';if(/network|unavailable|offline/.test(code))return'Không kết nối được dữ liệu. Kiểm tra mạng rồi bấm Tải lại.';if(/auth\//.test(code))return'Không đăng nhập được hệ thống ('+code+').';return String(error?.message||'Không tải được dữ liệu. Hãy thử lại.')}
@@ -4271,7 +4291,7 @@ function cashWidget(c,st){
   const recBlock=r.received!=null&&!editing&&!r.needsConfirmation?`<div class="cash-rec"><div><span>Chủ quán thực nhận</span><b class="num">${money(r.received)} ₫</b><small>${r.receipt?.by==='manage'?'Nhập ở manage':'Nhập ở Quản lý Gieo'}${r.receipt?.at?' · '+dateVN(String(r.receipt.at).slice(0,10)).slice(0,5)+' '+clockVN(r.receipt.at):''}</small>${r.expectedAtReceipt!=null?`<small>Phiếu gốc tính phải nộp ${money(r.expectedAtReceipt)} ₫; bên trên đã tính lại theo bill.</small>`:''}</div>${cashVar(Math.round(r.received-exp))}<button class="btn secondary" onclick="state.cashEdit='${key}';render()">${icon('edit')}Sửa</button></div>`
    :`<form class="cash-form" onsubmit="saveCash(event,'${id}','${d}')"><label for="cash-${id}">${gg?'Tổng thực nhận của ngày (bàn giao + bổ sung)':'Chủ quán thực nhận'}</label>${r.needsConfirmation?`<p class="cash-msg">${r.unclassified?'Còn bill chưa phân loại — mở Quản lý Gieo để phân loại.':'Có bill bổ sung / số phải nhận đã thay đổi.'}${r.received!=null?` Đã ghi nhận trước ${money(r.received)} ₫.`:''}</p>`:''}<div class="cash-in"><input class="input num" id="cash-${id}" name="received" inputmode="numeric" autocomplete="off" maxlength="16" required placeholder="${groupMoneyInput(exp)}" value="${(editing||r.needsConfirmation)&&r.received!=null?groupMoneyInput(r.received):''}" oninput="this.value=groupMoneyInput(this.value);cashLiveVar(this,${exp})">${apbHtml(r.unclassified?'type="submit" disabled':'type="submit"',editing?'Lưu':r.needsConfirmation?'Xác nhận tổng':'Xác nhận',editing?'Đang lưu…':'Đang xác nhận…',editing?'Đã lưu':'Đã xác nhận')}${editing?`<button class="btn secondary" type="button" onclick="state.cashEdit=null;render()">Huỷ</button>`:''}</div><small class="cash-live" id="cashv-${id}"></small></form>`;
   const supplement=gg&&Number(r.after)>0?`<section class="cash-extra" aria-label="Tiền bổ sung sau kết ca"><div><strong>Tiền bổ sung sau kết ca</strong><b class="num">+${money(r.after)} ₫</b></div><small>Đã cộng vào tổng tiền cần lấy ở trên.</small><span class="cash-var ${r.received!=null&&!r.needsConfirmation?(Number(r.received)<exp?'down':'ok'):'up'}">${r.received!=null&&!r.needsConfirmation?(Number(r.received)<exp?`Đã xác nhận tổng · còn thiếu ${money(exp-Number(r.received))} ₫`:'Đã xác nhận trong tổng thực nhận'):'Chờ xác nhận tổng thực nhận'}</span></section>`:'';
-  body=`<div class="cash-exp"><span>${gg?'Tiền mặt cần lấy':'Phải nộp'}</span><strong class="num">${money(exp)}<span>₫</span></strong><small>${detail}</small></div>${supplement}${gg?cashReconciliation(r,id,d):''}${recBlock}`;
+  body=`<div class="cash-exp"><span>${gg?'Tiền mặt cần lấy':'Phải nộp'}</span><strong class="num">${money(exp)}<span>₫</span></strong><small>${detail}</small></div>${supplement}${gg?cashReconciliation(r,id,d):''}${recBlock}${editing?'':sdtChip(id,d,r)}`;
  }
  if(gg&&r.state!=='ready'&&r.received==null)body+=cashReconciliation(r,id,d);
  const nReady=miss.filter(m=>!m.open).length,nOpen=miss.length-nReady;
@@ -4354,15 +4374,70 @@ function cashView(){
  const c=live.cash;if(!c)return'';
  const list=stores.filter(st=>HR_STORE_IDS.includes(st.id)||(st.brand==='gieo'&&st.active!==false));
  const allMiss=list.map(st=>({st,m:cashMissing(c,st.id).filter(x=>!x.open)})).filter(x=>x.m.length),nMiss=allMiss.reduce((a,x)=>a+x.m.length,0),sumMiss=allMiss.reduce((a,x)=>a+x.m.reduce((s,m)=>s+(Number(m.expected)||0),0),0);
- const tools=`<label class="cash-start" title="Ngày chưa nhận tính từ mốc này">Theo dõi từ <input type="date" value="${c.start}" max="${currentDate()}" onclick="openNativePicker(this)" onchange="setCashStart(this.value)"></label>${dateControl('date',state.cashDate,"state.cashDate=this.value;state.cashEdit=null;render()",'Ngày nộp tiền',currentDate())}`;
+ const tools=`<label class="cash-start" title="Ngày chưa nhận tính từ mốc này">Theo dõi từ <input type="date" value="${c.start}" max="${currentDate()}" onclick="openNativePicker(this)" onchange="setCashStart(this.value)"></label><button class="btn secondary" onclick="sdtMo()" title="Ghi bù / ghi lại Sổ doanh thu (S1a-HKD) theo khoảng ngày">${icon('edit')}Ghi Sổ doanh thu</button>${dateControl('date',state.cashDate,"state.cashDate=this.value;state.cashEdit=null;render()",'Ngày nộp tiền',currentDate())}`;
  const incomplete=c.records.filter(r=>c.gg?.[r.id]===null).length;
  const banner=incomplete?`<section class="panel cash-banner" role="alert"><b>Chưa tải đủ phiếu tiền mặt</b><span>· ${incomplete} điểm chưa đọc được kết ca. Bấm tải lại để kiểm tra.</span></section>`:nMiss?`<section class="panel cash-banner"><b>${nMiss} ngày chưa nhận tiền</b><span>· phải nộp ${money(sumMiss)} ₫ · ${allMiss.map(x=>esc(x.st.brand==='gieo'?'Gieo '+x.st.code:x.st.name)+' '+x.m.length).join(' · ')}</span></section>`:`<section class="panel cash-banner ok">${icon('check')}<b>Đã nhận đủ tiền các ngày đã qua</b><span>· từ ${dateVN(c.start)}</span></section>`;
  return '<div class="cash-page">'+pageHead('Tiền mặt',(state.cashDate===c.today?'Hôm nay · ':'')+dateVN(state.cashDate)+' — tiền mặt các cửa hàng nộp về.',tools)+banner+`<section class="cash-grid">${list.map(st=>cashWidget(c,st)).join('')}</section>${footer('secondary-footer')}</div>`;
 }
 function cashLiveVar(input,exp){const o=document.getElementById('cashv-'+input.id.slice(5));if(!o)return;const n=goalNumber(input.value);o.innerHTML=input.value===''?'':cashVar(Math.round(n-exp))}
+
+// ==========================================================================
+// [SỔ DOANH THU 21/12] Ghi Sổ doanh thu (S1a-HKD) lên Google Sheets qua hàm gieoSoDoanhThu (functions/sodoanhthu) —
+// tự ghi khi bấm Xác nhận thực nhận LẦN ĐẦU của một ngày (sửa thực nhận sau đó KHÔNG ghi lại: thực nhận chỉ là tiền mặt,
+// doanh thu gồm cả chuyển khoản). Ngày hôm nay chưa hết → không tự ghi (bấm «Ghi sổ» khi đã đóng cửa).
+// Hàm tự đọc đơn và tính số (TC33 chỉ đồ uống như pos cũ, XOFA bỏ Food, Gieo doanh thu thực); manage không gửi số tiền.
+// Trạng thái từng ngày: Firestore so_doanh_thu_ghi/{quán}_{ngày} (hàm ghi). Kế hoạch: docs/KE_HOACH_SO_DOANH_THU_21-12.md
+// ==========================================================================
+const SDT_QUAN={tc33:'The cafe 33',xofa:'XOFA',gg01:'Gieo Gieo'};
+const SDT={};   // 'quán|ngày' → {st:'busy'|'ok'|'err'|'none', soTien, luc, loi}
+const SDT_LOI={sheet_chua_chia_se:'Sổ chưa chia sẻ cho máy chủ',khong_co_quyen:'Tài khoản này không được ghi sổ',sheet_thieu_tab:'Sổ thiếu tab',sheet_thieu_tong_cong:'Sổ thiếu dòng «Tổng cộng»',sheet_thieu_tieu_de:'Sổ thiếu dòng tiêu đề «Ngày tháng»',ngay_tuong_lai:'Ngày chưa tới',qua_nhieu_ngay:'Khoảng ngày quá dài (tối đa 400 ngày)',khoang_ngay_nguoc:'Từ ngày phải trước đến ngày',phien_khong_hop_le:'Phiên đăng nhập hết hạn — tải lại trang'};
+function sdtLoiChu(e){const m=e&&e.loi;return (SDT_LOI[m]||(m?'Máy chủ từ chối ('+m+')':String(e&&e.message||'Lỗi không rõ')))+(m==='sheet_chua_chia_se'&&e.email?` — chia sẻ quyền Người chỉnh sửa cho ${e.email}`:m==='sheet_thieu_tab'&&e.tab?` «${e.tab}»`:'')}
+function sdtChip(id,d,r){
+ if(!SDT_QUAN[id]||!r||r.received==null)return '';
+ const x=SDT[id+'|'+d],isToday=d===currentDate();if(!x)return `<div class="sdt" data-sdt="${id}|${d}"></div>`;
+ const nut=l=>`<button type="button" onclick="sdtGhi('${id}','${d}').catch(()=>{})">${l}</button>`;
+ const t=x.st==='busy'?'Đang ghi Sổ doanh thu…':x.st==='ok'?`✓ Đã ghi Sổ doanh thu · ${money(x.soTien)} ₫${x.luc?' · '+dateVN(String(x.luc).slice(0,10)).slice(0,5)+' '+clockVN(x.luc):''}`:x.st==='err'?'⚠ Chưa ghi được Sổ doanh thu — '+esc(x.loi):isToday?'Chưa ghi Sổ doanh thu (ngày chưa hết — bấm khi đã đóng cửa)':'Chưa ghi Sổ doanh thu';
+ return `<div class="sdt ${x.st}" data-sdt="${id}|${d}"><span class="sdt-t">${t}</span>${x.st==='busy'?'':nut(x.st==='ok'?'Ghi lại':'Ghi sổ')}</div>`;
+}
+function sdtVe(id,d){const el=document.querySelector(`[data-sdt="${id}|${d}"]`),c=live.cash;if(!el||!c)return;el.outerHTML=sdtChip(id,d,cashRow(c,id,d))}
+// Đọc trạng thái các quán của ngày đang xem (≤ 3 lượt đọc), chỉ ngày đã có thực nhận.
+async function sdtTai(c){
+ const d=c.date;
+ await Promise.all(Object.keys(SDT_QUAN).map(async id=>{
+  const k=id+'|'+d,r=cashRow(c,id,d);if(SDT[k]||!r||r.received==null)return;
+  try{const v=await backend.soDoanhThuTrangThai(id,d);if(SDT[k])return;SDT[k]=v&&v.ok?{st:'ok',soTien:v.soTien,luc:v.luc}:{st:'none'};}
+  catch(e){return}
+  if(state.view==='tienmat'&&live.cash===c)sdtVe(id,d);
+ }));
+}
+async function sdtGhi(id,tu,den){
+ den=den||tu;const ngay=[];for(let d=tu;d<=den;d=addDays(d,1))ngay.push(d);
+ ngay.forEach(d=>{SDT[id+'|'+d]={st:'busy'};sdtVe(id,d)});
+ try{
+  const j=await backend.soDoanhThuGoi({viec:'ghi',quan:id,tu,den});const luc=new Date().toISOString();
+  (j.ngay||[]).forEach(x=>{SDT[id+'|'+x.ngay]={st:'ok',soTien:x.soTien,luc};sdtVe(id,x.ngay)});
+  return j;
+ }catch(e){const loi=sdtLoiChu(e);ngay.forEach(d=>{SDT[id+'|'+d]={st:'err',loi};sdtVe(id,d)});throw Object.assign(new Error(loi),{sdt:true})}
+}
+// Tự ghi sau Xác nhận lần đầu (không chặn việc xác nhận tiền; lỗi hiện ở dòng trạng thái của ngày đó).
+function sdtTuGhi(id,d,daCo){if(SDT_QUAN[id]&&!daCo&&d<currentDate())sdtGhi(id,d).catch(()=>{});else if(SDT_QUAN[id]&&!daCo){SDT[id+'|'+d]={st:'none'}}}
+// Hộp «Ghi Sổ doanh thu»: ghi bù / ghi lại một khoảng ngày cho một quán.
+function sdtMo(){
+ const y=addDays(currentDate(),-1);
+ openDialog('Ghi Sổ doanh thu',`<form onsubmit="sdtGhiKhoang(event)"><div class="field"><label for="sdtQuan">Quán</label><select class="input" id="sdtQuan" name="quan">${Object.entries(SDT_QUAN).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></div><div class="form-grid"><div class="field"><label for="sdtTu">Từ ngày</label><input class="input" id="sdtTu" type="date" name="tu" required max="${y}" value="${y}" onclick="openNativePicker(this)"></div><div class="field"><label for="sdtDen">Đến ngày</label><input class="input" id="sdtDen" type="date" name="den" required max="${y}" value="${y}" onclick="openNativePicker(this)"></div></div><p class="small muted">The cafe 33 và Gieo Gieo ghi vào tab riêng của mình trong Sổ The cafe 33, tab chung S1a-HKD tự cộng hai tab. XOFA ghi Sổ XOLIFA. Ngày đã có trong sổ thì ghi đè, chưa có thì chèn đúng thứ tự.</p><div class="form-actions"><button type="submit" class="btn">${icon('check')}Ghi sổ</button></div></form><div class="sdt-kq" id="sdtKq"></div>`);
+}
+async function sdtGhiKhoang(event){
+ event.preventDefault();const f=new FormData(event.target),id=f.get('quan'),tu=f.get('tu'),den=f.get('den'),btn=event.target.querySelector('[type="submit"]'),kq=$('#sdtKq');
+ if(!tu||!den||tu>den){kq.innerHTML='<p class="err">Từ ngày phải trước hoặc bằng đến ngày.</p>';return}
+ btn.disabled=true;kq.innerHTML='<p class="cash-msg">Đang đọc đơn và ghi sổ…</p>';
+ try{const j=await sdtGhi(id,tu,den),tong=(j.ngay||[]).reduce((s,x)=>s+(Number(x.soTien)||0),0);
+  kq.innerHTML=`<div class="detail-row"><span>${esc(SDT_QUAN[id])} · ${(j.ngay||[]).length} ngày</span><b class="num">${money(tong)} ₫</b></div>`+(j.ngay||[]).map(x=>`<div class="detail-row"><span>${dateVN(x.ngay)} · ${x.cach==='chen'?'thêm dòng':'ghi đè'}${x.trung?' · sổ có '+x.trung.length+' dòng trùng ngày':''}</span><b class="num">${money(x.soTien)} ₫</b></div>`).join('');
+ }catch(e){kq.innerHTML=`<p class="err">${esc(e.message)}</p>`}
+ btn.disabled=false;
+}
 async function saveCash(event,storeId,date){
  event.preventDefault();const f=new FormData(event.target),n=goalNumber(f.get('received')),r=cashRow(live.cash,storeId,date)||{},button=event.target.querySelector('[type="submit"]');
- apbSet(button,'busy');const ok=await commitAction('cash:'+storeId+date,()=>backend.writeCashReceipt(storeId,date,n,{expected:r.expected,sales:r.sales,spent:r.spent}),async()=>{apbSet(button,'done');await apbHold();state.cashEdit=null;invalidateViews('tienmat');await loadCurrent(true);toast('Đã ghi thực nhận.')});if(!ok)apbSet(button,'idle');
+ const daCo=r.received!=null;apbSet(button,'busy');const ok=await commitAction('cash:'+storeId+date,()=>backend.writeCashReceipt(storeId,date,n,{expected:r.expected,sales:r.sales,spent:r.spent}),async()=>{sdtTuGhi(storeId,date,daCo);apbSet(button,'done');await apbHold();state.cashEdit=null;invalidateViews('tienmat');await loadCurrent(true);toast('Đã ghi thực nhận.')});if(!ok)apbSet(button,'idle');
 }
 // ---- Nhập nhiều ngày (tab Tiền mặt): popup mỗi ngày 1 dòng — phải nộp, ô nhập, nút XÁC NHẬN RIÊNG từng ngày (không có nút lưu chung).
 // Gõ được nhiều ngày cùng lúc, không khoá theo ngày; ngày nào bấm xác nhận thì ghi đúng ngày đó (writeCashReceipt như nhập 1 ngày). Không hiện chi tiết.
@@ -4400,7 +4475,7 @@ async function cashDaySave(event,d){
  if(!x||!inp||inp.value===''||(btn&&btn.dataset.st!=='idle'))return;
  const id=M.id,n=goalNumber(inp.value),r=x.r;apbSet(btn,'busy');inp.readOnly=true;
  const ok=await commitAction('cash:'+id+d,()=>backend.writeCashReceipt(id,d,n,{expected:r.expected,sales:r.sales,spent:r.spent}),async()=>{
-  M.done.add(d);apbSet(btn,'done');form.classList.add('is-done');cashBulkLive();state.cashEdit=null;invalidateViews('tienmat');
+  M.done.add(d);sdtTuGhi(id,d,r.received!=null);apbSet(btn,'done');form.classList.add('is-done');cashBulkLive();state.cashEdit=null;invalidateViews('tienmat');
   clearTimeout(cashRefreshTimer);cashRefreshTimer=setTimeout(()=>{if(state.view==='tienmat')loadCurrent(true)},800);
   if(M.done.size===M.rows.length){await apbHold();if(CASHM===M&&$('#dialog').open)closeDialog();toast('Đã ghi thực nhận '+M.rows.length+' ngày.')}
  });

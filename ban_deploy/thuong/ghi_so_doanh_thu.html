@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ghi bù Sổ doanh thu</title>
+<!-- [SỔ DOANH THU 21/12] Trang độc lập ghi bù Sổ doanh thu (S1a-HKD) theo khoảng ngày — gọi hàm gieoSoDoanhThu
+     (functions/sodoanhthu), máy chủ tự đọc đơn + tính số + ghi Sheet. Không có khoá / mật khẩu trong trang: dùng phiên
+     đăng nhập của manage.html (cùng trang web) hoặc đăng nhập tài khoản quản lý. Kế hoạch: docs/KE_HOACH_SO_DOANH_THU_21-12.md -->
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1a4a2e;--g2:#2d7a4f;--bg:#f5f4f0;--card:#fff;--border:#e4e2dc;--text:#1a1a18;--muted:#8a8880;--ok:#166534;--ok-bg:#f0fdf4;--err:#991b1b;--err-bg:#fef2f2;--warn:#92400e;--warn-bg:#fffbeb;--mono:'DM Mono',monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);min-height:100vh;color:var(--text);padding:28px 16px 80px}
+.wrap{max-width:560px;margin:0 auto}
+.hd{display:flex;align-items:center;gap:14px;margin-bottom:28px}
+.hd-icon{width:50px;height:50px;background:var(--g);border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.hd h1{font-size:20px;font-weight:700;line-height:1.25}.hd p{font-size:12px;color:var(--muted);margin-top:3px}
+.card{background:var(--card);border-radius:20px;border:1px solid var(--border);margin-bottom:14px;overflow:hidden}
+.card-head{padding:14px 20px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px 20px 0}.row.one{grid-template-columns:1fr}
+label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+input,select{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:12px;font-family:var(--mono);font-size:14px;background:var(--bg);color:var(--text);outline:none}
+select{font-family:'DM Sans',sans-serif;font-weight:600}
+input:focus,select:focus{border-color:var(--g2)}
+.btn-run{display:flex;align-items:center;justify-content:center;gap:9px;width:calc(100% - 40px);margin:18px 20px 20px;padding:14px;background:var(--g);color:#fff;border:none;border-radius:14px;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;cursor:pointer}
+.btn-run:disabled{opacity:.4;cursor:not-allowed}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin-el{width:17px;height:17px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none;flex-shrink:0}
+.note{padding:14px 20px;font-size:12px;color:var(--warn);background:var(--warn-bg);border-top:1px solid #fde68a;line-height:1.6;margin-top:18px}
+.note strong{font-weight:700}
+.summary{display:none;margin:0 20px 20px;padding:14px 16px;border-radius:14px;font-size:13px;font-weight:600;line-height:1.6}
+.summary.ok-bar{background:var(--ok-bg);color:var(--ok);border:1px solid #bbf7d0;display:block}
+.summary.err-bar{background:var(--err-bg);color:var(--err);border:1px solid #fecaca;display:block}
+.log-wrap{padding:0 20px 20px}
+.log{background:#fafaf8;border:1px solid var(--border);border-radius:14px;padding:14px 16px;max-height:340px;overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.9;display:none}
+.log.show{display:block}.log .ok{color:var(--ok)}.log .err{color:var(--err)}.log .warn{color:var(--warn)}.log .dim{color:var(--muted)}.log .bold{font-weight:500}
+#dang-nhap{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <div class="hd-icon">📒</div>
+    <div>
+      <h1>Ghi bù Sổ doanh thu</h1>
+      <p>The cafe 33 · Gieo Gieo → Sổ The cafe 33 · XOFA → Sổ XOLIFA</p>
+    </div>
+  </div>
+
+  <div class="card" id="dang-nhap">
+    <div class="card-head">Đăng nhập tài khoản quản lý</div>
+    <div class="row one"><div><label for="email">Email</label><input id="email" type="email" value="cafe33@xolifa.com" autocomplete="username"></div></div>
+    <div class="row one"><div><label for="mk">Mật khẩu</label><input id="mk" type="password" autocomplete="current-password"></div></div>
+    <button class="btn-run" id="btn-dn" onclick="dangNhap()">Đăng nhập</button>
+  </div>
+
+  <div class="card">
+    <div class="card-head">Chọn quán và khoảng ngày</div>
+    <div class="row one">
+      <div><label for="quan">Quán</label>
+        <select id="quan">
+          <option value="gg01">Gieo Gieo</option>
+          <option value="tc33">The cafe 33</option>
+          <option value="xofa">XOFA</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div><label for="tu">Từ ngày</label><input type="date" id="tu"></div>
+      <div><label for="den">Đến ngày</label><input type="date" id="den"></div>
+    </div>
+    <div class="row one"><label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)"><input type="checkbox" id="bo-dau" checked style="width:auto">Bỏ các ngày trước ngày bán đầu tiên (quán chưa mở)</label></div>
+    <div class="note">
+      <strong>Cách ghi:</strong> máy chủ tự đọc đơn từng ngày và tính số
+      (The cafe 33: chỉ đồ uống · XOFA: bỏ Food · Gieo Gieo: doanh thu thực). Ngày nghỉ ghi 0.
+      Ngày <strong>đã có</strong> trong sổ → ghi đè; <strong>chưa có</strong> → chèn đúng thứ tự ngày.
+      The cafe 33 / Gieo Gieo ghi tab riêng, tab chung <strong>S1a-HKD</strong> tự cộng hai tab.
+      Ghi theo từng tháng một lượt.
+    </div>
+    <button class="btn-run" id="btn-run" onclick="chay()">
+      <div class="spin-el" id="spin"></div>
+      <span id="btn-label">▶ Bắt đầu ghi</span>
+    </button>
+    <div id="summary" class="summary"></div>
+    <div class="log-wrap"><div class="log" id="log"></div></div>
+  </div>
+</div>
+<script>
+const URL_HAM = 'https://asia-southeast1-the-cafe-33.cloudfunctions.net/gieoSoDoanhThu';
+firebase.initializeApp({
+  apiKey: "AIzaSyCNh1-16gYZ0P30Fkd-2tB-O89PXkPX9Lc",
+  authDomain: "the-cafe-33.firebaseapp.com",
+  projectId: "the-cafe-33",
+});
+const auth = firebase.auth();
+const TEN = { gg01: 'Gieo Gieo', tc33: 'The cafe 33', xofa: 'XOFA' };
+const LOI = {
+  sheet_chua_chia_se: 'Sổ chưa chia sẻ cho máy chủ', khong_co_quyen: 'Tài khoản này không được ghi sổ',
+  sheet_thieu_tab: 'Sổ thiếu tab', sheet_thieu_tong_cong: 'Sổ thiếu dòng «Tổng cộng»', sheet_thieu_tieu_de: 'Sổ thiếu dòng tiêu đề «Ngày tháng»',
+  ngay_tuong_lai: 'Ngày chưa tới', qua_nhieu_ngay: 'Khoảng ngày quá dài', phien_khong_hop_le: 'Phiên đăng nhập hết hạn — tải lại trang'
+};
+const pad = n => String(n).padStart(2, '0');
+const dk = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const vn = k => k.slice(8) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4);
+const tien = n => Number(n || 0).toLocaleString('vi-VN') + 'đ';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function log(html, cls) {
+  const el = document.getElementById('log'); el.classList.add('show');
+  const d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; el.appendChild(d); el.scrollTop = el.scrollHeight;
+}
+function setRunning(on) {
+  document.getElementById('btn-run').disabled = on;
+  document.getElementById('spin').style.display = on ? 'block' : 'none';
+  document.getElementById('btn-label').textContent = on ? 'Đang ghi...' : '▶ Bắt đầu ghi';
+}
+function loiChu(j) {
+  const m = j && j.loi;
+  return (LOI[m] || (m ? 'Máy chủ từ chối (' + m + ')' : (j && j.message) || 'Lỗi không rõ'))
+    + (m === 'sheet_chua_chia_se' && j.email ? ' — chia sẻ quyền Người chỉnh sửa cho ' + j.email : '')
+    + (m === 'sheet_thieu_tab' && j.tab ? ' «' + j.tab + '»' : '');
+}
+async function dangNhap() {
+  const b = document.getElementById('btn-dn'); b.disabled = true;
+  try { await auth.signInWithEmailAndPassword(document.getElementById('email').value.trim(), document.getElementById('mk').value); }
+  catch (e) { alert('Không đăng nhập được: ' + (e.code || e.message)); }
+  b.disabled = false;
+}
+auth.onAuthStateChanged(u => { document.getElementById('dang-nhap').style.display = u ? 'none' : 'block'; });
+
+// Chia khoảng ngày thành từng tháng (mỗi tháng một lượt gọi máy chủ).
+function chiaThang(tu, den) {
+  const out = []; let a = tu;
+  while (a <= den) {
+    const [y, m] = a.split('-').map(Number), cuoi = dk(new Date(y, m, 0)), b = cuoi < den ? cuoi : den;
+    out.push([a, b]); const t = new Date(y, m, 1); a = dk(t);
+  }
+  return out;
+}
+async function goi(body) {
+  const token = await auth.currentUser.getIdToken();
+  let r, j = {};
+  try { r = await fetch(URL_HAM, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); j = await r.json(); }
+  catch (e) { throw new Error('Chưa gọi được máy chủ ghi sổ — kiểm tra mạng (hoặc hàm gieoSoDoanhThu chưa được deploy).'); }
+  if (!j || !j.ok) throw new Error(loiChu(j));
+  return j;
+}
+async function chay() {
+  const quan = document.getElementById('quan').value, tu = document.getElementById('tu').value, den = document.getElementById('den').value;
+  if (!auth.currentUser) { alert('Đăng nhập tài khoản quản lý trước.'); return; }
+  if (!tu || !den) { alert('Vui lòng chọn đủ ngày.'); return; }
+  if (tu > den) { alert('Ngày bắt đầu phải ≤ ngày kết thúc.'); return; }
+  document.getElementById('log').innerHTML = '';
+  const sum = document.getElementById('summary'); sum.className = 'summary'; sum.textContent = '';
+  setRunning(true);
+  let soNgay = 0, tong = 0, loi = 0, daBan = !document.getElementById('bo-dau').checked;
+  for (const [a, b] of chiaThang(tu, den)) {
+    log(`<span class="dim">📅 ${esc(TEN[quan])} · ${vn(a)} → ${vn(b)} — đang ghi...</span>`);
+    try {
+      const j = await goi({ viec: 'ghi', quan, tu: a, den: b, boDauKhong: !daBan });
+      if (j.boQua) log(`<span class="dim">   bỏ qua ${j.boQua} ngày chưa có đơn (trước ngày bán đầu tiên)</span>`);
+      if ((j.ngay || []).length) daBan = true;
+      (j.ngay || []).forEach(x => {
+        soNgay++; tong += Number(x.soTien) || 0;
+        log(`<span class="${x.soTien ? 'ok' : 'warn'}">${x.cach === 'chen' ? '＋' : '✎'} ${vn(x.ngay)}: ${tien(x.soTien)}${x.trung ? ' · sổ có ' + x.trung.length + ' dòng trùng ngày' : ''}</span>`);
+      });
+    } catch (e) {
+      loi++; log(`<span class="err">✗ ${vn(a)} → ${vn(b)}: ${esc(e.message)}</span>`);
+      if (/chia sẻ|quyền|đăng nhập|thiếu/.test(e.message)) break;   // lỗi cấu hình: dừng, không thử các tháng sau
+    }
+  }
+  const msg = `${loi ? '⚠' : '✅'} ${esc(TEN[quan])}: ${soNgay} ngày đã ghi (${tien(tong)})${loi ? ' · ' + loi + ' lượt lỗi' : ''}`;
+  log(''); log(`<span class="${loi ? 'err' : 'ok'} bold">${msg}</span>`);
+  sum.className = loi ? 'summary err-bar' : 'summary ok-bar'; sum.innerHTML = msg;
+  setRunning(false);
+}
+// Mặc định: Gieo Gieo từ 01/06 năm nay tới hôm qua.
+(function () {
+  const n = new Date(), y = new Date(n); y.setDate(y.getDate() - 1);
+  document.getElementById('tu').value = n.getFullYear() + '-06-01';
+  document.getElementById('den').value = dk(y);
+  document.getElementById('tu').max = document.getElementById('den').max = dk(y);
+})();
+</script>
+</body>
+</html>

@@ -14,6 +14,7 @@ Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn
   che_do_thu.v1.js
   data_access.v9.js
   gau_noel_giangsinh.v6.js
+  ghi_so_doanh_thu.html
   gieo_automation.v1.js
   gieo_automation.v2.js
   gieo_automation.v3.js
