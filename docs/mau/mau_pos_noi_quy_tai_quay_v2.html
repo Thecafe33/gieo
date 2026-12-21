@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MẪU v2 · pos.html — Khách đồng ý 3 bước ngay trên máy POS</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Cal+Sans&display=swap" rel="stylesheet">
+<style>
+:root{--bong:0 24px 48px -28px #0000004d,0 2px 8px -2px #0000000f;--bong-nho:0 8px 18px -10px #00000033,0 1px 2px #0000000d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9ece9;font-family:Inter,system-ui,sans-serif;color:#111;padding:28px 28px 60px}
+button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
+ul{list-style:none}
+.mau-dau{max-width:1240px;margin:0 auto 18px}
+.mau-dau h1{font-size:22px;font-weight:800;color:#1e3932}
+.mau-dau p{font-size:14px;color:#555;margin-top:6px;line-height:1.55}
+.buoc{max-width:1240px;margin:26px auto 10px;display:flex;align-items:baseline;gap:12px}
+.buoc b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#006241;color:#fff;font-size:14px;flex:none}
+.buoc span{font-size:16px;font-weight:700;color:#1e3932}
+.buoc em{font-style:normal;font-size:13px;color:#666;font-weight:400}
+.khung{max-width:1240px;margin:0 auto;display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.may{background:#111;border-radius:34px;padding:12px;box-shadow:0 30px 60px -30px #0008}
+.may .man{position:relative;overflow:hidden;border-radius:24px;background:#f2f2f7}
+.may.tab .man{width:1180px;height:780px}
+.may.dt .man{width:390px;height:780px}
+.thu{zoom:.66}
+.thu.dt{zoom:.66}
+.ghi{flex:1;min-width:260px;font-size:13.5px;line-height:1.6;color:#333;background:#fff;border-radius:20px;padding:16px 18px}
+.ghi li{margin:4px 0 4px 16px;list-style:disc}
+.ghi b{color:#006241}
+
+/* ===== Phần chép từ index.html (giữ nguyên) ===== */
+.bn-mo{position:absolute;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 20% 15%,#f3f8f5 0%,#dce9e2 36%,#a8c5b5 58%,#2c5a45 80%,#03140d 100%)}
+.bn-mo i{position:absolute;display:block;border-radius:50%}
+.bn-mo .c1{width:120%;height:70%;left:-25%;top:-18%;background:radial-gradient(closest-side,#fff 0%,#f1f7f3 55%,#f1f7f300 100%);filter:blur(10px)}
+.bn-mo .n1{width:85%;height:26%;left:-8%;top:22%;border-radius:60%;background:linear-gradient(180deg,#fff0,#c4dbce 45%,#fff0);transform:rotate(-14deg);filter:blur(9px)}
+.bn-mo .n2{width:70%;height:20%;left:8%;top:44%;border-radius:60%;background:linear-gradient(180deg,#fff0,#9ebfad 50%,#fff0);transform:rotate(-9deg);filter:blur(11px)}
+.bn-mo .g{width:52%;height:46%;right:-6%;top:-10%;border-radius:42%;background:radial-gradient(circle at 40% 40%,#fff,#e3eee8 60%,#bfd6c9);filter:blur(7px);transform:rotate(12deg)}
+.bn-mo .d1{width:110%;height:90%;right:-55%;bottom:-55%;background:radial-gradient(closest-side,#001d12 0%,#001d12e6 45%,#001d1200 100%);filter:blur(14px)}
+.bn-mo .d2{width:70%;height:60%;left:-40%;bottom:-45%;background:radial-gradient(closest-side,#002416d9,#00241600);filter:blur(16px)}
+.bn-mo:after{content:"";position:absolute;inset:0;opacity:.18;mix-blend-mode:overlay;background-image:radial-gradient(#0003 1px,#0000 1px);background-size:3px 3px}
+.bn-kinh{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#0b3a2959 0%,#06281b80 55%,#02120ba6 100%);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff33,0 20px 40px -20px #0009}
+.bn-kinh:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:3;background:conic-gradient(from 210deg,#fff0 0deg,#ff7ac680 40deg,#ffd36e80 80deg,#7affc880 120deg,#6ec8ff99 160deg,#fff0 200deg,#fff0 290deg,#b48bff80 330deg,#fff0 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:blur(.6px)}
+.bn-kinh:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;background:radial-gradient(90% 50% at 15% 0%,#ffffff40,#fff0 60%),linear-gradient(120deg,#fff0 35%,#ffffff1a 48%,#fff0 60%)}
+.bn-kinh>*{position:relative;z-index:4}
+/* nội quy + miễn trừ */
+.nqt-luoi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nqt{position:relative;overflow:hidden;isolation:isolate;height:150px;border-radius:36px;padding:18px;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;cursor:pointer;box-shadow:0 18px 36px -24px #00301fa6;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.nqt:active{transform:scale(.97)}
+.nqt .bn-mo{inset:-10px 0 -50px 0}
+.nqt-chu{position:relative;z-index:2}
+.nqt-chu b{display:block;font-weight:400;font-size:22px;letter-spacing:-.015em;color:#111}
+.nqt-chu small{display:block;font-size:12px;color:#0000008c;margin-top:2px}
+.nqt-mui{position:absolute;z-index:2;top:14px;right:14px;width:32px;height:32px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;box-shadow:0 6px 14px -6px #0008}
+.nqt-mui svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.nqp{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:16px}
+.nqp.mo{display:flex}
+.nqp-nen{position:absolute;inset:0;background:#0006;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.nqp-hop{position:relative;width:100%;max-width:440px;max-height:88svh;display:flex;flex-direction:column;background:#f4f5f4;border-radius:44px;overflow:hidden;box-shadow:var(--bong);text-align:left;color:#111;animation:nqpVao .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes nqpVao{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.nqp-dau{position:relative;overflow:hidden;isolation:isolate;flex-shrink:0;padding:26px 24px 22px}
+.nqp-dau .bn-mo{inset:0 0 -70px 0}
+.nqp-dau>*:not(.bn-mo){position:relative;z-index:2}
+.nqp-dau small{font-size:12px;color:#00000080}
+.nqp-dau h3{font-weight:400;font-size:25px;line-height:1.1;letter-spacing:-.015em;margin-top:4px;max-width:85%}
+.nqp-x{position:absolute !important;top:16px;right:16px;width:36px;height:36px;border-radius:50%;background:#ffffffd9;display:grid;place-items:center;color:#333}
+.nqp-x svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.nqp-than{overflow-y:auto;padding:14px 14px 6px;-webkit-overflow-scrolling:touch}
+.nq-m{background:#fff;border-radius:28px;padding:16px 18px;margin-bottom:8px;box-shadow:0 0 0 1px #0000000a}
+.nq-m h4{display:flex;align-items:center;gap:10px;font-weight:400;font-size:16.5px;line-height:1.25;margin-bottom:8px}
+.nq-m h4 i{font-style:normal;width:26px;height:26px;border-radius:50%;background:#006241;color:#fff;display:grid;place-items:center;font-size:13px;flex-shrink:0}
+.nq-m ul{display:flex;flex-direction:column;gap:6px;padding-left:2px}
+.nq-m li{position:relative;padding-left:16px;font-size:13.5px;line-height:1.5;color:#444}
+.nq-m li:before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:#00624166}
+.nq-m p{font-size:13.5px;line-height:1.5;color:#444}
+.nq-m b{font-weight:400;color:#006241}
+.nq-bang{background:#f6f8f7;border-radius:20px;padding:4px 14px}
+.nq-bang div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;font-size:13.5px;color:#444}
+.nq-bang div+div{border-top:1px solid #0000000d}
+.nq-bang b{font-weight:400;color:#111 !important;white-space:nowrap}
+.nq-hai{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nq-hai .nq-m{margin-bottom:0}
+.nq-hai .nq-m h4{font-size:15px;align-items:flex-start}
+.nq-hai{margin-bottom:8px}
+.nq-cam{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.nq-cam div{background:#fff;border-radius:28px;padding:14px;font-size:12.5px;line-height:1.35;color:#333;display:flex;flex-direction:column;gap:10px;box-shadow:0 0 0 1px #0000000a}
+.nq-cam span{width:40px;height:40px;border-radius:50%;background:#fdf0d5;color:#9a6512;display:grid;place-items:center}
+.nq-cam svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nq-nang{background:#1b2a23;color:#fff;box-shadow:none}
+.nq-nang h4{display:block;font-size:16px;line-height:1.35;color:#fff}
+.nq-nang .nq-nho{color:#f3e2ab;margin-bottom:6px}
+.nq-nang li{color:#ffffffcc}.nq-nang li:before{background:#f3e2ab}
+.nq-nang .nq-bang{background:#ffffff14;margin-top:10px}
+.nq-nang .nq-bang div{color:#ffffffcc;border-color:#ffffff1a}
+.nq-nang .nq-bang b{color:#fff !important}
+.nq-nang .nq-bang .tong span,.nq-nang .nq-bang .tong b{color:#f3e2ab !important}
+.nq-nang .nq-chu-so{font-size:12px;color:#ffffff80;text-align:right;margin-top:6px}
+.nq-cuoi{font-size:13px;line-height:1.5;color:#666;text-align:center;padding:10px 12px 14px}
+.nq-cuoi b{font-weight:400;color:#006241}
+.nq-cuoi .ky{font-size:19px;color:#111}
+.mt-mo{font-size:14px;line-height:1.5;color:#333;background:#fff;border-radius:28px;padding:16px 18px;margin-bottom:8px;box-shadow:0 0 0 1px #0000000a}
+.mt-mo b{font-weight:400;color:#006241}
+.nqp-chan{flex-shrink:0;padding:10px 14px 14px;background:#f4f5f4}
+.nqp-chan button{width:100%;height:54px;border-radius:999px;background:#006241;color:#fff;font-size:16px}
+.ck2{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:28px;background:#fff;box-shadow:0 0 0 1px #0000000f,var(--bong-nho);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:box-shadow .2s,background .2s}
+.ck2 input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ck2-o{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 2px #c9d0db;transition:background .2s,box-shadow .2s}
+.ck2-o svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .3s .05s}
+.ck2-chu{flex:1;min-width:0;text-align:left}
+.ck2-chu b{display:block;font-weight:400;font-size:14.5px;color:#121826}
+.ck2-chu small{display:block;font-size:12px;color:#6b7485;margin-top:2px}
+.ck2:has(input:checked){background:#f3f5f9;box-shadow:inset 0 0 0 1.5px #1b233359}
+.ck2:has(input:checked) .ck2-o{background:#1b2333;box-shadow:none}
+.ck2:has(input:checked) .ck2-o svg{stroke-dashoffset:0}
+.ck2-18{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12.5px;color:#d92d20;transition:color .2s}
+.ck2-18 i{font-style:normal;display:inline-grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;background:#d92d2014;box-shadow:inset 0 0 0 1px #d92d2033;font-size:10.5px;transition:background .2s,box-shadow .2s}
+.ck2:has(input:checked) .ck2-18{color:#006241}
+.ck2:has(input:checked) .ck2-18 i{background:#00624114;box-shadow:inset 0 0 0 1px #00624133}
+
+/* ===== Màn khách (mới) — class nqk-* ===== */
+.nqk{position:absolute;inset:0;display:grid;grid-template-columns:400px 1fr;gap:16px;padding:16px;background:#e9eeeb;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Cal Sans',sans-serif;font-weight:400;-webkit-font-smoothing:antialiased}
+.nqk-trai{display:flex;flex-direction:column;gap:12px;min-height:0}
+.nqk-chao{position:relative;overflow:hidden;isolation:isolate;border-radius:36px;padding:26px 24px 20px;min-height:250px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--bong)}
+.nqk-chao .bn-mo{inset:0 0 -60px 0}
+.nqk-chao>*:not(.bn-mo){position:relative;z-index:2}
+.nqk-chao small{font-size:12px;color:#00000080}
+.nqk-chao h2{font-weight:400;font-size:34px;letter-spacing:-.02em;line-height:1.05;margin-top:6px}
+.nqk-chao p{font-size:14px;line-height:1.45;color:#000000a6;margin-top:8px;max-width:300px}
+.nqk-lich{display:grid;grid-template-columns:1fr 1fr;padding:12px 16px;margin-top:18px}
+.nqk-lich div{color:#fff}
+.nqk-lich small{display:block;font-size:11px;color:#ffffffb3}
+.nqk-lich b{display:block;font-weight:400;font-size:20px;letter-spacing:-.01em;margin-top:2px}
+.x-bo-nqk-tab{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#fff;border-radius:28px;padding:6px;box-shadow:0 0 0 1px #0000000a}
+.x-bo-nqk-tab button{border-radius:22px;padding:12px 14px;text-align:left;transition:background .2s,color .2s}
+.x-bo-nqk-tab b{display:block;font-weight:400;font-size:17px}
+.x-bo-nqk-tab small{display:block;font-size:11.5px;color:#00000080;margin-top:1px}
+.x-bo-nqk-tab button.on{background:#006241;color:#fff}
+.x-bo-nqk-tab button.on small{color:#ffffffb3}
+.x-bo-nqk-tab button.da:not(.on) b:after{content:" ✓";color:#006241}
+.nqk-day{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.nqk-dongy{position:relative;height:66px;border-radius:999px;background:#006241;color:#fff;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 34px -20px #00301fcc;transition:opacity .2s,filter .2s}
+.nqk-dongy i{position:absolute;right:9px;top:9px;width:48px;height:48px;border-radius:50%;background:#fff;color:#006241;display:grid;place-items:center}
+.nqk-dongy i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.nqk-dongy:disabled{opacity:.35;filter:grayscale(1);cursor:not-allowed;box-shadow:none}
+.nqk-nv{font-size:12.5px;color:#00000066;text-decoration:underline;padding:4px;align-self:center}
+.nqk-phai{position:relative;display:flex;flex-direction:column;min-height:0;background:#f4f5f4;border-radius:36px;overflow:hidden;box-shadow:0 0 0 1px #0000000a}
+.nqk-phai-dau{padding:22px 24px 10px;flex-shrink:0}
+.nqk-phai-dau small{font-size:12px;color:#00000080}
+.nqk-phai-dau h3{font-weight:400;font-size:26px;letter-spacing:-.015em;margin-top:2px}
+.nqk-than{flex:1;overflow-y:auto;padding:6px 14px 70px;-webkit-overflow-scrolling:touch}
+.nqk-than .nq-m h4{font-size:17.5px}
+.nqk-than .nq-m li,.nqk-than .nq-m p,.nqk-than .nq-bang div{font-size:15px}
+.nqk-con{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding-bottom:14px;font-size:12.5px;color:#00000080;background:linear-gradient(#f4f5f400,#f4f5f4 70%);pointer-events:none}
+.nqk-con svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2}
+.nqk-ok{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:#0006;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.nqk.xong .nqk-ok{display:flex}
+.nqk-ok-hop{position:relative;overflow:hidden;isolation:isolate;width:440px;border-radius:44px;padding:40px 30px 34px;text-align:center;box-shadow:var(--bong);animation:nqpVao .25s cubic-bezier(.2,.8,.2,1)}
+.nqk-ok-hop .bn-mo{inset:0 0 -80px 0}
+.nqk-ok-chu{position:relative;z-index:2}
+.nqk-ok-tick{width:76px;height:76px;border-radius:50%;background:#006241;color:#fff;display:grid;place-items:center;margin:0 auto 16px;box-shadow:0 14px 30px -12px #00301f}
+.nqk-ok-tick svg{width:38px;height:38px;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.nqk-ok h2{font-weight:400;font-size:32px;letter-spacing:-.02em}
+.nqk-ok p{font-size:15px;line-height:1.5;color:#000000a6;margin-top:8px}
+.nqk-ok p b{font-weight:400;color:#006241}
+/* Điện thoại: xếp dọc, nút dính đáy */
+.nqk.dt{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;padding:10px;gap:10px}
+.nqk.dt .nqk-trai{display:contents}
+.nqk.dt .nqk-chao{min-height:0;padding:18px 18px 14px;border-radius:30px}
+.nqk.dt .nqk-chao h2{font-size:26px}
+.nqk.dt .nqk-chao p{font-size:13px}
+.nqk.dt .nqk-lich{margin-top:12px;padding:10px 14px}
+.nqk.dt .nqk-lich b{font-size:17px}
+.nqk.dt .nqk-phai{order:3;border-radius:30px}
+.nqk.dt .nqk-phai-dau{display:none}
+.nqk.dt .x-bo-nqk-tab{order:2}
+.nqk.dt .nqk-day{order:4;margin:0}
+.nqk.dt .ck2{padding:12px 14px}
+.nqk.dt .nqk-dongy{height:58px;font-size:17px}
+.nqk.dt .nqk-dongy i{width:42px;height:42px;top:8px;right:8px}
+.nqk.dt .nqk-ok-hop{width:340px}
+.nqk.dt .nqk-than .nq-m li,.nqk.dt .nqk-than .nq-m p,.nqk.dt .nqk-than .nq-bang div{font-size:13.5px}
+
+/* ===== Hộp của nhân viên (thay modal-rules-check cũ) ===== */
+.nv-nen{position:absolute;inset:0;background:#0f172a99;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center}
+.nv-pos{position:absolute;inset:0;padding:22px;font-family:Inter,sans-serif;background:#f2f2f7}
+.nv-pos .gia{height:100%;border-radius:28px;background:#fff;opacity:.55;display:grid;grid-template-columns:1fr 360px;gap:0;overflow:hidden}
+.nv-pos .gia div{border-right:1px solid #eee;padding:20px;color:#bbb;font-weight:800}
+.nv-hop{width:440px;background:#fff;border-radius:36px;padding:30px;box-shadow:0 30px 60px -20px #0007;font-family:Inter,sans-serif;text-align:center}
+.nv-ic{width:64px;height:64px;border-radius:50%;background:#e6f2ec;color:#006241;display:grid;place-items:center;margin:0 auto 14px}
+.nv-ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nv-hop h3{font-size:20px;font-weight:900;color:#1e3932;text-transform:uppercase}
+.nv-hop p{font-size:14px;font-weight:600;color:#6b7280;margin-top:6px;line-height:1.5}
+.nv-tt{margin:18px 0;background:#f6f8f7;border-radius:20px;padding:4px 16px;text-align:left}
+.nv-tt div{display:flex;justify-content:space-between;padding:10px 0;font-size:14px;color:#555}
+.nv-tt div+div{border-top:1px solid #0000000d}
+.nv-tt b{color:#111}
+.nv-chinh{width:100%;padding:17px;border-radius:20px;background:#006241;color:#fff;font-weight:900;font-size:14px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 10px 24px -10px #006241}
+.nv-chinh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nv-phu{width:100%;padding:15px;border-radius:20px;background:#f3f4f6;color:#6b7280;font-weight:700;font-size:13px;text-transform:uppercase;margin-top:10px}
+.nv-the{display:inline-flex;align-items:center;gap:6px;background:#e6f2ec;color:#006241;font-weight:800;font-size:12px;padding:6px 12px;border-radius:999px}
+.nv-the svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nv-the.chua{background:#fdf0d5;color:#9a6512}
+.nv-lich{position:absolute;right:40px;top:40px;width:380px;background:#fff;border-radius:28px;padding:22px;box-shadow:0 20px 40px -20px #0005;font-family:Inter,sans-serif}
+.nv-lich h4{font-size:18px;font-weight:900;color:#1e3932}
+.nv-lich .dong{display:flex;justify-content:space-between;font-size:14px;color:#555;padding:8px 0;border-top:1px solid #f0f0f0}
+.nv-lich .dong:first-of-type{border:0}
+
+.nqk-chao p b{font-weight:400;color:#006241}
+.nqk-st{list-style:none;display:flex;flex-direction:column;gap:6px;background:#fff;border-radius:28px;padding:8px;box-shadow:0 0 0 1px #0000000a}
+.nqk-st li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:22px;color:#00000066}
+.nqk-st .st-so{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:14px;box-shadow:inset 0 0 0 1.5px #0000001f}
+.nqk-st .st-so svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nqk-st b{display:block;font-weight:400;font-size:16.5px}
+.nqk-st small{display:block;font-size:11.5px;opacity:.75}
+.nqk-st li.on{background:#006241;color:#fff}
+.nqk-st li.on .st-so{background:#fff;color:#006241;box-shadow:none}
+.nqk-st li.da{color:#006241}
+.nqk-st li.da .st-so{background:#006241;box-shadow:none}
+.nqk-duoi{display:flex;justify-content:space-between;align-items:center;padding:0 6px}
+.nqk-lui{font-size:13px;color:#006241}
+.nqk-duoi .nqk-nv{margin-left:auto}
+/* Bước 3: lưu ý */
+.nhac{display:flex;flex-direction:column;gap:10px;padding-bottom:10px}
+.nh-the{display:grid;grid-template-columns:64px 1fr;gap:16px;align-items:start;background:#fff;border-radius:32px;padding:22px;box-shadow:0 0 0 1px #0000000a}
+.nh-ic{width:64px;height:64px;border-radius:22px;display:grid;place-items:center}
+.nh-ic svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nh-the small{font-size:12px;color:#00000073}
+.nh-the h4{font-weight:400;font-size:24px;line-height:1.15;letter-spacing:-.015em;margin:2px 0 6px}
+.nh-the p{font-size:15px;line-height:1.5;color:#444}
+.nh-den{background:#1b2a23;box-shadow:none}
+.nh-den .nh-ic{background:#f3e2ab;color:#1b2a23}
+.nh-den small{color:#ffffff80}.nh-den h4{color:#fff}.nh-den h4 b{font-weight:400;color:#f3e2ab}.nh-den p{color:#ffffffcc}
+.nh-gio{grid-template-columns:64px 1fr 150px}
+.nh-gio .nh-ic{background:#e6f2ec;color:#006241}
+.nh-gio h4 b,.nh-on h4 b{font-weight:400;color:#006241}
+.nh-url{margin-top:8px;display:inline-block;font-size:13px !important;color:#006241 !important;background:#e6f2ec;border-radius:999px;padding:4px 12px}
+.nh-qr{background:#fff;border-radius:22px;padding:12px;box-shadow:0 0 0 1.5px #0062411f;text-align:center}
+.nh-qr svg{display:block;width:100%;height:auto;fill:#0b1f17}
+.nh-qr small{display:block;margin-top:6px;font-size:11px}
+.nh-on .nh-ic{background:#fdf0d5;color:#9a6512}
+.nqk-ok-ds{display:flex;justify-content:center;gap:8px;margin:12px 0 4px;flex-wrap:wrap}
+.nqk-ok-ds span{display:inline-flex;align-items:center;gap:5px;background:#ffffffd9;border-radius:999px;padding:5px 12px;font-size:13px;color:#006241}
+.nqk-ok-ds svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+/* điện thoại */
+.nqk.dt .nqk-st{order:2;flex-direction:row;padding:6px}
+.nqk.dt .nqk-st li{flex:1;justify-content:center;padding:8px 6px;gap:6px}
+.nqk.dt .nqk-st small{display:none}
+.nqk.dt .nqk-st b{font-size:14px}
+.nqk.dt .nqk-st .st-so{width:24px;height:24px;font-size:12px}
+.nqk.dt .nh-the{grid-template-columns:44px 1fr;padding:16px;gap:12px;border-radius:26px}
+.nqk.dt .nh-ic{width:44px;height:44px;border-radius:16px}
+.nqk.dt .nh-ic svg{width:24px;height:24px}
+.nqk.dt .nh-the h4{font-size:18px}
+.nqk.dt .nh-the p{font-size:13px}
+.nqk.dt .nh-gio{grid-template-columns:44px 1fr}
+.nqk.dt .nh-qr{grid-column:1 / -1;width:150px;margin:4px auto 0}
+.nqk.dt .nqk-chao p{display:none}
+</style></head><body>
+<div class="mau-dau">
+  <h1>MẪU duyệt v2 · pos.html — Khách đồng ý 3 lần, 3 màn: Nội quy → Miễn trừ → 3 lưu ý</h1>
+  <p>Thay «Đẩy nội quy sang màn hình» (screen.html). Mỗi màn có ô tích + nút Đồng ý riêng; chưa tích thì nút mờ, chưa xong bước trước thì không sang bước sau. Nội dung Nội quy / Miễn trừ và phong cách chép từ index.html. Màn 3 có mã QR mở <b>https://the-cafe-33.web.app</b> (mã vẽ sẵn trong trang, không cần mạng). <b>Khung đầu tiên bấm thử được trọn 3 bước.</b></p>
+</div>
+
+<div class="buoc"><b>▶</b><span>Bấm thử: máy tính bảng ngang</span><em>— tích ô → Đồng ý → sang bước sau</em></div>
+<div class="khung"><div class="may tab thu"><div class="man" id="thu-song">
+<div class="nqk tab" id="s1" data-b="0">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="on"><span class="st-so">1</span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class=""><span class="st-so">2</span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class=""><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đã đọc và cam kết tuân thủ nội quy</b><small>Nội quy sử dụng dịch vụ bed của The cafe 33</small><span class="ck2-18"><i>18+</i>Hành vi 18+ bị cấm tuyệt đối</span></span></label>
+      <button type="button" class="nqk-dongy" disabled onclick="nqkTiep(this)"><span>Đồng ý · tiếp tục</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 1 / 3</small><h3>Nội quy sử dụng dịch vụ bed</h3></div>
+    <div class="nqk-than"><div class="nqk-nd" data-k="nq">
+        <section class="nq-m"><h4><i>1</i>Đặt &amp; nhận bed</h4><ul>
+          <li>Nhận bed từ <b>08:00</b> đến giờ đóng bed trong ngày (hiển thị trên app), mỗi lượt tối thiểu <b>30 phút</b>.</li>
+          <li>Mỗi khách gọi tối thiểu <b>1 món nước</b>, đặt trước cùng lịch trên app.</li>
+          <li><b>Không tiếp nhận</b> trẻ em, người dưới <b>13 tuổi</b> sử dụng bed.</li>
+          <li>Quán có quyền từ chối phục vụ khách say xỉn hoặc có dấu hiệu dùng chất kích thích.</li></ul></section>
+        <section class="nq-m"><h4><i>2</i>Đúng giờ, huỷ &amp; đổi giờ</h4><ul>
+          <li>Sau <b>30 phút</b> chưa nhận bed, lịch tự động huỷ, phí <b>10.000đ</b> tính vào lần sau.</li>
+          <li>Huỷ miễn phí khi còn hơn <b>10 phút</b> trước giờ bắt đầu; huỷ sát giờ phí <b>10.000đ</b> vào lần sau và vẫn thanh toán món đã pre-order.</li>
+          <li>Đổi giờ tối đa <b>2 lần</b>, chậm nhất <b>10 phút</b> trước giờ bắt đầu.</li>
+          <li>Món đặt trước đã chế biến vẫn được tính; quán liên hệ trong <b>24 giờ</b> để thanh toán.</li></ul></section>
+        <section class="nq-m"><h4><i>3</i>Giá giờ bed</h4>
+          <div class="nq-bang"><div><span>Giờ 1 và giờ 2</span><b>20.000đ / giờ</b></div><div><span>Giờ 3</span><b>25.000đ</b></div><div><span>Giờ 4</span><b>30.000đ</b></div><div><span>Từ giờ 5</span><b>+5.000đ mỗi giờ</b></div><div><span>Đi từ 2 người, đặt trước tối thiểu 10 phút</span><b>Giờ đầu −50%</b></div></div></section>
+        <section class="nq-m"><h4><i>4</i>Quá giờ</h4>
+          <p>Tính từ giờ kết thúc của lịch đặt:</p>
+          <div class="nq-bang"><div><span>Quá đến 5 phút</span><b>Miễn phí</b></div><div><span>Quá từ 5 đến dưới 15 phút (giờ 1–4)</span><b>15.000đ</b></div><div><span>Quá từ 5 đến dưới 15 phút (từ giờ 5)</span><b>20.000đ</b></div><div><span>Quá từ 15 phút</span><b>Tính đủ 1 giờ</b></div></div>
+          <p>Quá hơn 1 giờ: mỗi giờ trọn tính theo bảng giá, phần lẻ còn lại tính như trên. Ví dụ lịch 2 giờ, quá 1 giờ 08 phút: giờ 3 (25.000đ) + 15.000đ.</p></section>
+        <section class="nq-m"><h4><i>5</i>Phí thêm</h4>
+          <div class="nq-bang"><div><span>Chọn ô bed yêu thích</span><b>25.000đ</b></div><div><span>Không đặt trước (tạo lịch tại quầy)</span><b>10.000đ/người</b></div><div><span>Vệ sinh (nệm, vật dụng bị làm bẩn)</span><b>30.000–50.000đ</b></div></div></section>
+        <section class="nq-m"><h4><i>6</i>Luôn bật đèn bed</h4><p>Không tắt đèn bed trong suốt thời gian sử dụng. Nếu đèn tắt, The cafe 33 có quyền <b>yêu cầu kết thúc lịch</b> và <b>không hoàn phí</b> phần thời gian chưa sử dụng.</p></section>
+        <section class="nq-m"><h4><i>7</i>Camera an ninh</h4><p>Bên trong bed <b>không có camera</b>. Khu vực chung có camera an ninh, dữ liệu được lưu trữ tối thiểu <b>3 ngày</b>.</p></section>
+        <div class="nq-hai">
+          <section class="nq-m"><h4><i>8</i>Giữ vệ sinh</h4><p>Bed được chụp ảnh trước và sau mỗi lượt để đối chiếu.</p></section>
+          <section class="nq-m"><h4><i>9</i>Không tự ý đổi bed</h4><p>Không đổi bed, lấy vật dụng bed khác khi chưa được nhân viên đồng ý.</p></section>
+          <section class="nq-m"><h4><i>10</i>Giữ trật tự</h4><p>Nói chuyện, nghe nhạc vừa phải, không làm phiền bed bên cạnh.</p></section>
+          <section class="nq-m"><h4><i>11</i>Tài sản cá nhân</h4><p>Quý khách tự bảo quản; quán không chịu trách nhiệm đồ thất lạc nếu không gửi nhân viên.</p></section>
+        </div>
+        <div class="nq-cam">
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M6 13h9M17 13h1.5"/><path d="M16 9.5c0-1.2 1-1.5 1-2.7"/></svg></span>Không hút thuốc, thuốc lá điện tử, chất kích thích</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M9 8h5l-1 9h-3z"/><path d="M12 8l1-3"/></svg></span>Không mang đồ ăn, nước uống từ ngoài, kẹo cao su</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><path d="M9 15c1.5-2 4.5-2 6 0"/></svg></span>Không mang thú cưng vào khu vực bed</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M8 10h2.5v5M13.5 10h2.5v5"/></svg></span>Không hành vi thân mật quá mức</div>
+        </div>
+        <section class="nq-m nq-nang"><h4>Nghiêm cấm mọi hành vi trái thuần phong mỹ tục, quan hệ tình dục hoặc thân mật quá mức tại khu vực bed.</h4>
+          <p class="nq-nho">Nếu vi phạm:</p><ul>
+          <li>Chấm dứt phục vụ ngay, không hoàn tiền; cấm sử dụng Cafe in Bed của The cafe 33 vĩnh viễn.</li>
+          <li>Quán có quyền thông báo cơ quan chức năng.</li>
+          <li>Bồi thường theo cam kết khi đặt bed:</li></ul>
+          <div class="nq-bang"><div><span>Thay mới vật dụng bed</span><b>1.244.000đ</b></div><div><span>Vi phạm cam kết và hành vi thiếu chuẩn mực</span><b>1.000.000đ</b></div><div class="tong"><span>Tổng cộng</span><b>2.244.000đ</b></div></div>
+          <p class="nq-chu-so">(hai triệu hai trăm bốn mươi bốn nghìn đồng)</p></section>
+        <section class="nq-m"><h4><i>!</i>Nếu gây hư hỏng</h4><ul>
+          <li>Bồi thường theo giá thị trường tại thời điểm hư hỏng.</li>
+          <li>Viết, vẽ, dùng vật nhọn làm hư hoặc biến dạng vật dụng so với ban đầu cũng được tính là hư hỏng và phải bồi thường.</li></ul></section>
+        <p class="nq-cuoi">Cảm ơn bạn đã đọc — cùng giữ The cafe 33 là nơi văn minh và dễ chịu cho mọi người.</p>
+      </div></div>
+    <div class="nqk-con">Kéo xuống để đọc hết <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div></div>
+
+<div class="buoc"><b>1</b><span>Màn 1 — Nội quy</span><em>(đã tích, nút sáng)</em></div>
+<div class="khung"><div class="may tab thu"><div class="man">
+<div class="nqk tab" id="a1" data-b="0">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="on"><span class="st-so">1</span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class=""><span class="st-so">2</span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class=""><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" checked onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đã đọc và cam kết tuân thủ nội quy</b><small>Nội quy sử dụng dịch vụ bed của The cafe 33</small><span class="ck2-18"><i>18+</i>Hành vi 18+ bị cấm tuyệt đối</span></span></label>
+      <button type="button" class="nqk-dongy" onclick="nqkTiep(this)"><span>Đồng ý · tiếp tục</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 1 / 3</small><h3>Nội quy sử dụng dịch vụ bed</h3></div>
+    <div class="nqk-than"><div class="nqk-nd" data-k="nq">
+        <section class="nq-m"><h4><i>1</i>Đặt &amp; nhận bed</h4><ul>
+          <li>Nhận bed từ <b>08:00</b> đến giờ đóng bed trong ngày (hiển thị trên app), mỗi lượt tối thiểu <b>30 phút</b>.</li>
+          <li>Mỗi khách gọi tối thiểu <b>1 món nước</b>, đặt trước cùng lịch trên app.</li>
+          <li><b>Không tiếp nhận</b> trẻ em, người dưới <b>13 tuổi</b> sử dụng bed.</li>
+          <li>Quán có quyền từ chối phục vụ khách say xỉn hoặc có dấu hiệu dùng chất kích thích.</li></ul></section>
+        <section class="nq-m"><h4><i>2</i>Đúng giờ, huỷ &amp; đổi giờ</h4><ul>
+          <li>Sau <b>30 phút</b> chưa nhận bed, lịch tự động huỷ, phí <b>10.000đ</b> tính vào lần sau.</li>
+          <li>Huỷ miễn phí khi còn hơn <b>10 phút</b> trước giờ bắt đầu; huỷ sát giờ phí <b>10.000đ</b> vào lần sau và vẫn thanh toán món đã pre-order.</li>
+          <li>Đổi giờ tối đa <b>2 lần</b>, chậm nhất <b>10 phút</b> trước giờ bắt đầu.</li>
+          <li>Món đặt trước đã chế biến vẫn được tính; quán liên hệ trong <b>24 giờ</b> để thanh toán.</li></ul></section>
+        <section class="nq-m"><h4><i>3</i>Giá giờ bed</h4>
+          <div class="nq-bang"><div><span>Giờ 1 và giờ 2</span><b>20.000đ / giờ</b></div><div><span>Giờ 3</span><b>25.000đ</b></div><div><span>Giờ 4</span><b>30.000đ</b></div><div><span>Từ giờ 5</span><b>+5.000đ mỗi giờ</b></div><div><span>Đi từ 2 người, đặt trước tối thiểu 10 phút</span><b>Giờ đầu −50%</b></div></div></section>
+        <section class="nq-m"><h4><i>4</i>Quá giờ</h4>
+          <p>Tính từ giờ kết thúc của lịch đặt:</p>
+          <div class="nq-bang"><div><span>Quá đến 5 phút</span><b>Miễn phí</b></div><div><span>Quá từ 5 đến dưới 15 phút (giờ 1–4)</span><b>15.000đ</b></div><div><span>Quá từ 5 đến dưới 15 phút (từ giờ 5)</span><b>20.000đ</b></div><div><span>Quá từ 15 phút</span><b>Tính đủ 1 giờ</b></div></div>
+          <p>Quá hơn 1 giờ: mỗi giờ trọn tính theo bảng giá, phần lẻ còn lại tính như trên. Ví dụ lịch 2 giờ, quá 1 giờ 08 phút: giờ 3 (25.000đ) + 15.000đ.</p></section>
+        <section class="nq-m"><h4><i>5</i>Phí thêm</h4>
+          <div class="nq-bang"><div><span>Chọn ô bed yêu thích</span><b>25.000đ</b></div><div><span>Không đặt trước (tạo lịch tại quầy)</span><b>10.000đ/người</b></div><div><span>Vệ sinh (nệm, vật dụng bị làm bẩn)</span><b>30.000–50.000đ</b></div></div></section>
+        <section class="nq-m"><h4><i>6</i>Luôn bật đèn bed</h4><p>Không tắt đèn bed trong suốt thời gian sử dụng. Nếu đèn tắt, The cafe 33 có quyền <b>yêu cầu kết thúc lịch</b> và <b>không hoàn phí</b> phần thời gian chưa sử dụng.</p></section>
+        <section class="nq-m"><h4><i>7</i>Camera an ninh</h4><p>Bên trong bed <b>không có camera</b>. Khu vực chung có camera an ninh, dữ liệu được lưu trữ tối thiểu <b>3 ngày</b>.</p></section>
+        <div class="nq-hai">
+          <section class="nq-m"><h4><i>8</i>Giữ vệ sinh</h4><p>Bed được chụp ảnh trước và sau mỗi lượt để đối chiếu.</p></section>
+          <section class="nq-m"><h4><i>9</i>Không tự ý đổi bed</h4><p>Không đổi bed, lấy vật dụng bed khác khi chưa được nhân viên đồng ý.</p></section>
+          <section class="nq-m"><h4><i>10</i>Giữ trật tự</h4><p>Nói chuyện, nghe nhạc vừa phải, không làm phiền bed bên cạnh.</p></section>
+          <section class="nq-m"><h4><i>11</i>Tài sản cá nhân</h4><p>Quý khách tự bảo quản; quán không chịu trách nhiệm đồ thất lạc nếu không gửi nhân viên.</p></section>
+        </div>
+        <div class="nq-cam">
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M6 13h9M17 13h1.5"/><path d="M16 9.5c0-1.2 1-1.5 1-2.7"/></svg></span>Không hút thuốc, thuốc lá điện tử, chất kích thích</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M9 8h5l-1 9h-3z"/><path d="M12 8l1-3"/></svg></span>Không mang đồ ăn, nước uống từ ngoài, kẹo cao su</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><path d="M9 15c1.5-2 4.5-2 6 0"/></svg></span>Không mang thú cưng vào khu vực bed</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M8 10h2.5v5M13.5 10h2.5v5"/></svg></span>Không hành vi thân mật quá mức</div>
+        </div>
+        <section class="nq-m nq-nang"><h4>Nghiêm cấm mọi hành vi trái thuần phong mỹ tục, quan hệ tình dục hoặc thân mật quá mức tại khu vực bed.</h4>
+          <p class="nq-nho">Nếu vi phạm:</p><ul>
+          <li>Chấm dứt phục vụ ngay, không hoàn tiền; cấm sử dụng Cafe in Bed của The cafe 33 vĩnh viễn.</li>
+          <li>Quán có quyền thông báo cơ quan chức năng.</li>
+          <li>Bồi thường theo cam kết khi đặt bed:</li></ul>
+          <div class="nq-bang"><div><span>Thay mới vật dụng bed</span><b>1.244.000đ</b></div><div><span>Vi phạm cam kết và hành vi thiếu chuẩn mực</span><b>1.000.000đ</b></div><div class="tong"><span>Tổng cộng</span><b>2.244.000đ</b></div></div>
+          <p class="nq-chu-so">(hai triệu hai trăm bốn mươi bốn nghìn đồng)</p></section>
+        <section class="nq-m"><h4><i>!</i>Nếu gây hư hỏng</h4><ul>
+          <li>Bồi thường theo giá thị trường tại thời điểm hư hỏng.</li>
+          <li>Viết, vẽ, dùng vật nhọn làm hư hoặc biến dạng vật dụng so với ban đầu cũng được tính là hư hỏng và phải bồi thường.</li></ul></section>
+        <p class="nq-cuoi">Cảm ơn bạn đã đọc — cùng giữ The cafe 33 là nơi văn minh và dễ chịu cho mọi người.</p>
+      </div></div>
+    <div class="nqk-con">Kéo xuống để đọc hết <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div></div>
+
+<div class="buoc"><b>2</b><span>Màn 2 — Miễn trừ</span><em>(bước 1 có dấu ✓, chưa tích → nút mờ)</em></div>
+<div class="khung"><div class="may tab thu"><div class="man">
+<div class="nqk tab" id="a2" data-b="1">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class="on"><span class="st-so">2</span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class=""><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đồng ý thoả thuận miễn trừ</b><small>Đã đọc và hiểu rõ các điều khoản</small></span></label>
+      <button type="button" class="nqk-dongy" disabled onclick="nqkTiep(this)"><span>Đồng ý · tiếp tục</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-lui">‹ Xem lại bước trước</button><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 2 / 3</small><h3>Thoả thuận miễn trừ trách nhiệm</h3></div>
+    <div class="nqk-than"><div class="nqk-nd" data-k="mt">
+        <p class="mt-mo">Khi đặt và sử dụng dịch vụ bed tại The cafe 33, Quý khách xác nhận đã đọc và cam kết tuân thủ <b>Nội quy sử dụng dịch vụ bed</b>. Quý khách đồng ý rằng:</p>
+        <section class="nq-m"><h4><i>1</i>Hành vi bị nghiêm cấm</h4><p>The cafe 33 nghiêm cấm mọi hành vi trái thuần phong mỹ tục hoặc vi phạm pháp luật tại khu vực bed, bao gồm quan hệ tình dục và hành vi thân mật quá mức.</p></section>
+        <section class="nq-m"><h4><i>2</i>Hậu quả từ vi phạm</h4><p>The cafe 33 không chịu trách nhiệm về những hậu quả phát sinh từ việc Quý khách vi phạm nội quy hoặc pháp luật, bao gồm tranh chấp cá nhân giữa các khách, thiệt hại về sức khoẻ, tài sản hoặc danh tiếng do chính hành vi đó gây ra.</p></section>
+        <section class="nq-m"><h4><i>3</i>Trách nhiệm bồi thường</h4><p>Quý khách chịu trách nhiệm về hành vi của mình và bồi thường thiệt hại thực tế (tài chính, danh tiếng hoặc pháp lý) mà The cafe 33 phải gánh chịu do vi phạm của Quý khách, cùng các khoản bồi thường đã nêu trong Nội quy.</p></section>
+        <section class="nq-m"><h4><i>4</i>Quyền của quán</h4><p>The cafe 33 có quyền chấm dứt phục vụ và áp dụng các biện pháp pháp lý cần thiết để bảo vệ quyền lợi của mình.</p></section>
+        <section class="nq-m"><h4><i>5</i>Trách nhiệm của quán</h4><p>Thoả thuận này không làm mất đi trách nhiệm của The cafe 33 đối với thiệt hại do lỗi của quán (cơ sở vật chất, đồ uống, nhân viên) theo quy định pháp luật.</p></section>
+        <p class="nq-cuoi">Bằng việc tích chọn <b>«Tôi đồng ý thoả thuận miễn trừ»</b> và bấm <b>Đồng ý</b>, Quý khách xác nhận đã đọc, hiểu rõ và đồng ý với các điều khoản trên. Mong Quý khách cùng giữ trải nghiệm dễ chịu cho tất cả mọi người.<br><br>Trân trọng,<br><b class="ky">The cafe 33</b></p>
+      </div></div>
+    <div class="nqk-con">Kéo xuống để đọc hết <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div></div>
+
+<div class="buoc"><b>3</b><span>Màn 3 — 3 lưu ý quan trọng</span><em>(đèn luôn bật · tự theo dõi giờ + QR · dùng tai nghe)</em></div>
+<div class="khung"><div class="may tab thu"><div class="man">
+<div class="nqk tab" id="a3" data-b="2">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class="on"><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" checked onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đã hiểu và sẽ thực hiện</b><small>Đèn luôn bật · tự theo dõi giờ · dùng tai nghe</small></span></label>
+      <button type="button" class="nqk-dongy" onclick="nqkTiep(this)"><span>Đồng ý · hoàn tất</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-lui">‹ Xem lại bước trước</button><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 3 / 3</small><h3>3 điều cần nhớ khi dùng bed</h3></div>
+    <div class="nqk-than"><div class="nqk-nd nhac">
+  <section class="nh-the nh-den">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>
+    <div><small>Lưu ý 1</small><h4>Đèn bed luôn bật — <b>không được tắt đèn</b></h4>
+    <p>Đèn tắt, The cafe 33 có quyền yêu cầu kết thúc lịch và không hoàn phí phần thời gian còn lại.</p></div>
+  </section>
+  <section class="nh-the nh-gio">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span>
+    <div><small>Lưu ý 2</small><h4>Bạn <b>tự theo dõi giờ sử dụng</b></h4>
+    <p>Quét mã để mở app The cafe 33 — app báo khi lịch sắp hết giờ. Quá giờ sẽ tính phí theo nội quy.</p>
+    <p class="nh-url">the-cafe-33.web.app</p></div>
+    <div class="nh-qr"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM11 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM11 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM26 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM24 9h1v1h-1zM28 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM18 10h1v1h-1zM21 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM1 11h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM27 11h1v1h-1zM2 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM9 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM25 12h1v1h-1zM26 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM10 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM21 13h1v1h-1zM22 13h1v1h-1zM24 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM18 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM25 16h1v1h-1zM26 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM16 17h1v1h-1zM19 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM8 18h1v1h-1zM11 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM27 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM16 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM26 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM10 25h1v1h-1zM13 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM19 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM11 26h1v1h-1zM13 26h1v1h-1zM14 26h1v1h-1zM18 26h1v1h-1zM19 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM22 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM14 27h1v1h-1zM16 27h1v1h-1zM20 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM27 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM18 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1z"/></svg><small>Quét bằng camera</small></div>
+  </section>
+  <section class="nh-the nh-on">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2.5" y="14" width="4.5" height="7" rx="2"/><rect x="17" y="14" width="4.5" height="7" rx="2"/></svg></span>
+    <div><small>Lưu ý 3</small><h4>Giữ yên tĩnh — <b>dùng tai nghe</b></h4>
+    <p>Vui lòng dùng tai nghe khi xem điện thoại hoặc thiết bị điện tử, nói chuyện nhỏ để không làm phiền bed bên cạnh.</p></div>
+  </section>
+</div></div>
+    
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div></div>
+
+<div class="buoc"><b>4</b><span>Xong cả 3 → «Cảm ơn bạn!»</span></div>
+<div class="khung"><div class="may tab thu"><div class="man">
+<div class="nqk tab xong" id="a4" data-b="2">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class="on"><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" checked onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đã hiểu và sẽ thực hiện</b><small>Đèn luôn bật · tự theo dõi giờ · dùng tai nghe</small></span></label>
+      <button type="button" class="nqk-dongy" onclick="nqkTiep(this)"><span>Đồng ý · hoàn tất</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-lui">‹ Xem lại bước trước</button><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 3 / 3</small><h3>3 điều cần nhớ khi dùng bed</h3></div>
+    <div class="nqk-than"><div class="nqk-nd nhac">
+  <section class="nh-the nh-den">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>
+    <div><small>Lưu ý 1</small><h4>Đèn bed luôn bật — <b>không được tắt đèn</b></h4>
+    <p>Đèn tắt, The cafe 33 có quyền yêu cầu kết thúc lịch và không hoàn phí phần thời gian còn lại.</p></div>
+  </section>
+  <section class="nh-the nh-gio">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span>
+    <div><small>Lưu ý 2</small><h4>Bạn <b>tự theo dõi giờ sử dụng</b></h4>
+    <p>Quét mã để mở app The cafe 33 — app báo khi lịch sắp hết giờ. Quá giờ sẽ tính phí theo nội quy.</p>
+    <p class="nh-url">the-cafe-33.web.app</p></div>
+    <div class="nh-qr"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM11 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM11 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM26 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM24 9h1v1h-1zM28 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM18 10h1v1h-1zM21 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM1 11h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM27 11h1v1h-1zM2 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM9 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM25 12h1v1h-1zM26 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM10 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM21 13h1v1h-1zM22 13h1v1h-1zM24 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM18 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM25 16h1v1h-1zM26 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM16 17h1v1h-1zM19 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM8 18h1v1h-1zM11 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM27 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM16 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM26 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM10 25h1v1h-1zM13 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM19 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM11 26h1v1h-1zM13 26h1v1h-1zM14 26h1v1h-1zM18 26h1v1h-1zM19 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM22 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM14 27h1v1h-1zM16 27h1v1h-1zM20 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM27 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM18 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1z"/></svg><small>Quét bằng camera</small></div>
+  </section>
+  <section class="nh-the nh-on">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2.5" y="14" width="4.5" height="7" rx="2"/><rect x="17" y="14" width="4.5" height="7" rx="2"/></svg></span>
+    <div><small>Lưu ý 3</small><h4>Giữ yên tĩnh — <b>dùng tai nghe</b></h4>
+    <p>Vui lòng dùng tai nghe khi xem điện thoại hoặc thiết bị điện tử, nói chuyện nhỏ để không làm phiền bed bên cạnh.</p></div>
+  </section>
+</div></div>
+    
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div></div>
+
+<div class="buoc"><b>📱</b><span>Điện thoại — màn 1 và màn 3</span></div>
+<div class="khung">
+  <div class="may dt thu"><div class="man">
+<div class="nqk dt" id="d1" data-b="0">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="on"><span class="st-so">1</span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class=""><span class="st-so">2</span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class=""><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đã đọc và cam kết tuân thủ nội quy</b><small>Nội quy sử dụng dịch vụ bed của The cafe 33</small><span class="ck2-18"><i>18+</i>Hành vi 18+ bị cấm tuyệt đối</span></span></label>
+      <button type="button" class="nqk-dongy" disabled onclick="nqkTiep(this)"><span>Đồng ý · tiếp tục</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 1 / 3</small><h3>Nội quy sử dụng dịch vụ bed</h3></div>
+    <div class="nqk-than"><div class="nqk-nd" data-k="nq">
+        <section class="nq-m"><h4><i>1</i>Đặt &amp; nhận bed</h4><ul>
+          <li>Nhận bed từ <b>08:00</b> đến giờ đóng bed trong ngày (hiển thị trên app), mỗi lượt tối thiểu <b>30 phút</b>.</li>
+          <li>Mỗi khách gọi tối thiểu <b>1 món nước</b>, đặt trước cùng lịch trên app.</li>
+          <li><b>Không tiếp nhận</b> trẻ em, người dưới <b>13 tuổi</b> sử dụng bed.</li>
+          <li>Quán có quyền từ chối phục vụ khách say xỉn hoặc có dấu hiệu dùng chất kích thích.</li></ul></section>
+        <section class="nq-m"><h4><i>2</i>Đúng giờ, huỷ &amp; đổi giờ</h4><ul>
+          <li>Sau <b>30 phút</b> chưa nhận bed, lịch tự động huỷ, phí <b>10.000đ</b> tính vào lần sau.</li>
+          <li>Huỷ miễn phí khi còn hơn <b>10 phút</b> trước giờ bắt đầu; huỷ sát giờ phí <b>10.000đ</b> vào lần sau và vẫn thanh toán món đã pre-order.</li>
+          <li>Đổi giờ tối đa <b>2 lần</b>, chậm nhất <b>10 phút</b> trước giờ bắt đầu.</li>
+          <li>Món đặt trước đã chế biến vẫn được tính; quán liên hệ trong <b>24 giờ</b> để thanh toán.</li></ul></section>
+        <section class="nq-m"><h4><i>3</i>Giá giờ bed</h4>
+          <div class="nq-bang"><div><span>Giờ 1 và giờ 2</span><b>20.000đ / giờ</b></div><div><span>Giờ 3</span><b>25.000đ</b></div><div><span>Giờ 4</span><b>30.000đ</b></div><div><span>Từ giờ 5</span><b>+5.000đ mỗi giờ</b></div><div><span>Đi từ 2 người, đặt trước tối thiểu 10 phút</span><b>Giờ đầu −50%</b></div></div></section>
+        <section class="nq-m"><h4><i>4</i>Quá giờ</h4>
+          <p>Tính từ giờ kết thúc của lịch đặt:</p>
+          <div class="nq-bang"><div><span>Quá đến 5 phút</span><b>Miễn phí</b></div><div><span>Quá từ 5 đến dưới 15 phút (giờ 1–4)</span><b>15.000đ</b></div><div><span>Quá từ 5 đến dưới 15 phút (từ giờ 5)</span><b>20.000đ</b></div><div><span>Quá từ 15 phút</span><b>Tính đủ 1 giờ</b></div></div>
+          <p>Quá hơn 1 giờ: mỗi giờ trọn tính theo bảng giá, phần lẻ còn lại tính như trên. Ví dụ lịch 2 giờ, quá 1 giờ 08 phút: giờ 3 (25.000đ) + 15.000đ.</p></section>
+        <section class="nq-m"><h4><i>5</i>Phí thêm</h4>
+          <div class="nq-bang"><div><span>Chọn ô bed yêu thích</span><b>25.000đ</b></div><div><span>Không đặt trước (tạo lịch tại quầy)</span><b>10.000đ/người</b></div><div><span>Vệ sinh (nệm, vật dụng bị làm bẩn)</span><b>30.000–50.000đ</b></div></div></section>
+        <section class="nq-m"><h4><i>6</i>Luôn bật đèn bed</h4><p>Không tắt đèn bed trong suốt thời gian sử dụng. Nếu đèn tắt, The cafe 33 có quyền <b>yêu cầu kết thúc lịch</b> và <b>không hoàn phí</b> phần thời gian chưa sử dụng.</p></section>
+        <section class="nq-m"><h4><i>7</i>Camera an ninh</h4><p>Bên trong bed <b>không có camera</b>. Khu vực chung có camera an ninh, dữ liệu được lưu trữ tối thiểu <b>3 ngày</b>.</p></section>
+        <div class="nq-hai">
+          <section class="nq-m"><h4><i>8</i>Giữ vệ sinh</h4><p>Bed được chụp ảnh trước và sau mỗi lượt để đối chiếu.</p></section>
+          <section class="nq-m"><h4><i>9</i>Không tự ý đổi bed</h4><p>Không đổi bed, lấy vật dụng bed khác khi chưa được nhân viên đồng ý.</p></section>
+          <section class="nq-m"><h4><i>10</i>Giữ trật tự</h4><p>Nói chuyện, nghe nhạc vừa phải, không làm phiền bed bên cạnh.</p></section>
+          <section class="nq-m"><h4><i>11</i>Tài sản cá nhân</h4><p>Quý khách tự bảo quản; quán không chịu trách nhiệm đồ thất lạc nếu không gửi nhân viên.</p></section>
+        </div>
+        <div class="nq-cam">
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M6 13h9M17 13h1.5"/><path d="M16 9.5c0-1.2 1-1.5 1-2.7"/></svg></span>Không hút thuốc, thuốc lá điện tử, chất kích thích</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M9 8h5l-1 9h-3z"/><path d="M12 8l1-3"/></svg></span>Không mang đồ ăn, nước uống từ ngoài, kẹo cao su</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><path d="M9 15c1.5-2 4.5-2 6 0"/></svg></span>Không mang thú cưng vào khu vực bed</div>
+          <div><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4"/><path d="M8 10h2.5v5M13.5 10h2.5v5"/></svg></span>Không hành vi thân mật quá mức</div>
+        </div>
+        <section class="nq-m nq-nang"><h4>Nghiêm cấm mọi hành vi trái thuần phong mỹ tục, quan hệ tình dục hoặc thân mật quá mức tại khu vực bed.</h4>
+          <p class="nq-nho">Nếu vi phạm:</p><ul>
+          <li>Chấm dứt phục vụ ngay, không hoàn tiền; cấm sử dụng Cafe in Bed của The cafe 33 vĩnh viễn.</li>
+          <li>Quán có quyền thông báo cơ quan chức năng.</li>
+          <li>Bồi thường theo cam kết khi đặt bed:</li></ul>
+          <div class="nq-bang"><div><span>Thay mới vật dụng bed</span><b>1.244.000đ</b></div><div><span>Vi phạm cam kết và hành vi thiếu chuẩn mực</span><b>1.000.000đ</b></div><div class="tong"><span>Tổng cộng</span><b>2.244.000đ</b></div></div>
+          <p class="nq-chu-so">(hai triệu hai trăm bốn mươi bốn nghìn đồng)</p></section>
+        <section class="nq-m"><h4><i>!</i>Nếu gây hư hỏng</h4><ul>
+          <li>Bồi thường theo giá thị trường tại thời điểm hư hỏng.</li>
+          <li>Viết, vẽ, dùng vật nhọn làm hư hoặc biến dạng vật dụng so với ban đầu cũng được tính là hư hỏng và phải bồi thường.</li></ul></section>
+        <p class="nq-cuoi">Cảm ơn bạn đã đọc — cùng giữ The cafe 33 là nơi văn minh và dễ chịu cho mọi người.</p>
+      </div></div>
+    <div class="nqk-con">Kéo xuống để đọc hết <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></div>
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div>
+  <div class="may dt thu"><div class="man">
+<div class="nqk dt" id="d3" data-b="2">
+  <aside class="nqk-trai">
+    <div class="nqk-chao">
+      <div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
+      <div class="nqk-chao-chu"><small>The cafe 33 · Cafe in Bed</small><h2>Chào anh Minh,</h2>
+        <p>Trước khi nhận bed, mời bạn đọc và đồng ý <b>3 bước</b> bên dưới.</p></div>
+      <div class="nqk-lich bn-kinh"><div><small>Hôm nay</small><b>14:00 – 16:00</b></div><div><small>Số khách</small><b>2 người</b></div></div>
+    </div>
+    <ol class="nqk-st"><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Nội quy</b><small>Sử dụng dịch vụ bed</small></span></li><li class="da"><span class="st-so"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="st-chu"><b>Miễn trừ</b><small>Thoả thuận trách nhiệm</small></span></li><li class="on"><span class="st-so">3</span><span class="st-chu"><b>Lưu ý</b><small>3 điều cần nhớ</small></span></li></ol>
+    <div class="nqk-day">
+      <label class="ck2"><input type="checkbox" checked onchange="nqkCk(this)">
+        <span class="ck2-o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="ck2-chu"><b>Tôi đã hiểu và sẽ thực hiện</b><small>Đèn luôn bật · tự theo dõi giờ · dùng tai nghe</small></span></label>
+      <button type="button" class="nqk-dongy" onclick="nqkTiep(this)"><span>Đồng ý · hoàn tất</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>
+      <div class="nqk-duoi"><button type="button" class="nqk-lui">‹ Xem lại bước trước</button><button type="button" class="nqk-nv">Nhân viên: trở lại</button></div>
+    </div>
+  </aside>
+  <main class="nqk-phai">
+    <div class="nqk-phai-dau"><small>Bước 3 / 3</small><h3>3 điều cần nhớ khi dùng bed</h3></div>
+    <div class="nqk-than"><div class="nqk-nd nhac">
+  <section class="nh-the nh-den">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span>
+    <div><small>Lưu ý 1</small><h4>Đèn bed luôn bật — <b>không được tắt đèn</b></h4>
+    <p>Đèn tắt, The cafe 33 có quyền yêu cầu kết thúc lịch và không hoàn phí phần thời gian còn lại.</p></div>
+  </section>
+  <section class="nh-the nh-gio">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg></span>
+    <div><small>Lưu ý 2</small><h4>Bạn <b>tự theo dõi giờ sử dụng</b></h4>
+    <p>Quét mã để mở app The cafe 33 — app báo khi lịch sắp hết giờ. Quá giờ sẽ tính phí theo nội quy.</p>
+    <p class="nh-url">the-cafe-33.web.app</p></div>
+    <div class="nh-qr"><svg viewBox="0 0 29 29" shape-rendering="crispEdges"><path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM11 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM11 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM25 8h1v1h-1zM26 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM9 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM24 9h1v1h-1zM28 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM10 10h1v1h-1zM12 10h1v1h-1zM18 10h1v1h-1zM21 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM1 11h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM27 11h1v1h-1zM2 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM9 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM25 12h1v1h-1zM26 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM4 13h1v1h-1zM8 13h1v1h-1zM10 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM21 13h1v1h-1zM22 13h1v1h-1zM24 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM18 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM9 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM27 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM25 16h1v1h-1zM26 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM2 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM12 17h1v1h-1zM15 17h1v1h-1zM16 17h1v1h-1zM19 17h1v1h-1zM21 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM3 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM8 18h1v1h-1zM11 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM26 18h1v1h-1zM0 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM14 19h1v1h-1zM16 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM21 19h1v1h-1zM22 19h1v1h-1zM27 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM16 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM27 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM9 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM26 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM10 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM18 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM11 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM10 25h1v1h-1zM13 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM19 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM11 26h1v1h-1zM13 26h1v1h-1zM14 26h1v1h-1zM18 26h1v1h-1zM19 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM22 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM25 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM14 27h1v1h-1zM16 27h1v1h-1zM20 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM27 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM13 28h1v1h-1zM14 28h1v1h-1zM16 28h1v1h-1zM18 28h1v1h-1zM23 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1z"/></svg><small>Quét bằng camera</small></div>
+  </section>
+  <section class="nh-the nh-on">
+    <span class="nh-ic"><svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2.5" y="14" width="4.5" height="7" rx="2"/><rect x="17" y="14" width="4.5" height="7" rx="2"/></svg></span>
+    <div><small>Lưu ý 3</small><h4>Giữ yên tĩnh — <b>dùng tai nghe</b></h4>
+    <p>Vui lòng dùng tai nghe khi xem điện thoại hoặc thiết bị điện tử, nói chuyện nhỏ để không làm phiền bed bên cạnh.</p></div>
+  </section>
+</div></div>
+    
+  </main>
+  <div class="nqk-ok"><div class="nqk-ok-hop"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div><div class="nqk-ok-chu">
+    <span class="nqk-ok-tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><h2>Cảm ơn bạn!</h2>
+    <div class="nqk-ok-ds"><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Nội quy</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> Miễn trừ</span><span><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> 3 lưu ý</span></div>
+    <p>Đã đồng ý lúc <b>14:02</b>. Vui lòng đưa máy lại cho nhân viên.</p></div></div></div>
+</div></div></div>
+  <div class="ghi"><ul>
+    <li>Lưu vào lịch: <b>dongYNoiQuy</b> gồm giờ đồng ý từng màn (noiQuy, mienTru, luuY).</li>
+    <li>«Xem lại bước trước» chỉ để đọc lại — đã đồng ý thì giữ.</li>
+    <li>«Nhân viên: trở lại»: thoát giữa chừng (xử lý lịch theo anh/chị chốt).</li>
+  </ul></div>
+</div>
+<script>
+var B=[["nq", "Nội quy sử dụng dịch vụ bed", "Tôi đã đọc và cam kết tuân thủ nội quy", "Nội quy sử dụng dịch vụ bed của The cafe 33", true, "Đồng ý · tiếp tục"], ["mt", "Thoả thuận miễn trừ trách nhiệm", "Tôi đồng ý thoả thuận miễn trừ", "Đã đọc và hiểu rõ các điều khoản", false, "Đồng ý · tiếp tục"], ["nh", "3 điều cần nhớ khi dùng bed", "Tôi đã hiểu và sẽ thực hiện", "Đèn luôn bật · tự theo dõi giờ · dùng tai nghe", false, "Đồng ý · hoàn tất"]];
+var ND={};
+document.querySelectorAll('#a1 .nqk-than,#a2 .nqk-than,#a3 .nqk-than').forEach(function(t,i){ND[i]=t.innerHTML;});
+function nqkCk(c){ c.closest('.nqk').querySelector('.nqk-dongy').disabled=!c.checked; }
+function nqkTiep(btn){
+  var g=btn.closest('.nqk'); if(g.id!=='s1'){return;}
+  var b=+g.dataset.b;
+  if(b>=2){ g.classList.add('xong'); setTimeout(function(){ g.classList.remove('xong'); dat(g,0); },3000); return; }
+  dat(g,b+1);
+}
+function dat(g,b){
+  g.dataset.b=b; var k=B[b];
+  g.querySelectorAll('.nqk-st li').forEach(function(li,i){ li.className=i===b?'on':(i<b?'da':''); li.querySelector('.st-so').innerHTML=i<b?'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':(i+1); });
+  g.querySelector('.nqk-phai-dau small').textContent='Bước '+(b+1)+' / 3';
+  g.querySelector('.nqk-phai-dau h3').textContent=k[1];
+  g.querySelector('.nqk-than').innerHTML=ND[b]; g.querySelector('.nqk-than').scrollTop=0;
+  var con=g.querySelector('.nqk-con'); if(con) con.style.display=b===2?'none':'';
+  var cb=g.querySelector('.ck2 input'); cb.checked=false;
+  g.querySelector('.ck2-chu').innerHTML='<b>'+k[2]+'</b><small>'+k[3]+'</small>'+(k[4]?'<span class="ck2-18"><i>18+</i>Hành vi 18+ bị cấm tuyệt đối</span>':'');
+  var d=g.querySelector('.nqk-dongy'); d.disabled=true; d.querySelector('span').textContent=k[5];
+}
+</script>
+</body></html>
