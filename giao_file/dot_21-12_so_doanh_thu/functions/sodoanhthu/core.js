@@ -175,7 +175,39 @@ function congThucChung(tabs, locale) {
   return dong => '=' + tabs.map(t => `SUMIFS(${q(t)}!$D:$D${n}${q(t)}!$B:$B${n}$B${dong})`).join('+');
 }
 
+
+// ---- Mỗi năm một bộ tab (21/12): tên tab = «<tên gốc> <năm>», ví dụ «The cafe 33 2026», «S1a-HKD 2027». ----
+const tenTab = (goc, nam) => `${goc} ${nam}`;
+// Chia danh sách ngày / mục theo năm: { '2026': [...], '2027': [...] } (giữ thứ tự).
+function chiaNam(list, layNgay) {
+  const out = {};
+  (list || []).forEach(x => { const y = String(layNgay ? layNgay(x) : x).slice(0, 4); (out[y] = out[y] || []).push(x); });
+  return out;
+}
+// Tab nguồn để tạo tab năm mới: tab «<gốc> <năm>» gần nhất TRƯỚC năm cần tạo (chép khung đầu trang).
+function tabNguon(tieuDeCac, goc, nam) {
+  let tot = null;
+  (tieuDeCac || []).forEach(t => {
+    const m = new RegExp('^' + goc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d{4})$').exec(t);
+    if (m && Number(m[1]) < Number(nam) && (!tot || Number(m[1]) > tot.nam)) tot = { ten: t, nam: Number(m[1]) };
+  });
+  return tot;
+}
+// Lệnh dọn tab vừa nhân bản thành tab năm mới: xoá các dòng số liệu, Tổng cộng = công thức cộng phần thân
+// (không phụ thuộc số dòng), «Kỳ kê khai: <năm>».
+function lenhDonTabNam(sheetId, rows, nam, locale) {
+  const bang = docBang(rows), req = [], n = dauNgan(locale), dau = bang.tieuDe + 1;
+  if (bang.tongCong - 1 > bang.tieuDe) req.push({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: bang.tieuDe, endIndex: bang.tongCong - 1 } } });
+  const tc = bang.tieuDe + 1;   // dòng Tổng cộng sau khi xoá (ngay dưới tiêu đề)
+  req.push({ updateCells: { start: { sheetId, rowIndex: tc - 1, columnIndex: 3 }, rows: [{ values: [{
+    userEnteredValue: { formulaValue: `=IF(ROW()>${dau}${n}SUM(INDIRECT("D${dau}:D"&(ROW()-1)))${n}0)` }, userEnteredFormat: { numberFormat: DINH_DANG_TIEN.numberFormat } }] }],
+    fields: 'userEnteredValue,userEnteredFormat.numberFormat' } });   // giữ viền / chữ của dòng Tổng cộng tab nguồn, chỉ đặt định dạng tiền
+  req.push({ findReplace: { find: 'Kỳ kê khai:\\s*\\d{4}', replacement: `Kỳ kê khai: ${nam}`, searchByRegex: true, sheetId } });
+  return req;
+}
+
 module.exports = {
   MONTH_KEYS, LoiSo, kiemNgay, phanNgay, serialNgay, ngayCuaSerial, congNgay, ngayVN,
-  laDongKhac, tinhTC33, tinhXofa, tinhGieo, gopDon, soNgayDauKhong, docBang, lapLenh, dauNgan, congThucChung, MO_TA
+  laDongKhac, tinhTC33, tinhXofa, tinhGieo, gopDon, soNgayDauKhong, docBang, lapLenh, dauNgan, congThucChung, MO_TA,
+  tenTab, chiaNam, tabNguon, lenhDonTabNam
 };

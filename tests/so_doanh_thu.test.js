@@ -104,5 +104,26 @@ ok(nem, 'sổ không có dòng Tổng cộng → báo lỗi');
 ok(cfg.so.tc33.file === cfg.chung.file && cfg.so.gg01.file === cfg.chung.file && cfg.so.xofa.file !== cfg.chung.file && !cfg.so.xofa.chung, 'cấu hình: HKD The cafe 33 = TC33 + Gieo; XOLIFA độc lập');
 ok(cfg.chung.thanhPhan.includes(cfg.so.tc33.tab) && cfg.chung.thanhPhan.includes(cfg.so.gg01.tab), 'tab chung cộng đúng 2 tab thành phần');
 
+// Mỗi năm một bộ tab (21/12)
+ok(C.tenTab('S1a-HKD', 2027) === 'S1a-HKD 2027' && C.tenTab('The cafe 33', '2026') === 'The cafe 33 2026', 'tên tab theo năm = «<gốc> <năm>»');
+const cn = C.chiaNam([{ ngay: '2026-12-30' }, { ngay: '2026-12-31' }, { ngay: '2027-01-01' }], m => m.ngay);
+ok(Object.keys(cn).join() === '2026,2027' && cn['2026'].length === 2 && cn['2027'].length === 1, 'khoảng ngày vắt qua năm → tách theo năm');
+const ds2 = ['S1a-HKD 2026', 'The cafe 33 2025', 'The cafe 33 2026', 'Gieo Gieo 2026', 'The cafe 33 2026 (bản sao)'];
+ok(C.tabNguon(ds2, 'The cafe 33', 2027).ten === 'The cafe 33 2026' && C.tabNguon(ds2, 'The cafe 33', 2026).ten === 'The cafe 33 2025' && C.tabNguon(ds2, 'Gieo Gieo', 2026) === null, 'tab nguồn = năm gần nhất trước đó; không có → null (báo thiếu tab)');
+{
+  const r0 = [[], [], [], [], [], ['SỔ'], ['Địa điểm'], ['Kỳ kê khai: 2026'], [], ['Ngày tháng', 'Diễn giải'], [46000, 'a'], [46001, 'b'], [46002, 'c'], ['', 'Tổng cộng']];
+  const lk = C.lenhDonTabNam(55, r0, 2027, 'vi_VN');
+  const del = lk.find(x => x.deleteDimension), uc = lk.find(x => x.updateCells), fr = lk.find(x => x.findReplace);
+  ok(del && del.deleteDimension.range.startIndex === 10 && del.deleteDimension.range.endIndex === 13 && del.deleteDimension.range.sheetId === 55, 'tab năm mới: xoá hết dòng số liệu chép từ năm trước');
+  ok(uc.updateCells.start.rowIndex === 10 && uc.updateCells.rows[0].values[0].userEnteredValue.formulaValue === '=IF(ROW()>11;SUM(INDIRECT("D11:D"&(ROW()-1)));0)' && uc.updateCells.fields === 'userEnteredValue,userEnteredFormat.numberFormat' && uc.updateCells.rows[0].values[0].userEnteredFormat.numberFormat.pattern.includes('đ'), 'tab năm mới: Tổng cộng = công thức cộng phần thân, định dạng tiền đ (giữ viền / chữ)');
+  ok(fr.findReplace.replacement === 'Kỳ kê khai: 2027' && new RegExp(fr.findReplace.find).test('Kỳ kê khai: 2026') && fr.findReplace.sheetId === 55, 'tab năm mới: «Kỳ kê khai: 2027»');
+  // Sau khi dọn: tab rỗng ghi được ngay
+  const r1 = r0.slice(0, 10).concat([['', 'Tổng cộng']]);
+  const { ketQua: kq1 } = C.lapLenh(55, r1, [{ ngay: '2027-01-01', soTien: 5 }]);
+  ok(kq1[0].cach === 'chen' && kq1[0].dong === 11, 'tab năm mới rỗng: ngày 01/01 chèn ngay dưới tiêu đề');
+  const ct = C.congThucChung(['The cafe 33 2027', 'Gieo Gieo 2027'], 'vi_VN')(11);
+  ok(ct === "=SUMIFS('The cafe 33 2027'!$D:$D;'The cafe 33 2027'!$B:$B;$B11)+SUMIFS('Gieo Gieo 2027'!$D:$D;'Gieo Gieo 2027'!$B:$B;$B11)", 'tab chung năm 2027 cộng đúng 2 tab 2027');
+}
+
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

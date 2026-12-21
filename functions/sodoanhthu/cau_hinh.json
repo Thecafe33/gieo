@@ -3,6 +3,7 @@
   "rtUrl": "https://the-cafe-33-default-rtdb.asia-southeast1.firebasedatabase.app",
   "trangThai": "so_doanh_thu_ghi",
   "toiDaNgay": 400,
+  "_ghiChuTab": "tab = TÊN GỐC; tab thật = «<tên gốc> <năm>» (vd «Gieo Gieo 2027»). Chưa có tab năm đó → hàm tự tạo từ tab năm gần nhất trước đó.",
   "so": {
     "tc33": { "ten": "The cafe 33", "file": "1QvFE_9jcjtP5ky-iAC9P-kn6AgMRt6osYPRhzjUPvDU", "tab": "The cafe 33", "chung": true },
     "gg01": { "ten": "Gieo Gieo", "file": "1QvFE_9jcjtP5ky-iAC9P-kn6AgMRt6osYPRhzjUPvDU", "tab": "Gieo Gieo", "chung": true },

@@ -67,14 +67,27 @@ async function doanhThuNgay(quan, k, kho) {
   return C.tinhGieo(await donGieo(quan, k));
 }
 
-// ---- Ghi một tab ----
-async function ghiTab(file, tab, muc) {
-  const meta = await sheets(`${file}?fields=properties.locale,sheets.properties(sheetId,title)`);
+// ---- Ghi một tab (tab theo năm: «<gốc> <năm>»; chưa có → tự tạo từ tab năm gần nhất trước đó) ----
+const docCot = (file, tab) => sheets(`${file}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!B1:C`)}?valueRenderOption=UNFORMATTED_VALUE`);
+async function damBaoTab(file, goc, nam, meta) {
+  const ten = C.tenTab(goc, nam), co = (meta.sheets || []).find(s => s.properties.title === ten);
+  if (co) return co.properties.sheetId;
+  const nguon = C.tabNguon((meta.sheets || []).map(s => s.properties.title), goc, nam);
+  if (!nguon) throw new LoiSo('sheet_thieu_tab', 500, { tab: ten });
+  const src = meta.sheets.find(s => s.properties.title === nguon.ten).properties;
+  const r = await sheets(`${file}:batchUpdate`, 'POST', { requests: [{ duplicateSheet: { sourceSheetId: src.sheetId, insertSheetIndex: (src.index || 0) + 1, newSheetName: ten } }] });
+  const id = r.replies[0].duplicateSheet.properties.sheetId;
+  const v = await docCot(file, ten);
+  await sheets(`${file}:batchUpdate`, 'POST', { requests: C.lenhDonTabNam(id, v.values || [], nam, (meta.properties || {}).locale) });
+  console.log('[gieoSoDoanhThu] tạo tab', ten, 'từ', nguon.ten);
+  return id;
+}
+async function ghiTab(file, goc, nam, muc) {
+  const meta = await sheets(`${file}?fields=properties.locale,sheets.properties(sheetId,title,index)`);
   if (typeof muc === 'function') muc = muc((meta.properties || {}).locale);   // tab chung: công thức theo vùng của file
-  const sh = (meta.sheets || []).find(s => s.properties.title === tab);
-  if (!sh) throw new LoiSo('sheet_thieu_tab', 500, { tab });
-  const v = await sheets(`${file}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!B1:C`)}?valueRenderOption=UNFORMATTED_VALUE`);
-  const { req, ketQua } = C.lapLenh(sh.properties.sheetId, v.values || [], muc);
+  const sheetId = await damBaoTab(file, goc, nam, meta), tab = C.tenTab(goc, nam);
+  const v = await docCot(file, tab);
+  const { req, ketQua } = C.lapLenh(sheetId, v.values || [], muc);
   if (req.length) await sheets(`${file}:batchUpdate`, 'POST', { requests: req });
   return ketQua;
 }
@@ -102,12 +115,20 @@ async function ghi({ quan, tu, den, boDauKhong }) {
   const boQua = boDauKhong === true ? C.soNgayDauKhong(muc) : 0;
   if (boQua) { muc = muc.slice(boQua); ngay.splice(0, boQua); }
   if (!muc.length) return { quan, ngay: [], boQua };
-  const kq = await ghiTab(so.file, so.tab, muc);
-  if (so.chung) await ghiTab(cfg.chung.file, cfg.chung.tab, locale => { const ct = C.congThucChung(cfg.chung.thanhPhan, locale); return ngay.map(k => ({ ngay: k, congThuc: ct })); });
+  // Mỗi năm ghi vào bộ tab của năm đó (khoảng vắt qua hai năm → tách).
+  const theoNam = C.chiaNam(muc, m => m.ngay), kq = {};
+  for (const nam of Object.keys(theoNam).sort()) {
+    const mn = theoNam[nam];
+    (await ghiTab(so.file, so.tab, nam, mn)).forEach(r => { kq[r.ngay] = r; });
+    if (so.chung) await ghiTab(cfg.chung.file, cfg.chung.tab, nam, locale => {
+      const ct = C.congThucChung(cfg.chung.thanhPhan.map(t => C.tenTab(t, nam)), locale);
+      return mn.map(m => ({ ngay: m.ngay, congThuc: ct }));
+    });
+  }
   const luc = new Date().toISOString(), batch = db.batch();
-  muc.forEach((m, i) => batch.set(db.collection(cfg.trangThai).doc(quan + '_' + m.ngay), { quan, ngay: m.ngay, soTien: m.soTien, tab: so.tab, cach: kq[i] && kq[i].cach, luc, ok: true }));
+  muc.forEach(m => batch.set(db.collection(cfg.trangThai).doc(quan + '_' + m.ngay), { quan, ngay: m.ngay, soTien: m.soTien, tab: C.tenTab(so.tab, m.ngay.slice(0, 4)), cach: kq[m.ngay] && kq[m.ngay].cach, luc, ok: true }));
   await batch.commit();
-  return { quan, boQua, ngay: muc.map((m, i) => ({ ngay: m.ngay, soTien: m.soTien, cach: kq[i] && kq[i].cach, trung: kq[i] && kq[i].trung })) };
+  return { quan, boQua, ngay: muc.map(m => ({ ngay: m.ngay, soTien: m.soTien, cach: kq[m.ngay] && kq[m.ngay].cach, trung: kq[m.ngay] && kq[m.ngay].trung })) };
 }
 
 async function nguoiGoi(req) {

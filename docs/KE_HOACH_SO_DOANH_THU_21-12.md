@@ -34,5 +34,11 @@ Chủ dự án yêu cầu đích danh (21/12). Thay cơ chế cũ: `pos.html` m�
 4. Ghi bù: Gieo từ 01/06; TC33 19–20/12; XOFA 18–20/12.
 5. Nên tạo khoá mới / xoá khoá cũ của `bot-sheet@…` (đã lộ trong pos cũ và file XOLIFA).
 
+## Mỗi năm một bộ tab (21/12, chủ dự án yêu cầu)
+- Tên tab = «<tên gốc> <năm>»: Sổ TC33 `The cafe 33 2026` / `Gieo Gieo 2026` / `S1a-HKD 2026`; Sổ XOLIFA `S1a-HKD 2026` (đã đổi tên 21/12 — công thức tab chung tự đổi theo, tổng không đổi). `cau_hinh.json` giữ TÊN GỐC.
+- Tab 2027 đã tạo sẵn 21/12 (rỗng, «Kỳ kê khai: 2027», Tổng cộng = `IF(ROW()>11;SUM(INDIRECT(…)))`). Năm sau nữa: hàm tự tạo khi ghi ngày đầu tiên của năm (`damBaoTab`: nhân bản tab năm gần nhất trước đó → `C.lenhDonTabNam` xoá số liệu, đặt công thức Tổng cộng + định dạng tiền, đổi «Kỳ kê khai»). Không có tab năm nào để chép → lỗi `sheet_thieu_tab`.
+- Khoảng ngày vắt qua năm → `C.chiaNam` tách, mỗi năm ghi tab của năm đó; tab chung năm N cộng `The cafe 33 N` + `Gieo Gieo N`.
+- Hàm cũ (trước bản này) tìm tab không có năm → sau khi đổi tên sẽ báo thiếu tab cho tới khi deploy bản mới.
+
 ## Kiểm
-`tests/so_doanh_thu.test.js` (25), `tools/so_doanh_thu/e2e_manage_so_doanh_thu.js` (32, khổ 1366 + 390), `tools/so_doanh_thu/e2e_trang_ghi_bu.js` (12).
+`tests/so_doanh_thu.test.js` (25), `tools/so_doanh_thu/e2e_manage_so_doanh_thu.js` (32, khổ 1366 + 390), `tools/so_doanh_thu/e2e_trang_ghi_bu.js` (12), `tools/so_doanh_thu/thu_tab_nam.js` (12 — chạy cả index.js với Firebase + Sheets giả: khoảng 30/12/2026 → 02/01/2027 tự tạo tab 2027).
