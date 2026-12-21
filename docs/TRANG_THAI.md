@@ -1,4 +1,4 @@
-# 21/12 — Nội quy tại quầy ngay trên `pos.html` (thay screen.html) — CHƯA deploy
+# 21/12 — Nội quy tại quầy ngay trên `pos.html` (thay screen.html) — ĐÃ deploy 21/12
 
 Lịch tạo tại quầy: khách bắt buộc đồng ý 3 màn (Nội quy, Miễn trừ, 3 lưu ý + QR) ngay trên POS trước khi lịch được lưu; lịch cũ chưa đồng ý thì bắt đồng ý lúc thanh toán. Mẫu duyệt `docs/mau/mau_pos_noi_quy_tai_quay_v3.html`; chi tiết CLAUDE.md «Việc TC33 đã chốt». Kiểm `tools/noi_quy/e2e_pos_noi_quy.js`.
 
