@@ -12,14 +12,14 @@ Bản thử: `chay_thu/thu_posgieo_moi_v33.html` = v32 (đã duyệt) + lớp n�
 | `noi_kho_man.v1.js` | Thay hàm giả trong khung Kho |
 | `pos_goc.v1.js` | Tính định mức, **nguyên văn** từ `posgieo.html` (sinh bằng `node tools/noi_kho/trich.js`) |
 
-Dựng lại v33: `node tools/noi_kho/dung_v33.js`. Kiểm: `tools/noi_kho/e2e_noi_kho.js` (14 ca, cách chạy ở đầu file).
+Dựng lại v33: `node tools/noi_kho/dung_v33.js`. Kiểm: `tools/noi_kho/e2e_noi_kho.js` (15 ca, cách chạy ở đầu file).
 
 ## Đã nối
 
 | Điểm của vỏ | Hàm lớp nối | Engine | Kiểm trên emulator |
 |---|---|---|---|
 | Thanh toán (tiền mặt, CK, tính riêng) | `banHang` | `sale.sell` | Có (tiền mặt) |
-| Bổ sung bill thiếu (chọn ngày) | `banHang` | `sale.sell` + `businessDate` | **Chưa** |
+| Bổ sung bill thiếu (chọn ngày) | `banHang` | `sale.sell` + `businessDate` | Có («không trừ tồn»; «có trừ» chưa) |
 | Xoá đơn | `huyBill` | `sale.cancel` | Có |
 | Đóng ngày | `ketCa` | `sale.flush`, `sale.syncStock` | Có (`ketCa`, chưa bấm qua màn đóng ngày) |
 | Quét mã | `timMa` | `codes.find` | **Chưa** |

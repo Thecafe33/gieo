@@ -6476,6 +6476,9 @@ function makeInventory(root,route) {
     for(let lan=0;!written;lan++){
       if(e.type==='tru'){                                     // bill đã lưu với «chưa trừ» — nay trừ bù
         const co=await _saleRead(e.path);
+        if(co&&co.gui===e.gui&&!co.huy&&co.truBu&&co.truBu.gui===e.gui){   // RT đã trừ bù, còn dở các khoản ngoài mã (các việc đó chạy lại không ghi đúp)
+          const th=co.thieu||{};written={thieuNL:th.nl||{},thieuBTP:th.btp||{},canhBao:[],skip:false};break;
+        }
         if(!co||co.gui!==e.gui||co.huy||co.truBu||co.chuaTru!==true){await box.del(e.id);return {path:e.path,gui:e.gui,done:true};}
         if(lan>=SALE_TRIES)return {path:e.path,gui:e.gui,chuaTru:true};
       }
@@ -6588,6 +6591,8 @@ function makeInventory(root,route) {
         await new Promise(r=>setTimeout(r,C.random()*40*(lan+1)));await _saleReload(S,ids);
       }
     }
+    const cham=(k)=>Object.assign({},bill.truKho&&bill.truKho[k],bill.thieu&&bill.thieu[k]);
+    _saleTouch(S,cham('nl'),cham('btp'));
     await _saleCancelExtras(e,bill,hoanThieu||{});
     await box.del(e.id);
     Promise.resolve(C.hooks.fifoChanged()).catch(()=>{});
@@ -6613,13 +6618,23 @@ function makeInventory(root,route) {
           t.set(done,_st({type:'sale_item_reversed',itemId:id,createdAt:at}));
         }
       });
-      if(absorbed)await unitEngineReverseAllocations(id,[absorbed],undefined,'huy_'+key);
+      if(absorbed)await _saleBackAbsorbed(e,id,absorbed,key,ref);
     }
     for(const [id,q] of Object.entries((bill.thieu&&bill.thieu.btp)||{}))await _salePrepBack(e,id,q,'_huy',ref,true);
     for(const [id,q] of Object.entries(lost.btp||{}))await _salePrepBack(e,id,q,'_hoan',ref,false);
     for(const [id,q] of Object.entries(lost.nl||{}))
       await C.fstore.collection(STOCK_ANOMALY_COLL).doc(_saleMarkKey(e,id)+'_hoan').set(_st({itemId:id,qty:q,kind:'reversal_outside_tem',txType:'ADJUSTMENT',
         note:'Huỷ bill nhưng không còn mã đang mở để hoàn',referenceId:ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open'}),{merge:true});
+  }
+  // Hoàn phần mã mới đã gánh. Chưa chắc đã hoàn (đọc dấu / transaction lỗi) → ném lỗi để việc huỷ còn trong hộp chờ;
+  // không còn mã mở nào để nhận → ghi Sổ lệch.
+  async function _saleBackAbsorbed(e,itemId,phan,key,ref){
+    const r=await unitEngineReverseAllocations(itemId,[phan],undefined,'huy_'+key);
+    if(r.appliedQty>=r.totalQty-0.0005)return;
+    const rt=(await _saleRead('active_units_gieogieo/'+itemId))||{};
+    if(r.ambiguous||Object.keys(rt).some(k=>k!=='__prepLock'&&rt[k]&&!rt[k].discardPending))throw new Error('sale: chưa hoàn được mã đã gánh — sẽ thử lại');
+    await C.fstore.collection(STOCK_ANOMALY_COLL).doc(key+'_hoan').set(_st({itemId,qty:_r3(r.totalQty-r.appliedQty),kind:'reversal_outside_tem',txType:'ADJUSTMENT',
+      note:'Huỷ bill nhưng không còn mã đang mở để hoàn',referenceId:ref,staff:e.by,businessDate:e.day,createdAt:new Date(C.now()).toISOString(),source:_src(),status:'open'}),{merge:true});
   }
   async function _salePrepBack(e,prepId,qty,suffix,ref,needSale){
     const key=_saleMarkKey(e,prepId),pRef=C.fstore.collection('prep_items_gieogieo').doc(prepId),
@@ -6631,6 +6646,18 @@ function makeInventory(root,route) {
       t.set(done,_st({type:'sale_prep_reversed',prepId,qty,referenceId:ref,createdAt:new Date(C.now()).toISOString()}));
     });
     await _ueRecomputeCurrentStock(prepId,'prep_batches_gieogieo').catch(()=>{});
+  }
+  // Máy này bán / huỷ chạm món nào thì nhớ tới khi chốt tồn xong — gồm cả bill bổ sung và bill huỷ của ngày cũ.
+  const _saleDirtyKey=()=>'gieo_cho_chot_'+C.storeId;
+  function _saleDirty(S){
+    if(!S.dirty){let v={};try{v=JSON.parse(root.localStorage.getItem(_saleDirtyKey()))||{};}catch(_){}S.dirty={nl:v.nl||{},btp:v.btp||{}};}
+    return S.dirty;
+  }
+  function _saleDirtySave(S){try{root.localStorage.setItem(_saleDirtyKey(),JSON.stringify(S.dirty));}catch(_){}}
+  function _saleTouch(S,nl,btp){
+    const d=_saleDirty(S),tok=_saleToken();
+    Object.keys(nl||{}).forEach(k=>{d.nl[k]=tok;});Object.keys(btp||{}).forEach(k=>{d.btp[k]=tok;});
+    _saleDirtySave(S);
   }
   // Mọi việc của cùng một bill chạy lần lượt (bán trước, huỷ sau); bill khác nhau không chờ nhau.
   function _saleQueue(S,e){
@@ -6666,6 +6693,7 @@ function makeInventory(root,route) {
           data:_noUndef(bill.data||{}),need:_saleQty(bill.need),needPrep:_saleQty(bill.needPrep),by:bill.staff||'',ref:_saleRefId(id,luc),seq:_saleSeq(S)};
         await box.put(e);
       }
+      _saleTouch(S,e.need,e.needPrep);
       return {path:e.path,gui:e.gui,done:_saleQueue(S,e)};
     })();
     S.sold[entry]=work;work.catch(()=>{delete S.sold[entry];});
@@ -6728,25 +6756,56 @@ function makeInventory(root,route) {
     return all.flat();
   }
   // Bán không ghi Firestore nên tồn hiển thị (currentStock) và bản sao mã đi sau. Gọi lúc đóng ca / trước khi đặt hàng.
+  // Nhật ký lô chỉ giữ CHG_MAX dòng (đường bán thêm khoá mà không cắt được trong lượt ghi) — gộp dòng cũ vào chgBase.
+  async function _saleTrimChg(prepId,lotId){
+    const r=await _ueActiveUnitsRef(prepId,true).child(lotId).transaction(n=>{
+      if(!n||!n.chg)return n;
+      const ds=Object.entries(n.chg).filter(([,x])=>x).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
+      if(ds.length<=CHG_MAX)return n;
+      const cat=ds.slice(0,ds.length-CHG_MAX),giu=ds.slice(ds.length-CHG_MAX);
+      n.chgBase=round2((Number(n.chgBase)||0)+cat.reduce((t,[,x])=>t+(Number(x.d)||0),0));
+      n.chgTrim=Math.max(Number(n.chgTrim)||0,Number(cat[cat.length-1][1].t)||0);
+      n.chg=Array.isArray(n.chg)?giu.map(([,x])=>x):Object.fromEntries(giu);
+      return n;
+    });
+    return r.snapshot.val();
+  }
   async function saleSyncStock(o={}){
-    const items=new Set(o.items||[]),preps=new Set(o.preps||[]);
+    const S=_saleState(),items=new Set(o.items||[]),preps=new Set(o.preps||[]),cho={nl:{},btp:{}};
     if(!items.size&&!preps.size){
-      const day=o.day||C.businessDate(),S=_saleState(),bills=await _saleDayBills(S,day);
+      const day=o.day||C.businessDate();
+      S.days={};
+      const bills=await _saleDayBills(S,day),d=_saleDirty(S);
+      Object.assign(cho.nl,d.nl);Object.assign(cho.btp,d.btp);
       _saleRowsOf(bills,false,null,day).forEach(r=>items.add(r.itemId));
       _saleRowsOf(bills,true,null,day).forEach(r=>preps.add(r.prepId));
+      Object.keys(cho.nl).forEach(k=>items.add(k));Object.keys(cho.btp).forEach(k=>preps.add(k));
     }
+    // Chỉ xoá mốc nhớ khi hộp chờ rỗng và không có lượt bán mới chạm món đó trong lúc đang chốt.
+    const rong=!(await _saleBox(S).all()).length,xong=(k,id)=>{const d=_saleDirty(S);if(rong&&cho[k][id]&&d[k][id]===cho[k][id])delete d[k][id];};
+    const chot=[];
     for(const id of items){
+      // Món không theo mã (ly, ống hút…) đã trừ thẳng tồn lúc bán — cộng lại theo mã sẽ ra 0.
+      const it=await C.fstore.collection('inventory_items_gieogieo').doc(id).get();
+      if(!it.exists||!isTemTrackedNL(it.data())){xong('nl',id);continue;}
       const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
       await Promise.all(Object.entries(rt).filter(([k,n])=>k!=='__prepLock'&&n&&!n.discardPending).map(([k,n])=>
         C.fstore.collection(STOCK_CONTAINERS_COLL).doc(k).update({unitBase:round2(n.unitBase)}).catch(()=>{})));
       await _ueRecomputeCurrentStock(id);
+      chot.push(id);xong('nl',id);
     }
     for(const id of preps){
       const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
-      for(const [k,n] of Object.entries(rt))if(k!=='__prepLock'&&n)await _ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}).catch(()=>{});
+      for(let [k,n] of Object.entries(rt)){
+        if(k==='__prepLock'||!n)continue;
+        if(n.chg&&Object.keys(n.chg).length>CHG_MAX)n=(await _saleTrimChg(id,k).catch(()=>null))||n;
+        await _ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}).catch(()=>{});
+      }
       await _ueRecomputeCurrentStock(id,'prep_batches_gieogieo');
+      xong('btp',id);
     }
-    return {items:[...items],preps:[...preps]};
+    _saleDirtySave(S);
+    return {items:chot,preps:[...preps]};
   }
 
   const fn = { _ueActiveUnitsRef, _ueRetryAsync, _ueComputeAllocation, missingUnitsWarning, unitEngineAllocateConsumption, _ueMaybeWarnUntrackedConsumption, _ueWarnAllocateRtdbError, _ueRecomputeCurrentStock, _ueSyncQtyRemainingClamped, unitEngineReverseAllocations, _ueClaimedReverseAllocations, unitEngineOnOpen, unitEngineFinishOpenUnit, isTemTrackedNL, isAtomicUnitItem, prepReconRecoverOrphan, prepReconAcquire, prepReconRelease, prepReconAssertFree, prepReconSetUnit, applyPrepConsumptionPOS, applyStockTransactionPOS, applyStockTransferPOS, setLocationStockFromCountPOS, logStockAnomalyPOS, createContainersForReceipt, findContainerByCode, loadOpenContainers, sinhMaNgauNhien, capMaKhoDuyNhat, genStockContainerCode, genPrepBatchCode, prepareOrderReversalNetPOS, reverseSalesConsumptionPOS, _voidBackfillConsumptionPOS, _ueWarnReverseFailed, _reverseIngredientConsumptionPOS, _reversePrepConsumptionPOS, _applyFifoNotEmpty, writeAtomicContainerFinish, _reverseAtomicContainerFinish, _wastePrepQtyPOS, prepShortageClearAll, shiftWeighErr, shiftWeighAbsSig, shiftWeighResetUnitPOS, shiftWeighResFromRtPOS, shiftWeighFinishPOS, shiftWeighHealPendingPOS, shiftWeighReclassToConsumptionPOS, shiftWeighApplyLinePOS, setLocationStock, prepBatchSetQtyCore, prepBatchRestoreCore, approvePendingLostReportsForItem, ctnAdjustCore, prepReconIsLow, prepReconReadUnits, prepReconCheckpointAtStart, prepReconAttachOpenUnit };

@@ -102,6 +102,16 @@ const DU_LIEU = () => {
   b = (await bills())[0];
   kiem('huỷ bill: đánh dấu huỷ, trả trà và trân châu', b.trangThai === 'huy' && (await kho('tea')).A.unitBase === 300 && (await kho('pearl')).lo1.unitBase === 2000, { b: b.trangThai, t: await kho('tea'), p: await kho('pearl') });
 
+  // ── Bổ sung bill «trừ trước kết ca» (không đụng tồn) ──
+  const truocBs = (await kho('tea')).A.unitBase, soBill = (await bills()).length;
+  await p.evaluate(() => { Object.assign(BS, { on: true, ngay: Date.now() - 86400000, tru: 'before', tien: 'before' });
+    monDangChon = monOf('ts'); themMon('M'); xongDon('Tiền mặt', 0); BS.on = false; });
+  await cho(async () => (await bills()).length === soBill + 1);
+  await ngu(600);
+  const bs = (await bills()).find(x => x.backfilled);
+  kiem('bổ sung bill «không trừ tồn»: ghi bill, kho giữ nguyên', !!bs && bs.backfillMode === 'before_close' && (await kho('tea')).A.unitBase === truocBs && !Object.keys(bs.truKho || {}).length,
+    { mode: bs && bs.backfillMode, truoc: truocBs, sau: (await kho('tea')).A.unitBase, truKho: bs && bs.truKho });
+
   // ── Kết ca ──
   await ban();
   await cho(async () => (await kho('tea')).A.unitBase === 280);

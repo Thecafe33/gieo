@@ -201,6 +201,59 @@ async function khoiTao(page, port) {
     kiem('mã đang chờ huỷ không bị trừ thêm', r === 'bị chặn', r);
   }
 
+  // ── Soát 23/12: các ca tái hiện lỗi ──
+  const themLy = p => p.evaluate(() => st.doc('inventory_items_gieogieo/ly').set({ name: 'Ly', unit: 'cái', trackingMode: 'none', stockManaged: true, currentStock: 100, costPerUnit: 1, packagingUnits: [] }));
+  {
+    const p = await nap({ tra: { A: tem(1000, 1) } }); await themLy(p);
+    await p.evaluate(async () => { await ban({ id: 'bill_s1', total: 1, need: { tra: 10, ly: 2 } }); });
+    const truoc = await p.evaluate(() => doc('inventory_items_gieogieo/ly'));
+    await p.evaluate(() => UnitEngine.sale.syncStock());
+    const sau = await p.evaluate(() => doc('inventory_items_gieogieo/ly'));
+    kiem('chốt tồn không đụng món không theo mã', truoc.currentStock === 98 && sau.currentStock === 98, { truoc: truoc.currentStock, sau: sau.currentStock });
+  }
+  {
+    const p = await nap({ tra: { A: tem(1000, 1) } }); await themLy(p);
+    // Luật cha đã cho ghi thì luật con không thu lại được → chặn bằng .validate trên số tem.
+    const chan = JSON.parse(RULES); chan.rules.active_units_gieogieo.$mon.$tem.unitBase = { '.validate': 'false' };
+    await rest('PUT', '.settings/rules', JSON.stringify(chan));
+    const x = await p.evaluate(() => ban({ id: 'bill_s2', total: 1, need: { tra: 10, ly: 2 } }));
+    await rest('PUT', '.settings/rules', RULES);
+    await p.evaluate(async () => { const g = st.runTransaction.bind(st); st.runTransaction = () => { st.runTransaction = g; return Promise.reject(new Error('mất mạng')); }; await UnitEngine.sale.flush(); });
+    await p.evaluate(() => UnitEngine.sale.flush());
+    const ly = await p.evaluate(() => doc('inventory_items_gieogieo/ly'));
+    kiem('trừ bù đứt giữa chừng: khoản ngoài mã không mất', x.chuaTru === true && (await kho('tra')).A.unitBase === 990 && ly.currentStock === 98 && await p.evaluate(() => UnitEngine.sale.pending()) === 0,
+      { chuaTru: x.chuaTru, ton: ly.currentStock, k: await kho('tra') });
+  }
+  {
+    const p = await nap({ sua: { S: tem(100, 1) } });
+    await p.evaluate(async () => { await ban({ id: 'bill_s3', total: 1, need: { bot: 40 } });
+      await st.doc('stock_containers_gieogieo/T1').set({ itemId: 'bot', status: 'open', baseQty: 500, unitBase: 500, code: 'T1' });
+      await UnitEngine.lifecycle.open('T1', { itemId: 'bot', code: 'T1', itemName: 'Bột', unit: 'g', baseQty: 500 }); });
+    const chan = JSON.parse(RULES); chan.rules.rev_marks_gieogieo = { '.read': false, '.write': 'auth != null' };
+    delete chan.rules['.read'];
+    for (const k of Object.keys(chan.rules)) if (k !== 'rev_marks_gieogieo' && !k.startsWith('.')) chan.rules[k]['.read'] = 'auth != null';
+    await rest('PUT', '.settings/rules', JSON.stringify(chan));
+    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_s3' }).catch(() => {}));
+    const giua = (await kho('bot')).T1.unitBase, con = await p.evaluate(() => UnitEngine.sale.pending());
+    await rest('PUT', '.settings/rules', RULES);
+    await p.evaluate(() => UnitEngine.sale.flush());
+    kiem('huỷ khi chưa hoàn được mã đã gánh: giữ việc, gửi lại thì hoàn', con === 1 && (await kho('bot')).T1.unitBase === 500, { giua, con, sau: (await kho('bot')).T1.unitBase });
+  }
+  {
+    const p = await nap({ tra: { A: tem(1000, 1) } });
+    await p.evaluate(async () => { await ban({ id: 'bill_s4', total: 1, businessDate: '2026-12-20', need: { tra: 25 } }); });
+    await p.evaluate(() => UnitEngine.sale.syncStock());
+    const c = await p.evaluate(() => doc('stock_containers_gieogieo/A'));
+    kiem('chốt tồn gồm cả bill bổ sung ngày cũ', c.unitBase === 975, c.unitBase);
+  }
+  {
+    const p = await nap({ tc: { L: tem(5000, 1) } });
+    await p.evaluate(async () => { for (let i = 0; i < 45; i++) await ban({ id: 'bill_s5_' + i, total: 1, needPrep: { tc: 10 } }); });
+    await p.evaluate(() => UnitEngine.sale.syncStock());
+    const n = (await kho('tc')).L, soDong = Object.values(n.chg || {}).length;
+    kiem('nhật ký lô được cắt khi chốt tồn, vẫn cân với số dư', soDong <= 30 && so(n.chgBase + Object.values(n.chg).reduce((t, e) => t + e.d, 0)) === n.unitBase && n.unitBase === 4550, { soDong, ub: n.unitBase, base: n.chgBase });
+  }
+
   // ── 10. Mất mạng rồi tắt ngang app: mở lại gửi đúng một lần ──
   {
     await nap({ tra: { A: tem(1000, 1) } });

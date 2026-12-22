@@ -11,6 +11,13 @@ UnitEngine.sale.flush();          // gọi khi mở app và khi có mạng lại
 
 Phải dùng luật RT theo `tools/loi_ghi/rules_thu.json` (mới là luật thử, chưa dán lên Firebase; khi dán phải gộp vào luật đang chạy).
 
+## Điều kiện trước khi dùng thật — mọi app phải đổi CÙNG một lượt
+
+Còn bất kỳ app nào chạy `unit_engine.v22.js` (POS cũ, `quanlygieo.html`, `manage.html`) hoặc `engine3` không bật `saleCore` mà ghi vào kho thì:
+
+- **Dán luật mới:** máy đó bị từ chối mọi lượt trừ làm mã xuống âm (đổ ly, bán khi mã gần cạn) vì không ghi `noOk`.
+- **Lô bán thành phẩm:** lõi mới ghi nhật ký `chg` dạng đối tượng, v22 chỉ đọc dạng mảng → coi là rỗng và ghi đè, sổ tại mốc mất tính chính xác.
+
 ## Gọi
 
 | Lệnh | Việc |
@@ -18,7 +25,7 @@ Phải dùng luật RT theo `tools/loi_ghi/rules_thu.json` (mới là luật th�
 | `sale.sell({ id, total, need, needPrep, data, staff })` | `need` = `{nguyênLiệu: lượng}`, `needPrep` = `{bánThànhPhẩm: lượng}`, `data` = các trường bill. Trả `{path, gui, done}` ngay khi bill đã nằm trên máy (in được). `done` xong khi máy chủ nhận |
 | `sale.cancel({ path, gui })` hoặc `({ businessDate, id })` | Đánh dấu huỷ và hoàn về đúng mã. Đang cân mẻ thì từ chối |
 | `sale.pending()` | Số việc còn trong hộp chờ |
-| `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã. Gọi lúc đóng ca, trước khi đặt hàng |
+| `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã của bill hôm nay và mọi món máy này đã bán / huỷ mà chưa chốt; cắt nhật ký lô còn 30 dòng. Gọi lúc đóng ca, trước khi đặt hàng |
 | `sale.rows({ itemId \| prepId, day })` | Đọc bill thành dòng sổ |
 
 Bill nằm ở `orders_gieogieo/{năm}/{tháng}/{ngày}/{mã}`. Phân công hao hụt, tóm tắt ngày, ghép pha nhầm và cân mẻ đã tự đọc thêm bill khi lõi bật.
@@ -27,7 +34,7 @@ Lỗi trả về từ `done`: lượt ghi bị từ chối hoặc hỏng. Bill v
 
 ## Đã thử
 
-- `tools/loi_ghi/engine3_thu.js`: 28/28 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
+- `tools/loi_ghi/engine3_thu.js`: 33/33 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
 - `tools/loi_ghi/chay_thu.js`: 23/23 ca cũ với bộ luật đã sửa.
 
 ## Chưa có — đừng coi là xong

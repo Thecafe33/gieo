@@ -4,7 +4,7 @@ Thử trên **Firebase Realtime Database emulator**, không đụng dữ liệu 
 
 - `loi_ghi.js` — lõi ghi mẫu chạy trong trình duyệt (chưa dùng trong app)
 - `rules_thu.json` — luật RT thử · `proxy.js` — cắt mạng / mạng chậm · `chay_thu.js` — 23 ca thử
-- `engine3_thu.js` + `firebase_e3.json` — 28 ca cho lõi bán trong `engine3.v1.js` (xem `Posgieo 2.0/ENGINE3_LOI_BAN.md`)
+- `engine3_thu.js` + `firebase_e3.json` — 33 ca cho lõi bán trong `engine3.v1.js` (xem `Posgieo 2.0/ENGINE3_LOI_BAN.md`)
 
 Chạy lại (cần Java 21, Chromium của Playwright):
 

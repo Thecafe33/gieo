@@ -120,7 +120,7 @@
     canBat();
     const dong = N.dongBill(gio), t = tinh(dong);
     const bs = don.bs, ngay = new Date(bs ? bs.ngay : don.ts), luc = new Date(don.created || don.ts);
-    const khongTru = !!(bs && !bs.tru);                       // bổ sung bill «không trừ tồn»
+    const khongTru = !!bs && bs.tru === 'before';             // vỏ ghi bs.tru = 'before' | 'after' (trừ trước / sau kết ca)
     const data = {
       time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()),
       date: p2(ngay.getDate()) + '/' + p2(ngay.getMonth() + 1) + '/' + ngay.getFullYear(),
@@ -129,7 +129,7 @@
       isAppSale: !!don.app, createdAt: luc.toISOString(), cashGiven: don.cashGiven ?? don.total, cashChange: don.change || 0,
       ...(don.ck ? { bankOrderId: don.ck, bankConfirmMethod: don.ckThuCong ? 'manual' : 'auto' } : {}),
       ...(don.groups ? { splitGroups: don.groups } : {}),
-      ...(bs ? { backfilled: true, backfillMode: bs.tru ? 'after_close' : 'before_close' } : {})
+      ...(bs ? { backfilled: true, backfillMode: khongTru ? 'before_close' : 'after_close', backfillCashTiming: bs.tien || 'after_close' } : {})
     };
     const r = await U.sale.sell({
       id: don.id + '_' + Math.random().toString(36).slice(2, 6), total: don.total,
