@@ -129,7 +129,7 @@ Tài khoản Cake hiện tại, mã `GG…` (quán khác chèn số quán), nộ
 
 Ba giới hạn có sẵn, không sửa: POS không so số tiền nhận với tiền bill; hai máy cùng quán tạo mã cùng một giây sẽ trùng; xác nhận bị xoá không đợi bill lưu xong. Khi nghi ngờ thì tra sao kê, không thu khách lần hai.
 
-**Vỏ `posgieo` v20 chưa có bước xác nhận tay bằng PIN.** Phải bổ sung trước khi nối.
+Vỏ `posgieo` v21 đã có bước xác nhận tay bằng PIN, cho cả tách bill.
 
 ## 6. Nhánh dữ liệu
 
@@ -180,7 +180,7 @@ TC33 và XOFA vẫn đang bán, nên bước 5, 6, 8 làm ngoài giờ cao đi�
 | **0 · Khoá an toàn** | Mục 7 bước 1–5 | Sổ đủ ngày, có bản sao lưu mở được |
 | **1 · Lõi ghi** | Bước thử 4.2, danh sách 4.3, `unit_engine.v23.js`, `data_access.v10.js`, luật RT | Đạt bước thử và toàn bộ B1–B16 |
 | **2 · Số ngày, tháng** | `functions/songay`, `lai_lo.v8.js` thành file gốc (không còn sinh từ Quản lý Gieo), M02, công tạm tính | Tính lại tháng cũ từ bản sao lưu, khớp hoặc giải thích được. Thử bill muộn, sửa giữa lúc tính, hàm nghỉ 3 ngày |
-| **3 · POS 2.0** | Vỏ v21 bổ sung phần thiếu và bỏ đồ ăn, rồi nối ruột | Mục «Thử trước khi mở bán» 1–4 đạt ở vùng thử |
+| **3 · POS 2.0** | Vỏ bổ sung phần còn thiếu (xem README, mục v21), rồi nối ruột | Mục «Thử trước khi mở bán» 1–4 đạt ở vùng thử |
 | **4 · `manage`** | Đường dẫn mới, lịch, chi, tài sản, mục tiêu, tổng kết tháng (duyệt mẫu `mau_manage_gieo_lich_thangket_v1.html` trước), M03 | Kết tháng không cần mở Quản lý Gieo. Số TC33, XOFA không đổi |
 | **5 · Quản lý Gieo 2.0** | Nối vỏ v6 | Đặt, nhận, sửa phiếu, kiểm kê đúng tồn |
 | **6 · Mở bán** | Mục 7 bước 6–8, dựng dữ liệu, thử | Đạt cả 7 mục thử |

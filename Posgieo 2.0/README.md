@@ -3,9 +3,19 @@
 App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v20.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v19.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v21.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v20.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
+
+## Xác nhận chuyển khoản bằng PIN, bỏ đồ ăn — v21
+
+- **Chuyển khoản** làm như app thật: hiện QR và chờ ngân hàng báo; «Đã chuyển khoản xong» mở cảnh báo, đòi PIN nhân viên đang trong ca (một người trong ca thì không hỏi PIN), bill ghi «NV tự xác nhận: tên». «Huỷ, quay lại chờ tự động» trở về QR.
+- **Tách bill** chuyển khoản cũng qua QR; mỗi lần thu là một nhóm riêng. Đóng QR thì phần đã chọn chưa bị tính là đã thu.
+- **Nội dung CK** đúng dạng `TTHD GG<ngày tháng giờ phút giây>`.
+- **Không bán đồ ăn:** bỏ thẻ «Doanh thu Food», đồ ăn trong xếp hạng và đơn thử.
+- Bản thử: chạm dòng «Đang chờ ngân hàng báo» để giả lập tiền tự vào. PIN nhân viên thử 1111 / 2222 / 3333. Chưa ai check-in thì nhận cả ba PIN (app thật không cho bán khi chưa mở ca).
+
+Còn thiếu so với app cũ: quét thử mã ở màn Máy in, chạm chấm máy in để nối lại, hộp «Công việc được giao», gợi ý số mẻ, ghi lý do khi xoá đơn.
 
 ## Tiêu đề đồng bộ, ly tặng, gợi ý bán thêm — v20
 
