@@ -31,12 +31,14 @@ Danh sách trên chỉ là gợi ý. Bạn phải tự dò trong mã cho đủ.
 ## Chủ dự án đã chốt (nếu tài liệu cũ nói khác thì theo phần này)
 
 1. **Hệ mới không dùng lại dữ liệu cũ**: không chuyển lịch sử, số dư, cấu hình hay kết quả học cũ.
-2. **Nhưng dùng lại đúng các nhánh cũ trong Realtime Database** để `manage` quản lý dễ. Không tạo cây dữ liệu mới, không tạo nhánh song song, không để `manage` phải đọc hai nguồn. Giữ tên nhánh và quy ước đường dẫn theo quán hiện có.
-   - Câu này chủ dự án nói cho Realtime Database. Với Firestore, hãy đề xuất theo cùng nguyên tắc (giữ tên collection cũ), ghi rõ đây là giả định và đưa vào câu hỏi.
+2. **Nhưng dùng lại đúng các nhánh cũ, cả Realtime Database lẫn Firestore.** Không tạo cây dữ liệu mới, không tạo nhánh song song, không để `manage` phải đọc hai nguồn.
+   - Nhánh mà `manage` đang đọc hoặc ghi: **bắt buộc giữ** tên và quy ước đường dẫn theo quán. Hãy liệt kê đủ các nhánh này.
+   - Nhánh `manage` không đụng tới: mặc định cũng giữ tên cũ. Muốn đổi thì nêu lý do và đưa vào câu hỏi.
 3. Dùng chung với XOFA và The Cafe 33: `customers`, `rewards`, `bank_confirmations`, `kiosk_config`, tài khoản đăng nhập. Không đổi cấu trúc, không xoá. Tìm thêm các nhánh dùng chung khác.
-4. `manage.html` là nơi chủ quán làm việc hằng ngày và là chuẩn thiết kế. Số ngày, lương, chốt tháng của Gieo phải đủ **dù không ai mở app Quản lý Gieo**.
-5. Kho theo nguyên tắc «tem = sự thật» và bất biến B1–B16.
-6. Chủ dự án tự deploy. File JS đã phát hành không sửa, tạo bản `vN+1`.
+4. **Cơ chế thanh toán ngân hàng giữ y nguyên**, vì số tài khoản nhận tiền không đổi: số tài khoản, mã VietQR, cách tạo nội dung chuyển khoản, dịch vụ ghi `bank_confirmations`, cách POS nghe rồi xoá bản xác nhận, và xác nhận thủ công bằng PIN nhân viên có ghi tên vào bill. Kế hoạch mô tả đủ luồng này và bảo đảm ngày đổi hệ không làm đứt nó, không đề xuất thiết kế lại. Bắt đầu đọc từ `js/posgieo/pos_thanh_toan.v2.js` (`openVietQRPopup`, `startBankListener`, `submitManualBankConfirm`).
+5. `manage.html` là nơi chủ quán làm việc hằng ngày và là chuẩn thiết kế. Số ngày, lương, chốt tháng của Gieo phải đủ **dù không ai mở app Quản lý Gieo**.
+6. Kho theo nguyên tắc «tem = sự thật» và bất biến B1–B16.
+7. Chủ dự án tự deploy. File JS đã phát hành không sửa, tạo bản `vN+1`.
 
 ## Câu hỏi kế hoạch phải trả lời
 
