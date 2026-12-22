@@ -3,9 +3,15 @@
 App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v24.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v23.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v25.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v24.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
+
+## Topping riêng từng ly, hộp thành công nhanh hơn — v25
+
+- Chạm tên món ở dòng nhiều ly thì hỏi **«Cho mấy ly?»** (như app cũ, hỏi cả khi dòng đã có topping). Chọn ít hơn cả dòng thì các ly đó tách thành dòng riêng.
+- Hộp «Thanh toán thành công» hiện **0,9 giây** (trước 1,8).
+- Sửa dòng giỏ có topping bị ép ngang (trùng tên kiểu `.cham`, có từ v19).
 
 ## Chặn topping tặng, quà «Để sau» — v24
 
