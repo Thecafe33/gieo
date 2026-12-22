@@ -31,9 +31,10 @@ Danh sách trên chỉ là gợi ý. Bạn phải tự dò trong mã cho đủ.
 ## Chủ dự án đã chốt (nếu tài liệu cũ nói khác thì theo phần này)
 
 1. **Hệ mới không dùng lại dữ liệu cũ**: không chuyển lịch sử, số dư, cấu hình hay kết quả học cũ.
-2. **Nhưng dùng lại đúng các nhánh cũ, cả Realtime Database lẫn Firestore.** Không tạo cây dữ liệu mới, không tạo nhánh song song, không để `manage` phải đọc hai nguồn.
-   - Nhánh mà `manage` đang đọc hoặc ghi: **bắt buộc giữ** tên và quy ước đường dẫn theo quán. Hãy liệt kê đủ các nhánh này.
-   - Nhánh `manage` không đụng tới: mặc định cũng giữ tên cũ. Muốn đổi thì nêu lý do và đưa vào câu hỏi.
+2. **Nhánh dữ liệu (cả Realtime Database lẫn Firestore):** không dựng một cây dữ liệu mới song song, không để `manage` phải đọc hai nguồn.
+   - Nhánh `manage` đang đọc hoặc ghi: **mặc định giữ** tên và quy ước đường dẫn theo quán, để `manage` dễ quản lý. Hãy liệt kê đủ các nhánh này.
+   - Nhánh `manage` không dùng, hoặc bạn đánh giá là cần thay đổi (kể cả nhánh `manage` đang dùng): **nên thay đổi**. Nêu lý do, cấu trúc mới, lợi ích; nhánh `manage` đang dùng thì chỉ rõ `manage.html` và hàm máy chủ phải sửa gì cùng lúc.
+   - Mục 3 và 4 dưới đây không thuộc diện thay đổi.
 3. Dùng chung với XOFA và The Cafe 33: `customers`, `rewards`, `bank_confirmations`, `kiosk_config`, tài khoản đăng nhập. Không đổi cấu trúc, không xoá. Tìm thêm các nhánh dùng chung khác.
 4. **Cơ chế thanh toán ngân hàng giữ y nguyên**, vì số tài khoản nhận tiền không đổi: số tài khoản, mã VietQR, cách tạo nội dung chuyển khoản, dịch vụ ghi `bank_confirmations`, cách POS nghe rồi xoá bản xác nhận, và xác nhận thủ công bằng PIN nhân viên có ghi tên vào bill. Kế hoạch mô tả đủ luồng này và bảo đảm ngày đổi hệ không làm đứt nó, không đề xuất thiết kế lại. Bắt đầu đọc từ `js/posgieo/pos_thanh_toan.v2.js` (`openVietQRPopup`, `startBankListener`, `submitManualBankConfirm`).
 5. `manage.html` là nơi chủ quán làm việc hằng ngày và là chuẩn thiết kế. Số ngày, lương, chốt tháng của Gieo phải đủ **dù không ai mở app Quản lý Gieo**.
@@ -64,7 +65,7 @@ Một file `KE_HOACH_TAC_VU_NEN_[A].md` đặt trong `Posgieo 2.0/`, gửi file 
 
 1. **Tóm tắt** (tối đa 10 dòng, nêu quyết định lớn nhất).
 2. **Bảng tác vụ nền**: Mã (T01, T02…) | Tên | Chạy ở đâu | Kích hoạt | Đọc | Ghi | File / hàm | Giữ, sửa, thay, bỏ | Lý do.
-3. **Bảng nhánh dữ liệu**: Đường dẫn | RT hay Firestore | Ai ghi | Ai đọc | Dùng chung? | Xử lý dữ liệu cũ.
+3. **Bảng nhánh dữ liệu**: Đường dẫn | RT hay Firestore | Ai ghi | Ai đọc | Dùng chung? | Giữ hay đổi (lý do) | Xử lý dữ liệu cũ.
 4. **Kế hoạch ngày đổi hệ**, gồm cách quay lại.
 5. **Các đợt làm**: việc, file chạm tới, điều kiện qua đợt, cách kiểm thử.
 6. **Rủi ro**, xếp từ nặng tới nhẹ (mất tiền hoặc sai tồn đứng đầu).
