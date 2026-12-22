@@ -1,0 +1,44 @@
+// Trích NGUYÊN VĂN hàm của POS đang chạy vào «Posgieo 2.0/noi/pos_goc.v1.js». Không sửa tay file sinh ra.
+// Chạy: node tools/noi_kho/trich.js
+const fs = require('fs'), path = require('path'), acorn = require('acorn');
+const R = path.join(__dirname, '../..');
+const GOC = ['computeConsumptionForOrder', 'computeOpenExpiry', 'posMgrError', 'getBiggestPackagingUnitPOS',
+  'PACKAGING_BAGGING_DEFAULTS_POS', 'PKG_BAG_TABLE_DEFAULTS_POS', 'PKG_RULES_CONFIG_DEFAULTS_POS'];
+const html = fs.readFileSync(path.join(R, 'posgieo.html'), 'utf8');
+const nguon = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['posgieo.html', m[1]]);
+for (const m of html.matchAll(/<script src="(js\/posgieo\/[^"?]+)/g)) nguon.push([m[1], fs.readFileSync(path.join(R, m[1]), 'utf8')]);
+const khai = new Map();
+for (const [file, src] of nguon) {
+  for (const n of acorn.parse(src, { ecmaVersion: 'latest' }).body) {
+    const ten = n.type === 'FunctionDeclaration' ? [n.id.name]
+      : n.type === 'VariableDeclaration' ? n.declarations.map(d => d.id.name).filter(Boolean) : [];
+    for (const t of ten) khai.set(t, { file, node: n, text: src.slice(n.start, n.end) });
+  }
+}
+// Mọi tên được nhắc tới bên trong (bỏ tên thuộc tính).
+function dung(node, ra = new Set()) {
+  if (!node || typeof node.type !== 'string') return ra;
+  if (node.type === 'Identifier') ra.add(node.name);
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'property' && node.type === 'MemberExpression' && !node.computed) continue;
+    if (k === 'key' && node.type === 'Property' && !node.computed) continue;
+    if (Array.isArray(v)) v.forEach(x => dung(x, ra)); else if (v && typeof v.type === 'string') dung(v, ra);
+  }
+  return ra;
+}
+const lay = new Set(), hang = [...GOC];
+while (hang.length) {
+  const t = hang.shift(), k = khai.get(t);
+  if (!k) { if (GOC.includes(t)) throw new Error('Không thấy ' + t); continue; }
+  if (lay.has(t)) continue;
+  lay.add(t);
+  for (const u of dung(k.node)) if (khai.has(u) && u !== t) hang.push(u);
+}
+const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.indexOf(k) === i)
+  .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
+const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.\n'
+  + 'window.PosGoc = (function () {\n' + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n')
+  + '\nreturn { ' + GOC.join(', ') + ' };\n})();\n';
+new Function('window', out);
+fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_goc.v1.js'), out);
+console.log([...lay].join(' '), '\n', out.split('\n').length, 'dòng');

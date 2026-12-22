@@ -1,0 +1,232 @@
+// Lớp nối vỏ POS mới ↔ engine3.v1.js. Mỗi điểm của vỏ cần chạm kho gọi đúng MỘT hàm ở đây.
+// CHỈ chạy với Firebase giả lập (project demo-gieo, 127.0.0.1) — không chứa cấu hình thật nào.
+// Danh sách điểm và việc còn thiếu: Posgieo 2.0/noi/DIEM_NOI.md
+(function (root) {
+  'use strict';
+  const SDK = 'https://www.gstatic.com/firebasejs/10.13.2/';
+  const GOC = document.currentScript ? document.currentScript.src : location.href;
+  const tai = src => new Promise((ok, loi) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => loi(new Error('Không tải được ' + src));
+    document.head.append(s);
+  });
+  const tron = x => Math.round((Number(x) || 0) * 1000) / 1000;
+  const p2 = n => String(n).padStart(2, '0');
+  const ngayKey = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const DA = { c: 'chung', r: 'rieng', k: 'khong' };
+
+  const D = { items: {}, preps: {}, recipes: {}, topping: {}, pkgPreset: {}, pkgOver: {}, pkgRules: [], pkgCfg: {}, bagRules: {}, bagTable: {}, refill: [], cartons: [], dangMo: {} };
+  const bills = new Map();          // id đơn của vỏ → { path, gui }
+  const nghe = new Set();           // ai cần vẽ lại khi dữ liệu kho đổi
+  let st, db, U, xong, loiSanSang;
+
+  const N = {
+    bat: false,
+    sanSang: new Promise((ok, loi) => { xong = ok; loiSanSang = loi; }),
+    du: D,
+    thongBao: m => console.info('[NoiKho]', m),
+    khiDoi: f => { nghe.add(f); },
+    nhatKy: []
+  };
+  N.sanSang.catch(() => {});
+  const bao = () => nghe.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
+  const ghiNhat = (viec, ct) => { N.nhatKy.push({ viec, ct, luc: Date.now() }); };
+  const canBat = () => { if (!N.bat) throw new Error('Kho chưa nối'); };
+
+  // ── Khởi động ────────────────────────────────────────────────────────────
+  N.khoiDong = async function (o = {}) {
+    try {
+      const host = '127.0.0.1', rtPort = o.rtPort || 9000, fsPort = o.fsPort || 8080;
+      for (const [co, f] of [[root.firebase, 'firebase-app-compat.js']]) if (!co) await tai(SDK + f);
+      if (!root.firebase.database) await tai(SDK + 'firebase-database-compat.js');
+      if (!root.firebase.firestore) await tai(SDK + 'firebase-firestore-compat.js');
+      if (!root.UnitEngine || !root.UnitEngine.init) await tai(new URL('../../engine3.v1.js', GOC).href);
+      if (!root.PosGoc) await tai(new URL('pos_goc.v1.js', GOC).href);
+      U = root.UnitEngine;
+      const app = root.firebase.initializeApp({ projectId: 'demo-gieo', apiKey: 'demo', databaseURL: 'https://demo-gieo-default-rtdb.firebaseio.com' }, 'noi-kho');
+      db = app.database(); st = app.firestore();
+      db.useEmulator(host, rtPort, { mockUserToken: { sub: 'pos' } });
+      st.useEmulator(host, fsPort, { mockUserToken: { sub: 'pos' } });
+      N.db = db; N.st = st;
+      U.init({
+        app: 'pos', storeId: o.storeId || 'gg01', fstore: st, db, FieldValue: root.firebase.firestore.FieldValue, saleCore: true,
+        businessDate: () => ngayKey(new Date()),
+        getItems: () => Object.values(D.items), getPreps: () => Object.values(D.preps),
+        getRefillRule: id => D.refill.find(r => r.itemId === id) || null,
+        getBiggestPackagingUnit: item => root.PosGoc.getBiggestPackagingUnitPOS(item),
+        appFns: { computeOpenExpiry: root.PosGoc.computeOpenExpiry, posMgrError: root.PosGoc.posMgrError },
+        hooks: { notify: m => N.thongBao(m), report: m => { ghiNhat('bao', m); N.thongBao(m); }, fifoChanged: bao, openUnitsChanged: bao, closeScanSheet: () => {} }
+      });
+      await ngheDuLieu();
+      N.bat = true;
+      root.addEventListener('online', () => { U.sale.flush().catch(() => {}); });
+      U.sale.flush().catch(e => ghiNhat('flush', e.message));
+      xong(N);
+      return N;
+    } catch (e) { loiSanSang(e); throw e; }
+  };
+
+  function ngheDuLieu() {
+    const PG = root.PosGoc;
+    const mot = (ref, f) => new Promise((ok, loi) => ref.onSnapshot(s => { f(s); ok(); bao(); }, loi));
+    const bang = (ten, gan) => mot(st.collection(ten), s => gan(s.docs.map(d => ({ id: d.id, ...d.data() }))));
+    const map = rows => Object.fromEntries(rows.map(r => [r.id, r]));
+    const hienHanh = (ten, macDinh, gan) => mot(st.collection(ten).doc('current'), d => gan({ ...macDinh, ...(d.exists ? d.data() : {}) }));
+    // Máy bán phải nghe nhánh mã đang mở: báo hết / cân chạy transaction RT, máy chưa có sẵn số thì tưởng là trống.
+    const moNhanh = new Promise((ok, loi) => db.ref('active_units_gieogieo').on('value', s => { D.dangMo = s.val() || {}; ok(); }, loi));
+    return Promise.all([
+      moNhanh,
+      bang('inventory_items_gieogieo', r => D.items = map(r)),
+      bang('prep_items_gieogieo', r => D.preps = map(r)),
+      bang('recipes_gieogieo', r => D.recipes = map(r)),
+      bang('topping_recipes_gieogieo', r => D.topping = map(r)),
+      bang('packaging_presets_gieogieo', r => D.pkgPreset = map(r)),
+      bang('packaging_item_overrides_gieogieo', r => D.pkgOver = map(r)),
+      bang('packaging_rules_gieogieo', r => D.pkgRules = r),
+      mot(st.collection('refill_rules_gieogieo').where('active', '==', true), s => D.refill = s.docs.map(d => ({ id: d.id, ...d.data() }))),
+      bang('stock_containers_gieogieo', r => D.cartons = r),
+      hienHanh('packaging_rules_config_gieogieo', PG.PKG_RULES_CONFIG_DEFAULTS_POS, v => D.pkgCfg = v),
+      hienHanh('packaging_bagging_rules_gieogieo', PG.PACKAGING_BAGGING_DEFAULTS_POS, v => D.bagRules = v),
+      hienHanh('packaging_bagging_table_gieogieo', PG.PKG_BAG_TABLE_DEFAULTS_POS, v => D.bagTable = v)
+    ]);
+  }
+
+  // ── Đơn của vỏ → lượng trừ kho (đúng công thức của POS đang chạy) ──────────
+  // Vỏ ghi đá theo TỪNG LY (l.ice[]), công thức tính theo dòng → tách dòng theo loại đá.
+  N.dongBill = function (gio) {
+    const ra = [];
+    for (const l of gio) {
+      const theoDa = {};
+      for (let i = 0; i < l.sl; i++) { const d = DA[(l.ice || [])[i]] || 'chung'; theoDa[d] = (theoDa[d] || 0) + 1; }
+      const toppings = (l.tops || []).map(t => ({ id: t.id, name: t.ten, qty: t.sl || 1, price: t.mien ? 0 : t.gia }));
+      const gia = l.gia + toppings.reduce((a, t) => a + t.price * t.qty, 0);
+      for (const [ice, qty] of Object.entries(theoDa))
+        ra.push({ itemId: l.id, name: l.ten, size: l.size, price: gia, qty, ice, toppings });
+    }
+    return ra;
+  };
+  function tinh(dong, khongBaoBi) {
+    const r = root.PosGoc.computeConsumptionForOrder({ itemsArray: dong }, D.recipes, D.topping,
+      khongBaoBi ? {} : D.pkgPreset, khongBaoBi ? {} : D.pkgOver,
+      khongBaoBi ? null : D.bagRules, khongBaoBi ? [] : D.pkgRules, khongBaoBi ? {} : D.pkgCfg, khongBaoBi ? null : D.bagTable);
+    const gon = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tron(v)]).filter(([, v]) => v > 0));
+    return { need: gon(r.agg), needPrep: gon(r.prepAgg), skipped: r.skipped };
+  }
+  N.tinhTru = gio => tinh(N.dongBill(gio));
+
+  // ── Bán · huỷ ────────────────────────────────────────────────────────────
+  // don = đơn vỏ vừa tạo (taoDon), gio = giỏ lúc đó, nv = tên người bán.
+  N.banHang = async function (don, gio, nv) {
+    canBat();
+    const dong = N.dongBill(gio), t = tinh(dong);
+    const bs = don.bs, ngay = new Date(bs ? bs.ngay : don.ts), luc = new Date(don.created || don.ts);
+    const khongTru = !!(bs && !bs.tru);                       // bổ sung bill «không trừ tồn»
+    const data = {
+      time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()),
+      date: p2(ngay.getDate()) + '/' + p2(ngay.getMonth() + 1) + '/' + ngay.getFullYear(),
+      items: dong.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), itemsArray: dong,
+      total: don.total, method: don.method, phone: don.phone || '', billCode: don.bill, isToGo: true,
+      isAppSale: !!don.app, createdAt: luc.toISOString(), cashGiven: don.cashGiven ?? don.total, cashChange: don.change || 0,
+      ...(don.ck ? { bankOrderId: don.ck, bankConfirmMethod: don.ckThuCong ? 'manual' : 'auto' } : {}),
+      ...(don.groups ? { splitGroups: don.groups } : {}),
+      ...(bs ? { backfilled: true, backfillMode: bs.tru ? 'after_close' : 'before_close' } : {})
+    };
+    const r = await U.sale.sell({
+      id: don.id + '_' + Math.random().toString(36).slice(2, 6), total: don.total,
+      ...(bs ? { businessDate: ngayKey(ngay) } : {}),
+      need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
+    });
+    bills.set(don.id, { path: r.path, gui: r.gui });
+    if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
+    r.done.then(x => { if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho'); })
+      .catch(e => { ghiNhat('ban_loi', e.message); N.thongBao('Bill ' + don.bill + ' chưa gửi được — sẽ gửi lại'); });
+    return { path: r.path, gui: r.gui, done: r.done };
+  };
+  N.billCua = id => bills.get(id) || null;
+  N.huyBill = async function (don, nv) {
+    canBat();
+    const b = bills.get(don.id);
+    if (!b) throw new Error('Đơn này chưa ghi vào kho');
+    const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
+    return r.done;
+  };
+
+  // ── Mã tem ───────────────────────────────────────────────────────────────
+  const ctn = id => { const c = D.cartons.find(x => x.id === id); if (!c) throw new Error('Không tìm thấy mã này'); return c; };
+  const ref = id => st.collection(U.consts.STOCK_CONTAINERS_COLL).doc(id);
+  const moiNhat = async id => { const s = await ref(id).get(); if (!s.exists) throw new Error('Không tìm thấy mã này'); return { id, ...s.data() }; };
+  N.timMa = code => { canBat(); return U.codes.find(code); };
+  N.maDangMo = () => D.cartons.filter(c => c.status === 'open');
+  N.moMa = async function (id, nv, o = {}) {
+    canBat();
+    return U.lifecycle.openSealed(id, await moiNhat(id), {
+      staffEmp: nv, isOverride: !!o.lyDo, overrideReason: o.lyDo || '', canPrintOpenLabel: true });
+  };
+  // Cùng phân nhánh như pos_stock_units.v1.js của POS đang chạy.
+  N.baoHet = async function (id, nv, lyDo, daQuet) {
+    canBat();
+    const c = await moiNhat(id), nguyen = U.classify.isAtomic(c);
+    if (c.status === 'finished' && !nguyen) return U.lifecycle.finish(id, c, nv, lyDo, daQuet, ref(id));
+    await U.prep.reconAssertFree(c.itemId);
+    if (c.status !== 'open' && !(c.status === 'sealed' && nguyen)) throw new Error((c.code || '') + ' không ở trạng thái đang mở');
+    return nguyen ? U.lifecycle.finishAtomic(ref(id), c, nv, lyDo, daQuet) : U.lifecycle.finish(id, c, nv, lyDo, daQuet, ref(id));
+  };
+  N.huyMa = async function (id, lyDo, nv, o = {}) {
+    canBat();
+    return U.lifecycle.requestDiscard(ctn(id), { reason: lyDo, staffEmp: nv, note: o.ghiChu || '', atSource: !!o.taiKho });
+  };
+  N.timLai = (id, nv) => { canBat(); return U.lifecycle.markFound(id, nv); };
+  N.inLai = (id, nv, lyDo) => { canBat(); return U.codes.reprint(id, { staffId: nv.id, reason: lyDo, nowISO: new Date().toISOString() }); };
+  N.daIn = (id, coIn) => { canBat(); return U.containers.annotate(id, { labelPrinted: !!coIn }); };
+
+  // ── Sổ kho · hao hụt ─────────────────────────────────────────────────────
+  N.soKho = tx => { canBat(); return U.ledger.apply(tx); };
+  N.chuyenKho = o => { canBat(); return U.ledger.transfer(o); };
+  N.huyBtp = (prepId, qty, ghiChu, nv, meta, txId) => { canBat(); return U.prep.wasteQty(prepId, qty, ghiChu, nv, meta, txId); };
+  // Đổ ly: cùng thứ tự với submitDrinkWaste của POS đang chạy (phân bổ mã trước, ghi sổ sau, lỗi thì hoàn mã).
+  N.huyDoUong = async function (o) {
+    canBat();
+    const { mon, ten, size, sl, tops = [], khongLy, lyDo, nv } = o;
+    const suKien = o.suKien || 'dw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const t = tinh([{ itemId: mon, name: ten || '', size, qty: sl, toppings: tops }], khongLy);
+    const note = 'Đổ ly ' + (ten || mon) + ' ' + size + ' x' + sl + ' · ' + lyDo;
+    const meta = { wasteKind: 'drink', wasteEventId: suKien, drinkItemId: mon, drinkName: ten || '', drinkSize: size, drinkQty: sl, reason: lyDo, drinkNoCup: !!khongLy };
+    const co = async txId => (await st.collection('stock_transactions_gieogieo').doc(txId).get()).exists;
+    const viec = Object.entries(t.need).map(async ([itemId, qty]) => {
+      const txId = suKien + '_ing_' + itemId;
+      if (await co(txId)) return;
+      const phan = await U.consume.allocate(itemId, qty, undefined, { type: 'drink_waste', id: suKien, note }).catch(() => []);
+      try {
+        await U.ledger.apply({ itemId, type: 'WASTE', qty: -qty, txId, note, staff: nv.fullName, staffEmployeeId: nv.id,
+          deriveFromUnits: phan.length > 0, meta: phan.length ? { ...meta, fifoAllocations: phan } : meta });
+      } catch (e) {
+        if (phan.length && !(await co(txId).catch(() => true)))
+          await U.consume.reverseClaimed('dwfail_' + txId + '_' + Date.now(), itemId, phan).then(() => U.stock.recompute(itemId, U.consts.STOCK_CONTAINERS_COLL)).catch(() => {});
+        throw e;
+      }
+    }).concat(Object.entries(t.needPrep).map(([id, q]) => U.prep.wasteQty(id, q, note, nv, meta, suKien + '_prep_' + id)));
+    const kq = await Promise.allSettled(viec);
+    const loi = kq.filter(r => r.status === 'rejected');
+    if (loi.length) { const e = new Error(loi.length + '/' + kq.length + ' nguyên liệu chưa trừ được — ghi lại'); e.suKien = suKien; e.loi = loi.map(r => String(r.reason && r.reason.message || r.reason)); throw e; }
+    return { suKien, ...t };
+  };
+
+  // ── Kết ca ───────────────────────────────────────────────────────────────
+  N.choGui = () => N.bat ? U.sale.pending() : Promise.resolve(0);
+  N.ketCa = async function () {
+    canBat();
+    await U.sale.flush();
+    const con = await U.sale.pending();
+    if (con) throw new Error('Còn ' + con + ' việc chưa gửi được lên máy chủ');
+    return U.sale.syncStock();
+  };
+
+  // ── Điểm chưa nối ────────────────────────────────────────────────────────
+  // Gọi vào đây là báo rõ, không giả vờ đã ghi.
+  N.CHUA_NOI = ['nhanHang', 'kiemKe', 'demDauCa', 'demCuoiCa', 'canLai', 'nauMe', 'xongMe', 'huyMe', 'doiChieuNL'];
+  N.ENGINE_CHUA_CO = ['boSungBill', 'truTonQuayKhiBan'];
+  for (const ten of N.CHUA_NOI.concat(N.ENGINE_CHUA_CO))
+    N[ten] = () => Promise.reject(new Error(N.ENGINE_CHUA_CO.includes(ten) ? 'engine3 chưa có: ' + ten : 'Chưa nối: ' + ten));
+
+  root.NoiKho = N;
+})(window);
