@@ -3,9 +3,19 @@
 App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v21.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v20.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v22.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v21.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
+
+## Năm phần còn thiếu — v22
+
+| Phần | Cách xem |
+| --- | --- |
+| Quét thử mã | Máy in ▸ Máy in Tem ▸ cuối trang. Bấm 3 lần ra 3 kết quả: quét được, đã huỷ, không có máy quét. |
+| Nối lại máy in | Chạm hai chấm trên header. Chạm chỗ khác của viên đó vẫn mở thông báo. |
+| Công việc được giao | Đầu «Việc đầu ca» và «Đóng ngày» ▸ «Xem công việc». Dữ liệu thật chỉ có khi bật lại phần tự động (đợt 7). |
+| Gợi ý «Nên nấu» | Kho ▸ Nấu chế biến. Chạm gợi ý để điền sẵn số mẻ. |
+| Ghi lý do khi xoá đơn | Chi tiết đơn ▸ xoá. Thiếu lý do thì không xoá. Ba lý do bấm nhanh chỉ là ví dụ. |
 
 ## Xác nhận chuyển khoản bằng PIN, bỏ đồ ăn — v21
 
@@ -15,7 +25,6 @@ App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sin
 - **Không bán đồ ăn:** bỏ thẻ «Doanh thu Food», đồ ăn trong xếp hạng và đơn thử.
 - Bản thử: chạm dòng «Đang chờ ngân hàng báo» để giả lập tiền tự vào. PIN nhân viên thử 1111 / 2222 / 3333. Chưa ai check-in thì nhận cả ba PIN (app thật không cho bán khi chưa mở ca).
 
-Còn thiếu so với app cũ: quét thử mã ở màn Máy in, chạm chấm máy in để nối lại, hộp «Công việc được giao», gợi ý số mẻ, ghi lý do khi xoá đơn.
 
 ## Tiêu đề đồng bộ, ly tặng, gợi ý bán thêm — v20
 
