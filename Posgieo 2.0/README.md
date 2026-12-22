@@ -3,9 +3,27 @@
 App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v18.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v17.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v19.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v18.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
+
+## Các màn còn thiếu so với posgieo cũ — v19
+
+Chỉ là vỏ: dữ liệu ví dụ viết sẵn trong trang, không tính toán thật. Thứ tự màn theo posgieo cũ.
+
+| Màn | Cách mở |
+| --- | --- |
+| Quỹ đầu ca không khớp | Ca làm việc → Bắt đầu ca, đếm khác 1.000.000đ (hoặc khác số giữ lại hôm trước). |
+| Đếm giao ca đầu ca, đếm lại | Tự hiện sau khi mở ca. |
+| Kiểm kê đầu ca, Kiểm hạn dùng | Tiếp sau đếm giao ca. |
+| Việc đầu ca, bỏ qua có lý do | Tiếp sau kiểm hạn dùng; mở lại từ Ca làm việc. |
+| Kết ca 8 bước | Đối soát → Thiếu đồ bắt buộc → Kiểm tra Refill → Đếm giao ca cuối ca → Đếm bán thành phẩm → Kiểm kê cuối ca → Bàn giao tiền → Đóng ngày (checklist, việc cuối ca, ký PIN). Chạm chấm đã qua để quay lại. |
+| Cảnh báo | Chuông trên đầu màn bán: tem cần xác nhận đã hết, nên nấu, sắp hết hạn. |
+| Đăng nhập cửa hàng | Menu → Đăng xuất khỏi cửa hàng. |
+
+Hai chỗ đổi so với v13 để khớp posgieo cũ: PIN đóng ngày chuyển từ bước Bàn giao sang bước Đóng ngày, và nút bàn giao đổi tên thành «Xác nhận đã bàn giao».
+
+Chưa dựng: hai hộp hỏi về topping dùng bù (chỉ hiện khi bán món mà không còn tem mở).
 
 ## Nút nổi trên chi tiết đơn — v18
 
