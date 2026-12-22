@@ -33,7 +33,7 @@ Lập 22/12/2026, gộp từ [bản A](KE_HOACH_TAC_VU_NEN_[A].md) và [bản B]
 
 | Phát hiện | Bằng chứng | Phải làm |
 |---|---|---|
-| **Cả hai bản đề xuất bỏ nhánh đồ ăn, nhưng POS vẫn bán đồ ăn** | `posgieo.html` `initMenu` đọc `food_gieogieo`, `pos_cart.v2.js` `renderMenu` vẽ ô đồ ăn, `quanlygieo.html` `saveFoodItem` là chỗ sửa | Chờ bạn trả lời câu 2, mục 9. Tới lúc đó chưa bỏ |
+| **Gieo 2.0 không bán đồ ăn** (chủ dự án chốt 22/12) | POS cũ còn đọc `food_gieogieo` (`posgieo.html` `initMenu`, `pos_cart.v2.js` `renderMenu`) | Đúng như hai bản đề xuất: bỏ. POS 2.0, Quản lý Gieo 2.0 và vỏ POS không còn chỗ nào cho đồ ăn |
 | Luật RT đang cho đăng nhập là ghi mọi nơi | `giao_file/dot_16-12_music33/rules_rtdb_DAY_DU_dan_thay.json`, gốc `.write: auth != null` | Muốn từ chối lượt ghi phải dùng `.validate`. `.write` ở nhánh con không chặn được |
 | Cảnh báo tồn thấp đọc `inventory_items.currentStock` | `gieo_automation.v3.js` hàm `relevant` | Chuyển tồn sang `ton` thì phải sửa chỗ này |
 | Máy chủ nghe nhầm lịch giá ở quán thứ hai | `functions/automation/index.js` nghe `price_history_gieogieo__gg02`, còn `data_access.v9.js` coi `price_history` là chung | Sửa trước khi thêm gg02 vào `stores.json`, rà cả danh mục chung khác |
@@ -138,8 +138,8 @@ Ba giới hạn có sẵn, không sửa: POS không so số tiền nhận với 
 | **Giữ tên và cấu trúc**, dọn rồi khai mới | ca, lịch, mở và đóng ngày, đoạn ca, chi phí, tài sản, cảnh báo, công thức, giá, bao bì, tem, lô, sổ kho (nhận, đổ, đếm, điều chỉnh, nấu), đơn đặt, phiếu nhận, vụ và việc, cấu hình |
 | **Đổi cấu trúc** | `orders` và `billCounters` thêm `{năm}`; `pl_days` thành ảnh ngày; `pl_book` chia theo tháng; `book_closings` thêm trạng thái và phiên bản; phí kênh vào `config_history` |
 | **Thêm** | RT `ton` (lượng tem còn nguyên). Đăng ký trong `GieoData.REG` |
-| **Bỏ** | `orders_archive`, `daily_sales_cache`, `ledger_day_summaries`, `order_stock_traces`, `dup_recovery`, `order_cancel_marks`, `customer_ac_cache`, `staff_target_days`, `assist_profile_effects`, `daily_ops`, `staff_notes`, `note_reasons`, `prep_forecasts`, `employee_stock_deductions`, `menu` (bán tại quán) |
-| **Chờ câu trả lời** | `food`, `food_menu`, `cashfund` |
+| **Bỏ** | `food`, `food_menu` (không bán đồ ăn), `orders_archive`, `daily_sales_cache`, `ledger_day_summaries`, `order_stock_traces`, `dup_recovery`, `order_cancel_marks`, `customer_ac_cache`, `staff_target_days`, `assist_profile_effects`, `daily_ops`, `staff_notes`, `note_reasons`, `prep_forecasts`, `employee_stock_deductions`, `menu` (bán tại quán) |
+| **Chờ câu trả lời** | `cashfund` |
 | **Dùng chung, không đụng** | `customers`, `customer_adjust_logs`, `employees`, `rewards`, `rewards_mirror`, `bank_confirmations`, `kiosk_config`, `may_duoc_duyet`, `cau_hinh_bao_mat`, `gau_noel_2026*`, `so_doanh_thu_ghi`, tài khoản đăng nhập, mọi nhánh của TC33 và XOFA |
 
 `order_stock_traces`, `dup_recovery`, `order_cancel_marks` chỉ bỏ khi lõi mới đạt bước thử ở 4.2.
@@ -180,7 +180,7 @@ TC33 và XOFA vẫn đang bán, nên bước 5, 6, 8 làm ngoài giờ cao đi�
 | **0 · Khoá an toàn** | Mục 7 bước 1–5 | Sổ đủ ngày, có bản sao lưu mở được |
 | **1 · Lõi ghi** | Bước thử 4.2, danh sách 4.3, `unit_engine.v23.js`, `data_access.v10.js`, luật RT | Đạt bước thử và toàn bộ B1–B16 |
 | **2 · Số ngày, tháng** | `functions/songay`, `lai_lo.v8.js` thành file gốc (không còn sinh từ Quản lý Gieo), M02, công tạm tính | Tính lại tháng cũ từ bản sao lưu, khớp hoặc giải thích được. Thử bill muộn, sửa giữa lúc tính, hàm nghỉ 3 ngày |
-| **3 · POS 2.0** | Vỏ v21 bổ sung phần thiếu, rồi nối ruột | Mục «Thử trước khi mở bán» 1–4 đạt ở vùng thử |
+| **3 · POS 2.0** | Vỏ v21 bổ sung phần thiếu và bỏ đồ ăn, rồi nối ruột | Mục «Thử trước khi mở bán» 1–4 đạt ở vùng thử |
 | **4 · `manage`** | Đường dẫn mới, lịch, chi, tài sản, mục tiêu, tổng kết tháng (duyệt mẫu `mau_manage_gieo_lich_thangket_v1.html` trước), M03 | Kết tháng không cần mở Quản lý Gieo. Số TC33, XOFA không đổi |
 | **5 · Quản lý Gieo 2.0** | Nối vỏ v6 | Đặt, nhận, sửa phiếu, kiểm kê đúng tồn |
 | **6 · Mở bán** | Mục 7 bước 6–8, dựng dữ liệu, thử | Đạt cả 7 mục thử |
@@ -193,13 +193,12 @@ TC33 và XOFA vẫn đang bán, nên bước 5, 6, 8 làm ngoài giờ cao đi�
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
 | 1 | Làm lõi ghi mới ở mục 4 chứ? | Làm, với bước thử 4.2 chặn trước |
-| 2 | Gieo 2.0 còn bán đồ ăn không? | Nếu còn: giữ `food_gieogieo`, sửa ở «Món & ưu đãi» |
-| 3 | «Quỹ & két» gồm những gì? Quỹ tiền mặt cũ đã huỷ | Chỉ mở két và nhật ký mở két |
-| 4 | Gỡ `gieo-automation` ngay lúc quán nghỉ? | Có |
-| 5 | Quán mở lại vẫn dùng mã `gg01`? | Có, giữ tên nhánh và mã chuyển khoản |
-| 6 | POS tra khách: gõ đủ 7 số mới gợi ý? | Có, thay cho tải cả danh sách mỗi ngày |
-| 7 | Gấu Noel có đưa vào POS 2.0 không? | Không, hết mùa trước khi mở |
-| 8 | Máy chủ ngừng mà không ai mở `manage` thì báo cách nào? | Trước mắt chỉ báo trong `manage`, thêm kênh ngoài sau |
+| 2 | «Quỹ & két» gồm những gì? Quỹ tiền mặt cũ đã huỷ | Chỉ mở két và nhật ký mở két |
+| 3 | Gỡ `gieo-automation` ngay lúc quán nghỉ? | Có |
+| 4 | Quán mở lại vẫn dùng mã `gg01`? | Có, giữ tên nhánh và mã chuyển khoản |
+| 5 | POS tra khách: gõ đủ 7 số mới gợi ý? | Có, thay cho tải cả danh sách mỗi ngày |
+| 6 | Gấu Noel có đưa vào POS 2.0 không? | Không, hết mùa trước khi mở |
+| 7 | Máy chủ ngừng mà không ai mở `manage` thì báo cách nào? | Trước mắt chỉ báo trong `manage`, thêm kênh ngoài sau |
 
 ## 10. Chưa kiểm chứng
 
