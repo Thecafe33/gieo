@@ -116,16 +116,20 @@ Các phần còn lại gồm quanlygieo mới, đồng bộ dữ liệu và nghi
 
 ## Quản lý mới (quanlygieo) — bản chạy thử
 
-File đang dùng: `chay_thu/thu_quanlygieo_moi_v5.html`, menu theo `QUYET_DINH_QUANLY.md` (đợt 1). Mở thẳng bằng trình duyệt. Chỉ là **vỏ**: số liệu là ví dụ, thao tác chỉ đổi trên màn hình, chưa nối dữ liệu. Bản v1–v4 giữ lại để đối chiếu.
+File đang dùng: `chay_thu/thu_quanlygieo_moi_v6.html`, menu theo `QUYET_DINH_QUANLY.md` (đợt 1). Mở thẳng bằng trình duyệt. Chỉ là **vỏ**: số liệu là ví dụ, thao tác chỉ đổi trên màn hình, chưa nối dữ liệu. Bản v1–v5 giữ lại để đối chiếu.
 
-Các danh sách dựng **mỗi thứ một card** theo card của quanlygieo cũ: tên (mã) bên trái, số lớn bên phải, hàng nhãn, dòng thông tin, nút thao tác ngay trên card. Ở Danh mục, ô tìm trên cùng lọc card đang hiện. Mở Kho là vào ngay Nguyên liệu; card chia cột từ khoảng 600px.
+**Chuẩn thiết kế từ v6 là `manage.html`** (chuẩn chung của hệ thống), với hai chỗ khác: phông **Cal Sans** và màu chính **navy `#0c3f79`** (khác xanh lá của manage để phân biệt hai app).
+
+Lấy theo manage: thanh bên bo tròn có biểu tượng tròn nhiều màu, thanh chọn điểm bán ở đầu trang (mỗi quán một màu), tiêu đề trang kèm mô tả, tab dạng viên, thẻ bo lớn phủ màu nhẹ, bóng mờ rất nhẹ, hộp thoại trắng nút Huỷ / Lưu ở góc phải, thanh đáy bo tròn trên điện thoại.
+
+Các danh sách vẫn **mỗi thứ một card** (card chia cột từ khoảng 600px). Ở Danh mục, ô tìm trên cùng lọc card đang hiện. Mở Kho là vào ngay Nguyên liệu.
 
 Sửa công thức món, công thức mẻ, topping, bao bì: mỗi thành phần một dòng (chọn, số lượng, đơn vị, xoá), giá vốn tính ngay khi gõ; màn ngang đặt size M và L cạnh nhau. Luật giao diện (v5, chủ dự án chốt):
 
 - **Chỉ dùng phông Cal Sans** (một độ đậm 400). Muốn nổi thì tăng cỡ chữ và dùng màu, không thêm phông khác.
-- **Mọi hộp nằm giữa màn hình**, kể cả trên điện thoại; không có hộp trượt từ đáy. Đầu hộp nền navy.
+- **Mọi hộp nằm giữa màn hình**, kể cả trên điện thoại; không có hộp trượt từ đáy.
 - Danh sách chọn dùng hộp chọn riêng (có tìm, chia nhóm), không dùng ô chọn mặc định của trình duyệt.
-- Màu đặc chỉ dành cho việc cần chú ý: cam = sắp hết / chờ xử lý, đỏ = âm / hết hạn. Thuộc tính thường viết chữ xám.
+- Cam = sắp hết / chờ xử lý, đỏ = âm / hết hạn: phủ cả thẻ. Thẻ bình thường nền trắng.
 
 | Mục | Trong đó có |
 |---|---|
@@ -138,4 +142,4 @@ Sửa công thức món, công thức mẻ, topping, bao bì: mỗi thành phầ
 
 Chưa làm: mẫu **Lịch làm việc** và **Tổng kết tháng Gieo** cho `manage` (tách khỏi manage đang chạy).
 
-Màu đang dùng là navy `#0c3f79` giống posgieo mới (app quản lý cũ màu hồng).
+Luật «không đổ bóng» vẫn áp cho posgieo mới; quanlygieo v6 dùng bóng mờ nhẹ theo manage.
