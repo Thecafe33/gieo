@@ -113,3 +113,21 @@ Vào Kho → Nấu chế biến. Bản thử dùng lại giao diện của pos_p
 - Bột flan và cacao là nguyên liệu mẫu riêng của màn chế biến. Chưa mô phỏng đồng bộ nhiều máy, đối chiếu nhiều mã, phục hồi giao dịch dở dang hoặc dự báo theo doanh số thật.
 
 Các phần còn lại gồm quanlygieo mới, đồng bộ dữ liệu và nghiệp vụ thật.
+
+## Quản lý mới (quanlygieo) — bản chạy thử
+
+File: `chay_thu/thu_quanlygieo_moi_v1.html` — mở thẳng bằng trình duyệt (điện thoại hoặc máy tính). Chỉ là **vỏ**: số liệu là ví dụ viết sẵn, chưa nối dữ liệu.
+
+**Đợt 1 — khung + 2 màn «Hôm nay»**
+
+| Phần | Cách mở |
+|---|---|
+| Menu bên (đủ mục như app cũ, có ô tìm, Ctrl+K) | Máy tính: luôn hiện, nút ☰ để ẩn/hiện. Điện thoại: nút ☰ hoặc «Thêm» |
+| Thanh dưới (điện thoại): Hôm nay · Vận hành · Báo cáo · Thêm | Đáy màn hình |
+| Chọn điểm bán, thông báo, ca đang mở | Đầu menu; chuông và ô «Ca đang mở» ở đầu trang |
+| Hôm nay · Sức khoẻ quán | Mặc định khi mở |
+| Hôm nay · Vận hành | Menu hoặc thanh dưới |
+
+Các màn còn lại trong menu đang ghi «Chưa dựng», làm ở các đợt sau.
+
+Màu đang dùng là navy `#0c3f79` giống posgieo mới (app quản lý cũ màu hồng).
