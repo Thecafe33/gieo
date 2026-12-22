@@ -116,18 +116,17 @@ Các phần còn lại gồm quanlygieo mới, đồng bộ dữ liệu và nghi
 
 ## Quản lý mới (quanlygieo) — bản chạy thử
 
-File: `chay_thu/thu_quanlygieo_moi_v1.html` — mở thẳng bằng trình duyệt (điện thoại hoặc máy tính). Chỉ là **vỏ**: số liệu là ví dụ viết sẵn, chưa nối dữ liệu.
+File đang dùng: `chay_thu/thu_quanlygieo_moi_v2.html`, dựng theo `QUYET_DINH_QUANLY.md` (đợt 1). Mở thẳng bằng trình duyệt. Chỉ là **vỏ**: số liệu là ví dụ, thao tác chỉ đổi trên màn hình, chưa nối dữ liệu. Bản v1 (theo menu cũ) giữ lại để đối chiếu.
 
-**Đợt 1 — khung + 2 màn «Hôm nay»**
-
-| Phần | Cách mở |
+| Mục | Trong đó có |
 |---|---|
-| Menu bên (đủ mục như app cũ, có ô tìm, Ctrl+K) | Máy tính: luôn hiện, nút ☰ để ẩn/hiện. Điện thoại: nút ☰ hoặc «Thêm» |
-| Thanh dưới (điện thoại): Hôm nay · Vận hành · Báo cáo · Thêm | Đáy màn hình |
-| Chọn điểm bán, thông báo, ca đang mở | Đầu menu; chuông và ô «Ca đang mở» ở đầu trang |
-| Hôm nay · Sức khoẻ quán | Mặc định khi mở |
-| Hôm nay · Vận hành | Menu hoặc thanh dưới |
+| **Đặt hàng** (mặc định) | Gợi ý đơn thứ Hai / đặt lẻ, chép gửi Zalo, tạo đơn, theo dõi nhận, đóng / huỷ đơn, mở phiếu trả tiền ở manage, phiếu nhận và sửa phiếu 3 bước |
+| **Kho** | Ô tìm chung · Cần xử lý (8 nhóm việc) · Tra cứu & sổ (Tem, Lô, Sổ kho) · Danh mục (Nguyên liệu, BTP, Bì cân, Vị trí, Đếm) |
+| **Món & ưu đãi** | Món (giá, công thức từng size, giá vốn) · Topping · Bao bì · Khuyến mãi, gợi ý bán, phí kênh |
+| **Cài đặt** (bánh răng) | Cửa hàng · Quy trình ca · Tự động · Nhật ký & xuất |
 
-Các màn còn lại trong menu đang ghi «Chưa dựng», làm ở các đợt sau.
+Đầu trang có chọn điểm bán («Tất cả» chỉ để xem) và chuông mở Kho → Cần xử lý.
+
+Chưa làm: mẫu **Lịch làm việc** và **Tổng kết tháng Gieo** cho `manage` (tách khỏi manage đang chạy).
 
 Màu đang dùng là navy `#0c3f79` giống posgieo mới (app quản lý cũ màu hồng).
