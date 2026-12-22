@@ -1,0 +1,97 @@
+// Trích NGUYÊN VĂN các hàm ghi kho của POS đang chạy vào «Posgieo 2.0/noi/pos_kho_goc.v1.js» —
+// đè lên các hàm giả trong khung Kho của vỏ. Hàm vỏ đã có (vẽ màn) thì giữ của vỏ. Không sửa tay file sinh ra.
+// Chạy: node tools/noi_kho/trich_kho.js
+const fs = require('fs'), path = require('path'), acorn = require('acorn');
+const R = path.join(__dirname, '../..');
+const DE = [                                      // hàm vỏ đang làm giả / còn dính dữ liệu giả → lấy bản thật
+  // nhận hàng
+  '_submitPoReceiveImpl',
+  // chế biến (nấu mẻ)
+  'openPrepBatchScreen', 'loadPrepBatchesPOS', 'renderPrepBatchForm', 'startPrepBatchGate', 'prepStartGateScan', 'cancelPrepStartGate',
+  'confirmPrepStartAfterScan', 'openPrepFinishForm', 'submitPrepFinish', 'openPrepCancelForm', 'submitPrepCancel', 'openPrepReconForm',
+  'prepReconWeigh', 'prepReconPostSave', 'prepCancelReconState', 'prepFinishBlocked', 'openPrepRecipeView', 'submitPrepWaste',
+  'submitPrepYieldEdit',
+  // hao hụt không tem, châm quầy, kiểm kê
+  'openWasteScreen', '_submitNoTemWasteImpl', 'renderScannedWasteForm', 'openRefillScreen', 'refillRulesSnapPOS',
+  'getPrimaryRefillRulePOS', '_submitRefillLineImpl', '_doSubmitStockCount', 'ensurePrepVesselsPOS', 'posDateKey',
+  // hàm engine3 gọi ngược về app (appFns)
+  'prepReconClassifyUsage', 'prepReconExtraNeedsReview'];
+// Vỏ lo (giao diện, người ký, hộp thoại) hoặc lớp nối gán riêng — không kéo bản thật vào.
+const BO = ['toast', 'showScreen', 'showLoading', 'db', 'fstore', 'firebase', 'UnitEngine', 'vnDate', 'escHtmlPos', 'signer',
+  'resolveStaffPinAndCheckin', 'currentSignerPOS', 'openWeighPad', 'posConfirm', 'byId', 'getActiveMenu', 'TOPPINGS',
+  // CHƯA NỐI trong bản thử (lớp nối cấp hàm rỗng): máy in, gợi ý nấu, thanh cảnh báo FIFO, thực đơn / giỏ của POS thật
+  'POSPrinter', 'POSTemPrinter', 'prepSugRefresh', 'prepSugRefreshThrottled', '_prepSugLearnLead', 'refreshFifoAlert', 'renderFifoAlertBar',
+  '_fifoRtListen', 'MENU', 'MENU_TOGO', 'FOOD_MENU', 'cart', 'orders', 'curPay', 'curOid', 'curFilter', 'toastAutoReport',
+  'temEnsureConnected'];
+
+const html = fs.readFileSync(path.join(R, 'posgieo.html'), 'utf8');
+const nguon = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['posgieo.html', m[1]]);
+for (const f of new Set([...html.matchAll(/<script[^>]*src="(js\/posgieo\/[^"?]+)/g)].map(m => m[1]))) nguon.push([f, fs.readFileSync(path.join(R, f), 'utf8')]);
+const khai = new Map();
+for (const [file, src] of nguon) {
+  for (const n of acorn.parse(src, { ecmaVersion: 'latest' }).body) {
+    if (n.type === 'FunctionDeclaration') khai.set(n.id.name, { file, node: n, text: src.slice(n.start, n.end), loai: 'function' });
+    // Tách từng tên: một dòng khai nhiều biến có thể lẫn biến vỏ đã có.
+    else if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.name)
+      khai.set(d.id.name, { file, node: d, vt: n.start, text: 'var ' + src.slice(d.start, d.end) + ';', loai: 'var' });
+  }
+}
+// Tên đã khai báo ở khung Kho của vỏ.
+const vo = fs.readFileSync(path.join(R, 'Posgieo 2.0/chay_thu/thu_posgieo_moi_v32.html'), 'utf8');
+const khung = vo.match(/<textarea[^>]*id="warehouse-source"[^>]*>([\s\S]*?)<\/textarea>/)[1]
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const coSan = new Set();
+for (const m of khung.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+  if (/src=/.test(m[1])) continue;
+  for (const n of acorn.parse(m[2], { ecmaVersion: 'latest' }).body) {
+    if (n.type === 'FunctionDeclaration') coSan.add(n.id.name);
+    else if (n.type === 'VariableDeclaration') for (const d of n.declarations) {
+      if (d.id.name) coSan.add(d.id.name);
+      else for (const p of d.id.properties || []) coSan.add(p.value.name);
+    }
+    else if (n.type === 'ExpressionStatement' && n.expression.type === 'AssignmentExpression' && n.expression.left.name) coSan.add(n.expression.left.name);
+  }
+}
+function dung(node, ra = new Set()) {
+  if (!node || typeof node.type !== 'string') return ra;
+  if (node.type === 'Identifier') ra.add(node.name);
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'property' && node.type === 'MemberExpression' && !node.computed) continue;
+    if (k === 'key' && node.type === 'Property' && !node.computed) continue;
+    if (Array.isArray(v)) v.forEach(x => dung(x, ra)); else if (v && typeof v.type === 'string') dung(v, ra);
+  }
+  return ra;
+}
+// Hàm gọi từ chuỗi onclick="…" không hiện ra khi đọc cây cú pháp → quét thêm theo chữ «tên(».
+const goi = text => [...text.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\(/g)].map(m => m[1]).filter(t => khai.has(t) && khai.get(t).loai === 'function');
+const lay = new Set(), hang = [...DE, ...goi(khung).filter(t => !coSan.has(t))], thieu = [];
+while (hang.length) {
+  const t = hang.shift(), k = khai.get(t);
+  if (!k) { if (DE.includes(t)) thieu.push(t); continue; }
+  if (lay.has(t) || BO.includes(t)) continue;
+  if (!DE.includes(t) && coSan.has(t)) continue;
+  lay.add(t);
+  for (const u of [...dung(k.node), ...goi(k.text)]) if (khai.has(u) && u !== t) hang.push(u);
+}
+const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.findIndex(x => x.node === k.node) === i)
+  .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
+// Biến trùng tên vỏ (bản thật khai báo nhiều tên một dòng) sẽ làm lỗi nạp — đổi thành var.
+const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_kho.js — KHÔNG sửa tay. Logic nguyên văn từ posgieo.html và js/posgieo/ (chỉ chỉnh màu / cỡ chữ).\n'
+  + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n') + '\n';
+// Chỉ đổi MÀU và CỠ CHỮ trong chuỗi giao diện cho khớp vỏ (navy, chữ phụ đậm, tối thiểu 13px như v34) — logic nguyên văn.
+const CO = { '9': '11', '9.5': '11', '10': '12', '10.5': '12', '11': '12.5', '11.5': '13', '12': '13', '12.5': '13' };
+const ao = out
+  .replace(/#0062AD/gi, '#0c3f79')
+  .replace(/(?<![-\w])color:\s*(#999999|#999|#888888|#888|#aaaaaa|#aaa|#8e8e93|#9ca3af)(?![0-9a-fA-F])/g, 'color:#5f6875')
+  .replace(/(?<![-\w])color:\s*(#bbbbbb|#bbb)(?![0-9a-fA-F])/g, 'color:#747c88')
+  .replace(/font-size:\s*(9|9\.5|10|10\.5|11|11\.5|12|12\.5)px/g, (m, n) => `font-size:${CO[n]}px`);
+new Function(ao);
+fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_kho_goc.v1.js'), ao);
+if (thieu.length) console.log('KHÔNG THẤY:', thieu.join(' '));
+console.log(lay.size + ' tên, ' + out.split('\n').length + ' dòng');
+console.log('Phụ thuộc thêm:', [...lay].filter(t => !DE.includes(t)).join(' '));
+// Tên bản thật nhắc tới nhưng không nạp và vỏ cũng không có → lớp nối phải cấp.
+const canCap = new Set();
+for (const t of lay) for (const u of dung(khai.get(t).node)) if (khai.has(u) && !lay.has(u) && !coSan.has(u)) canCap.add(u);
+console.log('Lớp nối phải cấp:', [...canCap].join(' '));
+console.log('Tên vỏ đã có bị đè:', [...lay].filter(t => coSan.has(t)).join(' '));

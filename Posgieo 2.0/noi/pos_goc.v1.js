@@ -327,5 +327,5 @@ function computeConsumptionForOrder(order, recipes, toppingRecipes, packagingPre
 }
 // ── posgieo.html
 function posMgrError(msg) { const e = new Error(msg); e.autoReport = true; return e; }
-return { computeConsumptionForOrder, computeOpenExpiry, posMgrError, getBiggestPackagingUnitPOS, PACKAGING_BAGGING_DEFAULTS_POS, PKG_BAG_TABLE_DEFAULTS_POS, PKG_RULES_CONFIG_DEFAULTS_POS };
+return { computeConsumptionForOrder, computeOpenExpiry, posMgrError, getBiggestPackagingUnitPOS, PACKAGING_BAGGING_DEFAULTS_POS, PKG_BAG_TABLE_DEFAULTS_POS, PKG_RULES_CONFIG_DEFAULTS_POS, vnDate };
 })();

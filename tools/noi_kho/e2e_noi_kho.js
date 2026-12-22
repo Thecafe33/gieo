@@ -28,9 +28,15 @@ const DU_LIEU = () => {
     'inventory_items_gieogieo': {
       tea: nl('Trà', 'g', { currentStock: 1300, countUnitName: 'gói', packagingUnits: [{ name: 'gói', baseQty: 1000 }] }),
       milk: nl('Sữa', 'ml', { currentStock: 2000, countUnitName: 'hộp', packagingUnits: [{ name: 'hộp', baseQty: 1000 }] }),
+      sugar: nl('Đường viên', 'cái', { trackingMode: 'none', currentStock: 5000 }),
       cups: nl('Ly', 'cái', { trackingMode: 'none', currentStock: 100 })
     },
-    'prep_items_gieogieo': { pearl: { name: 'Trân châu', unit: 'g', currentStock: 2000, active: true } },
+    'prep_items_gieogieo': { pearl: { name: 'Trân châu', unit: 'g', currentStock: 2000, active: true },
+      cot: { code: 'CB01', name: 'Cốt trà', unit: 'ml', batchYield: 1000, batchInputs: [{ itemId: 'sugar', qty: 100 }], prepTimeMinutes: 1, shelfLifeHours: 24, currentStock: 0, active: true } },
+    'refill_rules_gieogieo': { r1: { itemId: 'sugar', itemName: 'Đường viên', unit: 'cái', active: true, minBase: 100, targetBase: 500, sourceLocationId: 'store', destLocationId: 'bar', sourceLocationName: 'Kho tổng', destLocationName: 'Quầy pha' } },
+    'purchase_orders_gieogieo': { NH1: { supplier: 'Nhà cung cấp thử', status: 'pending', createdAt: '2026-12-22T00:00:00Z',
+      lines: [{ itemId: 'milk', name: 'Sữa', unit: 'ml', qtyExpectedBase: 2000, receivedGoodBase: 0 }] } },
+    'customers': { '0911111111': { phone: '0911111111', name: 'Khách Thử', nickname: 'Khách Thử', total_points: 7, stamp_count: 5, stamps_today: 0, last_stamp_date: '', free_drink_available: 0 } },
     'prep_batches_gieogieo': { lo1: { prepId: 'pearl', status: 'active', qtyInitial: 2000, qtyRemaining: 2000, unitBase: 2000, batchCode: 'LO1', finishedAt: '2026-12-22T01:00:00Z', expiresAt: '2027-01-01T00:00:00Z', unit: 'g' } },
     'recipes_gieogieo': { 'togo:ts': { sizes: {
       M: [{ itemId: 'tea', qty: 10 }, { refType: 'prep', prepId: 'pearl', qty: 20 }, { itemId: 'cups', qty: 1 }],
@@ -90,7 +96,8 @@ const DU_LIEU = () => {
   await cho(async () => (await bills()).length === 1 && (await kho('tea')).A.unitBase === 280);
   let b = (await bills())[0];
   kiem('bán: bill lên RT đúng tổng và mã bill', b && b.total === d1.total && b.billCode === d1.bill, b);
-  kiem('bán: tách dòng theo loại đá, giữ topping', b.itemsArray.length === 2 && b.itemsArray.map(x => x.ice).sort().join() === 'chung,rieng' && b.itemsArray[0].toppings[0].id === 'tcd' && b.itemsArray[0].price === 35000, b.itemsArray);
+  kiem('bán: tách dòng theo loại đá; giá ly và topping ghi riêng như POS', b.itemsArray.length === 2 && b.itemsArray.map(x => x.ice).sort().join() === 'chung,rieng' && b.itemsArray[0].toppings[0].id === 'tcd'
+    && b.itemsArray.reduce((a, c) => a + (c.price + c.toppings.reduce((x, t) => x + t.price * t.qty, 0)) * c.qty, 0) === b.total, b.itemsArray);
   kiem('bán: trừ trà 20 g ở mã đang mở', (await kho('tea')).A.unitBase === 280, await kho('tea'));
   kiem('bán: trừ trân châu 100 g (định mức + topping)', (await kho('pearl')).lo1.unitBase === 1900, await kho('pearl'));
   const lyOk = await cho(async () => (await doc('inventory_items_gieogieo', 'cups')).currentStock === 98);
@@ -152,10 +159,177 @@ const DU_LIEU = () => {
   await cho(async () => (await kho('tea')).A.unitBase === 270);
   kiem('đổ ly: trừ trà và trân châu như một ly bán', (await kho('tea')).A.unitBase === 270 && (await kho('pearl')).lo1.unitBase === 1880, [await kho('tea'), await kho('pearl')]);
 
-  const truoc = await p.evaluate(async () => (await NoiKho.st.collection('stock_transactions_gieogieo').get()).size);
-  await kho1(() => { submitPoReceive(); submitStockCount(); });
-  const chu = await p.evaluate(() => document.getElementById('toast').textContent);
-  kiem('điểm chưa nối: báo rõ, không ghi gì', /Chưa nối/.test(chu) && truoc === await p.evaluate(async () => (await NoiKho.st.collection('stock_transactions_gieogieo').get()).size), chu);
+  // ── Nhận hàng theo đơn đặt ──
+  await f.evaluate(() => { window.posConfirm = async () => true; });
+  await kho1(async () => { await openPoReceiveScreen(); poSelectPO('NH1'); poReceiveLineChangeField(0, 'goodQty', 2); });   // ô số mở sẵn đơn vị kiểm kê (hộp)
+  const soTem = () => p.evaluate(async () => (await NoiKho.st.collection('stock_containers_gieogieo').where('itemId', '==', 'milk').get()).docs.filter(d => d.data().status === 'sealed').length);
+  const temTruoc = await soTem();
+  await kho1(() => { document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'); return submitPoReceive(); });
+  await cho(async () => (await doc('purchase_orders_gieogieo', 'NH1')).status !== 'pending', 12000);
+  const po = await doc('purchase_orders_gieogieo', 'NH1');
+  kiem('nhận hàng: đơn đặt ghi đã nhận đủ', po.lines[0].receivedGoodBase === 2000 && po.status !== 'pending', po);
+  kiem('nhận hàng: sinh 2 mã hộp nguyên', await cho(async () => await soTem() === temTruoc + 2), { truoc: temTruoc, sau: await soTem() });
+  kiem('nhận hàng: có phiếu nhận', (await p.evaluate(async () => (await NoiKho.st.collection('receiving_records_gieogieo').get()).size)) === 1);
+
+  // ── Nấu mẻ: bắt đầu rồi hoàn thành ──
+  const me = () => p.evaluate(async () => (await NoiKho.st.collection('prep_batches_gieogieo').get()).docs.map(d => ({ id: d.id, ...d.data() })).find(x => x.prepId === 'cot'));
+  await kho1(async () => { await openPrepBatchScreen(); prepBatchSelect('cot'); document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'); await startPrepBatchGate(); });
+  await cho(async () => (await me())?.status === 'cooking', 12000);
+  let m = await me();
+  kiem('nấu mẻ: bắt đầu, mẻ ở trạng thái đang nấu', m && m.status === 'cooking', m);
+  if (m) {
+    // Cân/đếm phần còn lại của nguyên liệu đã lấy (chốt NL) rồi mới được hoàn thành — đúng như POS.
+    await kho1(async id => { await openPrepReconForm(id, 'sugar'); }, m.id);
+    await ngu(600);
+    const coO = await f.evaluate(async () => {
+      const o = document.querySelector('#prepBatchBody input[id^="prepReconCnt"]');
+      if (!o) return document.getElementById('prepBatchBody').innerText.slice(0, 300);
+      o.value = '4900'; o.dispatchEvent(new Event('change')); return true;
+    });
+    kiem('nấu mẻ: màn chốt nguyên liệu có ô đếm', coO === true, coO);
+    await ngu(900);
+    await kho1(async () => { document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'); await prepReconPostSave(); });
+    kiem('nấu mẻ: chốt xong, trừ đường 100 cái', await cho(async () => (await doc('inventory_items_gieogieo', 'sugar')).currentStock === 4900, 12000), [await doc('inventory_items_gieogieo', 'sugar'), (await me()).reconcileInputs]);
+    await kho1(async id => { await loadPrepBatchesPOS(); openPrepFinishForm(id); document.getElementById('prepFinishQty').value = '950';
+      document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'); await submitPrepFinish(); }, m.id);
+    await cho(async () => (await me()).status === 'active', 12000);
+    m = await me();
+    kiem('nấu mẻ: hoàn thành 950 ml, mẻ vào dùng', m.status === 'active' && m.qtyRemaining === 950, m);
+    kiem('nấu mẻ: mã mẻ có số trên RT', await cho(async () => (await kho('cot'))[m.id]?.unitBase === 950), await kho('cot'));
+  }
+
+  const pinKho = () => kho1(() => document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'));
+  const tonDuong = async () => (await doc('inventory_items_gieogieo', 'sugar'));
+  const dem = async c => p.evaluate(async c => (await NoiKho.st.collection(c).get()).size, c);
+  const chonLyDo = id => kho1(id => { const s = document.getElementById(id); s.selectedIndex = [...s.options].findIndex(o => o.value && o.value !== '__other__'); }, id);
+
+  // ── Châm quầy ──
+  await kho1(async () => { await openRefillScreen(); });
+  await ngu(500);
+  const coDong = await f.evaluate(() => { const o = document.getElementById('rfQty0'); if (!o) return document.getElementById('refillBody').innerText.slice(0, 200); o.value = '300'; return true; });
+  if (coDong === true) { await pinKho(); await kho1(() => submitRefillLine(0)); }
+  const cham = await cho(async () => (await tonDuong()).locationStock?.bar === 300);
+  kiem('châm quầy: chuyển 300 cái từ kho sang quầy, tổng tồn giữ nguyên', coDong === true && cham && (await tonDuong()).currentStock === 4900, [coDong, await tonDuong()]);
+
+  // ── Hao hụt nguyên liệu không tem ──
+  await kho1(async () => { await openWasteScreen(); wasteSetTarget('item'); khoTxState.itemMode = 'notem'; wasteNoTemPick('sugar'); });
+  await ngu(300); await pinKho(); await chonLyDo('ntwReasonSelect').catch(() => {});
+  await kho1(async () => { document.getElementById('ntwQty').value = '50'; document.getElementById('ntwAck').checked = true; await submitNoTemWaste(); });
+  kiem('hao hụt không tem: trừ 50 cái', await cho(async () => (await tonDuong()).currentStock === 4850), await tonDuong());
+
+  // ── Huỷ bán thành phẩm ──
+  const tranChau = async () => (await kho('pearl')).lo1.unitBase;
+  const truocBtp = await tranChau();
+  await kho1(async () => { await openWasteScreen(); khoTxState = { type: 'WASTE', target: 'prep', prepId: 'pearl' }; renderKhoTxForm(); });
+  await ngu(700); await pinKho(); await chonLyDo('pwReasonSelect').catch(() => {});
+  const coPw = await f.evaluate(async () => { pwChoose('lo1', 'manual', 2000); const o = document.getElementById('pwB_lo1'); if (!o) return 'không có ô nhập lô';
+    o.value = '100'; o.dispatchEvent(new Event('input')); await submitPrepWaste(); return true; });
+  kiem('huỷ bán thành phẩm: trừ 100 g trân châu', coPw === true && await cho(async () => await tranChau() === truocBtp - 100), [coPw, truocBtp, await tranChau()]);
+
+  // ── Kiểm kê ──
+  await kho1(async () => { await openStockCountScreen(); });
+  await ngu(500);
+  const soPhieu = await dem('stock_counts_gieogieo');
+  await pinKho();
+  await kho1(async () => { const i = stockCountState.items.findIndex(x => x.itemId === 'sugar'); stockCountLineChange(i, '4000'); await submitStockCount(); });
+  kiem('kiểm kê: gửi phiếu cho Quản lý, không tự đổi tồn', await cho(async () => await dem('stock_counts_gieogieo') === soPhieu + 1) && (await tonDuong()).currentStock === 4850, [soPhieu, await dem('stock_counts_gieogieo')]);
+
+  // ── Huỷ mẻ đang nấu ──
+  await kho1(async () => { await openPrepBatchScreen(); prepBatchSelect('cot'); document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'); await startPrepBatchGate(); });
+  const me2 = () => p.evaluate(async () => (await NoiKho.st.collection('prep_batches_gieogieo').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.prepId === 'cot' && x.status !== 'active'));
+  await cho(async () => (await me2()).some(x => x.status === 'cooking'), 12000);
+  const lo2 = (await me2()).find(x => x.status === 'cooking');
+  if (lo2) {
+    // POS bắt chốt lượng nguyên liệu đã lấy trước khi cho huỷ mẻ.
+    await kho1(async id => { await openPrepReconForm(id, 'sugar'); }, lo2.id);
+    await ngu(600);
+    await f.evaluate(() => { const o = document.querySelector('#prepBatchBody input[id^="prepReconCnt"]'); o.value = String(4850 - 100); o.dispatchEvent(new Event('change')); });
+    await ngu(900); await pinKho();
+    await kho1(() => prepReconPostSave());
+    await cho(async () => (await tonDuong()).currentStock === 4750, 10000);
+    await ngu(1500);                              // màn chế biến tự vẽ lại sau khi chốt
+    await kho1(async id => { await loadPrepBatchesPOS(); await openPrepCancelForm(id); }, lo2.id);
+    await ngu(700);
+    await ngu(400); await pinKho();
+    await kho1(async () => { document.getElementById('prepCancelReason').value = 'thử'; await submitPrepCancel(); });
+    await cho(async () => (await me2()).some(x => x.id === lo2.id && x.status === 'cancelled'), 10000);
+  }
+  const huy = (await me2()).find(x => lo2 && x.id === lo2.id);
+  // Nguyên liệu không tem đã cân lấy rồi mà huỷ mẻ: POS ghi hao hụt, không tự cộng lại kho.
+  kiem('huỷ mẻ: mẻ ghi đã huỷ, lượng đã lấy tính hao hụt như POS', huy && huy.status === 'cancelled' && (await tonDuong()).currentStock === 4750, [huy && huy.status, (await tonDuong()).currentStock]);
+
+  if (process.env.ANH_DIR) {                    // ảnh các màn Kho sau khi nối, để xem bằng mắt
+    const nut = p.getByRole('button', { name: 'Tiếp tục' });
+    if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900);
+      await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(900); }
+    for (const [ten, ham] of [['nhan', 'openPoReceiveScreen'], ['nau', 'openPrepBatchScreen'], ['cham', 'openRefillScreen'], ['haohut', 'openWasteScreen']]) {
+      await p.evaluate(h => moKhoMan(h), ham); await ngu(1600);
+      await p.screenshot({ path: process.env.ANH_DIR + '/' + ten + '.png' });
+    }
+  }
+
+  // ── Chuyển khoản: ngân hàng báo → tự xong, xoá đúng nút đã dùng ──
+  const moCk = () => p.evaluate(() => { monDangChon = monOf('cf'); themMon('M'); chonPT('bank'); return CK.ma; });
+  const billCk = async ma => (await bills()).find(x => x.bankOrderId === ma);
+  await p.evaluate(() => { monDangChon = null; });
+  const monKhong = await p.evaluate(() => MENU.find(x => !TANG_TP.mon.includes(x.id) && x.id !== 'ts').id);
+  const moCk2 = () => p.evaluate(id => { monDangChon = monOf(id); themMon('M'); chonPT('bank'); return CK.ma; }, monKhong);
+  const ma1 = await moCk2();
+  await rest('PUT', 'bank_confirmations/' + ma1, { amount: 30000 });
+  await cho(async () => !!(await billCk(ma1)));
+  let c = await billCk(ma1);
+  kiem('chuyển khoản: ngân hàng báo → bill tự xong, ghi mã và «auto»', c && c.method === 'CHUYỂN KHOẢN' && c.bankConfirmMethod === 'auto', c);
+  kiem('chuyển khoản: xoá đúng nút bank_confirmations đã dùng', await cho(async () => (await rest('GET', 'bank_confirmations/' + ma1)) === null));
+  await ngu(1100);                                   // mã CK theo giây
+  const ma2 = await moCk2();
+  await p.evaluate(() => { ckTay(); const o = document.getElementById('ck-pin'); if (o) o.value = '1111'; ckXacNhan(); });
+  await cho(async () => !!(await billCk(ma2)));
+  c = await billCk(ma2);
+  kiem('chuyển khoản: xác nhận tay ghi tên người xác nhận', c && c.bankConfirmMethod === 'manual_staff' && !!c.bankConfirmedBy, c);
+
+  // ── Tính riêng ──
+  await ngu(1100);
+  const truocSplit = (await bills()).length;
+  await p.evaluate(async id => { monDangChon = monOf(id); themMon('M'); themMon('M'); moTach(); tachChon[tachDs[0].id] = true; traTach('cash');
+    tachChon[tachDs[1].id] = true; traTach('bank'); ckTay(); const o = document.getElementById('ck-pin'); if (o) o.value = '1111'; ckXacNhan(); }, monKhong);
+  await cho(async () => (await bills()).length === truocSplit + 1);
+  const tr = (await bills()).find(x => x.method === 'TÍNH RIÊNG');
+  kiem('tính riêng: hai lần thu đúng dạng splitGroups', tr && tr.splitGroups.length === 2 && tr.splitGroups[0].method === 'TIỀN MẶT' && tr.splitGroups[0].items[0].name && tr.splitGroups[0].cashGiven > 0
+    && tr.splitGroups[1].bankOrderId && tr.splitGroups[1].bankConfirmMethod === 'manual_staff' && tr.splitGroups.reduce((a, g) => a + g.total, 0) === tr.total, tr && tr.splitGroups);
+
+  // ── Thành viên · tem ──
+  const khachDoc = so => doc('customers', so);
+  const tra = async so => { await p.evaluate(so => { $('sdt').value = so; timKhach(); }, so); await ngu(700); };
+  await tra('0911111111');
+  const thay = await p.evaluate(() => khach && { ten: khach.ten, tem: khach.tem });
+  kiem('thành viên: tra số thật ra đúng tên và số tem', thay && thay.ten === 'Khách Thử' && thay.tem === 5, thay);
+  await p.evaluate(id => { monDangChon = monOf(id); themMon('M'); themMon('M'); themMon('M'); xongDon('Tiền mặt', 0); }, monKhong);
+  await cho(async () => (await khachDoc('0911111111')).stamps_today === 2);
+  let k = await khachDoc('0911111111');
+  kiem('tem: 3 ly chỉ tích 2 (trần ngày); đủ 6 → thêm 1 ly miễn phí', k.stamp_count === 1 && k.free_drink_available === 1 && k.stamps_today === 2 && k.stamp_prices.length === 1 && k.free_drink_caps.length === 1, k);
+  kiem('tem: không đụng trường khác của hồ sơ dùng chung', k.total_points === 7 && k.name === 'Khách Thử', k);
+  const danhDau = () => p.evaluate(async () => (await NoiKho.st.collection('loyalty_bill_effects_gieogieo').get()).size);
+  kiem('tem: có dấu theo mã bill để không tích hai lần', await danhDau() === 1);
+
+  // Trần ly tem là trung bình giá 6 tem + 3K; thực đơn giả của vỏ giá cao hơn nên nâng trần để thử đổi.
+  k = await khachDoc('0911111111');
+  const tranThat = k.free_drink_caps[0];
+  await tra('0911111111');
+  const chanHet = await p.evaluate(t => { moQua('tem'); const ds = [...document.querySelectorAll('#qua-ds .qua')]; return ds.every((b, i) => b.disabled === MENU[i].M > t); }, tranThat);
+  kiem('ly đổi tem: chặn đúng theo trần trong hồ sơ, không còn số 35.000 viết cứng', chanHet && tranThat > 0 && tranThat < 35000, tranThat);
+  await p.evaluate(() => dongLop('o-qua'));
+  await p.evaluate(() => NoiKho.st.collection('customers').doc('0911111111').update({ free_drink_caps: [60000] }));
+  await tra('0911111111');
+  await p.evaluate(() => { moQua('tem'); document.querySelector('#qua-ds .qua:not([disabled])').click(); xacQua(); xongDon('Tiền mặt', 0); });
+  await cho(async () => (await khachDoc('0911111111')).free_drink_available === 0);
+  k = await khachDoc('0911111111');
+  const billTang = (await bills()).find(x => x.voucherUsed);
+  kiem('ly đổi tem: trừ 1 ly miễn phí và trần của nó; bill ghi voucherUsed', k.free_drink_available === 0 && k.free_drink_caps.length === 0 && billTang && billTang.itemsArray[0].price === 0 && !!billTang.itemsArray[0]._vKey, { k, billTang });
+
+  await tra('0922222222');
+  await p.evaluate(() => { moTaoKhach(); $('moi-ten').value = 'Người Mới'; taoKhach(); });
+  kiem('thành viên mới: ghi đúng bộ trường của POS', await cho(async () => (await khachDoc('0922222222'))?.source === 'pos_gieogieo'), await khachDoc('0922222222'));
+
   if (process.env.ANH) {                       // ảnh để người xem: qua màn đăng nhập thử, mở lại «Đang dùng»
     const nut = p.getByRole('button', { name: 'Tiếp tục' });
     if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900);

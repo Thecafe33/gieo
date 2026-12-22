@@ -2,7 +2,7 @@
 // Không có ?kho=emu thì file này không làm gì — vỏ chạy dữ liệu giả như cũ.
 (function () {
   'use strict';
-  const q = new URLSearchParams(location.search), N = window.NoiKho;
+  const q = new URLSearchParams(location.search), N = window.NoiKho, GOC = document.currentScript.src;
   if (!N || q.get('kho') !== 'emu') return;
   const bao = m => toast(esc(String(m)));
   N.thongBao = bao;
@@ -11,12 +11,114 @@
   // Bán: taoDon() là chỗ duy nhất vỏ tạo đơn (tiền mặt, chuyển khoản, tính riêng). Giỏ còn nguyên lúc này.
   const taoDonGoc = window.taoDon;
   window.taoDon = function (...a) {
-    const chup = JSON.parse(JSON.stringify(gio));
+    const chup = JSON.parse(JSON.stringify(gio)), ten = khach ? khach.ten : '';
     const d = taoDonGoc.apply(this, a);
-    if (N.bat) N.banHang(d, chup, nguoi()).catch(e => bao('Chưa ghi được bill ' + d.bill + ': ' + e.message));
+    d.tenKhach = ten;
+    if (N.bat) N.banHang(d, chup, nguoi())
+      .then(kq => sauBan(d, kq, chup).catch(e => bao('Tem của bill ' + d.bill + ' chưa ghi: ' + e.message)))
+      .catch(e => bao('Chưa ghi được bill ' + d.bill + ': ' + e.message));
     else bao('Kho chưa nối — bill ' + d.bill + ' chưa ghi');
     return d;
   };
+
+  // ── Thành viên · tem (nhánh `customers` dùng chung — giữ nguyên cấu trúc) ──
+  // Tích tem / trừ ly đổi chạy ĐÚNG hàm của POS đang chạy (pos_tem_goc.v1.js): tối đa 2 tem / ngày, khoá theo mã bill.
+  let Tem = null;
+  const thanhKhach = d => {
+    const tem = d.stamp_count || 0, mien = d.free_drink_available || 0, nay = Tem.loyaltyTodayStr();
+    return { ten: d.nickname || d.name || 'Khách hàng', tem, mienPhi: mien + Math.floor(tem / 6),
+      homNay: d.last_stamp_date === nay ? d.stamps_today || 0 : 0,
+      tran: mien > 0 ? Tem._freeCapsSynced(d.free_drink_caps, mien)[0] : Tem._capOfSixStamps(Tem._stampPricesSynced(d.stamp_prices, tem).slice(0, 6)) };
+  };
+  async function docKhach(so) {
+    const s = await N.st.collection('customers').doc(so).get();
+    if (s.exists) KHACH[so] = thanhKhach(s.data()); else delete KHACH[so];
+    return KHACH[so];
+  }
+  async function napKhach() {
+    const s = await N.st.collection('customers').get();
+    for (const k of Object.keys(KHACH)) delete KHACH[k];
+    s.docs.forEach(d => { if (/^0\d{9}$/.test(d.id)) KHACH[d.id] = thanhKhach(d.data()); });
+  }
+  async function sauBan(d, kq, chup) {
+    const billId = kq.path.split('/').pop(), dong = kq.dong, ly = chup.find(l => l.tang === 'tem' && l.sdtTem);
+    if (d.phone) {
+      if (dong.some(c => c.isFree === true)) bao('Bill có ly tặng (mua X tặng Y) — không tích tem cho bill này');
+      else await Tem.loyaltyProcessAfterPay(d.phone, d.total, dong.reduce((a, c) => a + (c._vKey ? 0 : c.qty), 0), billId, Tem.stampCupPricesOf(dong));
+    }
+    if (ly) await Tem.doiLyTang(ly.sdtTem, billId, dong, '__free_stamp__' + ly.k);
+    for (const so of new Set([d.phone, ly && ly.sdtTem])) if (so) await docKhach(so);
+  }
+  const bocKhach = () => {
+    // Đủ 10 số: đọc thẳng hồ sơ mới nhất rồi mới cho hàm cũ hiện.
+    const timGoc = window.timKhach;
+    window.timKhach = function () {
+      const so = chuanSdt($('sdt').value);
+      if (!N.bat || so.length !== 10) return timGoc();
+      docKhach(so).catch(e => bao('Chưa tra được thành viên: ' + e.message)).then(() => { if (chuanSdt($('sdt').value) === so) timGoc(); });
+    };
+    const taoGoc = window.taoKhach;
+    window.taoKhach = function () {
+      const so = $('moi-sdt').textContent, ten = $('moi-ten').value.trim();
+      if (!ten) return;
+      taoGoc();
+      if (!N.bat) return;
+      const luc = Tem.vnDate().toISOString();
+      // Đúng bộ trường của confirmAddMember (pos_customers.v1.js).
+      N.st.collection('customers').doc(so).set({ phone: so, nickname: ten, name: ten, total_points: 0, stamp_count: 0, stamps_today: 0,
+        last_stamp_date: '', free_drink_available: 0, joinDate: luc, lastVisit: luc, source: 'pos_gieogieo' })
+        .catch(e => bao('Chưa lưu được thành viên: ' + e.message));
+    };
+    // Dòng «+N tem» của popup xong: theo trần 2 tem / ngày và bill có ly tặng.
+    const xongGoc = window.xongDon;
+    window.xongDon = function (...a) {
+      const k = khach, coTang = gio.some(l => l.tang === 'km'), soLy = soLyMua();
+      xongGoc.apply(this, a);
+      if (!N.bat || !k) return;
+      const them = coTang ? 0 : Math.min(soLy, Math.max(0, 2 - (k.homNay || 0)));
+      $('xong-tem').innerHTML = `${esc(k.ten)} <b>+${them} tem</b> · ${(k.tem + them) % 6}/6 tem`;
+    };
+    // Ly đổi tem: nhớ SĐT lúc đổi (POS cũng trừ đúng số đó), trần giá theo hồ sơ thay cho số 35.000 viết cứng.
+    const quaGoc = window.xacQua;
+    window.xacQua = function () {
+      const so = quaKieu === 'tem' && khach ? khach.so : '';
+      quaGoc();
+      if (so) gio[gio.length - 1].sdtTem = so;
+    };
+    const moQuaGoc = window.moQua;
+    window.moQua = function (kieu) {
+      moQuaGoc(kieu);
+      if (!N.bat || kieu !== 'tem' || !khach || !khach.tran) return;
+      const tran = khach.tran;
+      $('qua-phu').textContent = 'Bạn được tặng 1 ly miễn phí! (tối đa ' + fmt(tran) + ')';
+      $('qua-ds').innerHTML = MENU.slice(0, 7).map(m => `<button class="qua" ${m.M > tran ? 'disabled' : `onclick="chonQua(this,'${m.id}')"`}><i style="background:${m.mau}"></i><span class="chu"><b>${m.ten}</b><small>${m.M > tran ? 'Vượt trần ly tem ' + fmt(tran) : 'Size M · ' + fmt(m.M) + ' → 0đ'}</small></span></button>`).join('');
+    };
+  };
+
+  // ── Chuyển khoản: giữ y cơ chế POS — nghe bank_confirmations/{mã}, dùng xong xoá đúng nút đó ──
+  let ngheCK = null;
+  const boNghe = () => { if (ngheCK) { ngheCK.ref.off('value', ngheCK.f); ngheCK = null; } };
+  const moCKGoc = window.moCK;
+  window.moCK = function (...a) {
+    boNghe();
+    moCKGoc.apply(this, a);
+    if (!N.bat || !CK) return;
+    const ma = CK.ma, ref = N.db.ref('bank_confirmations/' + ma);
+    const f = snap => {
+      if (!snap.exists() || !CK || CK.ma !== ma) return;
+      const v = snap.val() || {};
+      boNghe();
+      toast('Đã nhận ' + (v.amount ? fmt(Number(v.amount)) : 'chuyển khoản'));
+      ckHoanTat({});
+      ref.remove().catch(e => console.warn('[bank] không xoá được ' + ma, e));
+    };
+    ngheCK = { ref, f };
+    ref.on('value', f);
+  };
+  for (const ten of ['ckHoanTat', 'dongCK', 'donMoi']) {
+    const goc = window[ten];
+    window[ten] = function (...a) { boNghe(); return goc.apply(this, a); };
+  }
 
   // Chạy thêm việc sau khi mã PIN được chấp nhận, cho đúng hàm đang hỏi PIN.
   function sauPin(tenHam, lay, sau) {
@@ -32,7 +134,9 @@
   }
   // Huỷ bill: chỉ hoàn kho cho đơn đã ghi kho (đơn mẫu của vỏ thì thôi).
   sauPin('hoiXoaDon', () => donOf(deId), d => {
-    if (d && N.billCua(d.id)) N.huyBill(d, 'quản lý').catch(e => bao('Chưa hoàn được kho bill ' + d.bill + ': ' + e.message));
+    if (d && N.billCua(d.id)) N.huyBill(d, 'quản lý')
+      .then(() => { if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay'); })
+      .catch(e => bao('Chưa hoàn được kho bill ' + d.bill + ': ' + e.message));
   });
   // Đóng ngày: gửi nốt hộp chờ rồi chốt tồn hiển thị.
   sauPin('dongNgay', () => null, () => { N.ketCa().catch(e => bao('Chưa chốt được tồn: ' + e.message)); });
@@ -45,6 +149,13 @@
   };
 
   N.khoiDong({ rtPort: +q.get('rt') || 9000, fsPort: +q.get('fs') || 8080 })
-    .then(() => bao('Đã nối kho giả lập'))
+    .then(async () => {
+      await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_tem_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
+      Tem = Object.assign(window.PosTem(N.st, window.PosGoc.vnDate, window.UnitEngine, m => bao(m)), { vnDate: window.PosGoc.vnDate });
+      await napKhach();
+      bocKhach();
+      Tem.loyaltyFlushPending().catch(() => {});
+      bao('Đã nối kho giả lập');
+    })
     .catch(e => bao('Không nối được kho giả lập: ' + e.message));
 })();

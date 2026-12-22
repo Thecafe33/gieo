@@ -1,10 +1,20 @@
-// Chạy TRONG khung Kho của vỏ: thay các hàm giả bằng lời gọi lớp nối. Hình dạng màn giữ nguyên.
+// Chạy TRONG khung Kho của vỏ. Khung này có engine3 và app Firebase giả lập RIÊNG (cùng cơ sở dữ liệu
+// với màn bán): các hàm ghi kho của POS đang chạy (pos_kho_goc.v1.js, nguyên văn) đè lên hàm giả của vỏ,
+// còn hàm vẽ màn giữ của vỏ. Không có ?kho=emu thì file này không làm gì.
 (function () {
   'use strict';
   const N = window.parent && window.parent.NoiKho;
-  if (!N || new URLSearchParams(window.parent.location.search).get('kho') !== 'emu') return;
+  const q = window.parent && new URLSearchParams(window.parent.location.search);
+  if (!N || q.get('kho') !== 'emu') return;
+  const GOC = document.currentScript.src, SDK = 'https://www.gstatic.com/firebasejs/10.13.2/';
+  const tai = src => new Promise((ok, loi) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => loi(new Error('Không tải được ' + src));
+    document.head.append(s);
+  });
   const loi = e => toast(String((e && e.message) || e).replace(/[<>&]/g, ''));
-  const dung = () => { if (!N.bat) { toast('Kho chưa nối — chưa ghi gì'); return false; } return true; };
+  let noi = false;
+  const dung = () => { if (!noi) { toast('Kho chưa nối — chưa ghi gì'); return false; } return true; };
   let dangGhi = false;
   const motLan = f => async (...a) => {          // bấm hai lần không ghi hai lần
     if (dangGhi || !dung()) return;
@@ -12,94 +22,168 @@
     try { await f(...a); } catch (e) { loi(e); } finally { dangGhi = false; }
   };
 
+  // Trong lúc đang nối: chặn mọi nút ghi (không để bản giả chạy rồi tưởng đã ghi).
+  const chua = () => toast('Kho chưa nối — chưa ghi gì');
+  const CHAN = ['submitPoReceive', 'submitStockCount', 'submitNoTemWaste', 'submitPrepWaste', 'submitRefillLine',
+    'submitRefillLineFull', 'submitPrepCancel', 'submitPrepFinish', 'confirmPrepStartAfterScan', 'startPrepBatchGate',
+    'submitOpenContainer', 'submitFinishContainer', 'submitKhoTx', 'submitFoundLostContainer', 'submitDrinkWaste'];
+  const gocVo = {};
+  for (const t of CHAN) { gocVo[t] = window[t]; window[t] = chua; }
+
+  // ── Dữ liệu thật thay cho dữ liệu trong bộ nhớ ───────────────────────────
+  const D = { items: [], cartons: [] };
   function dongBo() {
-    cartons.splice(0, cartons.length, ...N.du.cartons.map(c => ({
+    cartons.splice(0, cartons.length, ...D.cartons.map(c => ({
       ...c, place: c.place || 'store', pending: c.labelPrinted === false,
       openPending: !!c.openLabelNeeded && !c.openLabelPrinted
     })));
     refreshItems();
   }
-  refreshItems = function () {
-    KHO_ITEMS_CACHE = Object.values(N.du.items).map(x => ({
-      ...x, locationStock: x.locationStock || {}, packagingUnits: x.packagingUnits || [] }));
-  };
-  async function nguoi(o) {
-    const s = await resolveStaffPinAndCheckin(o);
-    return s || null;
+  const veLai = () => { try { dongBo(); _refreshStockUseListIfActive(); } catch (e) { console.warn(e); } };
+
+  async function noiKho() {
+    await N.sanSang;
+    if (!window.firebase) await tai(SDK + 'firebase-app-compat.js');
+    await tai(SDK + 'firebase-database-compat.js');
+    await tai(SDK + 'firebase-firestore-compat.js');
+    const demo = window.UnitEngine;
+    window.UnitEngine = undefined;               // engine3 từ chối nạp khi đã có một UnitEngine khác
+    try { await tai(new URL('../../engine3.v1.js', GOC).href); }
+    catch (e) { window.UnitEngine = demo; throw e; }
+    await tai(new URL('pos_goc.v1.js', GOC).href);
+    const app = firebase.initializeApp({ projectId: 'demo-gieo', apiKey: 'demo', databaseURL: 'https://demo-gieo-default-rtdb.firebaseio.com' }, 'noi-kho-man');
+    window.db = app.database();
+    const st = app.firestore();
+    db.useEmulator('127.0.0.1', +q.get('rt') || 9000, { mockUserToken: { sub: 'pos' } });
+    st.useEmulator('127.0.0.1', +q.get('fs') || 8080, { mockUserToken: { sub: 'pos' } });
+    fstore = st;
+    await tai(new URL('pos_kho_goc.v1.js', GOC).href);      // khai báo lại hàm → đè bản giả
+
+    UnitEngine.init({
+      app: 'pos', storeId: 'gg01', fstore: st, db, FieldValue: firebase.firestore.FieldValue, saleCore: true,
+      businessDate: () => posDateKey(),
+      getItems: () => KHO_ITEMS_CACHE, getPreps: () => PREP_ITEMS_CACHE_POS,
+      getRefillRule: id => getPrimaryRefillRulePOS(id),
+      getBiggestPackagingUnit: item => parent.PosGoc.getBiggestPackagingUnitPOS(item),
+      appFns: { computeOpenExpiry: PosGoc.computeOpenExpiry, posMgrError: PosGoc.posMgrError,
+        prepReconClassifyUsage: (...a) => prepReconClassifyUsage(...a), prepReconExtraNeedsReview: (...a) => prepReconExtraNeedsReview(...a) },
+      hooks: { notify: m => toast(String(m).replace(/[<>&]/g, '')), report: m => console.warn('[kho]', m), fifoChanged: veLai, openUnitsChanged: veLai, closeScanSheet: () => closeStockScanSheet() }
+    });
+
+    // Gợi ý nấu và thanh cảnh báo dùng trước CHƯA nối — để trống, không hiện gợi ý giả.
+    Object.defineProperty(_prepSug, 'list', { configurable: true, writable: true, value: [] });
+    window.prepSugRefresh = window._prepSugLearnLead = window.refreshFifoAlert = async () => {};
+    window.toastAutoReport = m => toast(String(m).replace(/[<>&]/g, ''));
+    window.refreshRecon = () => {};
+    document.head.insertAdjacentHTML('beforeend', '<style>#prepSugCard:empty{display:none!important}</style>');
+
+    const nghe = (ref, gan) => new Promise((ok, hong) => ref.onSnapshot(s => { gan(s.docs.map(d => ({ id: d.id, ...d.data() }))); ok(); }, hong));
+    const moNhanh = new Promise((ok, hong) => db.ref('active_units_gieogieo').on('value', () => ok(), hong));
+    await Promise.all([
+      moNhanh,
+      nghe(st.collection('inventory_items_gieogieo'), r => { D.items = r; if (noi) veLai(); }),
+      nghe(st.collection('stock_containers_gieogieo'), r => { D.cartons = r; if (noi) veLai(); }),
+      nghe(st.collection('prep_items_gieogieo'), r => { PREP_ITEMS_CACHE_POS = r.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi')); }),
+      loadRefillRulesCachePOS(true)
+    ]);
+    PREP_VESSELS_CACHE_POS = [];
+    PREP_BATCHES_CACHE_POS = [];
+    await ensurePrepVesselsPOS(true);
+    await loadPrepBatchesPOS();
+
+    for (const t of CHAN) if (window[t] === chua) window[t] = gocVo[t];
+    noi = true;
+    ganNoi();
+    dongBo();
+    loadKhoScreen();
   }
 
-  UnitEngine.codes.find = async code => { if (!dung()) return null; const c = await N.timMa(code); dongBo(); return c && cartons.find(x => x.id === c.id) || c; };
-  UnitEngine.codes.reprint = async (id, info) => { const r = await N.inLai(id, { id: info.staffId }, info.reason); dongBo(); return r; };
-  UnitEngine.containers.annotate = (id, v) => N.daIn(id, v.labelPrinted).catch(loi);
-  UnitEngine.ledger = { apply: tx => N.soKho(tx), transfer: o => N.chuyenKho(o) };
-  // Số còn lại của mã đang mở là số trên RT.
-  finishContainerRemaining = async function (id) {
-    const c = carton(id);
-    const v = (await N.db.ref('active_units_gieogieo/' + c.itemId + '/' + id + '/unitBase').once('value')).val();
-    return Number(v ?? c.unitBase) || 0;
+  refreshItems = function () {
+    KHO_ITEMS_CACHE = D.items.map(x => ({ ...x, locationStock: x.locationStock || {}, packagingUnits: x.packagingUnits || [] }));
   };
-
-  submitOpenContainer = motLan(async (id, override) => {
-    const lyDo = byId('openOverrideReason')?.value.trim();
-    if (override && !lyDo) return toast('Nhập lý do mở thêm hộp');
-    const who = await nguoi('openCtStaff');
-    if (!who) return;
-    const kq = await N.moMa(id, who, override ? { lyDo } : {});
-    if (kq !== 'ok') return toast(kq === 'taken' ? 'Mã này đã được mở ở máy khác' : 'Không tìm thấy mã này');
-    dongBo(); _refreshStockUseListIfActive();
-    openOpenLabelPrintSheet({ ...carton(id), openPending: true });
-  });
-  submitFinishContainer = motLan(async (id, daQuet) => {
-    const xacNhan = byId('finishPositiveWasteAck');
-    if (xacNhan && !xacNhan.checked) return toast('Xác nhận lượng còn lại');
-    const who = await nguoi('finishCtStaff');
-    if (!who) return;
-    const lyDo = daQuet ? 'scanned' : (document.querySelector('[name=finishReason]:checked')?.value || 'khong_ro');
-    await N.baoHet(id, who, lyDo, daQuet);
-    dongBo(); closeStockScanSheet(); _refreshStockUseListIfActive(); toast('Đã báo hết');
-  });
-  submitKhoTx = motLan(async () => {
-    const c = khoTxState.scannedContainer;
-    if (!c) return toast('Quét mã trước');
-    if (!byId('ktxDiscardAck').checked) return toast('Xác nhận đúng mã trước khi huỷ');
-    const lyDo = reasonFor('ktx'); if (!lyDo) return;
-    const who = await nguoi('ktxStaff'); if (!who) return;
-    await N.huyMa(c.id, lyDo, who, { taiKho: byId('ktxLoc')?.value === 'store' });
-    dongBo(); wasteDone('item');
-  });
-  submitFoundLostContainer = motLan(async id => {
-    const who = await nguoi('foundLostStaff'); if (!who) return;
-    await N.timLai(id, who);
-    dongBo(); toast('Đã khôi phục ' + carton(id).code); openStockCountScreen();
-  });
-  let suKienDoLy = null;
-  submitDrinkWaste = motLan(async () => {
-    const sl = byId('dwQty').valueAsNumber;
-    if (!(sl > 0 && Number.isInteger(sl))) return toast('Nhập số ly hợp lệ');
-    const lyDo = reasonFor('dw'); if (!lyDo) return;
-    const who = await nguoi('dwStaff'); if (!who) return;
-    const mon = _drinkWasteMenu().find(m => m.id === khoTxState.drinkId);
-    const tops = Object.entries(khoTxState.drinkToppings || {}).map(([id, q]) => ({ id, name: (TOPPINGS.find(t => t.id === id) || {}).name || id, qty: Number(q) || 1 }));
-    const khoa = JSON.stringify([mon.id, khoTxState.drinkSize, sl, tops, lyDo]);
-    try {
-      await N.huyDoUong({ mon: mon.id, ten: mon.name, size: khoTxState.drinkSize, sl, tops, khongLy: !!khoTxState.drinkNoCup, lyDo, nv: who,
-        suKien: suKienDoLy && suKienDoLy.khoa === khoa ? suKienDoLy.id : undefined });
-    } catch (e) { if (e.suKien) suKienDoLy = { khoa, id: e.suKien }; throw e; }
-    suKienDoLy = null; wasteDone('drink');
-  });
-
-  // Việc chưa nối: báo rõ, KHÔNG giả vờ đã ghi.
-  const chua = () => toast('Chưa nối kho — chưa ghi gì');
-  submitPoReceive = submitStockCount = submitNoTemWaste = submitPrepWaste = chua;
-  submitRefillLine = submitRefillLineFull = submitPrepCancel = chua;
-  submitPrepFinish = async () => chua();
-  confirmPrepStartAfterScan = chua;
-
   const moKho = loadKhoScreen;
-  loadKhoScreen = function (...a) { if (N.bat) dongBo(); return moKho.apply(this, a); };
-  N.sanSang.then(() => {
-    dongBo();
-    N.khiDoi(() => { try { dongBo(); _refreshStockUseListIfActive(); } catch (e) { console.warn(e); } });
-    loadKhoScreen();
-  }).catch(() => {});
+  loadKhoScreen = function (...a) { if (noi) dongBo(); return moKho.apply(this, a); };
+
+  function ganNoi() {
+    // Số còn lại của mã đang mở là số trên RT.
+    finishContainerRemaining = async function (id) {
+      const c = carton(id);
+      const v = (await db.ref('active_units_gieogieo/' + c.itemId + '/' + id + '/unitBase').once('value')).val();
+      return Number(v ?? c.unitBase) || 0;
+    };
+    const nguoi = async o => (await resolveStaffPinAndCheckin(o)) || null;
+
+    submitOpenContainer = motLan(async (id, override) => {
+      const lyDo = byId('openOverrideReason')?.value.trim();
+      if (override && !lyDo) return toast('Nhập lý do mở thêm hộp');
+      const who = await nguoi('openCtStaff');
+      if (!who) return;
+      const kq = await N.moMa(id, { ...who }, override ? { lyDo } : {});
+      if (kq !== 'ok') return toast(kq === 'taken' ? 'Mã này đã được mở ở máy khác' : 'Không tìm thấy mã này');
+      _refreshStockUseListIfActive();
+      openOpenLabelPrintSheet({ ...carton(id), status: 'open', openPending: true });
+    });
+    submitFinishContainer = motLan(async (id, daQuet) => {
+      const xacNhan = byId('finishPositiveWasteAck');
+      if (xacNhan && !xacNhan.checked) return toast('Xác nhận lượng còn lại');
+      const who = await nguoi('finishCtStaff');
+      if (!who) return;
+      const lyDo = daQuet ? 'scanned' : (document.querySelector('[name=finishReason]:checked')?.value || 'khong_ro');
+      await N.baoHet(id, who, lyDo, daQuet);
+      closeStockScanSheet(); _refreshStockUseListIfActive(); toast('Đã báo hết');
+    });
+    submitKhoTx = motLan(async () => {
+      const c = khoTxState.scannedContainer;
+      if (!c) return toast('Quét mã trước');
+      if (!byId('ktxDiscardAck').checked) return toast('Xác nhận đúng mã trước khi huỷ');
+      const lyDo = reasonFor('ktx'); if (!lyDo) return;
+      const who = await nguoi('ktxStaff'); if (!who) return;
+      await N.huyMa(c.id, lyDo, who, { taiKho: byId('ktxLoc')?.value === 'store' });
+      wasteDone('item');
+    });
+    submitFoundLostContainer = motLan(async id => {
+      const who = await nguoi('foundLostStaff'); if (!who) return;
+      await N.timLai(id, who);
+      toast('Đã khôi phục ' + carton(id).code); openStockCountScreen();
+    });
+    let suKienDoLy = null;
+    submitDrinkWaste = motLan(async () => {
+      const sl = byId('dwQty').valueAsNumber;
+      if (!(sl > 0 && Number.isInteger(sl))) return toast('Nhập số ly hợp lệ');
+      const lyDo = reasonFor('dw'); if (!lyDo) return;
+      const who = await nguoi('dwStaff'); if (!who) return;
+      const mon = _drinkWasteMenu().find(m => m.id === khoTxState.drinkId);
+      const tops = Object.entries(khoTxState.drinkToppings || {}).map(([id, sl2]) => ({ id, name: (TOPPINGS.find(t => t.id === id) || {}).name || id, qty: Number(sl2) || 1 }));
+      const khoa = JSON.stringify([mon.id, khoTxState.drinkSize, sl, tops, lyDo]);
+      try {
+        await N.huyDoUong({ mon: mon.id, ten: mon.name, size: khoTxState.drinkSize, sl, tops, khongLy: !!khoTxState.drinkNoCup, lyDo, nv: who,
+          suKien: suKienDoLy && suKienDoLy.khoa === khoa ? suKienDoLy.id : undefined });
+      } catch (e) { if (e.suKien) suKienDoLy = { khoa, id: e.suKien }; throw e; }
+      suKienDoLy = null; wasteDone('drink');
+    });
+
+    // Bản giả lập chưa nối kho ảnh: báo rõ thay vì lặng lẽ bỏ ảnh phiếu nhận.
+    window.poReceiveUploadPhotos = async () => { if (poReceiveState.photoFiles.length) toast('Ảnh phiếu chưa lưu được ở bản thử'); return []; };
+    // Việc đầu ca của vỏ nghe «bắt đầu nấu» / «nấu xong».
+    const batDau = window._startPrepBatchImpl;
+    window._startPrepBatchImpl = async function (...a) {
+      const n = PREP_BATCHES_CACHE_POS.length;
+      await batDau.apply(this, a);
+      if (PREP_BATCHES_CACHE_POS.length > n) parent.nauTienDo('bat-dau');
+    };
+    const xong = window._submitPrepFinishImpl;
+    window._submitPrepFinishImpl = async function (...a) {
+      const id = _finishingBatchId;
+      await xong.apply(this, a);
+      const b = PREP_BATCHES_CACHE_POS.find(x => x.id === id);
+      if (b && b.status === 'active') parent.nauTienDo('xong');
+    };
+    window.moHoanThanhNau = async function () {
+      await openPrepBatchScreen();
+      const b = PREP_BATCHES_CACHE_POS.find(x => x.status === 'cooking');
+      if (b) openPrepFinishForm(b.id);
+    };
+  }
+
+  noiKho().catch(e => loi('Không nối được kho: ' + e.message));
 })();

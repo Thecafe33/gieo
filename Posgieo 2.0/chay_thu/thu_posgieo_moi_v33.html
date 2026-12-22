@@ -4838,7 +4838,7 @@ const byId=id=&gt;document.getElementById(id);
 const vnDate=(x=Date.now())=&gt;new Date(x);
 const escHtmlPos=s=&gt;String(s).replaceAll('&amp;','&amp;amp;').replaceAll('&lt;','&amp;lt;').replaceAll('&gt;','&amp;gt;');
 const currentSignerPOS=()=&gt;null;
-const ensurePrepVesselsPOS=async()=&gt;PREP_VESSELS_CACHE_POS;
+var ensurePrepVesselsPOS=async()=&gt;PREP_VESSELS_CACHE_POS;
 function toast(msg){parent.toast(msg)}
 
 function onPinFieldInput(field){
@@ -4862,7 +4862,7 @@ const PREP_STOCK=[items[1],items[2],powder,cocoa].map((item,i)=&gt;({
 }));
 const GY_ME=[{prepId:'teaBase',name:'Cốt trà ô long',unit:'ml',ratio:2,qty:2000,stock:350,kind:'topup',runoutMin:920},
   {prepId:'cocoaBase',name:'Sốt cacao',unit:'g',ratio:1,qty:300,stock:0,kind:'morning',runoutMin:null}];
-Object.defineProperty(_prepSug,'list',{get:()=>GY_ME.filter(x=>!PREP_BATCHES_CACHE_POS.some(b=>b.prepId===x.prepId&&(b.status==='cooking'||b.status==='finishing')))});
+Object.defineProperty(_prepSug,'list',{configurable:true,get:()=>GY_ME.filter(x=>!PREP_BATCHES_CACHE_POS.some(b=>b.prepId===x.prepId&&(b.status==='cooking'||b.status==='finishing')))});
 PREP_ITEMS_CACHE_POS=[
   {id:'teaBase',code:'CB01',name:'Cốt trà ô long',unit:'ml',batchYield:1000,output:items[3],
    batchInputs:[{itemId:'tea',qty:50},{itemId:'sugar',qty:100}],prepTimeMinutes:15,
@@ -8026,14 +8026,14 @@ function refreshItems(){KHO_ITEMS_CACHE=catalog()}
 const ordersDemo=[{id:'NH024',supplier:'Nhà cung cấp Gieo',status:'pending',createdAt:vnDate().toISOString(),
   lines:catalog().slice(0,2).map((it,i)=&gt;({itemId:it.id,name:it.name,unit:it.unit,qtyExpectedBase:i?500:4,receivedGoodBase:0}))}];
 let REFILL_RULES_CACHE=[];
-const refillRulesSnapPOS=()=&gt;snapshot(catalog().map((x,i)=&gt;({
+var refillRulesSnapPOS=()=&gt;snapshot(catalog().map((x,i)=&gt;({
   id:x.id,itemId:x.id,itemName:x.name,unit:x.unit,minBase:[3,250,250][i],targetBase:[4,500,800][i],
   sourceLocationName:'Kho tổng',destLocationName:'Quầy pha',sourceLocationId:'store',destLocationId:'bar'
 })));
-const getPrimaryRefillRulePOS=id=&gt;refillRulesSnapPOS().docs.find(d=&gt;d.id===id)?.data();
+var getPrimaryRefillRulePOS=id=&gt;refillRulesSnapPOS().docs.find(d=&gt;d.id===id)?.data();
 function snapshot(rows){return {size:rows.length,docs:rows.map(row=&gt;({id:row.id,data:()=&gt;row}))}}
 // Giao diện truy vấn tối thiểu cho các hàm gốc, hoàn toàn trong bộ nhớ.
-const fstore={collection(type){
+var fstore={collection(type){
   let rows=type==='inventory_items_gieogieo'?catalog():type===STOCK_CONTAINERS_COLL?cartons:
     type==='purchase_orders_gieogieo'?ordersDemo:[];
   return {
@@ -8045,7 +8045,7 @@ const fstore={collection(type){
     async add(data){const id=String(historyDemo.length+1); historyDemo.push({type,data,id});return {id}}
   };
 }};
-const UnitEngine={
+var UnitEngine={
   containers:{annotate(id,{labelPrinted}){carton(id).pending=!labelPrinted}},
   units:{listOpen:()=&gt;live().filter(c=&gt;c.status==='open')},
   classify:{isTemTracked:x=&gt;x.trackingMode==='unit',isAtomic:isAtomicUnitContainer},
@@ -8059,7 +8059,7 @@ const UnitEngine={
     }
   }
 };
-const posDateKey=()=&gt;vnDate().toISOString().slice(0,10);
+var posDateKey=()=&gt;vnDate().toISOString().slice(0,10);
 function resolveStaffPinAndCheckin(field){
   const fullName=signer(field);
   return fullName?{id:fullName,fullName}:null;

@@ -99,9 +99,10 @@
       const theoDa = {};
       for (let i = 0; i < l.sl; i++) { const d = DA[(l.ice || [])[i]] || 'chung'; theoDa[d] = (theoDa[d] || 0) + 1; }
       const toppings = (l.tops || []).map(t => ({ id: t.id, name: t.ten, qty: t.sl || 1, price: t.mien ? 0 : t.gia }));
-      const gia = l.gia + toppings.reduce((a, t) => a + t.price * t.qty, 0);
+      // Ly tặng đánh dấu như POS đang chạy: mua 5 tặng 1 = isFree, đổi 6 tem = _vKey (tích tem dựa vào hai dấu này).
+      const tang = l.tang === 'km' ? { isFree: true } : l.tang === 'tem' ? { _vKey: '__free_stamp__' + l.k, _giftType: 'item_free' } : {};
       for (const [ice, qty] of Object.entries(theoDa))
-        ra.push({ itemId: l.id, name: l.ten, size: l.size, price: gia, qty, ice, toppings });
+        ra.push({ itemId: l.id, name: l.ten, size: l.size, price: l.gia, qty, ice, toppings, ...tang });   // price = giá ly, topping cộng riêng như POS
     }
     return ra;
   };
@@ -113,6 +114,14 @@
     return { need: gon(r.agg), needPrep: gon(r.prepAgg), skipped: r.skipped };
   }
   N.tinhTru = gio => tinh(N.dongBill(gio));
+  // Ai / cách nào xác nhận chuyển khoản — đúng tên trường của POS đang chạy.
+  const xacNhanCK = (tay, nguoi) => tay ? { bankConfirmMethod: 'manual_staff', bankConfirmedBy: nguoi || '' } : { bankConfirmMethod: 'auto' };
+  // Một lần thu của «Tính riêng» (splitGroups).
+  const nhomTra = g => ({
+    method: g.method, total: g.total, paid: true, items: g.items.map(x => ({ name: x.ten, size: x.size, price: x.gia })),
+    ...(g.method === 'TIỀN MẶT' ? { cashGiven: g.cashGiven || g.total, cashChange: g.cashChange || 0 } : {}),
+    ...(g.ck ? { bankOrderId: g.ck, ...xacNhanCK(!!g.nguoi, g.nguoi) } : {})
+  });
 
   // ── Bán · huỷ ────────────────────────────────────────────────────────────
   // don = đơn vỏ vừa tạo (taoDon), gio = giỏ lúc đó, nv = tên người bán.
@@ -127,8 +136,10 @@
       items: dong.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), itemsArray: dong,
       total: don.total, method: don.method, phone: don.phone || '', billCode: don.bill, isToGo: true,
       isAppSale: !!don.app, createdAt: luc.toISOString(), cashGiven: don.cashGiven ?? don.total, cashChange: don.change || 0,
-      ...(don.ck ? { bankOrderId: don.ck, bankConfirmMethod: don.ckThuCong ? 'manual' : 'auto' } : {}),
-      ...(don.groups ? { splitGroups: don.groups } : {}),
+      customerName: don.tenKhach || '',
+      voucherUsed: dong.some(c => c._vKey) ? 'Ly miễn phí (6 tem)' : null,
+      ...(don.ck ? { bankOrderId: don.ck, ...xacNhanCK(don.ckThuCong, don.ckNguoi) } : {}),
+      ...(don.groups ? { splitGroups: don.groups.map(nhomTra) } : {}),
       ...(bs ? { backfilled: true, backfillMode: khongTru ? 'before_close' : 'after_close', backfillCashTiming: bs.tien || 'after_close' } : {})
     };
     const r = await U.sale.sell({
@@ -140,7 +151,7 @@
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => { if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho'); })
       .catch(e => { ghiNhat('ban_loi', e.message); N.thongBao('Bill ' + don.bill + ' chưa gửi được — sẽ gửi lại'); });
-    return { path: r.path, gui: r.gui, done: r.done };
+    return { path: r.path, gui: r.gui, done: r.done, dong };
   };
   N.billCua = id => bills.get(id) || null;
   N.huyBill = async function (don, nv) {
