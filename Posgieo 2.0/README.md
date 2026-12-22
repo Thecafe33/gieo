@@ -3,9 +3,17 @@
 App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v22.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v21.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v23.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v22.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
+
+## Sửa lỗi tặng topping — v23
+
+- Hộp chọn topping tặng kiểm lại **mỗi lần vào màn Thanh toán**, không chỉ lúc nhập SĐT (như app cũ). Gọi thêm ly đủ điều kiện thì hộp hiện cho đúng ly mới.
+- Đóng hộp khi chưa chọn thì màn Thanh toán còn dải «Còn N ly chưa chọn topping tặng · Chọn ngay». Vẫn thanh toán được (như app cũ).
+- «Hoàn tất» chỉ bấm được khi mọi ly đã chọn.
+- «+» trên ly đã tặng, đã tự chọn topping hoặc ly quà thì ra dòng mới, không chép topping tặng hay giá 0đ.
+- Ly quà không được tặng thêm topping. Có cả mua 5 tặng 1 thì hỏi quà trước, topping sau.
 
 ## Năm phần còn thiếu — v22
 
