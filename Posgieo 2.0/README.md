@@ -140,6 +140,11 @@ Sửa công thức món, công thức mẻ, topping, bao bì: mỗi thành phầ
 
 Đầu trang có chọn điểm bán («Tất cả» chỉ để xem) và chuông mở Kho → Cần xử lý.
 
-Chưa làm: mẫu **Lịch làm việc** và **Tổng kết tháng Gieo** cho `manage` (tách khỏi manage đang chạy).
+### Mẫu cho `manage`: Lịch làm việc và Tổng kết tháng Gieo
+
+File `mau/mau_manage_gieo_lich_thangket_v1.html`, chờ duyệt. Dùng nguyên CSS và khung của `manage.html` (phông, màu xanh lá của manage), tách khỏi manage đang chạy, số liệu là ví dụ.
+
+- **Tổng kết tháng**: «Tất cả» hiện bốn quán; chọn Gieo ra phần kết tháng: việc chặn chốt, việc chỉ cần biết, đối chiếu (Kế toán, Nhân sự, Kho, Bán hàng), chốt, mở lại có lý do, chênh lệch sau chốt.
+- **Lịch làm việc** (điểm Gieo): chép tuần trước, xếp nhanh, báo trùng giờ, ca có chấm công chưa xếp lịch. Vào từ Tổng kết tháng thì có nút quay lại đúng tháng.
 
 Luật «không đổ bóng» vẫn áp cho posgieo mới; quanlygieo v6 dùng bóng mờ nhẹ theo manage.
