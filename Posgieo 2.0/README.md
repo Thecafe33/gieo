@@ -3,9 +3,19 @@
 App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v30.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v29.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v31.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3), các màn còn thiếu (đợt 4), ly tặng và gợi ý bán thêm (đợt 5). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v30.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
+
+## Cổng chặn bán, việc đầu ca, đếm mù, cân trừ bì — v31
+
+- **Chặn bán như app cũ** (bản vỏ trước đó đã bỏ sót): đã đóng ngày · chưa mở ca · chưa xong việc bắt buộc đầu ca. Có dải báo đỏ trên màn bán và popup khi chạm món / thanh toán. Đang bổ sung bill thiếu thì không chặn. Thử bán nhanh: nút «Mở ca sẵn» ở thanh thử.
+- Sau khi đếm quỹ + PIN, ca ở trạng thái **«Đang chuẩn bị ca»**; chỉ «Đang mở» khi xong việc bắt buộc.
+- **Việc đầu / cuối ca**: bỏ vòng tròn; mỗi việc hai nút ghi rõ chữ («Đã làm xong» to, «Bỏ qua» nhỏ).
+- **Nấu trân châu**: bắt đầu nấu → tự quay về Việc đầu ca (việc hiện «Đang nấu», không chặn bán) → «Cân thành phẩm» mở thẳng form hoàn thành → dán tem xong tự quay về. Đi sang Kho từ một việc luôn có nút «Quay lại …».
+- **Đếm mù**: lần đếm cuối và các màn sau chỉ báo «chưa khớp» / «Đã ghi nhận lệch», không hiện số tiền. Màn lệch quỹ đầu ca vẫn hiện số (app cũ cố ý như vậy).
+- **Báo hết / không thấy tem**: có trạng thái đã chọn (đỏ, dấu ✓, nhãn trên lô); chạm lại để bỏ.
+- **Cân trừ bì**: màn mới dùng chung cho đếm cuối ca, kiểm kê, cân lại và Kho — chọn vật đựng → gõ số trên cân → tự trừ bì, cân được nhiều khay.
 
 ## Chuyển động «2027» — v30
 
