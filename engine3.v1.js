@@ -190,6 +190,10 @@ function makeInventory(root,route) {
       const out = fn(cur);
       if (out === undefined || out === null || typeof out !== 'object') return out;
       const isPrep = _ueIsPrepId(itemId, prepHint);
+      if (C.saleCore) {   // [E3-BÁN] luật RT: trừ xuống âm phải đổi noOk
+        const mark = (b, a) => { if (b && a && typeof a === 'object' && Number(a.unitBase) < Number(b.unitBase) && Number(a.unitBase) < -0.001) a.noOk = _saleToken(); };
+        if (isNode) mark(before, out); else Object.keys(out).forEach(k => { if (k !== '__prepLock') mark(before && before[k], out[k]); });
+      }
       if (isNode) _ueCarryMeta(before, out, isPrep);
       else Object.keys(out).forEach(k => { if (k !== '__prepLock' && out[k] && typeof out[k] === 'object') _ueCarryMeta(before && before[k], out[k], isPrep); });
       return out;
@@ -279,17 +283,19 @@ function makeInventory(root,route) {
   const CHG_MAX = 30;
   // [v11] `chgBase` = unitBase TRƯỚC mọi dòng còn lại trong `chg` (cuốn theo khi cắt) → bất biến unitBase == chgBase + Σ chg.d. Vi phạm = có thay đổi KHÔNG được ghi nhật ký
   // (máy chạy engine cũ, ghi đè trực tiếp) → sổ tại mốc không còn chứng minh được (exact:false). Đây là bằng chứng "không có biến động", thay cho usageEvents (best-effort).
+  // [E3-BÁN] nhật ký `chg` là mảng (v22) hoặc đối tượng theo khoá lượt bán → đọc chung một kiểu.
+  const _ueChgList = c => Array.isArray(c) ? c.filter(Boolean) : c && typeof c === 'object' ? Object.values(c).filter(Boolean).sort((a, b) => (a.t || 0) - (b.t || 0)) : [];
   function _ueChgPush(node, atMs, d) {
     if (!node || !d) return;
     // [v14] `rev` = số phiên bản của node: tăng MỖI lần đổi tồn, cùng transaction. Node mới khởi từ giờ×1000 để dựng lại node (đóng rồi mở lại) không tụt dưới rev cũ trên Firestore.
     node.rev = node.rev === undefined ? C.now() * 1000 + 1 : (Number(node.rev) || 0) + 1;
-    const arr = Array.isArray(node.chg) ? node.chg.slice() : [];
+    const arr = _ueChgList(node.chg).slice();
     if (node.chgBase === undefined) node.chgBase = round2((Number(node.unitBase) || 0) - d - arr.reduce((sum, e) => sum + (Number(e && e.d) || 0), 0));
     arr.push({ t: atMs, d: round2(d) });
     if (arr.length > CHG_MAX) { const cut = arr.splice(0, arr.length - CHG_MAX); node.chgTrim = Math.max(Number(node.chgTrim) || 0, cut[cut.length - 1].t); node.chgBase = round2(node.chgBase + cut.reduce((sum, e) => sum + (Number(e && e.d) || 0), 0)); }
     node.chg = arr;
   }
-  const _ueChgConsistent = v => v && v.chgBase !== undefined && Math.abs((Number(v.unitBase) || 0) - ((Number(v.chgBase) || 0) + (Array.isArray(v.chg) ? v.chg : []).reduce((sum, e) => sum + (Number(e && e.d) || 0), 0))) <= 0.011;
+  const _ueChgConsistent = v => v && v.chgBase !== undefined && Math.abs((Number(v.unitBase) || 0) - ((Number(v.chgBase) || 0) + _ueChgList(v.chg).reduce((sum, e) => sum + (Number(e && e.d) || 0), 0))) <= 0.011;
   // [v14] ĐỒNG BỘ LÔ BTP — một hàm chung: bản sao Firestore của lô chỉ nhận số tuyệt đối từ RT khi `rev` bằng hoặc mới hơn `rtRev` đang giữ (lượt đồng bộ chậm mang số cũ
   // bị bỏ qua, không ghi đè số mới). Node chưa có rev (dựng bằng set) → ghi không điều kiện và đặt lại rtRev 0. `extra` (usageEvents, trạng thái đóng…) luôn được áp dụng.
   // `extra`: trường trạng thái CHỈ áp dụng khi số được nhận (đóng lô…); `always`: nhật ký/ghi chú luôn áp dụng (usageEvents, số liệu cân).
@@ -3689,7 +3695,7 @@ function makeInventory(root,route) {
           node.rev = (Number(cur.rev) || C.now() * 1000) + 1;
         } else if (cur && Number.isFinite(Number(cur.unitBase)) && Math.abs(qty - Number(cur.unitBase)) > 1e-9) {
           // Nhật ký còn nguyên: giữ lịch sử, thêm dòng delta (mốc cân trước lúc chỉnh vẫn dựng lại được).
-          if (Array.isArray(cur.chg)) node.chg = cur.chg;
+          if (cur.chg) node.chg = _ueChgList(cur.chg);
           if (cur.chgTrim) node.chgTrim = cur.chgTrim;
           if (cur.chgBase !== undefined) node.chgBase = cur.chgBase;
           _ueChgPush(node, C.now(), qty - Number(cur.unitBase));
@@ -4395,7 +4401,12 @@ function makeInventory(root,route) {
   async function prepReconWindowSales(batchId, itemId) {
     const snap=await C.fstore.collection('stock_transactions_gieogieo')
       .where('prepWindowBatchId','==',batchId).where('itemId','==',itemId).get();
-    return snap.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.type==='CONSUMPTION'&&!r.reversal&&Number(r.qty)<0)
+    const rows=snap.docs.map(d=>({id:d.id,...d.data()}));
+    if(C.saleCore){   // [E3-BÁN] bill bán trong lúc khoá (mẻ có thể vắt qua nửa đêm → đọc hôm nay và hôm qua)
+      const today=C.businessDate(),prev=new Date(Date.parse(today+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+      rows.push(...(await saleRows({itemId,days:[prev,today]})).filter(r=>r.prepWindowBatchId===batchId&&!r.huyBill));
+    }
+    return rows.filter(r=>r.type==='CONSUMPTION'&&!r.reversal&&Number(r.qty)<0)
       .map(r=>({txId:r.id,orderId:r.referenceId||'',qty:Math.abs(Number(r.qty)||0),at:r.createdAt||'',settled:!!r.prepWindowSettled}))
       .sort((a,b)=>String(a.at).localeCompare(String(b.at)));
   }
@@ -5381,6 +5392,9 @@ function makeInventory(root,route) {
     C = {
       // Chỉ bật cho POS đã phối hợp vô hiệu hóa khi có sửa riêng Firestore.
       fifoContinuity:cfg.fifoContinuity===true,
+      // [E3-BÁN] lõi ghi một lượt (mặc định tắt)
+      saleCore:cfg.saleCore===true, saleOutbox:cfg.saleOutbox||null, rootRef:cfg.rootRef||null,
+      increment:cfg.increment||(n=>root.firebase.database.ServerValue.increment(n)),
       app: cfg.app || 'pos', storeId: cfg.storeId || 'gg01',
       fstore: cfg.fstore, db: cfg.db,
       FieldValue: cfg.FieldValue || (root.firebase && root.firebase.firestore && root.firebase.firestore.FieldValue),
@@ -5630,6 +5644,7 @@ function makeInventory(root,route) {
     const rows = [], seen = {};
     const snaps = await Promise.all(_dutyDays(fromMs, toMs).map(day => C.fstore.collection(P.prepTx()).where('prepId', '==', prepId).where('businessDate', '==', day).get()));
     snaps.forEach(snap => snap.docs.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; rows.push(Object.assign({ id: d.id }, d.data())); } }));
+    (await saleRows({ prepId, days: _dutyDays(fromMs, toMs) })).forEach(r => { if (!seen[r.id]) { seen[r.id] = 1; rows.push(r); } });   // [E3-BÁN]
     return rows;
   }
   // NL: sổ kho theo ngày của MỘT nguyên liệu (bán theo bill, nấu mẻ, hao hụt, nhập…).
@@ -5637,6 +5652,7 @@ function makeInventory(root,route) {
     const rows = [], seen = {};
     const snaps = await Promise.all(_dutyDays(fromMs, toMs).map(day => C.fstore.collection(P.stockTx()).where('itemId', '==', itemId).where('businessDate', '==', day).get()));
     snaps.forEach(snap => snap.docs.forEach(d => { if (!seen[d.id]) { seen[d.id] = 1; rows.push(Object.assign({ id: d.id }, d.data())); } }));
+    (await saleRows({ itemId, days: _dutyDays(fromMs, toMs) })).forEach(r => { if (!seen[r.id]) { seen[r.id] = 1; rows.push(r); } });   // [E3-BÁN]
     return rows;
   }
   // Lượng dùng theo sổ trong (fromMs, toMs] — gộp theo bill, trừ phần đã hoàn khi xoá bill.
@@ -5776,9 +5792,9 @@ function makeInventory(root,route) {
     if (!(await dutyFleetCompliant())) return { book: null, exact: false, reason: 'chua_xac_nhan_moi_may_da_cap_nhat' };
     const ref = _ueActiveUnitsRef(prepId, true).child(batchId);
     const fresh = C.now() - atMs <= DUTY.BOOK_FRESH_MS;
-    const fromLog = n => round2(Number(n.unitBase) - (Array.isArray(n.chg) ? n.chg : []).reduce((sum, e) => sum + ((Number(e && e.t) || 0) > atMs ? Number(e.d) || 0 : 0), 0));
+    const fromLog = n => round2(Number(n.unitBase) - _ueChgList(n.chg).reduce((sum, e) => sum + ((Number(e && e.t) || 0) > atMs ? Number(e.d) || 0 : 0), 0));
     const fromNode = async v => {
-      const hasChg = Array.isArray(v.chg) && v.chg.length > 0;
+      const hasChg = _ueChgList(v.chg).length > 0;
       const consistent = _ueChgConsistent(v) || (v.chgBase === undefined && hasChg);            // v9: có nhật ký nhưng chưa có chgBase — coi là đủ
       if (Number(v.chgTrim) > atMs) return { book: round2(Number(v.unitBase)), exact: false, reason: 'nhat_ky_bi_cat' };
       if (consistent && (v.chgBase !== undefined || hasChg)) return { book: fromLog(v), exact: true };
@@ -5787,7 +5803,7 @@ function makeInventory(root,route) {
         const r = await _ueRetryAsync(() => ref.transaction(cur => {
           stamped = false;
           if (!cur) return cur;
-          if (cur.chgBase !== undefined || (Array.isArray(cur.chg) && cur.chg.length)) return cur;     // máy khác vừa ghi nhật ký — không xoá
+          if (cur.chgBase !== undefined || _ueChgList(cur.chg).length) return cur;     // máy khác vừa ghi nhật ký — không xoá
           cur.chgBase = Number(cur.unitBase) || 0; stamped = true; return cur;
         }));
         const n = r && r.snapshot ? r.snapshot.val() : null;
@@ -6350,6 +6366,7 @@ function makeInventory(root,route) {
     const q = (coll) => C.fstore.collection(coll).where('businessDate', '==', day).get().then(s => s.docs.map(d => Object.assign({ id: d.id }, d.data())));
     const [stockTx, prepTx, cases, anomalies, itemsSnap, prepsSnap] = await Promise.all([q(P.stockTx()), q(P.prepTx()), q(DUTY_CASES), q(STOCK_ANOMALY_COLL),
       C.fstore.collection('inventory_items_gieogieo').get(), C.fstore.collection('prep_items_gieogieo').get()]);
+    stockTx.push(...await saleRows({ kind: 'nl', day })); prepTx.push(...await saleRows({ kind: 'prep', day }));   // [E3-BÁN]
     const items = {}, preps = {};
     itemsSnap.docs.forEach(d => { const x = d.data(); items[d.id] = { name: x.name, unit: x.unit, costPerUnit: x.costPerUnit }; });
     prepsSnap.docs.forEach(d => { const x = d.data(); preps[d.id] = { name: x.name, unit: x.unit, costPerUnit: x.costPerUnit }; });
@@ -6367,10 +6384,377 @@ function makeInventory(root,route) {
     return dg;
   }
 
+  // ════════════════════════ [E3-BÁN] LÕI GHI MỘT LƯỢT KHI BÁN ════════════════════════
+  // Bật bằng init({saleCore:true}); mặc định TẮT → mọi đường cũ y như v22.
+  // Một lượt RT.update gồm bill + increment(−lượng) trên từng tem / lô → cùng vào hoặc cùng không. Đường bán không đọc/ghi
+  // Firestore; ngoại lệ duy nhất: món KHÔNG có mã mở → Sổ lệch (nguyên liệu) / «âm chờ đối chiếu» (bán thành phẩm).
+  // Bill nằm chắc trong hộp chờ IndexedDB trước khi gửi; gửi lại bao nhiêu lần cũng chỉ trừ một lần.
+  // Bắt buộc dùng luật RT ở tools/loi_ghi/rules_thu.json (thiếu luật thì hai máy bán cùng lúc làm âm tem sai chỗ).
+  // Kế hoạch: «Posgieo 2.0/KE_HOACH_TAC_VU_NEN_CHOT.md» mục 4.
+  const SALE_ROOT='orders_gieogieo', SALE_MARKS='checkout_side_effects_gieogieo', SALE_TRIES=8, SALE_BAD_KEY=/[.#$\[\]\/~]/;
+  const _r3=n=>Math.round((Number(n)||0)*1000)/1000;
+  const _saleToken=()=>Array.from(C.randomBytes(new Uint8Array(10)),x=>(x%36).toString(36)).join('');
+  const _saleRefId=(id,at)=>/^bill_/.test(id)?id:'bill_'+at+'_'+id;
+  function _saleDayPath(day){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day||''));
+    if(!m)throw new Error('sale: ngày bán không hợp lệ: '+day);
+    return SALE_ROOT+'/'+m[1]+'/'+m[2]+'/'+m[3];
+  }
+  function _saleIdbOutbox(name){
+    let db=null;
+    const open=()=>db||(db=new Promise((ok,no)=>{const q=root.indexedDB.open(name,1);
+      q.onupgradeneeded=()=>q.result.createObjectStore('cho',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>{db=null;no(q.error);};}));
+    // «strict»: xuống đĩa rồi mới báo xong (bước thử: localStorage mất bill khi app bị tắt ngang).
+    const tx=async(mode,fn)=>{const d=await open();return new Promise((ok,no)=>{const t=d.transaction('cho',mode,{durability:'strict'}),q=fn(t.objectStore('cho'));
+      t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error);});};
+    return {put:e=>tx('readwrite',s=>s.put(e)),del:id=>tx('readwrite',s=>s.delete(id)),all:()=>tx('readonly',s=>s.getAll())};
+  }
+  let _sale=null;
+  function _saleState(){
+    if(!C.saleCore)throw new Error('sale: lõi ghi mới chưa bật (init saleCore:true)');
+    if(!_sale||_sale.ctx!==C)_sale={ctx:C,box:null,cache:{},watch:{},chain:{},busy:{},sold:{},days:{},seq:0};
+    return _sale;
+  }
+  function _saleBox(S){
+    if(!S.box){
+      S.box=C.saleOutbox||(root.indexedDB?_saleIdbOutbox('gieo_hop_cho_'+C.storeId):null);
+      if(!S.box)throw new Error('sale: máy không có IndexedDB — không nhận bán vì tắt app sẽ mất bill');
+    }
+    return S.box;
+  }
+  async function _saleRead(path){const r=C.db.ref(path);return (await (r.get?r.get():r.once('value'))).val();}
+  function _saleWatch(S,id){
+    return S.watch[id]||(S.watch[id]=new Promise((ok,no)=>{
+      C.db.ref('active_units_gieogieo/'+id).on('value',s=>{S.cache[id]=s.val()||{};ok();},err=>{delete S.watch[id];no(err);});
+    }));
+  }
+  async function _saleUpdate(S,up){
+    S.days={};
+    if(C.rootRef){const o={};Object.keys(up).forEach(k=>{o[pathFor(k,C.storeId)]=up[k];});return C.rootRef().update(o);}
+    if(C.storeId!=='gg01')throw new Error('sale: quán '+C.storeId+' cần rootRef (lớp đường dẫn hiện chưa ghi được nhiều nhánh một lượt)');
+    return C.db.ref().update(up);
+  }
+  // Chia lượng cần trừ lên tem / lô đang mở (FIFO theo openedAt — B3; thiếu thì nợ dồn mã mở gần nhất — B4).
+  function _salePlan(S,up,need,e,prep,tok){
+    const used={},thieu={},canMe={},canhBao=[];
+    for(const [id,qty] of Object.entries(need||{})){
+      const map=S.cache[id]||{};
+      const units=Object.keys(map).filter(k=>k!=='__prepLock'&&map[k]&&!map[k].discardPending)
+        .map(k=>({id:k,openedAt:map[k].openedAt,unitBase:Number(map[k].unitBase)||0}));
+      const {allocations,updates}=_ueComputeAllocation(units,qty);
+      if(!allocations.length){thieu[id]=qty;continue;}
+      const lock=!prep&&map.__prepLock;                       // B12: bán trong lúc nguyên liệu đang khoá cân cho một mẻ
+      if(lock)canMe[id]=String(lock.batchId||'');
+      for(const a of allocations){
+        const n=map[a.unitId],p='active_units_gieogieo/'+id+'/'+a.unitId+'/',q=_r3(a.qty);
+        if(!q)continue;
+        up[p+'unitBase']=C.increment(-q);
+        up[p+'ban']=tok;                                      // đánh dấu «lượt bán» để luật kiểm khoá cân và mã đang chờ huỷ
+        if(updates[a.unitId]<-0.0005)up[p+'noOk']=tok;        // khai «lượt này cố ý ghi nợ»
+        if(lock)up[p+'saleHeld']=C.increment(q);
+        if(prep){
+          if(n.chgBase===undefined)up[p+'chgBase']=Number(n.unitBase)||0;
+          up[p+'chg/'+tok]={t:e.luc,d:-q};
+          up[p+'rev']=n.rev===undefined?C.now()*1000:C.increment(1);
+        }
+        (used[id]=used[id]||{})[a.unitId]=q;
+        const over=missingUnitsWarning(updates[a.unitId],Number(n.capacity)||0);
+        if(over)canhBao.push({itemId:id,unitId:a.unitId,code:n.code||'',thieuTem:over});
+      }
+    }
+    return {used,thieu,canMe,canhBao};
+  }
+  const _saleIds=e=>[...Object.keys(e.need||{}),...Object.keys(e.needPrep||{})];
+  async function _saleReload(S,ids){await Promise.all(ids.map(async id=>{S.cache[id]=(await _saleRead('active_units_gieogieo/'+id))||{};}));}
+  const _saleDenied=err=>/PERMISSION_DENIED/i.test(String((err&&(err.code||err.message))||err));
+  const _saleMarkKey=(e,id)=>('sale_'+e.day+'_'+e.path.split('/').pop()+'_'+id).replace(/\//g,'_');
+
+  async function _saleDoSell(S,e){
+    const box=_saleBox(S),ids=_saleIds(e);
+    await Promise.all(ids.map(id=>_saleWatch(S,id)));
+    let written=null;
+    for(let lan=0;!written;lan++){
+      if(e.type==='tru'){                                     // bill đã lưu với «chưa trừ» — nay trừ bù
+        const co=await _saleRead(e.path);
+        if(!co||co.gui!==e.gui||co.huy||co.truBu||co.chuaTru!==true){await box.del(e.id);return {path:e.path,gui:e.gui,done:true};}
+        if(lan>=SALE_TRIES)return {path:e.path,gui:e.gui,chuaTru:true};
+      }
+      const skip=e.type==='ban'&&lan>=SALE_TRIES,up={},tok=e.type==='tru'?e.gui+'_b':e.gui;
+      const none={used:{},thieu:{},canMe:{},canhBao:[]};
+      const nl=skip?none:_salePlan(S,up,e.need,e,false,tok),btp=skip?none:_salePlan(S,up,e.needPrep,e,true,tok);
+      const kho={truKho:{nl:nl.used,btp:btp.used},thieu:{nl:nl.thieu,btp:btp.thieu},canMe:nl.canMe};
+      if(e.type==='ban')up[e.path]=_noUndef(Object.assign({},e.data,{gui:e.gui,luc:e.luc,tong:e.tong,ngay:e.day,trangThai:'xong'},kho,
+        skip?{chuaTru:true,can:{nl:e.need,btp:e.needPrep}}:{}));
+      else Object.assign(up,{[e.path+'/truBu']:{gui:e.gui,luc:C.now()},[e.path+'/truKho']:kho.truKho,[e.path+'/thieu']:kho.thieu,
+        [e.path+'/canMe']:kho.canMe,[e.path+'/chuaTru']:null,[e.path+'/can']:null});
+      try{
+        await _saleUpdate(S,up);
+        written={thieuNL:nl.thieu,thieuBTP:btp.thieu,canhBao:nl.canhBao.concat(btp.canhBao),skip};
+      }catch(err){
+        if(!_saleDenied(err))throw err;                       // lỗi khác: giữ trong hộp chờ, flush() gửi lại
+        if(e.type==='ban'){
+          const co=await _saleRead(e.path);
+          if(co&&co.gui===e.gui){                             // lượt trước đã vào, chỉ mất hồi đáp
+            const th=(!co.huy&&co.thieu)||{};written={thieuNL:th.nl||{},thieuBTP:th.btp||{},canhBao:[],skip:co.chuaTru===true&&!co.huy};break;
+          }
+          if(co){                                             // máy khác đã dùng mã bill này → lưu sang mã~2
+            const m=/~(\d+)$/.exec(e.path),n=m?Number(m[1])+1:2;
+            e.path=e.path.replace(/~\d+$/,'')+'~'+n;await box.put(e);lan--;continue;
+          }
+          if(lan>SALE_TRIES+1)throw err;                      // cả bill «chưa trừ» cũng bị từ chối: luật sai → báo ra ngoài
+        }
+        await new Promise(r=>setTimeout(r,C.random()*40*(lan+1)));
+        await _saleReload(S,ids);
+      }
+    }
+    if(written.skip){e.type='tru';await box.put(e);return {path:e.path,gui:e.gui,chuaTru:true};}
+    for(const [id,q] of Object.entries(written.thieuNL))await _saleShortItem(e,id,q);
+    for(const [id,q] of Object.entries(written.thieuBTP))await _saleShortPrep(e,id,q);
+    await box.del(e.id);
+    ids.forEach(forgetFifo);
+    Promise.resolve(C.hooks.fifoChanged()).catch(()=>{});
+    return {path:e.path,gui:e.gui,canhBao:written.canhBao,thieu:{nl:written.thieuNL,btp:written.thieuBTP}};
+  }
+  // Nguyên liệu bán khi chưa có mã mở: một dòng Sổ lệch mã cố định → mở mã mới vẫn gánh được (B16).
+  async function _saleShortItem(e,itemId,qty){
+    const key=_saleMarkKey(e,itemId),itemRef=C.fstore.collection('inventory_items_gieogieo').doc(itemId),
+      aRef=C.fstore.collection(STOCK_ANOMALY_COLL).doc(key),mRef=C.fstore.collection(SALE_MARKS).doc(key);
+    await C.fstore.runTransaction(async t=>{
+      const [it,a,m]=await Promise.all([t.get(itemRef),t.get(aRef),t.get(mRef)]);
+      if(a.exists||m.exists||!it.exists)return;
+      const d=it.data(),at=new Date(e.luc).toISOString();
+      if(d.stockManaged===false)return;
+      if(!isTemTrackedNL(d)){                                  // không theo mã: trừ thẳng tồn như v22
+        t.update(itemRef,{currentStock:round2((Number(d.currentStock)||0)-qty),updatedAt:new Date(C.now()).toISOString()});
+        t.set(mRef,_st({type:'sale_item',itemId,qty,referenceId:e.ref,createdAt:at}));return;
+      }
+      const atomic=isAtomicUnitItem(d);
+      t.set(aRef,_st({itemId,itemName:d.name||'',unit:d.unit||'',qty:-qty,kind:atomic?'atomic_unscanned':'no_open_tem',txType:'CONSUMPTION',
+        note:'Bán khi chưa có mã đang mở',referenceId:e.ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open',...(atomic?{}:{ue:22})}));
+    });
+  }
+  async function _saleShortPrep(e,prepId,qty){
+    const key=_saleMarkKey(e,prepId),ref=C.fstore.collection('prep_items_gieogieo').doc(prepId),mRef=C.fstore.collection(SALE_MARKS).doc(key);
+    await C.fstore.runTransaction(async t=>{
+      const [p,m]=await Promise.all([t.get(ref),t.get(mRef)]);
+      if(m.exists||!p.exists)return;
+      t.update(ref,{untrackedPendingDelta:C.FieldValue.increment(-qty),updatedAt:new Date(C.now()).toISOString()});
+      t.set(mRef,_st({type:'sale_prep',prepId,qty,referenceId:e.ref,createdAt:new Date(e.luc).toISOString()}));
+    });
+    await _ueRecomputeCurrentStock(prepId,'prep_batches_gieogieo').catch(()=>{});
+  }
+  // Huỷ bill: đánh dấu (không xoá) + hoàn về đúng mã; mã đã đóng → mã mở cũ nhất (B7). Hai máy cùng huỷ chỉ hoàn một lần (B8).
+  async function _saleDoCancel(S,e){
+    const box=_saleBox(S);
+    let bill=null,hoanThieu=null;
+    for(let lan=0;;lan++){
+      bill=await _saleRead(e.path);
+      if(bill&&e.gui&&bill.gui!==e.gui){                        // bill bị đẩy sang mã~n vì trùng mã
+        for(let n=2;n<=5;n++){const p=e.path.replace(/~\d+$/,'')+'~'+n,b=await _saleRead(p);if(b&&b.gui===e.gui){e.path=p;bill=b;await box.put(e);break;}}
+        if(bill.gui!==e.gui)bill=null;
+      }
+      if(!bill){
+        if((await box.all()).some(x=>x.type!=='huy'&&x.key===e.key))return {path:e.path,pending:true};   // bill chưa lên máy chủ: chờ
+        await box.del(e.id);throw new Error('sale: không thấy bill để huỷ');
+      }
+      if(bill.huy){if(bill.huy.gui!==e.huyGui){await box.del(e.id);return {path:e.path,daHuy:true};}hoanThieu=bill.hoanThieu||{};break;}
+      const up={},tok='h'+e.huyGui,lost={nl:{},btp:{}},ids=[];
+      for(const kind of ['nl','btp'])for(const [id,units] of Object.entries((bill.truKho&&bill.truKho[kind])||{})){
+        ids.push(id);await _saleWatch(S,id);
+        const map=S.cache[id]||{};
+        if(kind==='nl'&&map.__prepLock){await box.del(e.id);throw _uePrepLocked();}
+        const open=Object.keys(map).filter(k=>k!=='__prepLock'&&map[k]&&!map[k].discardPending).sort((a,b)=>(map[a].openedAt||0)-(map[b].openedAt||0));
+        const add={};
+        for(const [uid,q] of Object.entries(units)){
+          const to=open.includes(uid)?uid:open[0];
+          if(!to){lost[kind][id]=_r3((lost[kind][id]||0)+q);continue;}
+          add[to]=_r3((add[to]||0)+q);
+        }
+        for(const [uid,q] of Object.entries(add)){
+          const n=map[uid],p='active_units_gieogieo/'+id+'/'+uid+'/';
+          up[p+'unitBase']=C.increment(q);
+          if(kind==='btp'){
+            if(n.chgBase===undefined)up[p+'chgBase']=Number(n.unitBase)||0;
+            up[p+'chg/'+tok]={t:C.now(),d:q};up[p+'rev']=n.rev===undefined?C.now()*1000:C.increment(1);
+          }
+        }
+      }
+      up[e.path+'/trangThai']='huy';
+      up[e.path+'/huy']={luc:e.luc,boi:e.by,gui:e.huyGui,truBu:!!bill.truBu};
+      if(Object.keys(lost.nl).length||Object.keys(lost.btp).length)up[e.path+'/hoanThieu']=lost;
+      try{await _saleUpdate(S,up);ids.forEach(forgetFifo);hoanThieu=lost;break;}
+      catch(err){
+        if(!_saleDenied(err)||lan>=SALE_TRIES)throw err;
+        await new Promise(r=>setTimeout(r,C.random()*40*(lan+1)));await _saleReload(S,ids);
+      }
+    }
+    await _saleCancelExtras(e,bill,hoanThieu||{});
+    await box.del(e.id);
+    Promise.resolve(C.hooks.fifoChanged()).catch(()=>{});
+    return {path:e.path,hoanThieu};
+  }
+  // Phần ngoại lệ của bill bị huỷ: dòng Sổ lệch / «âm chờ đối chiếu» đã ghi lúc bán, và phần hoàn không còn mã nào nhận.
+  async function _saleCancelExtras(e,bill,lost){
+    const at=new Date(C.now()).toISOString(),ref=_saleRefId(e.path.split('/').pop().replace(/~\d+$/,''),bill.luc);
+    for(const id of Object.keys((bill.thieu&&bill.thieu.nl)||{})){
+      const key=_saleMarkKey(e,id),aRef=C.fstore.collection(STOCK_ANOMALY_COLL).doc(key),mRef=C.fstore.collection(SALE_MARKS).doc(key),
+        done=C.fstore.collection(SALE_MARKS).doc(key+'_huy'),itemRef=C.fstore.collection('inventory_items_gieogieo').doc(id);
+      let absorbed=null;
+      await C.fstore.runTransaction(async t=>{
+        absorbed=null;
+        const [a,m,x,it]=await Promise.all([t.get(aRef),t.get(mRef),t.get(done),t.get(itemRef)]);
+        if(a.exists){
+          const d=a.data();
+          if(d.absorbedBy&&Number(d.absorbedQty)>0)absorbed={containerId:d.absorbedBy,qty:Number(d.absorbedQty)};   // mã mới đã gánh → hoàn về mã đó
+          if(d.status==='open'||d.status==='absorbed')t.update(aRef,{status:'resolved',resolution:'bill_deleted',resolvedAt:at,resolvedBy:e.by||'unit_engine'});
+        }
+        if(m.exists&&!x.exists&&it.exists){                    // món không theo mã đã trừ thẳng tồn → cộng lại
+          t.update(itemRef,{currentStock:round2((Number(it.data().currentStock)||0)+Number(m.data().qty)),updatedAt:at});
+          t.set(done,_st({type:'sale_item_reversed',itemId:id,createdAt:at}));
+        }
+      });
+      if(absorbed)await unitEngineReverseAllocations(id,[absorbed],undefined,'huy_'+key);
+    }
+    for(const [id,q] of Object.entries((bill.thieu&&bill.thieu.btp)||{}))await _salePrepBack(e,id,q,'_huy',ref,true);
+    for(const [id,q] of Object.entries(lost.btp||{}))await _salePrepBack(e,id,q,'_hoan',ref,false);
+    for(const [id,q] of Object.entries(lost.nl||{}))
+      await C.fstore.collection(STOCK_ANOMALY_COLL).doc(_saleMarkKey(e,id)+'_hoan').set(_st({itemId:id,qty:q,kind:'reversal_outside_tem',txType:'ADJUSTMENT',
+        note:'Huỷ bill nhưng không còn mã đang mở để hoàn',referenceId:ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open'}),{merge:true});
+  }
+  async function _salePrepBack(e,prepId,qty,suffix,ref,needSale){
+    const key=_saleMarkKey(e,prepId),pRef=C.fstore.collection('prep_items_gieogieo').doc(prepId),
+      sold=C.fstore.collection(SALE_MARKS).doc(key),done=C.fstore.collection(SALE_MARKS).doc(key+suffix);
+    await C.fstore.runTransaction(async t=>{
+      const [p,s,x]=await Promise.all([t.get(pRef),t.get(sold),t.get(done)]);
+      if(x.exists||!p.exists||(needSale&&!s.exists))return;
+      t.update(pRef,{untrackedPendingDelta:C.FieldValue.increment(qty),updatedAt:new Date(C.now()).toISOString()});
+      t.set(done,_st({type:'sale_prep_reversed',prepId,qty,referenceId:ref,createdAt:new Date(C.now()).toISOString()}));
+    });
+    await _ueRecomputeCurrentStock(prepId,'prep_batches_gieogieo').catch(()=>{});
+  }
+  // Mọi việc của cùng một bill chạy lần lượt (bán trước, huỷ sau); bill khác nhau không chờ nhau.
+  function _saleQueue(S,e){
+    if(S.busy[e.id])return S.busy[e.id];
+    const prev=S.chain[e.key]||Promise.resolve();
+    const run=prev.catch(()=>{}).then(()=>e.type==='huy'?_saleDoCancel(S,e):_saleDoSell(S,e)).finally(()=>{delete S.busy[e.id];});
+    S.busy[e.id]=run;S.chain[e.key]=run;run.catch(()=>{});
+    return run;
+  }
+  const _saleSeq=S=>C.now()*1000+(S.seq++%1000);
+  function _saleQty(map){
+    const o={};
+    Object.entries(map||{}).forEach(([k,v])=>{
+      const q=Number(v);
+      if(SALE_BAD_KEY.test(k)||!Number.isFinite(q)||q<0)throw new Error('sale: lượng không hợp lệ ('+k+': '+v+')');
+      if(_r3(q)>0)o[k]=_r3(q);
+    });
+    return o;
+  }
+  // bill = { id, businessDate?, at?, total, need:{itemId:lượng}, needPrep:{prepId:lượng}, data:{…trường bill của app}, staff? }
+  // Trả về NGAY khi bill đã nằm chắc trên máy (in được); `done` xong khi máy chủ đã nhận.
+  async function saleSell(bill){
+    const S=_saleState(),box=_saleBox(S);
+    const id=String((bill&&bill.id)||'');
+    if(!id||SALE_BAD_KEY.test(id))throw new Error('sale: mã bill không hợp lệ');
+    const day=bill.businessDate||C.businessDate(),entry='ban|'+day+'|'+id;
+    if(S.sold[entry])return S.sold[entry];                     // bấm hai lần / gọi lại: không tạo bill thứ hai
+    const work=(async()=>{
+      let e=(await box.all()).find(x=>x.id===entry);
+      if(!e){
+        const luc=Number(bill.at)||C.now();
+        e={id:entry,key:day+'|'+id,type:'ban',gui:_saleToken(),luc,day,path:_saleDayPath(day)+'/'+id,tong:Number(bill.total)||0,
+          data:_noUndef(bill.data||{}),need:_saleQty(bill.need),needPrep:_saleQty(bill.needPrep),by:bill.staff||'',ref:_saleRefId(id,luc),seq:_saleSeq(S)};
+        await box.put(e);
+      }
+      return {path:e.path,gui:e.gui,done:_saleQueue(S,e)};
+    })();
+    S.sold[entry]=work;work.catch(()=>{delete S.sold[entry];});
+    return work;
+  }
+  // { path, gui } lấy từ kết quả sell(), hoặc { businessDate, id }.
+  async function saleCancel(o){
+    const S=_saleState(),box=_saleBox(S);
+    const path=o.path||(_saleDayPath(o.businessDate)+'/'+o.id);
+    const s=path.split('/');
+    const day=s[1]+'-'+s[2]+'-'+s[3],seg=s[4],billId=String(seg).replace(/~\d+$/,''),entry='huy|'+day+'|'+seg;
+    let e=(await box.all()).find(x=>x.id===entry);
+    if(!e){
+      e={id:entry,key:day+'|'+billId,type:'huy',path,gui:o.gui||'',huyGui:_saleToken(),luc:C.now(),day,by:o.staff||'',ref:billId,seq:_saleSeq(S)};
+      await box.put(e);
+    }
+    return {path,done:_saleQueue(S,e)};
+  }
+  // Gọi khi mở app và khi có mạng lại.
+  async function saleFlush(){
+    const S=_saleState(),all=(await _saleBox(S).all()).sort((a,b)=>a.seq-b.seq);
+    return Promise.all(all.map(e=>_saleQueue(S,e).catch(err=>({id:e.id,error:String((err&&err.message)||err)}))));
+  }
+  async function salePending(){return (await _saleBox(_saleState()).all()).length;}
+  // ── Đọc bill thành «dòng sổ» cho phần phân công hao hụt, tóm tắt ngày, ghép pha nhầm, cân mẻ ──
+  function _saleDayBills(S,day){
+    const hit=S.days[day];
+    if(hit&&Date.now()-hit.at<15000)return hit.p;
+    const p=_saleRead(_saleDayPath(day)).then(v=>v||{});
+    S.days[day]={at:Date.now(),p};p.catch(()=>{delete S.days[day];});
+    return p;
+  }
+  function _saleRowsOf(bills,prep,only,day){
+    const rows=[],g=prep?'btp':'nl',field=prep?'prepId':'itemId';
+    for(const [key,b] of Object.entries(bills||{})){
+      if(!b||!b.gui||!b.luc)continue;
+      const base=key.replace(/~\d+$/,''),ref=_saleRefId(base,b.luc)+key.slice(base.length).replace('~','_');
+      const pick=o=>(o&&o[g])||{};
+      for(const id of new Set([...Object.keys(pick(b.truKho)),...Object.keys(pick(b.thieu)),...Object.keys(pick(b.can))])){
+        if(only&&id!==only)continue;
+        const units=Object.entries(pick(b.truKho)[id]||{});
+        const qty=_r3(units.reduce((s,[,q])=>s+q,0)+(Number(pick(b.thieu)[id])||0)+(Number(pick(b.can)[id])||0));
+        if(!qty)continue;
+        const alloc=units.map(([u,q])=>({unitId:u,containerId:u,qty:q}));
+        const row={id:ref+(prep?'_prep_':'_ing_')+id,[field]:id,type:'CONSUMPTION',qty:-qty,referenceId:ref,createdAt:new Date(b.luc).toISOString(),
+          businessDate:b.ngay||day,status:'posted',source:'pos',sale:true,[prep?'unitAllocations':'fifoAllocations']:alloc};
+        if(!prep&&b.canMe&&b.canMe[id]){row.prepWindowBatchId=b.canMe[id];row.prepWindowSettled=true;row.huyBill=!!b.huy;}
+        rows.push(row);
+        if(b.huy)rows.push({id:'reversal_'+row.id,[field]:id,type:'ADJUSTMENT',reversal:true,qty,referenceId:ref,createdAt:new Date(b.huy.luc).toISOString(),
+          businessDate:row.businessDate,status:'posted',source:'pos',sale:true});
+      }
+    }
+    return rows;
+  }
+  // q = { itemId } | { prepId } | { kind:'nl'|'prep' }, kèm day hoặc days. Lõi chưa bật → rỗng.
+  async function saleRows(q){
+    if(!C.saleCore)return [];
+    const S=_saleState(),prep=!!q.prepId||q.kind==='prep',days=q.days||[q.day];
+    const all=await Promise.all(days.map(d=>_saleDayBills(S,d).then(b=>_saleRowsOf(b,prep,prep?q.prepId:q.itemId,d))));
+    return all.flat();
+  }
+  // Bán không ghi Firestore nên tồn hiển thị (currentStock) và bản sao mã đi sau. Gọi lúc đóng ca / trước khi đặt hàng.
+  async function saleSyncStock(o={}){
+    const items=new Set(o.items||[]),preps=new Set(o.preps||[]);
+    if(!items.size&&!preps.size){
+      const day=o.day||C.businessDate(),S=_saleState(),bills=await _saleDayBills(S,day);
+      _saleRowsOf(bills,false,null,day).forEach(r=>items.add(r.itemId));
+      _saleRowsOf(bills,true,null,day).forEach(r=>preps.add(r.prepId));
+    }
+    for(const id of items){
+      const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
+      await Promise.all(Object.entries(rt).filter(([k,n])=>k!=='__prepLock'&&n&&!n.discardPending).map(([k,n])=>
+        C.fstore.collection(STOCK_CONTAINERS_COLL).doc(k).update({unitBase:round2(n.unitBase)}).catch(()=>{})));
+      await _ueRecomputeCurrentStock(id);
+    }
+    for(const id of preps){
+      const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
+      for(const [k,n] of Object.entries(rt))if(k!=='__prepLock'&&n)await _ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}).catch(()=>{});
+      await _ueRecomputeCurrentStock(id,'prep_batches_gieogieo');
+    }
+    return {items:[...items],preps:[...preps]};
+  }
+
   const fn = { _ueActiveUnitsRef, _ueRetryAsync, _ueComputeAllocation, missingUnitsWarning, unitEngineAllocateConsumption, _ueMaybeWarnUntrackedConsumption, _ueWarnAllocateRtdbError, _ueRecomputeCurrentStock, _ueSyncQtyRemainingClamped, unitEngineReverseAllocations, _ueClaimedReverseAllocations, unitEngineOnOpen, unitEngineFinishOpenUnit, isTemTrackedNL, isAtomicUnitItem, prepReconRecoverOrphan, prepReconAcquire, prepReconRelease, prepReconAssertFree, prepReconSetUnit, applyPrepConsumptionPOS, applyStockTransactionPOS, applyStockTransferPOS, setLocationStockFromCountPOS, logStockAnomalyPOS, createContainersForReceipt, findContainerByCode, loadOpenContainers, sinhMaNgauNhien, capMaKhoDuyNhat, genStockContainerCode, genPrepBatchCode, prepareOrderReversalNetPOS, reverseSalesConsumptionPOS, _voidBackfillConsumptionPOS, _ueWarnReverseFailed, _reverseIngredientConsumptionPOS, _reversePrepConsumptionPOS, _applyFifoNotEmpty, writeAtomicContainerFinish, _reverseAtomicContainerFinish, _wastePrepQtyPOS, prepShortageClearAll, shiftWeighErr, shiftWeighAbsSig, shiftWeighResetUnitPOS, shiftWeighResFromRtPOS, shiftWeighFinishPOS, shiftWeighHealPendingPOS, shiftWeighReclassToConsumptionPOS, shiftWeighApplyLinePOS, setLocationStock, prepBatchSetQtyCore, prepBatchRestoreCore, approvePendingLostReportsForItem, ctnAdjustCore, prepReconIsLow, prepReconReadUnits, prepReconCheckpointAtStart, prepReconAttachOpenUnit };
   const api = {
     VERSION, init, P, fn, get storeId(){return C?.storeId;},
     isReady: () => !!C,
+    // [E3-BÁN] lõi ghi một lượt khi bán
+    sale: { get on(){return !!C&&C.saleCore;}, sell: saleSell, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, syncStock: saleSyncStock },
     consts: { STOCK_CONTAINERS_COLL, STOCK_ANOMALY_COLL, PREP_RECON_LOCK_COLL, REVERSAL_CLAIM_STALE_MS },
     consume: { progress:fifoProgress, markOrderCancelled: consumeMarkOrderCancelled, compensateDuplicate: consumeCompensateDuplicate, recoverDuplicates: consumeRecoverDuplicates, reverseIngredient: _reverseIngredientConsumptionPOS, reversePrep: _reversePrepConsumptionPOS, allocate: unitEngineAllocateConsumption, reverse: unitEngineReverseAllocations, reverseClaimed: _ueClaimedReverseAllocations, prepSale: applyPrepConsumptionPOS,
       reverseOrder, reverseSales: reverseSalesConsumptionPOS, voidBackfill: _voidBackfillConsumptionPOS, backfillNoStock: consumeBackfillNoStock, writeTrace: consumeWriteTrace },
@@ -8262,7 +8646,9 @@ function create(opts){
   const members=[],salesById={};
   for(const id of hot){const m=cat.get(id),o=varOf.get(id)||{variance:0,cases:[]};
    const q=m.kind==='prep'?coll('prep_transactions').where('prepId','==',id):coll('stock_transactions').where('itemId','==',id);
-   const rows=(await q.where('businessDate','==',day).limit(1001).get()).docs.map(data);if(rows.length>1000)throw error('Quá nhiều dòng sổ trong ngày; chưa xét pha nhầm');
+   const rows=(await q.where('businessDate','==',day).limit(1001).get()).docs.map(data);
+   const kho=await dutyEngine(id).catch(()=>null);if(kho?.sale?.on)rows.push(...await kho.sale.rows(m.kind==='prep'?{prepId:id,day}:{itemId:id,day}));   // [E3-BÁN]
+   if(rows.length>3000)throw error('Quá nhiều dòng sổ trong ngày; chưa xét pha nhầm');
    const sl=salesOf(rows,o.from,o.to);salesById[id]=sl;
    // Độ nhiễu đếm của chính món: |lệch| các ngày trước (≤ 30 ngày) — lệch phải bất thường so với nhiễu mới xét ghép.
    const past=(await coll('duty_cases').where('prepId','==',id).limit(120).get()).docs.map(x=>x.data()).filter(c=>c.businessDate&&c.businessDate<day&&c.businessDate>=dayAdd(day,-E.MIXUP.noiseDays)&&c.status!=='voided');
@@ -9115,7 +9501,7 @@ function createEngine(options) {
   if (!fstore || !db) throw Error('Thiếu Firestore hoặc RT');
   const fs={collection:p=>fstore.collection(pathFor(p,storeId)),
     runTransaction:(...args)=>fstore.runTransaction(...args),batch:()=>fstore.batch()};
-  const rt={ref:p=>db.ref(pathFor(p,storeId))};
+  const rt={ref:p=>p===undefined&&storeId==='gg01'?db.ref():db.ref(pathFor(p,storeId))};
   const engine=makeInventory(host);
   engine.init({app:'quanly',state:{_shiftInventoryCountStatePOS:()=>({lines:[]})},
     getItems:()=>items,getRefillRule:id=>rules.find(r=>r.itemId===id)||null,
@@ -9134,18 +9520,18 @@ function create(options) {
     status:async()=>stateOf(await intelligence.config(),inventory.clock.now())});
 }
 
-function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue}){
+function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue,saleCore}){
  const E=policy, create=storeAPI.create;
  const services=new Map(), during=singleFlight();
  function service(store){
   let shared=null;
   storeKey(store);
   if(!services.has(store))services.set(store,create({storeId:store,fstore:db,now,documentId,onDue,log:e=>console.error('Engine2',store,e.message),
-   getEngine:async()=>shared||(shared=createEngine({storeId:store,fstore:db,db:rt,FieldValue,now,items:[],rules:[]})),
+   getEngine:async()=>shared||(shared=createEngine({storeId:store,fstore:db,db:rt,FieldValue,now,saleCore,items:[],rules:[]})),
    getInventory:async (itemId,knownItem)=>{
     const [item,rules]=await Promise.all([knownItem||db.collection(E.collection('inventory_items',store)).doc(itemId).get(),db.collection(E.collection('refill_rules',store)).where('itemId','==',itemId).limit(2).get()]);
     if(!item.exists)throw Error('Không đọc được nguyên liệu');
-    return createEngine({storeId:store,fstore:db,db:rt,FieldValue,now,items:[{...item.data(),id:itemId}],rules:rules.docs.map(d=>({...d.data(),id:d.id}))});
+    return createEngine({storeId:store,fstore:db,db:rt,FieldValue,now,saleCore,items:[{...item.data(),id:itemId}],rules:rules.docs.map(d=>({...d.data(),id:d.id}))});
    }
   }));return services.get(store);
  }

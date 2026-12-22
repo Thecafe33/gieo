@@ -1,0 +1,44 @@
+# `engine3.v1.js` — lõi ghi một lượt khi bán
+
+Thêm ngày 22/12. **Mặc định tắt**, chưa app nào nạp `engine3`. Kế hoạch: [mục 4](KE_HOACH_TAC_VU_NEN_CHOT.md).
+
+## Bật
+
+```js
+UnitEngine.init({ app: 'pos', storeId: 'gg01', fstore, db, saleCore: true /* … như cũ */ });
+UnitEngine.sale.flush();          // gọi khi mở app và khi có mạng lại
+```
+
+Phải dùng luật RT theo `tools/loi_ghi/rules_thu.json` (mới là luật thử, chưa dán lên Firebase; khi dán phải gộp vào luật đang chạy).
+
+## Gọi
+
+| Lệnh | Việc |
+|---|---|
+| `sale.sell({ id, total, need, needPrep, data, staff })` | `need` = `{nguyênLiệu: lượng}`, `needPrep` = `{bánThànhPhẩm: lượng}`, `data` = các trường bill. Trả `{path, gui, done}` ngay khi bill đã nằm trên máy (in được). `done` xong khi máy chủ nhận |
+| `sale.cancel({ path, gui })` hoặc `({ businessDate, id })` | Đánh dấu huỷ và hoàn về đúng mã. Đang cân mẻ thì từ chối |
+| `sale.pending()` | Số việc còn trong hộp chờ |
+| `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã. Gọi lúc đóng ca, trước khi đặt hàng |
+| `sale.rows({ itemId \| prepId, day })` | Đọc bill thành dòng sổ |
+
+Bill nằm ở `orders_gieogieo/{năm}/{tháng}/{ngày}/{mã}`. Phân công hao hụt, tóm tắt ngày, ghép pha nhầm và cân mẻ đã tự đọc thêm bill khi lõi bật.
+
+Lỗi trả về từ `done`: lượt ghi bị từ chối hoặc hỏng. Bill vẫn còn trong hộp chờ, `flush()` gửi lại.
+
+## Đã thử
+
+- `tools/loi_ghi/engine3_thu.js`: 28/28 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
+- `tools/loi_ghi/chay_thu.js`: 23/23 ca cũ với bộ luật đã sửa.
+
+## Chưa có — đừng coi là xong
+
+| Việc | Hệ quả nếu dùng ngay |
+|---|---|
+| Tồn quầy (`locationStock`, `unrefilledConsumption`) | Nhắc châm quầy không thấy lượng bán |
+| `currentStock` chỉ đúng sau `syncStock()` | Cảnh báo tồn thấp và gợi ý đặt hàng đi sau trong ngày |
+| Giá vốn trong lãi lỗ (`quanlygieo`, `manage`) còn đọc `stock_transactions` | Giá vốn thiếu phần bán. Phải chuyển sang đọc bill |
+| Sửa bill (thêm, bớt topping) | Chỉ có huỷ rồi bán lại |
+| Huỷ kiểu cũ `consume.reverseSales` | Không hoàn được bill của lõi mới. Dùng `sale.cancel` |
+| Quán khác `gg01` | Cần `data_access.v10` hoặc truyền `rootRef` |
+| Máy chủ (`functions/automation`) | Vẫn nạp bản cũ; dùng `engine3` thì truyền `saleCore: true` |
+| Máy Android thật, APK | Chưa thử IndexedDB, tụt pin đột ngột |
