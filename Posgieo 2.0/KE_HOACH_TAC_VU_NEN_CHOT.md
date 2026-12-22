@@ -74,6 +74,8 @@ Chạy trên bộ giả lập Firebase thật. Đạt cả năm mới làm tiế
 
 Không đạt thì giữ cách trừ kho của `unit_engine.v22.js`, các phần khác của kế hoạch không đổi.
 
+**Đã thử 22/12: đạt, nhưng 4.1 phải sửa ba chỗ** (hộp chờ IndexedDB thay `localStorage`; luật chặn trừ âm không khai nợ; dấu gửi riêng cho từng bill). Xem [kết quả](KET_QUA_BUOC_THU_LOI_GHI.md).
+
 ### 4.3. Phần phải nối lại theo (cả hai bản chưa liệt kê đủ)
 
 Mọi nơi đang đọc dòng bán trong `stock_transactions`, `currentStock` hoặc `order_stock_traces`:

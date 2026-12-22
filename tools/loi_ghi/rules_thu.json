@@ -1,0 +1,23 @@
+{
+  "rules": {
+    ".read": "auth != null",
+    ".write": "auth != null",
+    "orders_gieogieo": {
+      "$nam": {
+        ".validate": "$nam.matches(/^20[0-9][0-9]$/)",
+        "$thang": { "$ngay": { "$ma": {
+          ".validate": "newData.hasChildren(['gui','luc','tong'])",
+          "gui": { ".validate": "!data.exists()" }
+        } } }
+      }
+    },
+    "active_units_gieogieo": {
+      "$mon": { "$tem": {
+        ".validate": "$tem === '__prepLock' || newData.hasChildren(['unitBase','openedAt'])",
+        "unitBase": {
+          ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val() || (newData.parent().child('discardPending').val() !== true && (newData.val() >= -0.001 || newData.parent().child('noOk').val() !== data.parent().child('noOk').val())))"
+        }
+      } }
+    }
+  }
+}
