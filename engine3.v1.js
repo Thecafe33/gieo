@@ -9424,14 +9424,11 @@ async function engage(l,day,staff){
    throw e;
   }
   if(!r||!r.id)return no('request_failed','không nhận được lượt cân');
-  if(r.status==='rejected'){
-    if(r.blocked)
-      throw conflict(r.lastError);
-    return no('rejected',r.lastError||'');
-  }
+  // Engine 2 không nhận lượt cân (kể cả vì việc đã xong / đang xử lý) → POS tự ghi như thường. KHÔNG BAO GIỜ chặn kết ca.
+  if(r.status==='rejected')return no('rejected',r.lastError||'');
   if(!r.operationId)return no('request_failed','lượt cân thiếu mã thao tác');
   l.engine2Owner=true;l.engine2OpId=r.operationId;return {ok:true};
- }catch(e){if(e?.code==='UE_CONFLICT')throw e;console.warn('Engine2: không nhận lượt cân, POS ghi như thường —',e.message);return no('request_failed',e.code==='E2_WAIT'?'quá thời gian chờ':e.message);}
+ }catch(e){console.warn('Engine2: không nhận lượt cân, POS ghi như thường —',e.message);return no('request_failed',e.code==='E2_WAIT'?'quá thời gian chờ':e.message);}
  finally{waitUsed+=Date.now()-t0;}
 }
 // [v5-B5] POS tự ghi sau khi hết trần chờ nhưng kho báo mã vừa đổi: kiểm biên nhận kho của CHÍNH lượt Engine 2 này (mã lượt tính được
@@ -9490,7 +9487,7 @@ function install(){
 }
 
 async function applyLine(apply,l,day,staff,seed){
-   if(l&&l.e2&&!l._applied){try{const r=await engage(l,day,staff);l._e2Why=r.ok?null:r;}catch(e){if(e?.code==='UE_CONFLICT')throw e;l._e2Why=no('request_failed',e&&e.message);console.warn('Engine2',e&&e.message);}}
+   if(l&&l.e2&&!l._applied){try{const r=await engage(l,day,staff);l._e2Why=r.ok?null:r;}catch(e){l._e2Why=no('request_failed',e&&e.message);console.warn('Engine2',e&&e.message);}}
    // [v5-B5] Giữ bản chụp số cân: nếu lượt xin trễ đã tới máy chủ và worker ÁP KHO TRƯỚC POS, kho báo «mã vừa được chỉnh ở nơi khác»
    // và xoá số vừa cân — không được bắt nhân viên cân lại một lần cân đã được ghi.
    const keep=l&&l._e2Timeout&&!l.engine2Owner?l.units.map(u=>({weighed:u.weighed,baseline:u.baseline,baselineSig:u.baselineSig,weighings:u.weighings,countedAt:u.countedAt,state:u.state})):null;
