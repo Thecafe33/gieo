@@ -83,6 +83,14 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   check(goi.length===4&&goi[3].quan==='gg01'&&goi[3].tu===K[2]&&goi[3].den===K[1],width+': ghi bù gọi đúng quán + khoảng ngày');
   check(/1\.554\.000/.test(await p.locator('#sdtKq').innerText()),width+': hiện tổng 2 ngày + từng ngày');
   if(process.env.SHOT)await p.locator('#dialog').screenshot({path:process.env.SHOT+'/sdt_'+width+'_ghibu.png'});
+  // [CHẶN GHI ĐÈ 0Đ 22/12] máy chủ báo sổ sẽ về 0 → hỏi lại: Huỷ = không gọi thêm; Đồng ý = gọi lại kèm choPhepVe0
+  traLoi={status:409,body:{ok:false,loi:'so_se_ve_0',ngay:[{ngay:K[2],soCu:500000}]}};let hoi='';
+  p.once('dialog',d=>{hoi=d.message();d.dismiss()});await p.locator('#dialog [type="submit"]').click();
+  await p.waitForFunction(()=>/Không ghi/.test(document.querySelector('#sdtKq').innerText),null,{timeout:6000});
+  check(goi.length===5&&!('choPhepVe0' in goi[4])&&/500\.000/.test(hoi),width+': sổ sắp về 0đ → hỏi lại kèm số đang ghi; Huỷ thì không ghi');
+  p.once('dialog',d=>{traLoi=null;d.accept()});await p.locator('#dialog [type="submit"]').click();
+  await p.waitForFunction(()=>document.querySelectorAll('#sdtKq .detail-row').length===3,null,{timeout:6000});
+  check(goi.length===7&&goi[6].choPhepVe0===true,width+': đồng ý → gọi lại kèm choPhepVe0');goi.splice(4);
   await p.fill('#sdtTu',K[1]);await p.fill('#sdtDen',K[2]);await p.locator('#dialog [type="submit"]').click();await p.waitForTimeout(200);
   check(goi.length===4&&/trước hoặc bằng/.test(await p.locator('#sdtKq').innerText()),width+': khoảng ngày ngược → báo, không gọi máy chủ');
   check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': không cuộn ngang');

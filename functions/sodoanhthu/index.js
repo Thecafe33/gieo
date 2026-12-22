@@ -68,7 +68,7 @@ async function doanhThuNgay(quan, k, kho) {
 }
 
 // ---- Ghi một tab (tab theo năm: «<gốc> <năm>»; chưa có → tự tạo từ tab năm gần nhất trước đó) ----
-const docCot = (file, tab) => sheets(`${file}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!B1:C`)}?valueRenderOption=UNFORMATTED_VALUE`);
+const docCot = (file, tab, den) => sheets(`${file}/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'!B1:${den || 'C'}`)}?valueRenderOption=UNFORMATTED_VALUE`);
 async function damBaoTab(file, goc, nam, meta) {
   const ten = C.tenTab(goc, nam), co = (meta.sheets || []).find(s => s.properties.title === ten);
   if (co) return co.properties.sheetId;
@@ -92,6 +92,20 @@ async function ghiTab(file, goc, nam, muc) {
   return ketQua;
 }
 
+// [CHẶN GHI ĐÈ 0Đ 22/12] Xét TRƯỚC khi ghi bất cứ tab nào: chỉ đọc thêm sổ khi có ngày tính ra 0đ. Tab năm chưa có → chưa có số để mất.
+async function kiemVe0(so, theoNam) {
+  const ds = []; let meta = null;
+  for (const nam of Object.keys(theoNam).sort()) {
+    const m0 = theoNam[nam].filter(m => m.soTien === 0);
+    if (!m0.length) continue;
+    if (!meta) meta = await sheets(`${so.file}?fields=sheets.properties(title)`);
+    const tab = C.tenTab(so.tab, nam);
+    if (!(meta.sheets || []).some(s => s.properties.title === tab)) continue;
+    ds.push(...C.ngayVe0((await docCot(so.file, tab, 'D')).values || [], m0));
+  }
+  if (ds.length) throw new LoiSo('so_se_ve_0', 409, { ngay: ds });
+}
+
 async function pool(list, n, fn) {
   const out = new Array(list.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { const j = i++; out[j] = await fn(list[j]); } }));
@@ -99,8 +113,9 @@ async function pool(list, n, fn) {
 }
 
 // quan: tc33 | xofa | gg01; tu..den (YYYY-MM-DD, tối đa cfg.toiDaNgay ngày, không quá hôm nay theo giờ VN).
+// choPhepVe0: người dùng đã xác nhận cho ghi 0đ đè lên ngày đang có số (không có → lỗi so_se_ve_0 kèm danh sách, chưa ghi gì).
 // boDauKhong: bỏ các ngày 0đ ĐẦU khoảng (quán chưa mở) — chỉ trang ghi bù dùng; ngày nghỉ sau ngày bán đầu tiên vẫn ghi 0.
-async function ghi({ quan, tu, den, boDauKhong }) {
+async function ghi({ quan, tu, den, boDauKhong, choPhepVe0 }) {
   const so = cfg.so[quan];
   if (!so) throw new LoiSo('quan_khong_hop_le');
   C.kiemNgay(tu); C.kiemNgay(den || tu); den = den || tu;
@@ -117,6 +132,7 @@ async function ghi({ quan, tu, den, boDauKhong }) {
   if (!muc.length) return { quan, ngay: [], boQua };
   // Mỗi năm ghi vào bộ tab của năm đó (khoảng vắt qua hai năm → tách).
   const theoNam = C.chiaNam(muc, m => m.ngay), kq = {};
+  if (choPhepVe0 !== true) await kiemVe0(so, theoNam);
   for (const nam of Object.keys(theoNam).sort()) {
     const mn = theoNam[nam];
     (await ghiTab(so.file, so.tab, nam, mn)).forEach(r => { kq[r.ngay] = r; });

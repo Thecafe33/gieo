@@ -1,3 +1,7 @@
+# 22/12 — Sổ doanh thu: không ghi đè số đang có thành 0đ khi chưa hỏi lại (chủ dự án duyệt) — CHƯA deploy
+
+Ngày tính ra 0đ mà sổ đang có số khác 0 (thường do đơn cũ đã dọn) → hàm `gieoSoDoanhThu` từ chối cả lượt, chưa ghi gì (`so_se_ve_0`, `kiemVe0` / `core.ngayVe0`). Bấm tay: `manage.html` (`sdtGhiHoi`) và `ghi_so_doanh_thu.html` (`goiHoi`) hỏi lại kèm số đang ghi, đồng ý mới gửi `choPhepVe0`. Tự ghi thì chỉ hiện lỗi. Áp cho cả ba quán. Gói `giao_file/dot_22-12_chan_ghi_0d/` (Hosting 2 file + hàm, gồm luôn bản tab theo năm 21/12). Phải deploy TRƯỚC khi dọn dữ liệu Gieo cũ (kế hoạch `Posgieo 2.0/KE_HOACH_TAC_VU_NEN_B.md`).
+
 # 21/12 — Nội quy tại quầy ngay trên `pos.html` (thay screen.html) — ĐÃ deploy 21/12
 
 Lịch tạo tại quầy: khách bắt buộc đồng ý 3 màn (Nội quy, Miễn trừ, 3 lưu ý + QR) ngay trên POS trước khi lịch được lưu; lịch cũ chưa đồng ý thì bắt đồng ý lúc thanh toán. Mẫu duyệt `docs/mau/mau_pos_noi_quy_tai_quay_v3.html`; chi tiết CLAUDE.md «Việc TC33 đã chốt». Kiểm `tools/noi_quy/e2e_pos_noi_quy.js`.

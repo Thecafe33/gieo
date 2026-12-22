@@ -167,6 +167,20 @@ function lapLenh(sheetId, rows, muc, chiThem) {
   return { req, ketQua };
 }
 
+// [CHẶN GHI ĐÈ 0Đ 22/12] Ngày tính ra 0đ trong khi sổ đang có số khác 0 → trả [{ ngay, soCu }] để hỏi lại, không ghi đè.
+// Thường là đơn của ngày đó không còn trên máy chủ (đã dọn / đọc thiếu), không phải quán không bán.
+// rows: cột B:D từ dòng 1. Ô tiền không phải số (chữ, công thức lỗi) nhưng có nội dung → cũng hỏi lại.
+function ngayVe0(rows, muc) {
+  const cu = {};
+  docBang(rows).dong.forEach(x => {
+    const v = rows[x.dong - 1][2];
+    if (v == null || v === '' || v === 0) return;
+    if (!(x.serial in cu)) cu[x.serial] = v;
+  });
+  return (muc || []).filter(m => !m.congThuc && Math.round(Number(m.soTien) || 0) === 0 && serialNgay(m.ngay) in cu)
+    .map(m => ({ ngay: m.ngay, soCu: cu[serialNgay(m.ngay)] }));
+}
+
 // Công thức tab chung (HKD The cafe 33) = tổng các tab thành phần theo đúng ngày ở cột B của dòng đó.
 // Dấu ngăn đối số theo vùng (locale) của file: Sổ dùng vi_VN → «;» (thử 21/12: dấu «,» ra #ERROR!).
 function dauNgan(locale) { return /^(en|ja|zh|ko|th|he|iw|hi|ms|fil|tl)(_|$)/i.test(String(locale || '')) ? ',' : ';'; }
@@ -208,6 +222,6 @@ function lenhDonTabNam(sheetId, rows, nam, locale) {
 
 module.exports = {
   MONTH_KEYS, LoiSo, kiemNgay, phanNgay, serialNgay, ngayCuaSerial, congNgay, ngayVN,
-  laDongKhac, tinhTC33, tinhXofa, tinhGieo, gopDon, soNgayDauKhong, docBang, lapLenh, dauNgan, congThucChung, MO_TA,
+  laDongKhac, tinhTC33, tinhXofa, tinhGieo, gopDon, soNgayDauKhong, docBang, lapLenh, ngayVe0, dauNgan, congThucChung, MO_TA,
   tenTab, chiaNam, tabNguon, lenhDonTabNam
 };

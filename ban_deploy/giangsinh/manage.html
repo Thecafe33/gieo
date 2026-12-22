@@ -4390,12 +4390,12 @@ function cashLiveVar(input,exp){const o=document.getElementById('cashv-'+input.i
 // ==========================================================================
 const SDT_QUAN={tc33:'The cafe 33',xofa:'XOFA',gg01:'Gieo Gieo'};
 const SDT={};   // 'quán|ngày' → {st:'busy'|'ok'|'err'|'none', soTien, luc, loi}
-const SDT_LOI={sheet_chua_chia_se:'Sổ chưa chia sẻ cho máy chủ',khong_co_quyen:'Tài khoản này không được ghi sổ',sheet_thieu_tab:'Sổ thiếu tab',sheet_thieu_tong_cong:'Sổ thiếu dòng «Tổng cộng»',sheet_thieu_tieu_de:'Sổ thiếu dòng tiêu đề «Ngày tháng»',ngay_tuong_lai:'Ngày chưa tới',qua_nhieu_ngay:'Khoảng ngày quá dài (tối đa 400 ngày)',khoang_ngay_nguoc:'Từ ngày phải trước đến ngày',phien_khong_hop_le:'Phiên đăng nhập hết hạn — tải lại trang'};
+const SDT_LOI={so_se_ve_0:'Không ghi: máy chủ không thấy đơn nào nhưng sổ đang có số tiền',sheet_chua_chia_se:'Sổ chưa chia sẻ cho máy chủ',khong_co_quyen:'Tài khoản này không được ghi sổ',sheet_thieu_tab:'Sổ thiếu tab',sheet_thieu_tong_cong:'Sổ thiếu dòng «Tổng cộng»',sheet_thieu_tieu_de:'Sổ thiếu dòng tiêu đề «Ngày tháng»',ngay_tuong_lai:'Ngày chưa tới',qua_nhieu_ngay:'Khoảng ngày quá dài (tối đa 400 ngày)',khoang_ngay_nguoc:'Từ ngày phải trước đến ngày',phien_khong_hop_le:'Phiên đăng nhập hết hạn — tải lại trang'};
 function sdtLoiChu(e){const m=e&&e.loi;return (SDT_LOI[m]||(m?'Máy chủ từ chối ('+m+')':String(e&&e.message||'Lỗi không rõ')))+(m==='sheet_chua_chia_se'&&e.email?` — chia sẻ quyền Người chỉnh sửa cho ${e.email}`:m==='sheet_thieu_tab'&&e.tab?` «${e.tab}»`:'')}
 function sdtChip(id,d,r){
  if(!SDT_QUAN[id]||!r||r.received==null)return '';
  const x=SDT[id+'|'+d],isToday=d===currentDate();if(!x)return `<div class="sdt" data-sdt="${id}|${d}"></div>`;
- const nut=l=>`<button type="button" onclick="sdtGhi('${id}','${d}').catch(()=>{})">${l}</button>`;
+ const nut=l=>`<button type="button" onclick="sdtGhiHoi('${id}','${d}').catch(()=>{})">${l}</button>`;
  const t=x.st==='busy'?'Đang ghi Sổ doanh thu…':x.st==='ok'?`✓ Đã ghi Sổ doanh thu · ${money(x.soTien)} ₫${x.luc?' · '+dateVN(String(x.luc).slice(0,10)).slice(0,5)+' '+clockVN(x.luc):''}`:x.st==='err'?'⚠ Chưa ghi được Sổ doanh thu — '+esc(x.loi):isToday?'Chưa ghi Sổ doanh thu (ngày chưa hết — bấm khi đã đóng cửa)':'Chưa ghi Sổ doanh thu';
  return `<div class="sdt ${x.st}" data-sdt="${id}|${d}"><span class="sdt-t">${t}</span>${x.st==='busy'?'':nut(x.st==='ok'?'Ghi lại':'Ghi sổ')}</div>`;
 }
@@ -4410,14 +4410,24 @@ async function sdtTai(c){
   if(state.view==='tienmat'&&live.cash===c)sdtVe(id,d);
  }));
 }
-async function sdtGhi(id,tu,den){
+async function sdtGhi(id,tu,den,choPhepVe0){
  den=den||tu;const ngay=[];for(let d=tu;d<=den;d=addDays(d,1))ngay.push(d);
  ngay.forEach(d=>{SDT[id+'|'+d]={st:'busy'};sdtVe(id,d)});
  try{
-  const j=await backend.soDoanhThuGoi({viec:'ghi',quan:id,tu,den});const luc=new Date().toISOString();
+  const j=await backend.soDoanhThuGoi({viec:'ghi',quan:id,tu,den,...(choPhepVe0?{choPhepVe0:true}:{})});const luc=new Date().toISOString();
   (j.ngay||[]).forEach(x=>{SDT[id+'|'+x.ngay]={st:'ok',soTien:x.soTien,luc};sdtVe(id,x.ngay)});
   return j;
- }catch(e){const loi=sdtLoiChu(e);ngay.forEach(d=>{SDT[id+'|'+d]={st:'err',loi};sdtVe(id,d)});throw Object.assign(new Error(loi),{sdt:true})}
+ }catch(e){const loi=sdtLoiChu(e),ve0=e&&e.loi==='so_se_ve_0'&&Array.isArray(e.ngay)?e.ngay:null;ngay.forEach(d=>{SDT[id+'|'+d]={st:'err',loi};sdtVe(id,d)});throw Object.assign(new Error(loi),{sdt:true,ve0})}
+}
+// [CHẶN GHI ĐÈ 0Đ 22/12] Người bấm ghi: máy chủ báo ngày đang có số sẽ thành 0 → hỏi lại một lần. Tự ghi (sdtTuGhi) không hỏi, chỉ hiện lỗi.
+async function sdtGhiHoi(id,tu,den){
+ try{return await sdtGhi(id,tu,den)}
+ catch(e){
+  if(!e.ve0||!e.ve0.length)throw e;
+  const ds=e.ve0.slice(0,8).map(x=>'• '+dateVN(x.ngay)+': đang ghi '+(typeof x.soCu==='number'?money(x.soCu)+' ₫':String(x.soCu))).join('\n')+(e.ve0.length>8?'\n… và '+(e.ve0.length-8)+' ngày nữa':'');
+  if(!confirm('Không thấy đơn nào của '+SDT_QUAN[id]+' trong các ngày này, nhưng sổ đang có số:\n\n'+ds+'\n\nNếu đơn cũ đã được dọn thì bấm Huỷ để giữ số trong sổ.\nVẫn ghi đè thành 0 ₫?'))throw e;
+  return sdtGhi(id,tu,den,true);
+ }
 }
 // Tự ghi sau Xác nhận lần đầu (không chặn việc xác nhận tiền; lỗi hiện ở dòng trạng thái của ngày đó).
 function sdtTuGhi(id,d,daCo){if(SDT_QUAN[id]&&!daCo&&d<currentDate())sdtGhi(id,d).catch(()=>{});else if(SDT_QUAN[id]&&!daCo){SDT[id+'|'+d]={st:'none'}}}
@@ -4430,7 +4440,7 @@ async function sdtGhiKhoang(event){
  event.preventDefault();const f=new FormData(event.target),id=f.get('quan'),tu=f.get('tu'),den=f.get('den'),btn=event.target.querySelector('[type="submit"]'),kq=$('#sdtKq');
  if(!tu||!den||tu>den){kq.innerHTML='<p class="err">Từ ngày phải trước hoặc bằng đến ngày.</p>';return}
  btn.disabled=true;kq.innerHTML='<p class="cash-msg">Đang đọc đơn và ghi sổ…</p>';
- try{const j=await sdtGhi(id,tu,den),tong=(j.ngay||[]).reduce((s,x)=>s+(Number(x.soTien)||0),0);
+ try{const j=await sdtGhiHoi(id,tu,den),tong=(j.ngay||[]).reduce((s,x)=>s+(Number(x.soTien)||0),0);
   kq.innerHTML=`<div class="detail-row"><span>${esc(SDT_QUAN[id])} · ${(j.ngay||[]).length} ngày</span><b class="num">${money(tong)} ₫</b></div>`+(j.ngay||[]).map(x=>`<div class="detail-row"><span>${dateVN(x.ngay)} · ${x.cach==='chen'?'thêm dòng':'ghi đè'}${x.trung?' · sổ có '+x.trung.length+' dòng trùng ngày':''}</span><b class="num">${money(x.soTien)} ₫</b></div>`).join('');
  }catch(e){kq.innerHTML=`<p class="err">${esc(e.message)}</p>`}
  btn.disabled=false;

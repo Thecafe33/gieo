@@ -98,6 +98,7 @@ firebase.initializeApp({
 const auth = firebase.auth();
 const TEN = { gg01: 'Gieo Gieo', tc33: 'The cafe 33', xofa: 'XOFA' };
 const LOI = {
+  so_se_ve_0: 'Không ghi: máy chủ không thấy đơn nào nhưng sổ đang có số tiền',
   sheet_chua_chia_se: 'Sổ chưa chia sẻ cho máy chủ', khong_co_quyen: 'Tài khoản này không được ghi sổ',
   sheet_thieu_tab: 'Sổ thiếu tab', sheet_thieu_tong_cong: 'Sổ thiếu dòng «Tổng cộng»', sheet_thieu_tieu_de: 'Sổ thiếu dòng tiêu đề «Ngày tháng»',
   ngay_tuong_lai: 'Ngày chưa tới', qua_nhieu_ngay: 'Khoảng ngày quá dài', phien_khong_hop_le: 'Phiên đăng nhập hết hạn — tải lại trang'
@@ -145,8 +146,18 @@ async function goi(body) {
   let r, j = {};
   try { r = await fetch(URL_HAM, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) }); j = await r.json(); }
   catch (e) { throw new Error('Chưa gọi được máy chủ ghi sổ — kiểm tra mạng (hoặc hàm gieoSoDoanhThu chưa được deploy).'); }
-  if (!j || !j.ok) throw new Error(loiChu(j));
+  if (!j || !j.ok) throw Object.assign(new Error(loiChu(j)), { ve0: j && j.loi === 'so_se_ve_0' && Array.isArray(j.ngay) ? j.ngay : null });
   return j;
+}
+// [CHẶN GHI ĐÈ 0Đ 22/12] Ngày đang có số mà tính ra 0đ → hỏi lại; Huỷ = giữ nguyên sổ của cả lượt đó.
+async function goiHoi(body) {
+  try { return await goi(body); }
+  catch (e) {
+    if (!e.ve0 || !e.ve0.length) throw e;
+    const ds = e.ve0.slice(0, 8).map(x => '• ' + vn(x.ngay) + ': đang ghi ' + (typeof x.soCu === 'number' ? tien(x.soCu) : String(x.soCu))).join('\n') + (e.ve0.length > 8 ? '\n… và ' + (e.ve0.length - 8) + ' ngày nữa' : '');
+    if (!confirm('Không thấy đơn nào trong các ngày này, nhưng sổ đang có số:\n\n' + ds + '\n\nNếu đơn cũ đã được dọn thì bấm Huỷ để giữ số trong sổ.\nVẫn ghi đè thành 0đ?')) throw e;
+    return goi(Object.assign({}, body, { choPhepVe0: true }));
+  }
 }
 async function chay() {
   const quan = document.getElementById('quan').value, tu = document.getElementById('tu').value, den = document.getElementById('den').value;
@@ -160,7 +171,7 @@ async function chay() {
   for (const [a, b] of chiaThang(tu, den)) {
     log(`<span class="dim">📅 ${esc(TEN[quan])} · ${vn(a)} → ${vn(b)} — đang ghi...</span>`);
     try {
-      const j = await goi({ viec: 'ghi', quan, tu: a, den: b, boDauKhong: !daBan });
+      const j = await goiHoi({ viec: 'ghi', quan, tu: a, den: b, boDauKhong: !daBan });
       if (j.boQua) log(`<span class="dim">   bỏ qua ${j.boQua} ngày chưa có đơn (trước ngày bán đầu tiên)</span>`);
       if ((j.ngay || []).length) daBan = true;
       (j.ngay || []).forEach(x => {

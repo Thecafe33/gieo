@@ -9,10 +9,11 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
  let n=0;const check=(v,m)=>{assert.ok(v,m);n++;console.log('ok '+m)};
  try{
   const p=await b.newPage({viewport:{width:390,height:900},timezoneId:'Asia/Ho_Chi_Minh'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  const goi=[];let loiTu=null;
+  const goi=[];let loiTu=null,ve0=false;
   await p.route('**/*',r=>{const u=r.request().url();if(u.includes('firebase-app-compat'))return r.fulfill({contentType:'application/javascript',body:mock});if(u.includes('firebasejs'))return r.fulfill({contentType:'application/javascript',body:''});if(u.startsWith(base+'/'))return r.continue();return r.abort()});
   // Máy chủ giả: Gieo bán từ 15/07; trước đó 0đ. boDauKhong → bỏ ngày 0đ đầu khoảng (như core.soNgayDauKhong).
   await p.route('https://asia-southeast1-the-cafe-33.cloudfunctions.net/gieoSoDoanhThu',r=>{const j=JSON.parse(r.request().postData());goi.push(j);
+   if(ve0&&!j.choPhepVe0)return r.fulfill({status:409,contentType:"application/json",body:JSON.stringify({ok:false,loi:"so_se_ve_0",ngay:[{ngay:j.tu,soCu:500000}]})});
    if(loiTu&&j.tu>=loiTu)return r.fulfill({status:403,contentType:'application/json',body:JSON.stringify({ok:false,loi:'sheet_chua_chia_se',email:'sa@x.iam.gserviceaccount.com'})});
    let ds=[];for(let d=j.tu;d<=j.den;){ds.push({ngay:d,soTien:d>='2026-07-15'?(d.endsWith('-20')?0:100000):0,cach:'chen'});const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+1);d=t.toISOString().slice(0,10)}
    let boQua=0;if(j.boDauKhong){const i=ds.findIndex(x=>x.soTien!==0);boQua=i<0?ds.length:i;ds=ds.slice(boQua)}
@@ -29,6 +30,12 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   const s=await p.locator('#summary').innerText();
   check(/48 ngày đã ghi/.test(s)&&/4\.600\.000/.test(s),'tổng: 17 ngày tháng 7 + 31 ngày tháng 8, ngày 20/07, 20/08 nghỉ ghi 0 → 46 × 100K ('+s+')');
   check(/bỏ qua 30 ngày/.test(await p.locator('#log').innerText())&&/bỏ qua 14 ngày/.test(await p.locator('#log').innerText()),'nhật ký báo số ngày bỏ qua trước ngày bán đầu tiên');
+  // [CHẶN GHI ĐÈ 0Đ 22/12] hỏi lại; Huỷ → lượt đó lỗi, không gọi lại
+  goi.length=0;ve0=true;let hoi='';p.once('dialog',d=>{hoi=d.message();d.dismiss()});await p.fill('#tu','2026-08-01');
+  await p.click('#btn-run');await p.waitForFunction(()=>!document.getElementById('btn-run').disabled,null,{timeout:10000});
+  check(goi.length===1&&/500\.000/.test(hoi)&&/Không ghi/.test(await p.locator('#log').innerText()),'sổ sắp về 0đ → hỏi lại, Huỷ thì giữ nguyên sổ');
+  p.once('dialog',d=>d.accept());await p.click('#btn-run');await p.waitForFunction(()=>!document.getElementById('btn-run').disabled&&/✅/.test(document.getElementById('summary').textContent),null,{timeout:10000});
+  check(goi.length===3&&goi[2].choPhepVe0===true,'đồng ý → gọi lại kèm choPhepVe0');ve0=false;
   // Lỗi cấu hình (chưa chia sẻ sổ) → dừng, báo email
   goi.length=0;loiTu='2026-07-01';await p.fill('#tu','2026-07-01');
   await p.click('#btn-run');await p.waitForFunction(()=>!document.getElementById('btn-run').disabled,null,{timeout:10000});

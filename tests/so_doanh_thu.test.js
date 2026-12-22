@@ -57,6 +57,16 @@ function ap(rows, req) {
 const ngayCua = rows => rows.filter(r => typeof r[0] === 'number').map(r => C.ngayCuaSerial(r[0]));
 const tuDen = (a, b) => { const o = []; for (let k = a; k <= b; k = C.congNgay(k, 1)) o.push(k); return o; };
 
+// ---- [CHẶN GHI ĐÈ 0Đ 22/12] ----
+{
+  const r = bang(['2026-12-10', '2026-12-11', '2026-12-12']); r[11][2] = 0;   // 11/12 sổ đang ghi 0
+  const v = C.ngayVe0(r, [{ ngay: '2026-12-10', soTien: 0 }, { ngay: '2026-12-11', soTien: 0 }, { ngay: '2026-12-12', soTien: 5 }, { ngay: '2026-12-13', soTien: 0 }]);
+  ok(v.length === 1 && v[0].ngay === '2026-12-10' && v[0].soCu === 1000, 'ngày đang có số mà tính ra 0đ → báo; ngày sổ đã 0 / chưa có dòng / có doanh thu → cho ghi');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../functions/sodoanhthu/index.js'), 'utf8');
+  const than = src.slice(src.indexOf('async function ghi('));
+  ok(than.indexOf('kiemVe0(') > 0 && than.indexOf('kiemVe0(') < than.indexOf('ghiTab('), 'xét ngày về 0đ TRƯỚC khi ghi tab đầu tiên (từ chối = chưa ghi gì)');
+}
+
 // Sổ dài hơn 200 dòng (lỗi cũ: chỉ đọc B1:C200 → chèn ở dòng 201 + lặp dòng)
 let rows = bang(tuDen('2026-01-01', '2026-12-18'));
 ok(rows.length > 360, 'bảng giả dài ' + rows.length + ' dòng (> 200)');
