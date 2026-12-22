@@ -1,10 +1,83 @@
 # Posgieo 2.0
 
-App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, chỉ thay giao diện.
+App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sinh (navy `#0c3f79`, không Giáng sinh, không đổ bóng). Làm **vỏ trước, ruột sau**; luồng giữ như posgieo cũ, giữ các thao tác quen thuộc và chỉnh bố cục ở những chỗ khó dùng.
 
 - `KE_HOACH_GIAO_DIEN_MOI_POSGIEO_QUANLYGIEO_20-12.md` — kế hoạch + mọi quy tắc giao diện chủ dự án đã chốt (đọc trước).
-- `chay_thu/thu_posgieo_moi_v7.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
-- `chay_thu/thu_posgieo_moi_v1…v6.html` — các vòng góp ý trước (giữ để so).
+- `chay_thu/thu_posgieo_moi_v18.html` — **bản chạy thử hiện hành** (bấm được, dữ liệu giả, không Firebase): màn bán + thanh toán (đợt 1) và Doanh thu / Lịch sử / Chi tiết đơn / Chi phí / Ca làm việc / Máy in / Mở két / Bổ sung bill (đợt 2), Kho (đợt 3). Mã thử: quản lý 3337, nhân viên 1111 / 2222 / 3333; SĐT thành viên 0901234567, 0912345678.
+- `chay_thu/thu_posgieo_moi_v1…v17.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
 
-Chưa làm: Kho (đợt vỏ 3), quanlygieo mới, ruột (dữ liệu / nghiệp vụ thật).
+## Nút nổi trên chi tiết đơn — v18
+
+Nội dung bill cuộn sát đáy màn hình, phía sau ba nút xoá, in tem và in bill. Cuộn đến cuối để đưa dòng cuối lên trên các nút. Vị trí và kích thước nút giữ nguyên như v17.
+
+## Màu nền, góc bo và nút — v17
+
+Giữ bố cục v16 cho Lịch sử, Chi tiết đơn, In lại tem và Thêm topping. Dùng nền xám trắng `#f5f5f7`, nút chính navy `#0c3f79` và góc bo theo `index_giangsinh.html`. Giữ màu phân loại giao dịch của POS gốc. Không đổi kích thước, khoảng cách hay xử lý dữ liệu.
+
+## Lịch sử và chi tiết đơn — v16
+
+Trở lại bố cục của `posgieo.html` và cách trình bày món trong `pos_orders.v1.js`. Bỏ hình minh hoạ, kiểu vé và mép giấy xé của v15. Giữ màu phân loại thanh toán, mã bill đầy đủ và các nút thao tác gốc. Dành khoảng riêng cho ba nút cuối màn hình để tránh che dữ liệu. Bộ lọc thanh toán nằm trong ô tìm kiếm. Giữ cách tính tiền bổ sung của v14.
+
+## Bản thử đã thay thế — v15
+
+Bản thử riêng cho Lịch sử, Chi tiết đơn, chọn ly thêm topping và in lại tem. Dùng logo Gieo Gieo nhúng trong `index_giangsinh.html`, nền kem và màu phân loại của `posgieo.html`. Giữ navy và Cal Sans. Hình ly và món ăn là minh hoạ SVG mới.
+
+- Số thứ tự và giờ ở mép trái. Ngày nằm trên nhóm đơn, mã bill đầy đủ trong chi tiết. Tìm đơn cũ vẫn cần đủ mã hoặc số điện thoại.
+- Giữ thứ tự ưu tiên màu của POS gốc. Tính riêng dùng tím, chuyển khoản dùng hồng, đơn app còn lại dùng xanh lá. Đơn app chuyển khoản vẫn có nhãn APP. Mỗi phương thức có tên và biểu tượng riêng.
+- Hoá đơn gom thông tin thanh toán và danh sách món trên cùng tờ giấy. Mỗi ly vẫn ghi tên, cỡ, đá và topping bằng chữ.
+
+## Lịch sử, chi tiết đơn và in lại tem — v14
+
+- Mở Lịch sử, lọc theo tiền mặt, chuyển khoản hoặc tính riêng. Thanh tìm kiếm và bộ lọc luôn hiện khi cuộn. Quay lại từ chi tiết giữ nguyên bộ lọc và từ khoá.
+- Danh sách mặc định chỉ hiện đơn trong 60 phút. Đơn cũ cần mã bill đầy đủ hoặc đủ số điện thoại. Trong bản thử, mã và thời gian thay đổi theo ngày mở trang.
+- Mở một đơn để xem tổng đã thu, phương thức thanh toán và thông tin khách ở đầu trang. Nút xoá cần PIN quản lý và nằm tách khỏi hai nút in.
+- Chọn In lại tem để bỏ chọn tất cả rồi chọn từng ly. Luồng in chỉ mô phỏng, không gửi lệnh ra máy thật.
+- Trong 10 phút đầu, thử thêm topping cho một ly của đơn thường. Tiền bổ sung được ghi riêng với bill gốc, cộng một lần vào tổng thu, gắn theo thứ tự ly khi in lại tem. Đơn tính riêng và bill lùi không có thao tác này.
+
+## Ca làm việc và Chi phí — v13
+
+- Check-in Lan (1111) và Minh (2222). Chọn Bắt đầu ca, nhập số tờ hoặc dùng nút cộng trừ. PIN mở ca xác định người giữ két.
+- Chọn Giao két hoặc check-out người giữ két khi có người khác trong ca. Mỗi bên đếm riêng và nhập PIN. Sau ba lần lệch nhau, hai người cùng đếm và ký bằng hai PIN. Khoản lệch đã ghi cho người giao được tách khỏi lần đối soát sau.
+- Khi còn một người, chọn Kết ca. Có thể bổ sung Chi phí ngay trong Đối soát mà vẫn giữ lượt đếm. Chỉ khoản chi tiền mặt làm giảm quỹ. Số nhập dưới 1.000 ở ô chi phí và tiền giữ lại được hiểu theo nghìn đồng như v12.
+- Dùng PIN Minh khi đang trong ca để cân lại bánh flan. Dùng PIN Lan để xem khoản lệch mẫu hôm qua và gửi đề nghị xem lại.
+- Dữ liệu chỉ tồn tại trong trang đang mở. Cân lại dùng mẫu riêng, chưa liên thông với Kho. Đề nghị và khoản chi chỉ mô phỏng trạng thái chờ duyệt. Giữ nguyên Kho của v12.
+
+## Tám ô Kho — v12
+
+Bản v12 tăng góc bo của tám ô lên 26 px và nền biểu tượng lên 20 px. Giữ nguyên màu, biểu tượng và luồng thao tác của v11.
+
+## Tám ô Kho — v11
+
+Bản v11 thay tám biểu tượng SVG trên màn Kho. Màu navy `#0c3f79` và nền `#0c3f791a` lấy từ `.o-tat2 .tron` trong `index_giangsinh.html`. Ô bo 20 px, nền biểu tượng bo tối đa 16 px theo `.rounded-2xl` và `.rounded-xl`. Giữ bố cục và các màn con của v10. Không dùng tuyết hay hạt châu.
+
+## Kho — v10
+
+Mở **Menu → Kho**. Các màn dùng lại bố cục, nút, biểu mẫu và hộp thoại từ POS gốc. Ưu tiên chỉnh màu navy, font Cal Sans 400 và bo góc. Khi làm tiếp, đối chiếu từng luồng với bản gốc trước khi chỉnh. Giữ các bước đã có và chỉ sửa phần được góp ý.
+
+Dữ liệu dùng chung trong một lần mở trang. Tải lại để đặt lại. Bộ chọn mã thay camera, lệnh in chỉ hiện thông báo. PIN chỉ dùng để thử giao diện. Không có kết nối kho thật, phê duyệt từ Quản lý hay đồng bộ giữa các máy.
+
+| Màn | Cách thử |
+| --- | --- |
+| Nhận hàng | Nhận 2 trong 4 hộp sữa, mở phần hàng hỏng và ghi chú. Nhận tiếp 2 hộp cùng 500 g trà. Sau khi đủ đơn, mở Nhận hàng tự do để tìm nguyên liệu. |
+| Kiểm kê | Quét ST001 hai lần, kiểm tra chỉ đếm một lần. Đếm tay nguyên liệu khác. Nhập PIN và gửi để kiểm tra mã còn thiếu. ST009 dùng để thử tìm lại hàng báo mất. Phiếu chờ duyệt không tự sửa tồn. |
+| Refill | Nhập PIN rồi chuyển đủ mục tiêu hoặc nhập số cần chuyển. Kiểm tra lại nhóm đã đủ. |
+| Hao hụt | Thử ba tab Ly thành phẩm, Bán thành phẩm và Nguyên liệu. Muốn thử huỷ theo lô, nấu xong một mẻ trước. Định mức và giá vốn chỉ là ví dụ. |
+| Nấu chế biến | Giữ các luồng v9 bên dưới. Lô đã nấu và lượng còn lại được dùng ở Hao hụt. |
+| Quét mở/hết | Mở ST001, in thử và xác nhận dán tem mở. Mở thêm ST002 để thử cảnh báo, sau đó báo hết. |
+| Tem kho | In từng tem hoặc cả nhóm, xác nhận đã dán. Tem nhận hàng và tem mở có trạng thái riêng. |
+| Báo mất tem | Chọn Sữa tươi, quét các mã còn giữ rồi đối chiếu. Thử cấp lại mã còn thiếu hoặc chọn theo ngày nhận. Kiểm tra mã đổi nhưng tồn không đổi. |
+
+Mã giao diện Kho nằm trong `warehouse-source` của file HTML. Các phần hiển thị lấy từ `posgieo.html`, `pos_receive.v2`, `pos_count.v1`, `pos_kho.v2`, `pos_stock_units.v1`, `pos_shift.v1` và `pos_prep.v2`. Phần dữ liệu thử chỉ mô phỏng các trường hợp trên.
+
+## Nấu chế biến — v9
+
+Vào Kho → Nấu chế biến. Bản thử dùng lại giao diện của pos_prep.v2, bảng cân của pos_kho.v2 và ô PIN của pos_shift.v1. Cal Sans 400 được nhúng trong màn chế biến. Tất cả định mức, thời gian và số cân dưới đây đều là ví dụ thử giao diện.
+
+- Cốt trà ô long dùng chung trà, đường và tồn quầy với Kho. Chọn tỷ lệ mẻ, nhập PIN 1111, bắt đầu nấu. Thử xem công thức, huỷ có lý do hoặc hoàn thành bằng cách nhập ml.
+- Bánh flan dùng gói mẫu. Chọn 0,25 mẻ và quét một lần. Khi hoàn thành, chọn cân cả khay → Nồi inox. Nhập 700 g để thu 200 g sau khi trừ bì 500 g. Có thể cộng nhiều lượt cân.
+- Sốt cacao dùng 500 g bột ban đầu. Với 1 mẻ, cân lại 400 g bột còn lại (900 g cả nồi). Thử số khác để mở phần giải trình chênh lệch.
+- Chạm lô còn để xem tem, chọn 1–3 bản in thử. Sửa sản lượng cần mã quản lý 3337 và lý do.
+- Bột flan và cacao là nguyên liệu mẫu riêng của màn chế biến. Chưa mô phỏng đồng bộ nhiều máy, đối chiếu nhiều mã, phục hồi giao dịch dở dang hoặc dự báo theo doanh số thật.
+
+Các phần còn lại gồm quanlygieo mới, đồng bộ dữ liệu và nghiệp vụ thật.
