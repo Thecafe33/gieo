@@ -135,11 +135,10 @@ Vỏ `posgieo` v21 đã có bước xác nhận tay bằng PIN, cho cả tách b
 
 | Xử lý | Nhánh (đuôi `_gieogieo`) |
 |---|---|
-| **Giữ tên và cấu trúc**, dọn rồi khai mới | ca, lịch, mở và đóng ngày, đoạn ca, chi phí, tài sản, cảnh báo, công thức, giá, bao bì, tem, lô, sổ kho (nhận, đổ, đếm, điều chỉnh, nấu), đơn đặt, phiếu nhận, vụ và việc, cấu hình |
+| **Giữ tên và cấu trúc**, dọn rồi khai mới | ca, lịch, mở và đóng ngày, đoạn ca, chi phí, tài sản, cảnh báo, công thức, giá, bao bì, tem, lô, sổ kho (nhận, đổ, đếm, điều chỉnh, nấu), đơn đặt, phiếu nhận, vụ và việc, cấu hình, nhật ký mở két `cash_drawer_logs` |
 | **Đổi cấu trúc** | `orders` và `billCounters` thêm `{năm}`; `pl_days` thành ảnh ngày; `pl_book` chia theo tháng; `book_closings` thêm trạng thái và phiên bản; phí kênh vào `config_history` |
 | **Thêm** | RT `ton` (lượng tem còn nguyên). Đăng ký trong `GieoData.REG` |
-| **Bỏ** | `food`, `food_menu` (không bán đồ ăn), `orders_archive`, `daily_sales_cache`, `ledger_day_summaries`, `order_stock_traces`, `dup_recovery`, `order_cancel_marks`, `customer_ac_cache`, `staff_target_days`, `assist_profile_effects`, `daily_ops`, `staff_notes`, `note_reasons`, `prep_forecasts`, `employee_stock_deductions`, `menu` (bán tại quán) |
-| **Chờ câu trả lời** | `cashfund` |
+| **Bỏ** | `cashfund`, `food`, `food_menu` (không bán đồ ăn), `orders_archive`, `daily_sales_cache`, `ledger_day_summaries`, `order_stock_traces`, `dup_recovery`, `order_cancel_marks`, `customer_ac_cache`, `staff_target_days`, `assist_profile_effects`, `daily_ops`, `staff_notes`, `note_reasons`, `prep_forecasts`, `employee_stock_deductions`, `menu` (bán tại quán) |
 | **Dùng chung, không đụng** | `customers`, `customer_adjust_logs`, `employees`, `rewards`, `rewards_mirror`, `bank_confirmations`, `kiosk_config`, `may_duoc_duyet`, `cau_hinh_bao_mat`, `gau_noel_2026*`, `so_doanh_thu_ghi`, tài khoản đăng nhập, mọi nhánh của TC33 và XOFA |
 
 `order_stock_traces`, `dup_recovery`, `order_cancel_marks` chỉ bỏ khi lõi mới đạt bước thử ở 4.2.
@@ -186,19 +185,19 @@ TC33 và XOFA vẫn đang bán, nên bước 5, 6, 8 làm ngoài giờ cao đi�
 | **6 · Mở bán** | Mục 7 bước 6–8, dựng dữ liệu, thử | Đạt cả 7 mục thử |
 | **7 · Tự động** | Sửa lỗi lịch giá, gộp bản Engine 2, bật đối chiếu rồi chạy thật | 14 ngày sạch; Engine 2 cần ít nhất 28 ngày sổ |
 
-**Rủi ro, từ nặng tới nhẹ:** đứt chuyển khoản tự nhận (của Gieo hoặc TC33) → dọn nhầm nhánh dùng chung → lõi trừ kho mới sai ở ca hiếm → sổ thuế bị ghi 0đ (đã có bản chặn, phải deploy) → công tạm bị hiểu là công thật → M01 ngừng mà không ai mở `manage` → sửa `manage` làm lệch số hai quán kia → máy cũ còn ghi được vào Firestore.
+**Rủi ro, từ nặng tới nhẹ:** đứt chuyển khoản tự nhận (của Gieo hoặc TC33) → dọn nhầm nhánh dùng chung → lõi trừ kho mới sai ở ca hiếm → sổ thuế bị ghi 0đ (đã có bản chặn, phải deploy) → công tạm bị hiểu là công thật → sửa `manage` làm lệch số hai quán kia → máy cũ còn ghi được vào Firestore.
 
-## 9. Câu còn cần bạn trả lời
+## 9. Bảy câu đã chốt (22/12, chủ dự án trả lời)
 
-| # | Câu hỏi | Đề xuất |
+| # | Việc | Đã chốt |
 |---|---|---|
-| 1 | Làm lõi ghi mới ở mục 4 chứ? | Làm, với bước thử 4.2 chặn trước |
-| 2 | «Quỹ & két» gồm những gì? Quỹ tiền mặt cũ đã huỷ | Chỉ mở két và nhật ký mở két |
-| 3 | Gỡ `gieo-automation` ngay lúc quán nghỉ? | Có |
-| 4 | Quán mở lại vẫn dùng mã `gg01`? | Có, giữ tên nhánh và mã chuyển khoản |
-| 5 | POS tra khách: gõ đủ 7 số mới gợi ý? | Có, thay cho tải cả danh sách mỗi ngày |
-| 6 | Gấu Noel có đưa vào POS 2.0 không? | Không, hết mùa trước khi mở |
-| 7 | Máy chủ ngừng mà không ai mở `manage` thì báo cách nào? | Trước mắt chỉ báo trong `manage`, thêm kênh ngoài sau |
+| 1 | Lõi ghi mới ở mục 4 | Làm, bước thử 4.2 chặn trước |
+| 2 | «Quỹ & két» | Chỉ mở két và nhật ký mở két (`cash_drawer_logs`). Bỏ `cashfund` |
+| 3 | `gieo-automation` | Gỡ lúc quán nghỉ, bật lại ở đợt 7 |
+| 4 | Mã quán mở lại | Vẫn `gg01`, giữ tên nhánh và mã chuyển khoản |
+| 5 | POS gợi ý khách | Từ **5 số đầu**, tra khi gõ, không tải cả danh sách. Không tìm được theo số đuôi |
+| 6 | Gấu Noel | Không đưa vào POS 2.0 |
+| 7 | Báo khi máy chủ ngừng | Chỉ báo trong `manage` (mở mỗi ngày), không làm kênh ngoài |
 
 ## 10. Chưa kiểm chứng
 

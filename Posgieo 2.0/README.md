@@ -9,6 +9,8 @@ App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sin
 
 ## Năm phần còn thiếu — v22
 
+Gợi ý khách: từ 5 số đầu (chốt 22/12), không còn khớp số đuôi.
+
 | Phần | Cách xem |
 | --- | --- |
 | Quét thử mã | Máy in ▸ Máy in Tem ▸ cuối trang. Bấm 3 lần ra 3 kết quả: quét được, đã huỷ, không có máy quét. |

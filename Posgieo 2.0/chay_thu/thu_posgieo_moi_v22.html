@@ -1493,8 +1493,8 @@ function goSdt(i){const so=chuanSdt(i.value);i.value=so;canhSdt(so,false);
   if(khach&&so!==khach.so&&(so.length<6||so.length===10)){if(coTpTang()){_soCu=khach.so;moLop('o-bokh');return}boKhach(true)}
   if(so.length===10&&so[0]==='0'&&(!khach||khach.so!==so)){$('kh-goi').innerHTML='';return timKhach()}
   veGoiY(so)}
-function veGoiY(so){const g=$('kh-goi');if(so.length<3||(khach&&khach.so===so)){g.innerHTML='';return}
-  const ds=Object.keys(KHACH).filter(k=>k.includes(so)).slice(0,5);
+function veGoiY(so){const g=$('kh-goi');if(so.length<5||(khach&&khach.so===so)){g.innerHTML='';return}
+  const ds=Object.keys(KHACH).filter(k=>k.startsWith(so)).slice(0,5);   // tra theo đầu số: không tải cả danh sách
   if(!ds.length){g.innerHTML='';return}
   g.innerHTML='<div class="kh-goi">'+ds.map(k=>{const i=k.indexOf(so);return `<div class="g" onclick="chonGoiY('${k}')"><span class="chu"><b>${k.slice(0,i)}<em>${so}</em>${k.slice(i+so.length)}</b><small>${esc(KHACH[k].ten)}</small></span><span class="tem">${KHACH[k].tem}/6 tem</span></div>`}).join('')+'</div>'}
 function chonGoiY(k){$('sdt').value=k;$('kh-goi').innerHTML='';timKhach()}
