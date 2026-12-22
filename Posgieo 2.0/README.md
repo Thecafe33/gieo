@@ -116,11 +116,16 @@ Các phần còn lại gồm quanlygieo mới, đồng bộ dữ liệu và nghi
 
 ## Quản lý mới (quanlygieo) — bản chạy thử
 
-File đang dùng: `chay_thu/thu_quanlygieo_moi_v4.html`, menu theo `QUYET_DINH_QUANLY.md` (đợt 1). Mở thẳng bằng trình duyệt. Chỉ là **vỏ**: số liệu là ví dụ, thao tác chỉ đổi trên màn hình, chưa nối dữ liệu. Bản v1–v3 giữ lại để đối chiếu.
+File đang dùng: `chay_thu/thu_quanlygieo_moi_v5.html`, menu theo `QUYET_DINH_QUANLY.md` (đợt 1). Mở thẳng bằng trình duyệt. Chỉ là **vỏ**: số liệu là ví dụ, thao tác chỉ đổi trên màn hình, chưa nối dữ liệu. Bản v1–v4 giữ lại để đối chiếu.
 
 Các danh sách dựng **mỗi thứ một card** theo card của quanlygieo cũ: tên (mã) bên trái, số lớn bên phải, hàng nhãn, dòng thông tin, nút thao tác ngay trên card. Ở Danh mục, ô tìm trên cùng lọc card đang hiện. Mở Kho là vào ngay Nguyên liệu; card chia cột từ khoảng 600px.
 
-Sửa công thức món, công thức mẻ, topping, bao bì: mỗi thành phần một dòng (chọn, số lượng, đơn vị, xoá), giá vốn tính ngay khi gõ; màn ngang đặt size M và L cạnh nhau. Từ 600px hộp sửa nằm giữa màn, không trải hết bề ngang.
+Sửa công thức món, công thức mẻ, topping, bao bì: mỗi thành phần một dòng (chọn, số lượng, đơn vị, xoá), giá vốn tính ngay khi gõ; màn ngang đặt size M và L cạnh nhau. Luật giao diện (v5, chủ dự án chốt):
+
+- **Chỉ dùng phông Cal Sans** (một độ đậm 400). Muốn nổi thì tăng cỡ chữ và dùng màu, không thêm phông khác.
+- **Mọi hộp nằm giữa màn hình**, kể cả trên điện thoại; không có hộp trượt từ đáy. Đầu hộp nền navy.
+- Danh sách chọn dùng hộp chọn riêng (có tìm, chia nhóm), không dùng ô chọn mặc định của trình duyệt.
+- Màu đặc chỉ dành cho việc cần chú ý: cam = sắp hết / chờ xử lý, đỏ = âm / hết hạn. Thuộc tính thường viết chữ xám.
 
 | Mục | Trong đó có |
 |---|---|
