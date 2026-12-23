@@ -107,7 +107,57 @@
   const moKho = loadKhoScreen;
   loadKhoScreen = function (...a) { if (noi) dongBo(); return moKho.apply(this, a); };
 
+  // ── In tem ở màn Kho / Chế biến: đúng hàm của POS đang chạy, máy in nối ở trang chính ──
+  async function inMot(ham, o) {
+    const T = N.in && N.in.POSTemPrinter;
+    if (!T) { toast('Máy in chưa sẵn sàng'); return false; }
+    try {
+      return await T._enqueue(async () => {
+        try { await N.in.temEnsureConnected(); } catch (e) { console.warn('[tem] nối lại lỗi', e); }
+        return T[ham](o, 1);
+      }) !== false;
+    } catch (e) { console.warn('[tem] in lỗi', e); return false; }
+  }
+  const HONG_IN = 'Chưa in được — kiểm tra máy in tem';
+  function ganInTem() {
+    const ghiTem = async (id, d) => { try { await UnitEngine.containers.annotate(id, d); return true; } catch (e) { loi(e); return false; } };
+    window.printOneStockLabel = async id => { const c = carton(id); if (c) toast(await inMot('printStockLabel', c) ? 'Đã gửi tem ' + c.code : HONG_IN); };
+    window.printOnePendingOpenLabel = async id => { const c = carton(id); if (c) toast(await inMot('printOpenLabel', c) ? 'Đã gửi tem mở ' + c.code : HONG_IN); };
+    window.printAllStockLabels = async () => {
+      const ds = STOCK_LABEL_PENDING.slice(); let hong = 0;
+      if (!ds.length) return;
+      toast('Đang in ' + ds.length + ' tem');
+      for (const c of ds) { if (!(await inMot('printStockLabel', c))) hong++; await new Promise(r => setTimeout(r, 700)); }
+      toast(hong ? hong + '/' + ds.length + ' tem chưa in được' : 'Đã gửi ' + ds.length + ' tem');
+    };
+    window.printPrepBatchLabelNow = async (id, n = 1) => {
+      const b = PREP_BATCHES_CACHE_POS.find(x => x.id === id);
+      if (!b) return toast('Không tìm thấy mẻ');
+      for (let i = 0; i < n; i++) if (!(await inMot('printPrepBatchLabel', b))) return toast(HONG_IN);
+      toast('Đã gửi ' + n + ' tem · ' + String(b.batchCode || '').replace(/[<>&]/g, ''));
+    };
+    window.submitOpenLabelPrintNow = async () => {
+      const c = _openLabelPrintCtx;
+      if (!c) return closeStockScanSheet();
+      const ok = await inMot('printOpenLabel', c);
+      _openLabelStep = ok ? 'stick' : 'failed';
+      renderOpenLabelSheet();
+    };
+    window.confirmOpenLabelStuck = async () => {
+      const c = _openLabelPrintCtx;
+      if (!c) return closeStockScanSheet();
+      await ghiTem(c.id, { openLabelPrinted: true, openLabelPrintedAt: vnDate().toISOString() });
+      deferOpenLabelPrint();
+    };
+    window.markOpenLabelStuck = async id => {
+      if (await ghiTem(id, { openLabelPrinted: true, openLabelPrintedAt: vnDate().toISOString() })) { toast('Đã đánh dấu đã dán'); openStockLabelScreen(); }
+    };
+    window.posScanAvailable = () => !!(N.in && N.in.posScanAvailable());
+    window.posScan = () => N.in ? N.in.posScan() : Promise.resolve({ ok: false, error: 'no-scanner' });
+  }
+
   function ganNoi() {
+    ganInTem();
     // Số còn lại của mã đang mở là số trên RT.
     finishContainerRemaining = async function (id) {
       const c = carton(id);

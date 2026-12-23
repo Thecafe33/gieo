@@ -4,7 +4,8 @@ var fstore = ctx.fstore, db = ctx.db, UnitEngine = ctx.UnitEngine, vnDate = ctx.
   toastAutoReport = ctx.toast, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },
   KHO_ITEMS_CACHE = [], warmHandoverWeighPOS = async function () {}, loadEmployeeShiftsTodayCache = async function () {},
   ensureKhoItemsPOS = async function () { KHO_ITEMS_CACHE = ctx.getItems(); }, ensurePrepVesselsPOS = async function () {},
-  POSTemPrinter = { printPrepBatchLabel: async function () { return false; }, printOpenLabel: async function () { return false; } };
+  POSTemPrinter = { printPrepBatchLabel: async function (b, n) { var p = ctx.inTem && ctx.inTem(); return p ? p.printPrepBatchLabel(b, n) : false; },
+    printOpenLabel: async function (c, n) { var p = ctx.inTem && ctx.inTem(); return p ? p.printOpenLabel(c, n) : false; } };
 var khong = function () {}, renderFifoAlertBar = ctx.veChuong || khong, renderPrepShortageAsk = ctx.veBuKet || khong,
   renderPrepUntrackedAsk = ctx.veBuRa || khong, resolveStaffPinWorkedToday = ctx.nguoiKy || (async function () { return null; }),
   _continueAfterShiftInventoryClosePOS = ctx.tiepKetCa || (async function () {}), doCheckOut = ctx.checkOut || (async function () {}),

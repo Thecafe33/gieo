@@ -49,6 +49,7 @@
     return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ship: !!o.isShip, method: sach(o.method), total: so(o.total),
       bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
       ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons: them[id] || [],
+      tenKhach: sach(o.customerName), giam: so(o.discountAmt), voucher: sach(o.voucherUsed),
       ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: new Date(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming } } : {}) };
   }
   const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy');

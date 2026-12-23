@@ -13,6 +13,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_menu.v1.js` | Menu, giá, size, topping, tặng topping thành viên, mua X tặng Y, giảm theo số ly (`menu_togo_gieogieo`, `toppings_gieogieo`, `togoSettings_gieogieo`) |
 | `noi_don.v1.js` | Lịch sử đơn, doanh thu, số bill (`orders_gieogieo`, `billCounters_gieogieo`, cùng dạng năm / tháng / ngày) |
 | `noi_quan.v1.js` | Đăng nhập / đăng xuất cửa hàng bằng mã 6 ký tự; quán khác GG01 ghi vào nhánh `__{mã}` qua `data_access.v9.js` (bán hàng và khung Kho). Kiểm: `tools/noi_kho/e2e_noi_quan.js` (13 mục) |
+| `noi_in.v1.js` | Máy in bill, máy in tem, máy quét, két: chạy đúng mã in của POS đang chạy (`pos_in_goc.v1.js`, sinh bằng `tools/noi_kho/trich_in.js`). In khi bán, in lại (tem trong 20 phút, ghi `label_reprints`), phiếu + tem bổ sung, tem kho / tem mở / tem mẻ ở màn Kho và Chế biến. Kiểm: `tools/noi_kho/e2e_noi_in.js` (16 mục, cầu nối Android giả) |
 | `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
@@ -92,3 +93,7 @@ Máy in, máy quét, chuông thông báo, đăng nhập cửa hàng. Doanh thu �
 4. Ly đổi tem có trần = trung bình 6 tem + 3.000đ (luật POS đang chạy), thay số 35.000đ viết cứng trong vỏ. Menu giả của vỏ cao hơn trần nên bản thử có thể không đổi được ly nào.
 
 Ba bước của POS cũ ở màn đếm bán thành phẩm mà bản nối đầu còn thiếu, đã bổ sung: bắt cân lại một lần khi lệch lớn (cân mù), hỏi lại trước khi đổ bỏ lô còn hàng trên sổ, chụp khoản bán lúc hết lô trước khi số cân ghi đè.
+
+## Chưa kiểm trên máy thật
+
+Máy in bill, máy in tem, két, máy quét mới chạy với cầu nối Android **giả** (kiểm byte lệnh gửi đi). Cần thử trên máy tính bảng của quán. Màn Máy in bỏ nút ngắt máy in tem vì app Android không có lệnh đó.

@@ -764,7 +764,7 @@
   N.sanSang.then(async () => {
     await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_ca_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
     U = window.UnitEngine; F = N.st;
-    P = window.PosCa({ fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items) });
+    P = window.PosCa({ inTem: () => N.in && N.in.POSTemPrinter, fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items) });
     // Dữ liệu ví dụ của vỏ không được lẫn vào dữ liệu thật.
     caViec.length = 0; caLechCu.length = 0; GIAO.length = 0; CB.het.length = 0; CB.nau.length = 0; caCan = {}; giaoXem = 2; daHoiBu = true;
     // Dụng cụ cân thật (để «Cân trừ bì» không dùng bì ví dụ).

@@ -65,7 +65,7 @@
     if (!chon) return hienDn();
     try {
       window.GieoData.binding.save({ storeId: chon.id, code: chon.code, name: chon.name || '', address: chon.address || '', at: new Date(Date.now() + 7 * 3600000).toISOString() });
-      for (const k of ['gg_so_bill', 'prepSugHist_v1']) localStorage.removeItem(k);   // số giữ riêng của quán cũ
+      for (const k of ['gg_so_bill', 'prepSugHist_v1', 'pos_printer_layout_cache']) localStorage.removeItem(k);   // số giữ riêng của quán cũ
     } catch (e) { return loi('Máy không lưu được (bộ nhớ trình duyệt bị chặn)'); }
     location.reload();
   };
