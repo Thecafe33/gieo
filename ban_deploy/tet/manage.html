@@ -630,7 +630,7 @@ html[data-theme="dark"] .bf-pay.is-cash{background:#1f3b2a;color:#86d9a6}html[da
 /* Đóng ngày: giảm màu nền, giữ độ tương phản của chữ/số và thao tác chi tiết. */
 .outlet-widget.is-day-closed{--c:#87918b!important;background:linear-gradient(135deg,color-mix(in srgb,var(--panel) 90%,#87918b),var(--panel));box-shadow:0 6px 20px -16px #233a2d55}
 .outlet-widget.is-day-closed .widget-brandmark{background:#819087;color:#fff}
-.widget-day-closed{display:inline-flex;align-items:center;margin-top:7px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--panel) 85%,#87918b);color:var(--muted);font-size:12px;font-weight:650;line-height:1.3;white-space:nowrap}
+.widget-warn{display:block;margin-top:7px;padding:5px 10px;border:0;border-radius:14px;background:color-mix(in srgb,var(--panel) 84%,#d97706);color:color-mix(in srgb,#b45309 80%,var(--ink,#111));font:inherit;font-size:12px;font-weight:700;line-height:1.3;text-align:left;cursor:pointer}.widget-warn span{display:block;white-space:nowrap}.widget-day-closed{display:inline-flex;align-items:center;margin-top:7px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--panel) 85%,#87918b);color:var(--muted);font-size:12px;font-weight:650;line-height:1.3;white-space:nowrap}
 /* COGS: tab riêng, ưu tiên bảng món; widget doanh thu giữ nguyên kích thước. */
 body[data-view="cogs"] #view>.page-enter{height:calc(100dvh - 87px);min-height:430px;display:flex;flex-direction:column;animation:none}
 body[data-view="cogs"] .page-head{flex-shrink:0;margin:6px 0 16px;gap:16px;align-items:center}
@@ -3015,6 +3015,19 @@ async function watchGieoDayClosed(id, ymd, on, onError){
  return fstore.collection(ggName('daily_closings_gieogieo',id)).doc(ymd).onSnapshot(
   snap=>on(!!(snap.exists&&snap.data().status==='closed')),onError);
 }
+// [CẢNH BÁO CARD] (23/12) hai việc hiện tại của một quán Gieo: việc tự động chưa có người nhận (worker ghi assigneeMissing)
+// và cân nhóm dễ nhầm quá hạn (việc Engine 2 còn chờ mà đã sang ngày hoặc ca được giao đã ra). Chỉ đọc.
+async function watchGieoCanhBao(id, ymd, on, onError){
+ await ensureAuth();validDate(ymd);
+ const goc=fstore.collection(ggName('duty_digests_gieogieo',id)),ds=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+ let giao=[],can=[],ra=new Set();
+ const bao=()=>on({giao,can:can.filter(t=>t.businessDate<ymd||ra.has(t.shiftId))});
+ const stops=[
+  goc.doc('_automation').collection('cases').where('assigneeMissing','==',true).limit(50).onSnapshot(s=>{giao=ds(s).filter(c=>c.visible!==false);bao()},onError),
+  goc.doc('_engine2').collection('tasks').where('pending','==',true).limit(100).onSnapshot(s=>{can=ds(s).filter(t=>['mixup_group_weigh','mixup_reweigh'].includes(t.kind)&&!['done','cancelled','superseded'].includes(t.status));bao()},onError),
+  fstore.collection(ggName('employee_shifts_gieogieo',id)).where('businessDate','==',ymd).onSnapshot(s=>{ra=new Set(ds(s).filter(c=>c.checkedOutAt).map(c=>c.id));bao()},onError)];
+ return()=>stops.forEach(f=>f());
+}
 async function watchBills(id, ymd, n, on){
   await ensureAuth(); validDate(ymd);
   if(typeof window!=='undefined'&&window.BillLive){const stop=window.BillLive.listen({id,day:ymd,db,...billNguon(id,ymd)},on);return()=>{stop();window.BillLive.drop(id,ymd)}}
@@ -3058,7 +3071,7 @@ async function billLivePL(id,day){
     return result;
   }finally{PL_FILL_BUSY.delete(id)}
 }
-return{readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
+return{readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
 
 })();
 
@@ -3352,6 +3365,42 @@ function gieoDaySync(){
  gieoDayPaint();
 }
 setInterval(gieoDaySync,60000); // chỉ đổi listener khi qua ngày/phạm vi, không đọc định kỳ
+// [CẢNH BÁO CARD] cùng nhịp với trạng thái quán: nhãn trên đúng card của quán, bấm vào xem danh sách.
+const GIEO_CB={day:'',watch:{},data:{}};
+function gieoCbText(id){
+ const d=state.view==='rev'&&bfShown()&&GIEO_CB.day===currentDate()&&GIEO_CB.data[id];if(!d)return '';
+ return [d.giao.length?d.giao.length+' việc chưa ai nhận':'',d.can.length?d.can.length+' cân quá hạn':''].filter(Boolean).map(t=>`<span>${esc(t)}</span>`).join('');
+}
+// Nằm luôn trong storeCard: card được vẽ lại (bill mới) vẫn giữ nhãn.
+function gieoCbTag(id){const text=gieoCbText(id);return text?`<button type="button" class="widget-warn" onclick="gieoCbOpen('${esc(id)}')">${text}</button>`:''}
+function gieoCbPaint(){
+ document.querySelectorAll('.outlet-widgets .outlet-widget[data-store]').forEach(card=>{
+  const html=gieoCbTag(card.dataset.store),tag=card.querySelector('.widget-warn');
+  if(tag){if(!html)tag.remove();else if(tag.outerHTML!==html)tag.outerHTML=html}
+  else if(html)card.querySelector('.widget-heading')?.insertAdjacentHTML('beforeend',html);
+ });
+}
+function gieoCbSync(){
+ const day=currentDate(),wanted=new Set(state.view==='rev'&&bfShown()?selectedStores().filter(s=>s.brand==='gieo'&&s.active!==false).map(s=>s.id):[]);
+ for(const[id,w]of Object.entries(GIEO_CB.watch))if(w.day!==day||!wanted.has(id)){w.stop?.();delete GIEO_CB.watch[id];delete GIEO_CB.data[id]}
+ GIEO_CB.day=day;
+ for(const id of wanted){
+  if(GIEO_CB.watch[id])continue;
+  const w=GIEO_CB.watch[id]={day,stop:null};
+  const fail=err=>{if(GIEO_CB.watch[id]!==w)return;delete GIEO_CB.data[id];gieoCbPaint();console.warn('[cảnh báo quán]',id,err)};
+  backend.watchGieoCanhBao(id,day,data=>{if(GIEO_CB.watch[id]!==w)return;GIEO_CB.data[id]=data;gieoCbPaint()},fail)
+   .then(stop=>{if(GIEO_CB.watch[id]===w)w.stop=stop;else stop()}).catch(fail);
+ }
+ gieoCbPaint();
+}
+setInterval(gieoCbSync,60000);
+function gieoCbOpen(id){
+ const d=GIEO_CB.data[id];if(!d)return;const st=stores.find(s=>s.id===id);
+ const row=(t,p)=>`<div class="cost-pend-row"><div><b>${esc(t)}</b><small>${esc(p)}</small></div></div>`;
+ openDialog('Cảnh báo · Gieo '+(st?.code||id.toUpperCase()),
+  (d.giao.length?`<p class="inline-note">Việc chưa có người nhận — phân công ở Quản lý Gieo.</p>${d.giao.map(c=>row(c.title||'Công việc',c.reason||'')).join('')}`:'')
+  +(d.can.length?`<p class="inline-note">Cân nhóm dễ nhầm quá hạn — làm ở quầy, màn Ca làm việc.</p>${d.can.map(t=>row(t.itemName||'Cân nhóm',(t.kind==='mixup_reweigh'?'Cân lại trước khi bán':'Cân bàn giao')+' · '+(t.assigneeName||'người mở ca')+' · '+dateVN(t.businessDate))).join('')}`:''));
+}
 const BF={per:15,keep:80,day:null,watch:{},list:[],fresh:new Set(),anim:new Set(),more:false,open:new Set(),err:null,timer:null};
 function bfShown(){const[from,to]=rangeDates(),today=currentDate();return from<=today&&today<=to}
 function bfSync(){
@@ -3510,7 +3559,7 @@ function storeSo(s){const[from,to]=rangeDates();if(from!==to)return'';const cur=
 function storeCard(s,total,share){
  const dayClosed=s.brand==='gieo'&&gieoDayIsClosed(s.id);
  const p=s.target?Math.floor(s.rev/s.target*100):0,isGieo=s.brand==='gieo',heading=isGieo?'Gieo Gieo':s.name,subtitle=isGieo?s.code+' · '+s.location:s.id==='tc33'?'Đồ uống + Khác':'Không gồm Food',mark=isGieo?s.code.slice(2):s.mono;
- return `<article data-store="${s.id}" class="outlet-widget${storeClosedAll(s)?' is-closed':''}${dayClosed?' is-day-closed':''}" style="--c:${storeClosedAll(s)?'#8d938f':s.c};--widget-number-size:${Math.min(13.8,74/(money(s.rev).length*.68+.9)).toFixed(2)}cqw" aria-label="${esc(s.name)}"><div class="widget-head"><span class="widget-brandmark" aria-hidden="true">${esc(mark)}</span><div class="widget-heading"><h3>${esc(heading)}</h3><p title="${esc(s.name)}">${esc(subtitle)}</p>${dayClosed?gieoDayTag():''}</div><button class="widget-open" onclick="storeDetails('${s.id}')" aria-label="Chi tiết ${esc(s.name)}">${icon('arrow')}</button></div><div class="widget-main"><div class="widget-rev-row"><button class="widget-revenue" onclick="storeDetails('${s.id}')" aria-label="Xem doanh thu ${esc(s.name)}"><span class="widget-revenue-label">Doanh thu</span><strong class="widget-revenue-value num">${money(s.rev)}<span>đ</span></strong></button><span class="widget-share" title="Chiếm ${share}% doanh thu đang xem">chiếm <b>${share}%</b></span></div>${storeSo(s)}</div><div class="widget-goal"><div class="widget-goal-row"><span>${s.offDays&&s.offDays===s.nDays?`<b class="widget-off">${icon('calendar')}Đóng cửa${s.nDays>1?' cả kỳ':rangeDates()[0]===TODAY?' hôm nay':''}</b>`:s.target?'Mục tiêu '+shortMoney(s.target)+(s.offDays?' · đóng cửa '+s.offDays+' ngày':''):'Chưa đặt mục tiêu'}</span>${s.offDays&&s.offDays===s.nDays?'':`<strong class="num ${s.target&&s.rev>=s.target?'goal-reached':''}">${s.target&&s.rev>=s.target?icon('check'):''}${s.target?p+'%':'—'}</strong>`}</div>${s.target?goalProgress(s.rev/s.target,'Mục tiêu '+s.name,true,{be:beHas(s.be)&&s.be.hoaVon>0?s.be.hoaVon/s.target:null}):beHas(s.be)&&s.be.hoaVon>0?goalProgress(s.rev/s.be.hoaVon,'Hoà vốn '+s.name,true,{mark:'Hoà vốn'}):''}</div>${beWidget(s)}<div class="widget-metrics"><div><span>Hoá đơn</span><b class="num">${money(s.count)}</b></div><div><span>Tiền mặt</span><b class="num">${money(s.cash)}</b></div><div><span>Chuyển khoản</span><b class="num">${money(s.bank)}</b></div></div></article>`;
+ return `<article data-store="${s.id}" class="outlet-widget${storeClosedAll(s)?' is-closed':''}${dayClosed?' is-day-closed':''}" style="--c:${storeClosedAll(s)?'#8d938f':s.c};--widget-number-size:${Math.min(13.8,74/(money(s.rev).length*.68+.9)).toFixed(2)}cqw" aria-label="${esc(s.name)}"><div class="widget-head"><span class="widget-brandmark" aria-hidden="true">${esc(mark)}</span><div class="widget-heading"><h3>${esc(heading)}</h3><p title="${esc(s.name)}">${esc(subtitle)}</p>${dayClosed?gieoDayTag():''}${isGieo?gieoCbTag(s.id):''}</div><button class="widget-open" onclick="storeDetails('${s.id}')" aria-label="Chi tiết ${esc(s.name)}">${icon('arrow')}</button></div><div class="widget-main"><div class="widget-rev-row"><button class="widget-revenue" onclick="storeDetails('${s.id}')" aria-label="Xem doanh thu ${esc(s.name)}"><span class="widget-revenue-label">Doanh thu</span><strong class="widget-revenue-value num">${money(s.rev)}<span>đ</span></strong></button><span class="widget-share" title="Chiếm ${share}% doanh thu đang xem">chiếm <b>${share}%</b></span></div>${storeSo(s)}</div><div class="widget-goal"><div class="widget-goal-row"><span>${s.offDays&&s.offDays===s.nDays?`<b class="widget-off">${icon('calendar')}Đóng cửa${s.nDays>1?' cả kỳ':rangeDates()[0]===TODAY?' hôm nay':''}</b>`:s.target?'Mục tiêu '+shortMoney(s.target)+(s.offDays?' · đóng cửa '+s.offDays+' ngày':''):'Chưa đặt mục tiêu'}</span>${s.offDays&&s.offDays===s.nDays?'':`<strong class="num ${s.target&&s.rev>=s.target?'goal-reached':''}">${s.target&&s.rev>=s.target?icon('check'):''}${s.target?p+'%':'—'}</strong>`}</div>${s.target?goalProgress(s.rev/s.target,'Mục tiêu '+s.name,true,{be:beHas(s.be)&&s.be.hoaVon>0?s.be.hoaVon/s.target:null}):beHas(s.be)&&s.be.hoaVon>0?goalProgress(s.rev/s.be.hoaVon,'Hoà vốn '+s.name,true,{mark:'Hoà vốn'}):''}</div>${beWidget(s)}<div class="widget-metrics"><div><span>Hoá đơn</span><b class="num">${money(s.count)}</b></div><div><span>Tiền mặt</span><b class="num">${money(s.cash)}</b></div><div><span>Chuyển khoản</span><b class="num">${money(s.bank)}</b></div></div></article>`;
 }
 let currentBuckets=[],chartClipSerial=0;
 // Một đường bao cho cả cột: chỉ hai góc trên bo, đáy và ranh giới các phần màu luôn phẳng.
@@ -3790,7 +3839,7 @@ function render(){
  if(live.error?.key===key)html=(state.view==='cogs'?mcPageHead():pageHead(label,''))+`<section class="panel load-error" role="alert"><b>Chưa tải được dữ liệu</b><p>${esc(live.error.message)}</p><button class="btn" onclick="loadCurrent(true)">${icon('refresh')}Thử lại</button></section>`;
  else if(live.ready[state.view]!==key){html=(state.view==='cogs'?mcPageHead():pageHead(label,''))+'<section class="panel live-loading" role="status"><span class="loading-ring"></span><b>Đang đọc dữ liệu…</b></section>';if(live.loadingKey!==key)queueMicrotask(()=>loadCurrent())}
  else html=({rev:dashboard,nv:staffView,lich:scheduleView,cc:attendanceView,luong:payrollView,target:targetView,hoavon:breakevenView,cogs:cogsView,chiphi:costView,duyet:gieoInboxView,taisan:assetView,tienmat:cashView,thangket:monthView,diemkh:cusView,baomat:bmView,gaunoel:()=>pageHead('Gấu Noel','Quay trúng gấu Giáng sinh 2026 · The cafe 33, XOFA, Gieo Gieo')+(window.GauNoel&&GauNoel.manageView?GauNoel.manageView():'')}[state.view])();
- $('#view').innerHTML='<div class="page-enter'+(live.noEnter?' no-anim':'')+'">'+html+'</div>';if(state.view==='gaunoel'&&window.GauNoel&&GauNoel.manageMount)GauNoel.manageMount();if(state.view==='cogs'&&MC_EDITOR?.id===state.cogsStore){mcFilter();mcProgress()}hydrateIcons();bedPaint();gieoDaySync();const sync=$('#liveSync');sync.textContent=live.loadingKey===key?'Đang cập nhật':live.error?.key===key?'Chưa tải được':live.updatedAt?'Đã cập nhật '+clockVN(vnDate(live.updatedAt).toISOString()):'Đang kết nối';sync.dataset.state=live.error?.key===key?'error':live.loadingKey===key?'loading':'ok';if(state.view==='rev'&&live.ready.rev===key){fitDashboardChart();bfFit();if(bfShown())bfSync()}
+ $('#view').innerHTML='<div class="page-enter'+(live.noEnter?' no-anim':'')+'">'+html+'</div>';if(state.view==='gaunoel'&&window.GauNoel&&GauNoel.manageMount)GauNoel.manageMount();if(state.view==='cogs'&&MC_EDITOR?.id===state.cogsStore){mcFilter();mcProgress()}hydrateIcons();bedPaint();gieoDaySync();gieoCbSync();const sync=$('#liveSync');sync.textContent=live.loadingKey===key?'Đang cập nhật':live.error?.key===key?'Chưa tải được':live.updatedAt?'Đã cập nhật '+clockVN(vnDate(live.updatedAt).toISOString()):'Đang kết nối';sync.dataset.state=live.error?.key===key?'error':live.loadingKey===key?'loading':'ok';if(state.view==='rev'&&live.ready.rev===key){fitDashboardChart();bfFit();if(bfShown())bfSync()}
 }
 // [16/11] Vẽ lại TẠI CHỖ: giữ vị trí cuộn, không hiệu ứng vào trang (dùng khi chỉ đổi vài dòng — duyệt chi phí).
 function renderKeep(){const y=window.scrollY;live.noEnter=true;try{render()}finally{live.noEnter=false}if(window.scrollY!==y)window.scrollTo(0,y)}
