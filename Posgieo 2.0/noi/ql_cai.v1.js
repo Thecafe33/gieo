@@ -15,7 +15,7 @@
   const gio = iso => { if (!iso) return ''; const d = vnDate(iso); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const THU = [[2, 'T2'], [3, 'T3'], [4, 'T4'], [5, 'T5'], [6, 'T6'], [7, 'T7'], [8, 'CN']];
   const tenThu = ds => (!ds || !ds.length || ds.length === 7 ? 'Mọi ngày' : THU.filter(([v]) => ds.includes(v)).map(([, t]) => t).join(', '));
-  const TU_KIEM = [['', 'Tích xác nhận'], ['prep_ready', 'Tự kiểm: đủ bán thành phẩm'], ['stockcount_due', 'Tự kiểm: đã kiểm kho theo lịch'], ['refill_below_min', 'Tự kiểm: không còn món dưới mức tối thiểu'], ['count_handover', 'Tự kiểm: đã đếm giao ca']];
+  const TU_KIEM = [['', 'Tích xác nhận'], ['prep_ready', 'Tự kiểm: đủ bán thành phẩm'], ['stockcount_due', 'Tự kiểm: đã kiểm kho theo lịch']];
   let dang = false;
 
   N.batPhan.push(async () => {
@@ -109,7 +109,7 @@
     FINANCE_COPY_FIELDS.forEach(k => { if (cu[k] !== undefined) o[k] = cu[k]; });
     await ref.set({ ...o, copiedFrom: tu, copiedAt: nay() }, { merge: true });
   }
-  root.caiThemQuan = () => mo('Thêm cửa hàng', oQuan(null) + '<div class="goi">Danh mục nguyên liệu, bán thành phẩm, quy tắc refill, vị trí và ngưỡng được chép từ quán đang xem. Tồn bắt đầu từ 0.</div>' + chanCai('caiTaoQuan()'));
+  root.caiThemQuan = () => mo('Thêm cửa hàng', oQuan(null) + '<div class="goi">Danh mục nguyên liệu, bán thành phẩm và ngưỡng được chép từ quán đang xem. Tồn bắt đầu từ 0.</div>' + chanCai('caiTaoQuan()'));
   root.caiTaoQuan = () => luu('cai-luu', async () => {
     const name = $('cq-ten').value.trim(), address = $('cq-dc').value.trim();
     if (!name || !address) return toast('Nhập đủ tên và địa chỉ');
@@ -151,7 +151,6 @@
     for (const name of Object.keys(root.GieoData.CATALOG_FIELDS)) {
       await themThieu(name, src => { const o = {}; root.GieoData.CATALOG_FIELDS[name].forEach(k => { if (src[k] !== undefined) o[k] = src[k]; }); return Object.assign(o, { currentStock: 0, createdAt: nay() }); });
     }
-    for (const name of ['refill_rules_gieogieo', 'storage_locations_gieogieo']) await themThieu(name, src => src);
     await chepNguong(id, cur, true);
     await chung('stores_gieogieo').doc(id).update({ catalogReady: true, seededAt: nay(), resumedSetup: dem });
     await root.GieoData.stores(true);

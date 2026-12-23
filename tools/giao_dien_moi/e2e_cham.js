@@ -2,7 +2,7 @@
 // Chạy: node tools/giao_dien_moi/e2e_cham.js [file vỏ]
 const { chromium } = require('playwright');
 const path = require('path');
-const FILE = path.resolve(process.argv[2] || path.join(__dirname, '../../Posgieo 2.0/chay_thu/thu_posgieo_moi_v34.html'));
+const FILE = path.resolve(process.argv[2] || path.join(__dirname, '../../Posgieo 2.0/chay_thu/thu_posgieo_moi_v35.html'));
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 let dat = 0, hong = 0;
 const kiem = (ten, ok, them) => { ok ? dat++ : hong++; console.log((ok ? 'ĐẠT ' : 'HỎNG ') + ten + (ok || them === undefined ? '' : ' — ' + JSON.stringify(them))); };

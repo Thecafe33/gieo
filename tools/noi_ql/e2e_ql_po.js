@@ -25,7 +25,7 @@ const vn = n => new Date(Date.now() + 7 * 3600000 - n * 86400000).toISOString().
 
 (async () => {
   await new Promise(r => web.listen(0, '127.0.0.1', r));
-  const URL_ = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_quanlygieo_moi_v7.html?kho=emu&rt=' + RT + '&fs=' + FS;
+  const URL_ = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_quanlygieo_moi_v8.html?kho=emu&rt=' + RT + '&fs=' + FS;
   await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
   await rest('DELETE', 'orders_gieogieo'); await rest('DELETE', 'active_units_gieogieo');
   await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });

@@ -23,7 +23,7 @@ const web = http.createServer((q, r) => {
 
 (async () => {
   await new Promise(r => web.listen(0, '127.0.0.1', r));
-  const URL_ = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_quanlygieo_moi_v7.html?kho=emu&rt=' + RT + '&fs=' + FS;
+  const URL_ = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_quanlygieo_moi_v8.html?kho=emu&rt=' + RT + '&fs=' + FS;
   await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
   await rest('DELETE', 'orders_gieogieo'); await rest('DELETE', 'active_units_gieogieo');
   await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });
@@ -80,39 +80,9 @@ const web = http.createServer((q, r) => {
   await p.fill('#bi-ten', 'Hộp sữa 1 lít'); await p.fill('#bi-g0', '38'); await p.click('#bi-luu');
   kiem('thêm mẫu bì bao gói', await cho(async () => (await moi('ingredient_original_packs_gieogieo')).some(x => x.name === 'Hộp sữa 1 lít' && x.variants[0].tareG === 38)), await moi('ingredient_original_packs_gieogieo'));
 
-  // ── vị trí ──
-  await sang('vt', 'kho');
-  await p.evaluate(() => moViTri()); await ngu(300);
-  await p.fill('#vt-ten', 'Tủ quầy'); await chon('#vt-loai', 'Quầy'); await p.click('#vt-luu');
-  kiem('thêm vị trí', await cho(async () => (await moi('storage_locations_gieogieo')).some(x => x.name === 'Tủ quầy' && x.type === 'Quầy' && x.active === true)), await moi('storage_locations_gieogieo'));
-  const vt = (await moi('storage_locations_gieogieo')).find(x => x.name === 'Tủ quầy').id;
-  await sang('vt', 'rule');
-  await p.evaluate(() => moRule()); await ngu(300);
-  await chon('#ru-nl', 'milk'); await chon('#ru-tu', 'kho'); await chon('#ru-den', vt);
-  await p.fill('#ru-t', '4'); await p.fill('#ru-min', '2'); await p.fill('#ru-max', '6'); await p.click('#ru-luu');
-  kiem('tạo quy tắc, số tính theo hộp → ml', await cho(async () => (await moi('refill_rules_gieogieo')).some(x => x.itemId === 'milk' && x.targetBase === 4000 && x.minBase === 2000 && x.maxBase === 6000 && x.mustCount === true && x.countTiming === 'both' && x.refillTiming === 'open' && x.active === true)), await moi('refill_rules_gieogieo'));
-  const r1 = (await moi('refill_rules_gieogieo'))[0];
-  await ngu(400);
-  await p.evaluate(id => moRule(id), r1.id); await ngu(300);
-  await p.evaluate(() => $('ru-chan').click()); await p.click('#ru-luu');
-  kiem('đổi cấu hình: giữ nguyên quy tắc', await cho(async () => (await doc('refill_rules_gieogieo', r1.id))?.blockingClose === true), await moi('refill_rules_gieogieo'));
-  await ngu(400);
-  await p.evaluate(id => moRule(id), r1.id); await ngu(300);
-  await p.fill('#ru-t', '5'); await p.click('#ru-luu');
-  kiem('đổi mức cần: một quy tắc mới, quy tắc cũ bỏ', await cho(async () => { const ds = await moi('refill_rules_gieogieo'); return ds.length === 1 && ds[0].targetBase === 5000 && ds[0].id !== r1.id && ds[0].blockingClose === true; }), await moi('refill_rules_gieogieo'));
-  await ngu(400);
-  await p.evaluate(() => moRule()); await ngu(300);
-  await chon('#ru-nl', 'milk'); await chon('#ru-tu', 'kho'); await chon('#ru-den', vt); await p.fill('#ru-t', '1'); await p.click('#ru-luu'); await ngu(500);
-  kiem('không tạo quy tắc trùng', (await moi('refill_rules_gieogieo')).length === 1, await moi('refill_rules_gieogieo'));
-  await p.evaluate(() => dong());
-
-  await sang('vt', 'ton');
-  await bamThe('Sữa', 'Điều chỉnh'); await ngu(300);
-  await chon('#tv-vt', vt); await p.fill('#tv-so', '1500'); await p.fill('#tv-nv', 'An'); await p.click('#tv-luu');
-  kiem('đặt tồn tại vị trí', await cho(async () => (await doc('inventory_items_gieogieo', 'milk')).locationStock?.[vt] === 1500), await doc('inventory_items_gieogieo', 'milk'));
-  await ngu(500);
-  t = await chu();
-  kiem('màn tồn theo vị trí hiện số vừa đặt', t.includes('1.500 ml') && t.includes('Tủ quầy'), t.slice(0, 300));
+  // ── cả quán một kho ──
+  await sang('kk');
+  kiem('Danh mục không còn mục Vị trí', await p.evaluate(() => !/Vị trí|refill/i.test(document.querySelector('.seg').parentElement.innerText)), (await chu()).slice(0, 200));
 
   // ── đếm ──
   await sang('kk');
@@ -123,8 +93,6 @@ const web = http.createServer((q, r) => {
   kiem('bật thêm cuối ca → cả hai', await cho(async () => (await doc('inventory_items_gieogieo', 'tea')).shiftCountTiming === 'both'), await doc('inventory_items_gieogieo', 'tea'));
   await ngu(500);
   await p.screenshot({ path: process.env.ANH || '/tmp/ql_vt.png' });
-  await sang('vt', 'rule');
-  await p.screenshot({ path: process.env.ANH2 || '/tmp/ql_rule.png' });
 
   console.log(`\n${dat} đạt, ${loi} hỏng`);
   await br.close(); web.close();

@@ -1,6 +1,6 @@
 # Điểm nối vỏ POS mới ↔ `engine3.v1.js`
 
-Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớp nối, v34 = v33 + tối ưu giao diện).
+Bản thử: `chay_thu/thu_posgieo_moi_v35.html` (mới nhất; v33 = v32 + lớp nối, v34 = tối ưu giao diện, v35 = cả quán một kho).
 
 - Mở bình thường: chạy dữ liệu giả như trước, không tải Firebase.
 - `?kho=emu&rt=9000&fs=8080`: nối **Firebase giả lập** (`demo-gieo`, 127.0.0.1). Lớp nối không chứa cấu hình thật.
@@ -18,13 +18,13 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_goiy.v1.js` + `pos_goiy_goc.v1.js` | Gợi ý bán thêm: luật nguyên văn `pos_assist.v1.js` (`node tools/noi_kho/trich_goiy.js`), cấu hình `sales_assist_config_gieogieo`, nhật ký gợi ý, hồ sơ thói quen khách. Kiểm: `tools/noi_kho/e2e_noi_goiy.js` (15). Giỏ và thanh toán hiện một dòng gọn, bấm «+N» mới bung đủ |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
-| `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, châm quầy, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
+| `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
 | `noi_ca.v1.js` | Màn Ca làm việc + Chi phí: đọc / ghi đúng nhánh và đúng trường của POS đang chạy; người ký ở màn Kho |
-| `pos_ca_goc.v1.js` | Đối soát tiền, đếm giao ca, kiểm kê, việc đầu ca, hạn dùng — phần tính nguyên văn (`node tools/noi_kho/trich_ca.js`) |
+| `pos_ca_goc.v1.js` | Đối soát tiền, kiểm kê, việc đầu ca, hạn dùng — phần tính nguyên văn (`node tools/noi_kho/trich_ca.js`) |
 
-Dựng lại: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
+Dựng lại: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js && node tools/giao_dien_moi/dung_v35.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
 
-Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `tools/noi_kho/e2e_noi_kho.js` — 48 mục bán / kho / menu / lịch sử (`VO=v34`); `tools/noi_kho/e2e_noi_ca.js` — 36 mục, chạy trọn một ngày ca.
+Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `tools/noi_kho/e2e_noi_kho.js` — 48 mục bán / kho / menu / lịch sử (mặc định v35); `tools/noi_kho/e2e_noi_ca.js` — 36 mục, chạy trọn một ngày ca.
 
 ## Đã nối, đã thử trên trình duyệt
 
@@ -40,14 +40,14 @@ Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `t
 | Tồn, mở tem, báo hết, huỷ mã, đổ ly | Có |
 | Nhận hàng theo đơn | Đơn đặt ghi đủ, sinh mã hộp, phiếu nhận |
 | Nấu mẻ | Bắt đầu, chốt nguyên liệu (đếm), hoàn thành, huỷ mẻ |
-| Châm quầy, hao hụt không tem, huỷ bán thành phẩm, kiểm kê | Có |
+| Hao hụt không tem, huỷ bán thành phẩm, kiểm kê | Có |
 | Chấm công | Check-in / check-out bằng PIN nhân viên thật, điều khoản lương, tối đa 2 lượt / ngày |
 | Mở ca | So với tiền giữ lại hôm trước; lệch thì bắt ghi lý do; mở đoạn ca số 1 |
-| Đầu ca | Đếm giao ca (đếm lại khi lệch, báo Quản lý), kiểm kê, huỷ lô quá hạn, việc đầu ca (tick / bỏ qua có PIN) |
+| Đầu ca | Kiểm kê, huỷ lô quá hạn, việc đầu ca (tick / bỏ qua có PIN) |
 | Chặn bán | Chưa mở ca, chưa xong việc đầu ca, đã đóng ngày |
 | Chi phí | Tiền mặt, chờ duyệt |
 | Giao két giữa ca | Đếm hai phía, chốt đoạn ca, mở đoạn mới |
-| Kết ca | Đối soát (được đếm lại 1 lần), thiếu hàng ở quầy, đếm giao ca, bán thành phẩm (cân trừ bì), kiểm kê cuối ca (đếm số + cân theo mã), bàn giao, đóng ngày |
+| Kết ca | Đối soát (được đếm lại 1 lần), bán thành phẩm (cân trừ bì), kiểm kê cuối ca (đếm số + cân theo mã), bàn giao, đóng ngày |
 
 | Menu | Món, giá M / L (món một size thì nút kia tắt), món tự chọn topping, topping giá To Go |
 | Khuyến mãi | Tặng topping thành viên; mua X tặng Y (nhiều lượt, lọc menu quà); giảm theo số ly có trần, bill ghi `discountAmt`; bán qua App ghi `appFeePct` |
@@ -64,7 +64,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 - Nấu mẻ có nguyên liệu dán tem (quét mã trước khi nấu) và chốt bằng **cân** (mới thử đếm).
 - Tìm lại mã mất, in lại tem, đánh dấu đã in.
 - Bổ sung bill «có trừ tồn».
-- Màn Ca: đếm chung khi giao két, giao két kèm check-out, «Còn dùng được» (gia hạn), «Không thấy mã», cảnh báo cân lệch lớn, nút «Refill ngay» / «Đi nấu» rồi quay lại.
+- Màn Ca: đếm chung khi giao két, giao két kèm check-out, «Còn dùng được» (gia hạn), «Không thấy mã», cảnh báo cân lệch lớn, nút «Đi nấu» rồi quay lại.
 
 ## Chưa nối
 
@@ -74,9 +74,10 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
 | Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
-| Trừ tồn quầy khi bán | Engine3 chưa có — `locationStock` không đổi theo lượng bán. POS đang chạy còn ghi đè số quầy bằng số đếm giao ca đầu ca (`ledger.setLocationStock`), bản mới cũng chưa gọi → màn Châm quầy không gợi ý lấy thêm |
 
 ## Chủ dự án bỏ (23/12)
+
+**Refill và quầy:** cả quán là một kho (cơ chế cũ làm chậm vận hành). Bỏ màn Refill, ba bước kết ca (thiếu đồ, refill, đếm quầy), đếm giao ca đầu / cuối ca, việc tự kiểm quầy. Quy tắc refill còn trên máy chủ bị bỏ qua (`getRefillRule` trả rỗng) — engine3 không sửa. Món cần đếm mỗi ca thì bật ở Quản lý ▸ Danh mục ▸ Đếm.
 
 Đơn ship (không cần thêm ở bản mới). Chiến dịch bán hàng (rườm rà) — `trich_goiy.js` tắt nhà cung cấp gợi ý `campaigns`.
 
@@ -129,7 +130,7 @@ Luật realtime thật khi dán phải cho ghi `orders_gieogieo/…/{đơn}/bsKh
 
 Cầu nối nằm sẵn trong `engine3` (bản chép `gieo_engine2_pos_v5.js`); `noi_ca` cấp các tên toàn cục của POS cũ rồi gọi `GieoEngine2POS`. Kiểm: `tools/noi_kho/e2e_noi_e2.js` (12).
 
-- Giống POS đang chạy, không cần bật Engine 2: người mở ca duy nhất chính là người kết ca hôm trước thì không hỏi đếm giao ca / kiểm kê đầu ca.
+- Giống POS đang chạy, không cần bật Engine 2: người mở ca duy nhất chính là người kết ca hôm trước thì không hỏi kiểm kê đầu ca.
 - Engine 2 bật: thêm món cần cân vào danh sách cuối ca; giao cân độc lập thì màn đầu ca có dòng cân theo mã.
 - Màn kiểm kê không còn hiện lý do cân (POS đang chạy cũng không hiện).
 - «Cân trừ bì» ghi mã dụng cụ, mã bì; món ml quy theo tỷ trọng, không có tỷ trọng thì không có nút cân.
@@ -150,10 +151,9 @@ Kiểm: `tools/noi_kho/e2e_noi_nghe.js` (7).
 - Máy khác mở ca, check-in / check-out, đóng ngày: máy đang mở biết ngay, không cần tải lại.
 - Chưa ai check-in thì không bán (như POS đang chạy). Trước đó vỏ không chặn.
 
-## Tồn quầy khi bán · tồn ở màn Kho (23/12)
+## Tồn ở màn Kho (23/12)
 
-Kiểm: `tools/noi_kho/e2e_noi_quay.js` (11).
-- Bán trừ tồn quầy, cộng số chờ châm, báo «Cần refill …» như POS đang chạy; huỷ bill trả lại.
+Kiểm: `tools/noi_kho/e2e_noi_quay.js` (5).
 - Mở màn Kho thì chốt tồn hiển thị theo mã (tối đa một lần mỗi phút), vì đường bán không ghi `currentStock`.
 
 ## Review lần 3 (23/12)
@@ -163,7 +163,7 @@ Kiểm: `tools/noi_kho/e2e_noi_review3.js` (13) · ca lô hết hạn giữa lú
 - **02** · Tiền và giá vốn của bill bổ sung được nhớ trên máy tới khi ghi xong (`gg_bo_sung_{quán}`), mở lại app làm nốt, đã có rồi thì không ghi lại.
 - **03** · Hạn của lô xét theo một mốc giờ cho số sổ, số cân và số đổ bỏ.
 - **04** · `syncStock` giữ mã cần chốt lại khi ghi bản sao tem lỗi.
-- **05** · Huỷ bill hoàn tồn quầy theo dấu đã lưu lúc bán, không theo quy tắc đang bật.
+- ~~**05** · Huỷ bill hoàn tồn quầy theo dấu đã lưu~~ — không còn tồn quầy.
 - **06** · Đơn chính đã huỷ mà topping chưa hoàn được: báo «đang chờ hoàn kho», không trả đơn về lịch sử, tự làm tiếp.
 
 Còn hở: topping bổ sung trả bằng chuyển khoản sau khi đã đóng ngày, rồi huỷ cả đơn, thì khoản đối soát của phần topping không tự gỡ.

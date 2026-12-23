@@ -61,6 +61,10 @@
     const goc = db.ref.bind(db), maQuan = N.quan.storeId;     // cùng cửa hàng máy đã gắn
     GieoData.install({ fstore: st, db, storeId: maQuan });
     await tai(new URL('pos_kho_goc.v1.js', GOC).href);      // khai báo lại hàm → đè bản giả
+    // Cả quán là một kho (23/12): quy tắc refill còn trên máy chủ cũng không áp.
+    window.getPrimaryRefillRulePOS = () => null;
+    window.refillRulesSnapPOS = async () => ({ docs: [], size: 0, empty: true });
+    window.loadRefillRulesCachePOS = async () => {};
 
     UnitEngine.init({
       app: 'pos', storeId: maQuan, fstore: st, db, rootRef: () => goc(), FieldValue: firebase.firestore.FieldValue, saleCore: true,
@@ -86,8 +90,7 @@
       moNhanh,
       nghe(st.collection('inventory_items_gieogieo'), r => { D.items = r; if (noi) veLai(); }),
       nghe(st.collection('stock_containers_gieogieo'), r => { D.cartons = r; if (noi) veLai(); }),
-      nghe(st.collection('prep_items_gieogieo'), r => { PREP_ITEMS_CACHE_POS = r.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi')); }),
-      loadRefillRulesCachePOS(true)
+      nghe(st.collection('prep_items_gieogieo'), r => { PREP_ITEMS_CACHE_POS = r.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi')); })
     ]);
     PREP_VESSELS_CACHE_POS = [];
     PREP_BATCHES_CACHE_POS = [];

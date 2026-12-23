@@ -15,7 +15,7 @@
   const ngayKey = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const DA = { c: 'chung', r: 'rieng', k: 'khong' };
 
-  const D = { items: {}, preps: {}, recipes: {}, topping: {}, pkgPreset: {}, pkgOver: {}, pkgRules: [], pkgCfg: {}, bagRules: {}, bagTable: {}, refill: [], cartons: [], dangMo: {} };
+  const D = { items: {}, preps: {}, recipes: {}, topping: {}, pkgPreset: {}, pkgOver: {}, pkgRules: [], pkgCfg: {}, bagRules: {}, bagTable: {}, cartons: [], dangMo: {} };
   const bills = new Map();          // id đơn của vỏ → { path, gui }
   const nghe = new Set();           // ai cần vẽ lại khi dữ liệu kho đổi
   let st, db, U, xong, loiSanSang;
@@ -59,7 +59,7 @@
         app: 'pos', storeId: N.quan.storeId, fstore: st, db, rootRef: () => goc(), FieldValue: root.firebase.firestore.FieldValue, saleCore: true,
         businessDate: () => ngayKey(new Date()),
         getItems: () => Object.values(D.items), getPreps: () => Object.values(D.preps),
-        getRefillRule: id => D.refill.find(r => r.itemId === id) || null,
+        getRefillRule: () => null,        // cả quán là một kho: không có quầy, không refill
         getBiggestPackagingUnit: item => root.PosGoc.getBiggestPackagingUnitPOS(item),
         appFns: { computeOpenExpiry: root.PosGoc.computeOpenExpiry, posMgrError: root.PosGoc.posMgrError, handoverIsOverThreshold: root.PosGoc.handoverIsOverThreshold,
           shiftWeighCaptureBaselinePOS: (i, j) => N.kiemKe.moc(i, j) },
@@ -92,7 +92,6 @@
       bang('packaging_presets_gieogieo', r => D.pkgPreset = map(r)),
       bang('packaging_item_overrides_gieogieo', r => D.pkgOver = map(r)),
       bang('packaging_rules_gieogieo', r => D.pkgRules = r),
-      mot(st.collection('refill_rules_gieogieo').where('active', '==', true), s => D.refill = s.docs.map(d => ({ id: d.id, ...d.data() }))),
       bang('stock_containers_gieogieo', r => D.cartons = r),
       hienHanh('packaging_rules_config_gieogieo', PG.PKG_RULES_CONFIG_DEFAULTS_POS, v => D.pkgCfg = v),
       hienHanh('packaging_bagging_rules_gieogieo', PG.PACKAGING_BAGGING_DEFAULTS_POS, v => D.bagRules = v),
@@ -186,7 +185,6 @@
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => {
       if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho');
-      else if (x && x.refill && x.refill.length) N.thongBao('Cần refill: ' + x.refill.map(a => a.itemName + ' (~1 ' + a.packLabel + ' tại ' + a.destLocationName + ')').join(', '));
     })
       .catch(e => { ghiNhat('ban_loi', e.message); N.thongBao('Bill ' + don.bill + ' chưa gửi được — sẽ gửi lại'); });
     return { path: r.path, gui: r.gui, done: r.done, dong, don: data };

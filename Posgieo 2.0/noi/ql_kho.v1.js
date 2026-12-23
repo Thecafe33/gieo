@@ -1,6 +1,6 @@
 // Quản lý Gieo mới ▸ Kho ▸ Danh mục: nguyên liệu và bán thành phẩm (tạo, sửa, chỉnh tồn, ngừng dùng, lịch sử, tem, lô).
 // Ghi qua đúng hàm của quanlygieo đang chạy (ql_goc.v1.js) → engine3; ở đây chỉ là màn.
-// Chưa nối: Bì cân, Vị trí, Đếm, Cần xử lý, Tra cứu & sổ.
+// Chưa nối: Bì cân, Đếm, Cần xử lý, Tra cứu & sổ.
 (function (root) {
   'use strict';
   const N = root.NoiQL;
@@ -37,7 +37,7 @@
   const duoi = m => m.active !== false && Number(m.minStock) > 0 && Number(m.currentStock) >= 0 && Number(m.currentStock) < Number(m.minStock);
   const am = m => Number(m.currentStock) < 0;
   root.danhMuc = function () {
-    const dau = `<div class="seg" style="margin-bottom:12px">${[['nl', 'Nguyên liệu'], ['btp', 'BTP'], ['bi', 'Bì cân'], ['vt', 'Vị trí'], ['kk', 'Đếm']].map(([k, t]) => `<button class="${dmTab === k ? 'on' : ''}" onclick="dmTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
+    const dau = `<div class="seg" style="margin-bottom:12px">${[['nl', 'Nguyên liệu'], ['btp', 'BTP'], ['bi', 'Bì cân'], ['kk', 'Đếm']].map(([k, t]) => `<button class="${dmTab === k ? 'on' : ''}" onclick="dmTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
     const nut = (t, viec) => `<div class="ds-dau"><h2>${t[0]}<em>${t[1]}</em></h2><button class="nut" onclick="ghi(()=>${viec})">+ ${t[2]}</button></div>`;
     if (dmTab === 'nl') {
       const ds = root.INVENTORY_ITEMS, loc = m => nlLoc === 'all' || (nlLoc === 'duoi' ? duoi(m) : am(m));

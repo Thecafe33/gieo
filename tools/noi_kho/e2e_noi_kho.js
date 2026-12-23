@@ -219,13 +219,8 @@ const DU_LIEU = () => {
   const dem = async c => p.evaluate(async c => (await NoiKho.st.collection(c).get()).size, c);
   const chonLyDo = id => kho1(id => { const s = document.getElementById(id); s.selectedIndex = [...s.options].findIndex(o => o.value && o.value !== '__other__'); }, id);
 
-  // ── Châm quầy ──
-  await kho1(async () => { await openRefillScreen(); });
-  await ngu(500);
-  const coDong = await f.evaluate(() => { const o = document.getElementById('rfQty0'); if (!o) return document.getElementById('refillBody').innerText.slice(0, 200); o.value = '300'; return true; });
-  if (coDong === true) { await pinKho(); await kho1(() => submitRefillLine(0)); }
-  const cham = await cho(async () => (await tonDuong()).locationStock?.bar === 300);
-  kiem('châm quầy: chuyển 300 cái từ kho sang quầy, tổng tồn giữ nguyên', coDong === true && cham && (await tonDuong()).currentStock === 4900, [coDong, await tonDuong()]);
+  // ── Cả quán một kho ──
+  kiem('không còn ô Refill trong màn Kho', await f.evaluate(() => !document.getElementById('refillScreen') && !/Refill/.test(document.getElementById('khoScreen').innerText)));
 
   // ── Hao hụt nguyên liệu không tem ──
   await kho1(async () => { await openWasteScreen(); wasteSetTarget('item'); khoTxState.itemMode = 'notem'; wasteNoTemPick('sugar'); });

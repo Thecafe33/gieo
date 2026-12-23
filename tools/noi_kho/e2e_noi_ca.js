@@ -47,7 +47,8 @@ const DU_LIEU = () => ({
   shift_checklists_gieogieo: {
     c1: { phase: 'open', label: 'Lau quầy', blocking: true, order: 1, active: true },
     c2: { phase: 'open', label: 'Châm quầy', blocking: true, order: 2, active: true, autoCheck: 'refill_below_min' },
-    c3: { phase: 'close', label: 'Đổ rác', blocking: true, order: 1, active: true }
+    c3: { phase: 'close', label: 'Đổ rác', blocking: true, order: 1, active: true },
+    c4: { phase: 'open', label: 'Châm đá', blocking: true, order: 3, active: true }
   },
   prep_vessels_gieogieo: { v1: { name: 'Khay thử', variants: [{ id: 'a', label: 'Mặc định', tareG: 200 }] } },
   finance_gieogieo: { current: { cashToleranceAmount: 1000 } },
@@ -57,7 +58,7 @@ const DU_LIEU = () => ({
 
 (async () => {
   await new Promise(r => web.listen(0, '127.0.0.1', r));
-  const WEB = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_posgieo_moi_' + (process.env.VO || 'v34') + '.html';
+  const WEB = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_posgieo_moi_' + (process.env.VO || 'v35') + '.html';
   await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
   await rest('DELETE', 'orders_gieogieo'); await rest('DELETE', 'active_units_gieogieo'); await rest('DELETE', 'rev_marks_gieogieo');
   await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });
@@ -132,16 +133,9 @@ const DU_LIEU = () => ({
   const mo = await doc('daily_openings_gieogieo', HOM_NAY), doan1 = await doc('shift_segments_gieogieo', HOM_NAY + '_1');
   kiem('mở ca: ghi quỹ, mệnh giá, chênh lệch và đoạn ca số 1', mo.openingCash === 1000000 && mo.denominations['500000'] === 2 && mo.prevVariance === 100000 && mo.openingVarianceNote && doan1?.custodianId === 'e1' && doan1.status === 'open', { mo, doan1 });
 
-  // ── Đếm giao ca đầu ca (đếm lại khi lệch) ──
-  kiem('đếm giao ca: hiện đúng món theo quy tắc châm quầy', await toiMan(/Đếm giao ca đầu ca[\s\S]*Ly/), await chu());
-  await go('#ca-cuon input[data-k="0"]', '30'); await bam('#dem-ok');
-  kiem('lệch ca trước quá 5% → bắt đếm lại', await toiMan(/Đếm lại giao ca/), await chu());
-  await go('#ca-cuon input[data-k="0"]', '30'); await bam('#dem-ok');
-  await pin('1111');
-  await cho(async () => !!(await doc('handover_counts_gieogieo', HOM_NAY + '_open')));
-  const gc = await doc('handover_counts_gieogieo', HOM_NAY + '_open');
-  await cho(async () => (await tat('alerts_gieogieo')).some(a => a.type === 'handover_variance'));
-  kiem('đếm giao ca: lưu hai lượt đếm và báo Quản lý', gc.lines[0].countedQty === 30 && gc.lines[0].countedQty2 === 30 && (await tat('alerts_gieogieo')).some(a => a.type === 'handover_variance' && a.varianceQty === -10), gc);
+  // ── Cả quán một kho: mở ca xong vào thẳng kiểm kê ──
+  const cham = () => p.evaluate(() => document.querySelectorAll('#m-ca .cham button').length);
+  kiem('không đếm giao ca: mở ca xong là kiểm kê, còn 3 bước đầu ca', await toiMan(/Kiểm kê đầu ca/) && await cham() === 3, [await chu(), await cham()]);
 
   // ── Kiểm kê đầu ca ──
   await toiMan(/Kiểm kê đầu ca/);
@@ -157,12 +151,13 @@ const DU_LIEU = () => ({
   kiem('huỷ lô quá hạn bằng engine', (await doc('prep_batches_gieogieo', 'cu')).qtyRemaining === 0, await doc('prep_batches_gieogieo', 'cu'));
 
   // ── Việc đầu ca ──
-  kiem('việc đầu ca: đúng danh sách Quản lý cấu hình', await toiMan(/Việc đầu ca[\s\S]*Lau quầy[\s\S]*Châm quầy/), await chu());
+  kiem('việc đầu ca: đúng danh sách Quản lý cấu hình', await toiMan(/Việc đầu ca[\s\S]*Lau quầy[\s\S]*Châm đá/), await chu());
+  kiem('việc tự kiểm quầy trong cấu hình cũ không hiện', !/Châm quầy/.test(await chu()), await chu());
   await chup('viec_dau_ca');
   kiem('còn việc bắt buộc thì vẫn chặn bán', await p.evaluate(() => duocBan() === false));
   await p.evaluate(() => { dongLop('o-chan'); viecXong('c1'); }); await pin('1111');
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length === 1);
-  await p.evaluate(() => moBoViec('c2')); await p.evaluate(() => { $('bo-ly').value = 'hết ly ở kho'; boViec(); }); await pin('1111');
+  await p.evaluate(() => moBoViec('c4')); await p.evaluate(() => { $('bo-ly').value = 'hết ly ở kho'; boViec(); }); await pin('1111');
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistOverrides || []).length === 1);
   await ngu(500);
   const d0 = await doc('daily_openings_gieogieo', HOM_NAY);
@@ -211,13 +206,10 @@ const DU_LIEU = () => ({
   let dg = await doc('daily_closings_gieogieo', HOM_NAY);
   kiem('đối soát đạt: số phải có theo đoạn ca đang giữ', dg.finalExpectedCash === tienKet && dg.finalVariance === 0 && dg.closingStaff === 'Minh Thử' && dg.attemptCount === 2, dg);
 
-  // ── Refill chặn → ghi lý do ──
-  kiem('thiếu hàng ở quầy: chặn kết ca', await toiMan(/Thiếu đồ bắt buộc[\s\S]*Ly/), await chu());
-  await p.evaluate(() => { moLyDo(); $('ly-ly').value = 'kho hết ly'; ghiLyDo(); }); await pin('2222');
-  await cho(async () => ((await doc('daily_closings_gieogieo', HOM_NAY)).refillOverrides || []).length === 1);
-  if (await toiMan(/Kiểm tra Refill/, 2500)) { await p.evaluate(() => document.querySelectorAll('.rf-tich').forEach(i => i.click())); await bam('#rf-ok'); }
+  // ── Đối soát xong vào thẳng bán thành phẩm ──
+  kiem('không hỏi refill, không đếm quầy: còn 5 bước kết ca', await toiMan(/Đếm bán thành phẩm/) && await cham() === 5 && !/[Rr]efill|giao ca/.test(await chu()), [await chu(), await cham()]);
 
-  // ── Đếm giao ca cuối, bán thành phẩm, kiểm kê ──
+  // ── Bán thành phẩm, kiểm kê ──
   const banPrep = q => p.evaluate(async q => { const r = await UnitEngine.sale.sell({ id: 'thu_' + Date.now(), total: 0, need: {}, needPrep: { pearl: q }, data: { boSungCua: 'thu', itemsArray: [], total: 0 }, staff: '' }); await r.done; }, q);
   await banPrep(100);                                  // sổ còn 900 g (bản lô Firestore chưa biết)
   await p.evaluate(async () => {
@@ -231,10 +223,8 @@ const DU_LIEU = () => ({
       }
     }
   });
-  await toiMan(/Đếm giao ca cuối ca/);
-  await go('#ca-cuon input[data-k="0"]', '28'); await bam('#dem-ok');
-  await cho(async () => !!(await doc('handover_counts_gieogieo', HOM_NAY + '_close')));
-  kiem('đếm giao ca cuối ca: lưu cho ca mai đối chiếu', (await doc('handover_counts_gieogieo', HOM_NAY + '_close')).lines[0].countedQty === 28);
+  await p.evaluate(() => kc(5));                        // đọc lại lô sau khi gieo thêm
+  kiem('không còn bản ghi đếm giao ca hôm nay', !(await doc('handover_counts_gieogieo', HOM_NAY + '_open')) && !(await doc('handover_counts_gieogieo', HOM_NAY + '_close')));
   kiem('bán thành phẩm: liệt kê lô còn lại', await toiMan(/Đếm bán thành phẩm[\s\S]*LO1/), await chu());
   await chup('btp');
   await bam('#ca-cuon [data-can="lo1"]'); await ngu(400);

@@ -108,7 +108,7 @@ const DU_LIEU = () => {
   const vn = d => new Date(d + 7 * 3600000).toISOString().slice(0, 10), HOM_NAY = vn(Date.now()), HOM_QUA = vn(Date.now() - 86400000);
   const chuan = async () => {
     await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
-    await p.waitForFunction(() => NoiKho.du.refill.length === 3 && MENU.length > 0 && CIN.length > 0);
+    await p.waitForFunction(() => MENU.length > 0 && CIN.length > 0);
     await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = [];
       window.TB = []; const g = window.toast; window.toast = m => { TB.push(String(m)); g(m); }; });
   };

@@ -7,6 +7,11 @@ App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sin
 - `chay_thu/thu_posgieo_moi_v1…v31.html` — các vòng góp ý trước (giữ để so).
 - `mau/mau_posgieo_moi_vo_v1…v8.html` — mẫu tĩnh đợt 1 (v8 = bố cục màn Thanh toán đã chốt).
 
+## Cả quán là một kho — v35
+
+- Bỏ **Refill / quầy** và **đếm giao ca**. Đầu ca còn 3 bước (quỹ → kiểm kê → hạn dùng), kết ca còn 5 (đối soát → bán thành phẩm → kiểm kê → bàn giao → đóng ngày).
+- Bản mới nhất: `chay_thu/thu_posgieo_moi_v35.html` và `chay_thu/thu_quanlygieo_moi_v8.html`.
+
 ## Lớp mờ sidebar, màn đăng nhập — v32
 
 - Mở sidebar thì cả thanh đầu trang và thanh Thanh toán cũng mờ (trước để lộ vùng trắng).

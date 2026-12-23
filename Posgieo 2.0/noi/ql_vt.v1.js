@@ -1,11 +1,11 @@
-// Quản lý Gieo mới ▸ Kho ▸ Danh mục: Bì cân, Vị trí (quy tắc refill, tồn theo vị trí, vị trí kho), Đếm.
-// POS mới đọc đúng các trường này (refill_rules, shiftCountTiming, prep_vessels) qua hàm chép từ posgieo.
+// Quản lý Gieo mới ▸ Kho ▸ Danh mục: Bì cân, Đếm. Cả quán là một kho (23/12): không có vị trí / quầy / quy tắc refill.
+// POS mới đọc đúng các trường này (shiftCountTiming, prep_vessels) qua hàm chép từ posgieo.
 // Chưa nối: ảnh dụng cụ (giữ ảnh cũ khi sửa; xoá mẫu không xoá file ảnh).
 (function (root) {
   'use strict';
   const N = root.NoiQL;
   if (!N) return;
-  Object.assign(N.du, { packs: [], rules: [], viTri: [] });
+  Object.assign(N.du, { packs: [] });
   const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const item = id => root.INVENTORY_ITEMS.find(x => x.id === id);
   const q = s => esc(JSON.stringify(String(s)));
@@ -16,15 +16,13 @@
     const view = root.QL_ALL ? N.quanDs[0].id : N.view;
     const nghe = (ten, nhan) => new Promise((ok, hong) => root.GieoData.collFor(ten, view).onSnapshot(s => { nhan(s.docs.map(d => ({ id: d.id, ...d.data() }))); ok(); N.veLai(); }, hong));
     await nghe('ingredient_original_packs_gieogieo', ds => { N.du.packs = ds.sort(theoTen); });
-    await nghe('refill_rules_gieogieo', ds => { N.du.rules = ds.sort(theoTen); });
-    await nghe('storage_locations_gieogieo', ds => { N.du.viTri = ds.sort(theoTen); });
   });
 
   const luoi = ds => ds.length ? `<div class="ds">${ds.join('')}</div>` : '<div class="the"><div class="trong">Không có mục nào.</div></div>';
-  const dau = () => `<div class="seg" style="margin-bottom:12px">${[['nl', 'Nguyên liệu'], ['btp', 'BTP'], ['bi', 'Bì cân'], ['vt', 'Vị trí'], ['kk', 'Đếm']].map(([k, t]) => `<button class="${dmTab === k ? 'on' : ''}" onclick="dmTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
+  const dau = () => `<div class="seg" style="margin-bottom:12px">${[['nl', 'Nguyên liệu'], ['btp', 'BTP'], ['bi', 'Bì cân'], ['kk', 'Đếm']].map(([k, t]) => `<button class="${dmTab === k ? 'on' : ''}" onclick="dmTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
   const nutThemMoi = (t, n, nhan, viec) => `<div class="ds-dau"><h2>${t}<em>${n}</em></h2>${nhan ? `<button class="nut" onclick="ghi(()=>${viec})">+ ${nhan}</button>` : ''}</div>`;
   const cu = root.danhMuc;
-  root.danhMuc = () => (dmTab === 'bi' ? manBi() : dmTab === 'vt' ? manVt() : dmTab === 'kk' ? manDem() : cu());
+  root.danhMuc = () => (dmTab === 'bi' ? manBi() : dmTab === 'kk' ? manDem() : cu());
 
   // ── Bì cân ──────────────────────────────────────────────────────────────
   const khoang = l => { const a = (l || []).map(x => Number(x.tareG) || 0); if (!a.length) return '—'; const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${so(lo)} g` : `${so(lo)}–${so(hi)} g`; };
@@ -96,125 +94,13 @@
     }, true);
   };
 
-  // ── Vị trí ──────────────────────────────────────────────────────────────
-  const tenVt = id => N.du.viTri.find(x => x.id === id)?.name || id;
   const quyCach = m => { const p = m && (m.packagingUnits || []).find(x => x.name === m.countUnitName && Number(x.baseQty) > 1); return p ? { name: p.name, f: Number(p.baseQty) } : { name: m?.unit || '', f: 1 }; };
-  const LUC = { open: 'Đầu ca', close: 'Cuối ca', both: 'Đầu và cuối ca' };
-  function manVt() {
-    const tb = chips([['rule', 'Quy tắc refill'], ['ton', 'Tồn theo vị trí'], ['kho', 'Vị trí kho']], vtTab, 'vtTab');
-    if (vtTab === 'rule') {
-      const the = r => {
-        const k = quyCach(item(r.itemId)), v = x => so(Number(x || 0) / k.f);
-        return oc({ ten: esc(r.itemName), so: `${v(r.targetBase)} ${esc(k.name)}`, soPhu: 'mức cần', lop: r.active === false ? 'tat' : '',
-          nhan: [r.active === false ? ['Đang tắt', 'vang'] : null, [LUC[r.refillTiming] || LUC.open], r.mustCount ? ['Phải đếm tay khi giao ca', 'xanh'] : null, r.blockingClose ? ['Chặn đóng ngày nếu thiếu', 'do-n'] : null],
-          o: [['Tối thiểu', v(r.minBase)], ['Mức cần', v(r.targetBase)], ['Tối đa', v(r.maxBase)]], meta: `${esc(r.sourceLocationName || tenVt(r.sourceLocationId))} → <b>${esc(r.destLocationName || tenVt(r.destLocationId))}</b>`,
-          nut: nutSua(`ghi(()=>moRule(${q(r.id)}))`) + nutXoa(`ghi(()=>xoaRule(${q(r.id)}))`, 'Xoá quy tắc') });
-      };
-      return dau() + tb + nutThemMoi('Quy tắc refill', N.du.rules.length, 'Quy tắc mới', 'moRule()') + luoi(N.du.rules.map(the));
-    }
-    if (vtTab === 'ton') {
-      const co = root.INVENTORY_ITEMS.filter(m => Object.keys(m.locationStock || {}).length || N.du.rules.some(r => r.itemId === m.id));
-      return dau() + tb + nutThemMoi('Tồn theo vị trí', co.length) + luoi(co.map(m => {
-        const ds = Object.entries(m.locationStock || {});
-        return oc({ ten: esc(m.name), so: `${so(ds.reduce((s, [, v]) => s + (Number(v) || 0), 0))} ${esc(m.unit)}`, soPhu: 'tổng các vị trí', kv: ds.map(([id, v]) => [esc(tenVt(id)), `${so(v)} ${esc(m.unit)}`]),
-          nut: nutN('Điều chỉnh', `ghi(()=>moTonVt(${q(m.id)}))`) });
-      }));
-    }
-    return dau() + tb + nutThemMoi('Vị trí kho', N.du.viTri.length, 'Vị trí mới', 'moViTri()') + luoi(N.du.viTri.map(v => oc({ ten: esc(v.name), so: root.INVENTORY_ITEMS.filter(m => Number((m.locationStock || {})[v.id]) > 0).length, soPhu: 'mặt hàng',
-      lop: v.active === false ? 'tat' : '', nhan: [v.active === false ? ['Ngừng dùng', 'vang'] : null, [esc(v.type || 'Khác')]], meta: esc(v.note || ''), nut: nutSua(`ghi(()=>moViTri(${q(v.id)}))`) })));
-  }
-  const chonVt = (id, dang) => `<select id="${id}">${N.du.viTri.filter(v => v.active !== false || v.id === dang).map(v => `<option value="${esc(v.id)}" ${v.id === dang ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>`;
-
-  root.moViTri = function (id) {
-    const v = id ? N.du.viTri.find(x => x.id === id) : null;
-    mo(v ? 'Sửa vị trí' : 'Vị trí mới', `${truong('Tên vị trí', `<input id="vt-ten" value="${esc(v?.name || '')}">`)}${truong('Loại', `<select id="vt-loai">${LOCATION_TYPE_SUGGESTIONS.map(t => `<option ${t === (v?.type || 'Kho tổng') ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}${truong('Ghi chú', `<input id="vt-ghi" value="${esc(v?.note || '')}">`)}
-      <button class="nut rong" id="vt-luu" style="margin-top:14px" onclick="luuViTri(${q(id || '')})">Lưu</button>
-      ${v ? `<button class="nut rong trang" style="margin-top:8px" onclick="batViTri(${q(id)},${v.active === false})">${v.active === false ? 'Dùng lại' : 'Ngừng dùng'}</button>` : ''}`);
-  };
-  root.luuViTri = async function (id) {
-    const name = $('vt-ten').value.trim(), type = $('vt-loai').value, note = $('vt-ghi').value.trim();
-    if (!name) return toast('Nhập tên vị trí');
-    $('vt-luu').disabled = true;
-    try { if (id) await updateStorageLocation(id, { name, type, note }); else await addStorageLocation({ name, type, note }); dong(); toast('Đã lưu'); }
-    catch (e) { loi(e); }
-  };
-  root.batViTri = async function (id, bat) { dong(); try { await toggleStorageLocation(id, bat); toast(bat ? 'Đã dùng lại' : 'Đã ngừng dùng'); } catch (e) { loi(e); } };
-
-  root.moRule = function (id) {
-    const r = id ? N.du.rules.find(x => x.id === id) : null;
-    const nlDs = root.INVENTORY_ITEMS.filter(x => x.active !== false || x.id === r?.itemId);
-    if (!nlDs.length || N.du.viTri.length < 2) return root.showError('Cần có nguyên liệu và ít nhất 2 vị trí kho trước.');
-    const m = item(r?.itemId) || nlDs[0], k = quyCach(m), v = x => (r ? Number(x || 0) / k.f : '');
-    const bat = (idg, t, on) => hang(t, '', gat(on, 'batGat(this)', t).replace('<button ', `<button id="${idg}" `));
-    const chon = (idc, ds, dang) => `<select id="${idc}">${ds.map(([a, b]) => `<option value="${a}" ${a === dang ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
-    mo(r ? 'Sửa quy tắc refill' : 'Quy tắc refill mới', `${truong('Nguyên liệu', r ? `<input value="${esc(r.itemName)}" disabled><input type="hidden" id="ru-nl" value="${esc(r.itemId)}">` : `<select id="ru-nl" onchange="donViRule(this.value)">${nlDs.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>`)}
-      <div class="hai-o">${truong('Từ vị trí', chonVt('ru-tu', r?.sourceLocationId || N.du.viTri[0].id))}${truong('Đến vị trí', chonVt('ru-den', r?.destLocationId || N.du.viTri[1].id))}</div>
-      <div class="goi">Số lượng tính theo <b id="ru-dv">${esc(k.name)}</b></div>
-      <div class="hai-o">${truong('Mức cần', `<input id="ru-t" type="number" inputmode="decimal" value="${v(r?.targetBase)}">`)}${truong('Tối thiểu', `<input id="ru-min" type="number" inputmode="decimal" value="${v(r?.minBase)}">`)}${truong('Tối đa', `<input id="ru-max" type="number" inputmode="decimal" value="${v(r?.maxBase)}">`)}
-      ${truong('Bắt buộc refill lúc', chon('ru-luc', Object.entries(LUC), r?.refillTiming || 'open'))}</div>
-      ${bat('ru-dem', 'Phải đếm tay khi giao ca', r ? !!r.mustCount : true)}${truong('Đếm lúc', chon('ru-dluc', Object.entries(LUC), r?.countTiming || 'both'))}${bat('ru-chan', 'Chặn đóng ngày nếu thiếu', !!r?.blockingClose)}
-      <button class="nut rong" id="ru-luu" style="margin-top:14px" onclick="luuRule(${q(id || '')})">Lưu</button>`);
-  };
-  root.batGat = b => { const on = b.classList.toggle('on'); b.setAttribute('aria-checked', on); };
-  root.donViRule = id => { $('ru-dv').textContent = quyCach(item(id)).name; };
-  root.luuRule = async function (id) {
-    if (dangLuu) return;
-    const r = id ? N.du.rules.find(x => x.id === id) : null, m = item($('ru-nl').value), k = quyCach(m);
-    const src = N.du.viTri.find(x => x.id === $('ru-tu').value), dst = N.du.viTri.find(x => x.id === $('ru-den').value);
-    const soO = o => (Number($(o).value) || 0) * k.f, dem = $('ru-dem').classList.contains('on');
-    if (!m || !src || !dst) return toast('Thiếu dữ liệu');
-    if (src.id === dst.id) return toast('Vị trí nguồn và đích phải khác nhau');
-    if (!(soO('ru-t') > 0)) return toast('Mức cần phải lớn hơn 0');
-    if (dst.type === 'Kho tổng' && src.type !== 'Kho tổng') return root.showError(`Đang khai chuyển từ ${src.name} VÀO kho tổng ${dst.name}. Refill đi từ kho tổng ra quầy — đổi lại hai ô vị trí.`);
-    if (N.du.rules.some(x => x.id !== id && x.active !== false && x.itemId === m.id && x.destLocationId === dst.id)) return root.showError('Đã có quy tắc cho nguyên liệu này ở vị trí đến — sửa quy tắc đó.');
-    const moi = { itemId: m.id, itemName: m.name, unit: m.unit, sourceLocationId: src.id, sourceLocationName: src.name, destLocationId: dst.id, destLocationName: dst.name,
-      targetBase: soO('ru-t'), minBase: soO('ru-min'), maxBase: soO('ru-max'), refillTiming: $('ru-luc').value, mustCount: dem, countTiming: $('ru-dluc').value, blockingClose: $('ru-chan').classList.contains('on'),
-      varianceCheck: !!r?.varianceCheck, varianceTolerance: Number(r?.varianceTolerance) || 0, minDurationSec: Number(r?.minDurationSec) || 0 };
-    dangLuu = true; $('ru-luu').disabled = true;
-    try {
-      const doiSo = r && ['sourceLocationId', 'destLocationId', 'targetBase', 'minBase', 'maxBase'].some(f => (r[f] || 0) !== moi[f]);
-      if (!r) await addRefillRule(moi);
-      else if (!doiSo) await updateRefillRuleConfig(id, moi);
-      else { // đổi số / vị trí: tạo quy tắc mới rồi bỏ quy tắc cũ (cách app cũ: xoá và tạo lại)
-        const ref = await addRefillRule(moi);
-        if (moi.minDurationSec) await updateRefillRuleConfig(ref.id, moi);
-        await deleteRefillRule(id);
-      }
-      logAudit(r ? 'update' : 'create', 'refill_rule', id || m.id, moi);
-      dong(); toast('Đã lưu');
-    } catch (e) { loi(e); }
-    finally { dangLuu = false; }
-  };
-  root.xoaRule = function (id) {
-    const r = N.du.rules.find(x => x.id === id);
-    hoi('Xoá quy tắc?', `${esc(r.itemName)}: ${esc(r.sourceLocationName)} → ${esc(r.destLocationName)}`, 'Xoá', async () => {
-      try { await deleteRefillRule(id); logAudit('delete', 'refill_rule', id, { itemName: r.itemName }); toast('Đã xoá'); } catch (e) { loi(e); }
-    }, true);
-  };
-
-  root.moTonVt = function (id) {
-    const m = item(id);
-    if (!N.du.viTri.length) return root.showError('Chưa có vị trí kho.');
-    mo('Đặt tồn tại vị trí · ' + m.name, `${truong('Vị trí', chonVt('tv-vt', Object.keys(m.locationStock || {})[0] || N.du.viTri[0].id))}${truong(`Số đúng tại đó (${esc(m.unit)})`, '<input id="tv-so" type="number" inputmode="decimal">')}${truong('Người đếm', '<input id="tv-nv">')}
-      <button class="nut rong" id="tv-luu" style="margin-top:14px" onclick="luuTonVt(${q(id)})">Lưu</button>`);
-  };
-  root.luuTonVt = async function (id) {
-    const loc = N.du.viTri.find(x => x.id === $('tv-vt').value), qty = Number($('tv-so').value), staff = $('tv-nv').value.trim();
-    if ($('tv-so').value === '' || !(qty >= 0)) return toast('Nhập số đúng');
-    if (!staff) return toast('Nhập tên người đếm');
-    $('tv-luu').disabled = true;
-    try {
-      await N.U.ledger.setLocationStockManual({ itemId: id, locationId: loc.id, locationName: loc.name, qty, staff });
-      logAudit('update', 'location_stock', id, { locationId: loc.id, qty, staff });
-      dong(); toast('Đã đặt tồn');
-    } catch (e) { loi(e); }
-  };
 
   // ── Đếm: nguyên liệu nào đếm đầu ca / cuối ca ──────────────────────────
   function manDem() {
     const ds = root.INVENTORY_ITEMS.filter(m => m.active !== false && m.stockManaged !== false);
     const co = (m, k) => m.shiftCountTiming === k || m.shiftCountTiming === 'both';
-    return dau() + nutThemMoi('Thứ cần đếm', ds.length) + '<div class="ds-ghi">POS bắt đếm lúc mở ca / kết ca theo công tắc ở đây. Thứ có quy tắc refill «phải đếm» được đếm ở bước giao ca.</div>'
+    return dau() + nutThemMoi('Thứ cần đếm', ds.length) + '<div class="ds-ghi">POS bắt đếm lúc mở ca / kết ca theo công tắc ở đây.</div>'
       + luoi(ds.map(m => { const k = quyCach(m); return oc({ ten: esc(m.name), so: `${so(Number(m.currentStock || 0) / k.f)} ${esc(k.name)}`, soPhu: 'đang ghi',
         kv: [['Đếm đầu ca', gat(co(m, 'open'), `ghi(()=>datDem(${q(m.id)},'open'))`, 'Đếm đầu ca ' + esc(m.name))], ['Đếm cuối ca', gat(co(m, 'close'), `ghi(()=>datDem(${q(m.id)},'close'))`, 'Đếm cuối ca ' + esc(m.name))]] }); }));
   }

@@ -1,5 +1,5 @@
 // Vỏ POS (v33; VO=v34 để thử bản mới) + lớp nối + engine3 trên Firebase giả lập. Đọc lại máy chủ sau mỗi thao tác.
-// Tồn quầy khi bán / huỷ. Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_quay.js"
+// Cả quán một kho: bán / huỷ không đụng tồn quầy, quy tắc refill cũ còn trên máy chủ cũng bỏ qua. Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_quay.js"
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
@@ -104,39 +104,18 @@ const DU_LIEU = () => {
   const quay = async id => { const d = await item(id); return [(d.locationStock || {}).bar, (d.unrefilledConsumption || {}).bar || 0]; };
   const cho = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await ngu(150); } return false; };
   const la = async (id, a, b) => cho(async () => String(await quay(id)) === String([a, b]));
-  await p.waitForFunction(() => NoiKho.du.refill.length === 3);
   await p.evaluate(() => { window.TB = []; const g = window.toast; window.toast = m => { TB.push(String(m)); g(m); }; });
-  const toast = () => p.evaluate(() => TB.filter(m => m.includes('Cần refill')));
   const ban = () => p.evaluate(async () => { monDangChon = monOf('ts'); themMon('M'); themMon('M'); await xongDon('Tiền mặt', 0); return DON[0].id; });
   const huy = id => p.evaluate(id => { deId = id; hoiXoaDon(); $('pin-nhap').value = '3337'; $('xoa-ly').value = 'thử'; xacPin(); }, id);
+  const yen = async () => String(await quay('cups')) === '3,0' && String(await quay('tea')) === '25,0';
+  const daGui = () => cho(async () => await p.evaluate(() => NoiKho.choGui()) === 0);
 
-  await ban();
-  kiem('bán 2 ly: tồn quầy ly 3 → 1, chờ refill 2', await la('cups', 1, 2), await quay('cups'));
-  kiem('bán: trà ở quầy 25 → 5, chờ refill 20 g', await la('tea', 5, 20), await quay('tea'));
-  kiem('chưa đủ một ống thì không nhắc', (await toast()).length === 0, await toast());
-  const d2 = await ban();
-  kiem('bán tiếp: quầy chặn sàn 0, chờ refill cộng dồn', await la('cups', 0, 4) && await la('tea', 0, 40), [await quay('cups'), await quay('tea')]);
-  await cho(async () => (await toast()).length > 0);
-  kiem('đủ một ống: nhắc refill như POS', (await toast()).join() === 'Cần refill: Ly (~1 ống tại Quầy pha)', await toast());
-
-  await huy(d2);
-  kiem('huỷ bill: trả đúng số đã trừ ở quầy (không phải số theo định mức)', await la('cups', 1, 2) && await la('tea', 5, 20), [await quay('cups'), await quay('tea')]);
-
-  // Máy chủ nhận bill nhưng phần tồn quầy lỗi: giữ trong hộp chờ, gửi lại chỉ trừ một lần.
-  await p.evaluate(() => { const st = NoiKho.st, g = st.runTransaction.bind(st);
-    let n = 0; st.runTransaction = f => g(async t => { const get = t.get.bind(t); let quay = false;
-      t.get = r => { if (/_quay$/.test(r.id)) quay = true; return get(r); }; const kq = await f(t); if (quay && !n++) throw new Error('mất mạng'); return kq; }); });
-  await ban();
-  await ngu(1200);
-  kiem('lỗi giữa chừng: chưa trừ quầy, bill còn trong hộp chờ', String(await quay('cups')) === '1,2' && await p.evaluate(() => NoiKho.choGui()) === 1, [await quay('cups'), await p.evaluate(() => NoiKho.choGui())]);
-  await p.evaluate(() => UnitEngine.sale.flush());
-  await p.evaluate(() => UnitEngine.sale.flush());
-  kiem('gửi lại: trừ đúng một lần', await la('cups', 0, 4) && await p.evaluate(() => NoiKho.choGui()) === 0, await quay('cups'));
-
-  // Huỷ từ lịch sử sau khi nạp lại trang: hộp bán đã xong, vẫn trả đúng.
-  const d3 = await p.evaluate(() => DON[0].id);
-  await huy(d3);
-  kiem('huỷ: trả lại', await la('cups', 1, 2) && await la('tea', 5, 20), [await quay('cups'), await quay('tea')]);
+  await ban(); await daGui(); await ngu(800);
+  kiem('bán 2 ly: tồn quầy không đổi, không đếm chờ refill', await yen(), [await quay('cups'), await quay('tea')]);
+  const d2 = await ban(); await daGui();
+  await huy(d2); await daGui(); await ngu(800);
+  kiem('huỷ bill: tồn quầy vẫn không đổi', await yen(), [await quay('cups'), await quay('tea')]);
+  kiem('không nhắc refill', await p.evaluate(() => !TB.some(m => /refill/i.test(m))), await p.evaluate(() => TB));
 
   // Mở màn Kho: tồn hiển thị tính cả số đã bán trong ngày.
   const truoc = (await item('tea')).currentStock;

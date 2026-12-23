@@ -1,6 +1,6 @@
 # Điểm nối vỏ Quản lý Gieo mới (v7)
 
-Bản chạy thử `chay_thu/thu_quanlygieo_moi_v7.html` = vỏ v6 + lớp nối, dựng bằng `node tools/noi_ql/dung_ql_v7.js`.
+Bản chạy thử `chay_thu/thu_quanlygieo_moi_v8.html` = vỏ v6 + lớp nối (`node tools/noi_ql/dung_ql_v7.js`) rồi bỏ mục Vị trí (`node tools/noi_ql/dung_ql_v8.js`).
 Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Firebase giả lập).
 
 | File | Việc |
@@ -8,7 +8,7 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_noi.v1.js` | khởi động, chọn điểm bán (đổi điểm thì nạp lại trang), danh mục nguyên liệu |
 | `ql_po.v1.js` | Đặt hàng: đơn, phiếu nhận, sửa phiếu 3 bước, gợi ý đặt |
 | `ql_kho.v1.js` | Kho ▸ Danh mục: nguyên liệu, bán thành phẩm |
-| `ql_vt.v1.js` | Kho ▸ Danh mục: Bì cân, Vị trí, Đếm |
+| `ql_vt.v1.js` | Kho ▸ Danh mục: Bì cân, Đếm |
 | `ql_tra.v1.js` | Kho ▸ Tra cứu & sổ, ô tìm mã |
 | `ql_xl.v1.js` | Kho ▸ Cần xử lý |
 | `ql_mon.v1.js` | Món & ưu đãi ▸ Món, Topping |
@@ -29,10 +29,9 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Lịch sử = sổ kho + lượng bán 14 ngày đọc từ bill.
 - Chưa có trên form vỏ: nguyên liệu «vật tư bao bì», chọn đơn vị kiểm kê khác quy cách, tỉ trọng, mẫu bì nguyên gói, nhiều dụng cụ cân, in tem, xoá hẳn.
 
-## Kho ▸ Bì cân, Vị trí, Đếm
+## Kho ▸ Bì cân, Đếm
 - Dụng cụ đựng, bì bao gói: thêm, sửa, xoá (dụng cụ đang dùng thì gỡ khỏi BTP / nguyên liệu trước). Ảnh: giữ ảnh cũ khi sửa; chưa chọn ảnh mới, xoá mẫu không xoá file ảnh.
-- Quy tắc refill: thêm, sửa, xoá; số nhập theo quy cách đếm. Đổi số hoặc vị trí = tạo quy tắc mới rồi bỏ quy tắc cũ. Chặn hai quy tắc cùng nguyên liệu + vị trí đến.
-- Tồn theo vị trí (đặt số đúng, ghi người đếm), vị trí kho (thêm, sửa, ngừng dùng).
+- Cả quán một kho (23/12): không còn quy tắc refill, tồn theo vị trí, vị trí kho.
 - Đếm đầu ca / cuối ca theo từng nguyên liệu.
 - Không bày «ngưỡng lệch khi đếm» của vỏ: POS mới không đọc số đó.
 - Chưa có: đối chiếu «đã dùng so với bill» (`varianceCheck`) — giữ giá trị cũ khi sửa.

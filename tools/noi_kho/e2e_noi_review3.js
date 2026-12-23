@@ -108,28 +108,14 @@ const DU_LIEU = () => {
   const vn = d => new Date(d + 7 * 3600000).toISOString().slice(0, 10), HOM_NAY = vn(Date.now()), HOM_QUA = vn(Date.now() - 86400000);
   const chuan = async () => {
     await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
-    await p.waitForFunction(() => NoiKho.du.refill.length === 3 && MENU.length > 0 && CIN.length > 0);
+    await p.waitForFunction(() => MENU.length > 0 && CIN.length > 0);
     await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = [];
       window.TB = []; const g = window.toast; window.toast = m => { TB.push(String(m)); g(m); }; });
   };
   const tb = chu => p.evaluate(c => TB.filter(m => m.includes(c)), chu);
   const ban = (cach = 'Tiền mặt', ck) => p.evaluate(async ([cach, ck]) => { monDangChon = monOf('ts'); themMon('M'); const x = await xongDon(cach, 0, ck); return { x, id: DON[0] && DON[0].id, gio: gio.length }; }, [cach, ck]);
   const huy = id => p.evaluate(id => { deId = id; hoiXoaDon(); $('pin-nhap').value = '3337'; $('xoa-ly').value = 'thử'; xacPin(); }, id);
-  const quay = async id => { const d = await doc('inventory_items_gieogieo', id); return String([(d.locationStock || {}).bar, (d.unrefilledConsumption || {}).bar || 0]); };
   await chuan();
-
-  // ── 05 · tắt quy tắc châm trước khi huỷ ──
-  const d5 = await ban();
-  await cho(async () => await quay('tea') === '15,10');
-  const batQt = active => p.evaluate(a => Promise.all(['r2', 'r3'].map(id => NoiKho.st.collection('refill_rules_gieogieo').doc(id).update({ active: a }))), active);
-  await batQt(false);
-  await p.waitForFunction(() => NoiKho.du.refill.length === 1);
-  await huy(d5.id);
-  kiem('05 · tắt quy tắc rồi huỷ: tồn quầy vẫn trả đúng', await cho(async () => await quay('tea') === '25,0'), await quay('tea'));
-  await ngu(800);
-  kiem('05 · gửi lại việc huỷ không cộng hai lần', (await p.evaluate(() => UnitEngine.sale.flush()), await quay('tea') === '25,0'), await quay('tea'));
-  await batQt(true);
-  await p.waitForFunction(() => NoiKho.du.refill.length === 3);
 
   // ── 06 · đơn chính huỷ được, kho topping đang bị khoá ──
   const d6 = await ban();
