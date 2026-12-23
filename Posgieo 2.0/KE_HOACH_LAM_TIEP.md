@@ -14,11 +14,13 @@ Hạn của chủ dự án: **08:00 ngày 24/12** có bản hoàn chỉnh, trừ
 | 3 | 01:40 | B3 | Quản lý: xem nhật ký mở két, in lại tem; kiểm thử toàn bộ |
 | 4 | 02:45 | C1, C2 | `manage`: chi phí Gieo, trả tiền nhà cung cấp |
 | 5 | 03:50 | C3, C7, C10 | `manage`: chấm công, lương cố định, bảng lương |
-| 6 | 04:55 | C4, C6, C8 | `manage`: tài sản, vốn và hoà vốn, ngày đặc biệt |
-| 7 | 05:55 | C5, C9 | `manage`: mục tiêu, phân tích bán hàng |
+| 6 | 04:55 | C4, C6 | `manage`: tài sản, vốn và hoà vốn |
+| 7 | 05:55 | C5 | `manage`: mục tiêu |
 | 8 | 07:00 | rà soát | Kiểm thử toàn bộ, việc trước khi deploy, báo cáo trước 08:00 |
 
-C5 và C9 là màn mới, lẽ ra chờ duyệt mẫu. Vì hạn 08:00 nên làm thẳng theo dáng `manage`, gửi ảnh để duyệt sau.
+C5 là màn mới, lẽ ra chờ duyệt mẫu. Vì hạn 08:00 nên làm thẳng theo dáng `manage`, gửi ảnh để duyệt sau.
+
+Chủ dự án bỏ (tối 23/12): C8 ngày đặc biệt, C9 phân tích bán hàng.
 
 ## Luật cho mỗi đợt
 

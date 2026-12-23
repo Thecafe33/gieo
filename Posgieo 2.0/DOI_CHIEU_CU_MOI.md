@@ -31,13 +31,11 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 - [ ] **C5. Mục tiêu Gieo**: chỉ đọc. Chưa đặt KPI (giá trị đơn × số đơn) và chỉ tiêu nhân viên.
 - [ ] **C6. Điểm hoà vốn Gieo**: chưa sửa vốn ban đầu, tiền dự trữ, mốc thu hồi.
 - [ ] **C7. Nhân viên lương cố định**: form ghi «quản lý tại Quản lý Gieo», mà Quản lý mới không có màn này.
-- [ ] **C8. Ngày đặc biệt** (lễ, sự kiện): mới đặt được ngày nghỉ.
-- [ ] **C9. Phân tích bán hàng Gieo** (món chạy, chậm, chưa bán, size, topping).
 - [ ] **C10. Bảng lương Gieo**: mới là cột giờ tham khảo (tiền lương đã tính ở Tổng kết tháng).
 
 ## D. Bỏ theo quyết định trước — không làm lại
 
-Refill và quầy, mã giảm giá, chiến dịch bán hàng, đồ ăn, chế độ tại quán, phân tích khách hàng, nhắc nhở nhân viên, dọn dữ liệu tay, đơn ship.
+Refill và quầy, mã giảm giá, chiến dịch bán hàng, đồ ăn, chế độ tại quán, phân tích khách hàng, nhắc nhở nhân viên, dọn dữ liệu tay, đơn ship. Bỏ thêm tối 23/12: ngày đặc biệt (C8), phân tích bán hàng (C9) — ngày nghỉ vẫn giữ.
 
 ## E. Cần bạn quyết
 
