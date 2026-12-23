@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const R = path.join(__dirname, '../..');
 const GOC = ['computeConsumptionForOrder', 'computeOpenExpiry', 'posMgrError', 'getBiggestPackagingUnitPOS',
-  'PACKAGING_BAGGING_DEFAULTS_POS', 'PKG_BAG_TABLE_DEFAULTS_POS', 'PKG_RULES_CONFIG_DEFAULTS_POS', 'vnDate'];
+  'PACKAGING_BAGGING_DEFAULTS_POS', 'PKG_BAG_TABLE_DEFAULTS_POS', 'PKG_RULES_CONFIG_DEFAULTS_POS', 'vnDate', 'handoverIsOverThreshold'];
 const html = fs.readFileSync(path.join(R, 'posgieo.html'), 'utf8');
 const nguon = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['posgieo.html', m[1]]);
 for (const m of html.matchAll(/<script src="(js\/posgieo\/[^"?]+)/g)) nguon.push([m[1], fs.readFileSync(path.join(R, m[1]), 'utf8')]);

@@ -1,0 +1,742 @@
+// Màn Ca làm việc + Chi phí của vỏ ↔ dữ liệu thật (đúng tên nhánh, đúng trường của POS đang chạy).
+// Phần TÍNH: pos_ca_goc.v1.js (nguyên văn POS). Phần GHI: ở đây. Không có ?kho=emu thì file này không làm gì.
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search), N = window.NoiKho, GOC = document.currentScript.src;
+  if (!N || q.get('kho') !== 'emu') return;
+
+  // Chưa nối xong thì không cho chạy ca giả trong chế độ nối.
+  const moCaVo = window.moCa;
+  window.moCa = () => toast('Đang nối dữ liệu ca — thử lại sau giây lát');
+  window.moCaSan = () => toast('Đang nối dữ liệu thật — mở ca trong màn Ca làm việc');
+  const anThu = document.createElement('style');
+  anThu.textContent = '#chan-thu,[onclick="moCaSan()"]{display:none!important}';
+  document.head.append(anThu);
+
+  let P = null, U = null, F = null;                 // hàm tính · engine · fstore
+  const C = { emp: [], caNay: [], chi: [], closing: null, opening: null };
+  const sach = s => String(s == null ? '' : s).replace(/[<>"'`&\\]/g, '');   // tên từ Quản lý, vẽ vào chuỗi HTML của vỏ
+  const nowIso = () => window.PosGoc.vnDate().toISOString();
+  const ngay = () => P.posDateKey();
+  const doc = (c, id) => F.collection(c).doc(id);
+  const moRa = () => doc('daily_openings_gieogieo', ngay());
+  const dongRa = () => doc('daily_closings_gieogieo', ngay());
+  const them = v => window.firebase.firestore.FieldValue.arrayUnion(v);
+  const empTheoPin = p => C.emp.find(e => e.pin === p) || null;
+  const empTheoTen = t => C.emp.find(e => e.ten === t) || null;
+  const dangCa = e => !!e && C.caNay.some(s => s.employeeId === e.id && !s.checkedOutAt);
+  const daLam = e => !!e && C.caNay.some(s => s.employeeId === e.id);
+  const ky = e => ({ staff: e.fullName, staffEmployeeId: e.id });
+  const nguoiKet = () => empTheoTen(CA.giuKet);
+
+  let ban = false;
+  const chay = f => async function (...a) {
+    if (ban) return toast('Đang xử lý, đợi giây lát');
+    ban = true;
+    try { return await f(...a); }
+    catch (e) { console.error(e); toast('Chưa lưu được: ' + (e.message || e.code || e)); }
+    finally { ban = false; }
+  };
+  // Mở màn (chỉ đọc) — không khoá, lỗi thì báo.
+  const xem = f => async function (...a) {
+    try { return await f(...a); }
+    catch (e) { console.error(e); toast('Không tải được: ' + (e.message || e.code || e)); }
+  };
+  // Hỏi PIN đúng hộp của vỏ rồi trả về nhân viên; điều kiện theo luật POS (đang trong ca / có làm hôm nay).
+  const hoiNv = (tieu, phu, dk, sau) => hoiPin(tieu, phu, p => !!dk(empTheoPin(p)), p => chay(sau)(empTheoPin(p)));
+
+  // ── Đọc ─────────────────────────────────────────────────────────────────
+  async function napNv() {
+    const s = await F.collection('employees_gieogieo').where('active', '==', true).get();
+    C.emp = s.docs.map(d => ({ id: d.id, ...d.data() })).map(e => ({ ...e, ten: sach(e.fullName) }));
+    for (const k of Object.keys(NV)) delete NV[k];
+    C.emp.forEach(e => { if (/^\d{4}$/.test(e.pin || '')) NV[e.pin] = e.ten; });
+  }
+  async function napCaNay() {
+    const s = await F.collection('employee_shifts_gieogieo').where('businessDate', '==', ngay()).get();
+    C.caNay = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    CIN.length = 0;
+    for (const k of Object.keys(LUOT)) delete LUOT[k];
+    C.caNay.sort((a, b) => String(a.checkedInAt).localeCompare(String(b.checkedInAt))).forEach(s => {
+      const t = sach(s.employeeName);
+      LUOT[t] = (LUOT[t] || 0) + 1;
+      if (!s.checkedOutAt) CIN.push({ ten: t, vao: Date.parse(s.checkedInAt), id: s.id });
+    });
+  }
+  async function napChi() {
+    const s = await F.collection('expenses_gieogieo').where('date', '==', ngay()).get();
+    C.chi = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    CHI.length = 0;
+    C.chi.filter(e => e.status !== 'rejected' && e.status !== 'voided')
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .forEach(e => CHI.push({ dm: sach(e.category), tien: Number(e.amount) || 0, ht: P.isExpenseIncludedInCash(e) ? 'Tiền mặt' : 'Khác', gc: e.note || '', nv: sach(e.staff), ts: Date.parse(e.createdAt) || Date.now() }));
+  }
+  async function napDon() {
+    await U.sale.flush().catch(() => {});
+    const [y, m, d] = ngay().split('-');
+    const v = (await N.db.ref('orders_gieogieo/' + y + '/' + m + '/' + d).once('value')).val() || {};
+    P.datDon(Object.values(v).filter(b => b && b.trangThai !== 'huy'));
+  }
+  async function napSo() {
+    const [o, c] = await Promise.all([moRa().get(), dongRa().get()]);
+    C.opening = o.exists ? o.data() : null;
+    C.closing = c.exists ? c.data() : null;
+    P.shiftState.businessDate = ngay();
+    P.shiftState.opening = C.opening;
+    P.shiftState.closing = C.closing;
+    await P.loadSegmentsPOS(ngay());
+  }
+  function datCa() {
+    const o = C.opening, c = C.closing, doan = P.doan(), mo = P.currentSegmentPOS();
+    const cuoi = doan[doan.length - 1];
+    Object.assign(CA, { tt: c && c.status === 'closed' ? 'dong' : o ? 'mo' : 'chua' });
+    if (!o) { Object.assign(CA, { buoc: 0, quy: 0, giuKet: '', giuLai: 0, banGiao: 0, lech: 0 }); return; }
+    Object.assign(CA, {
+      quy: Number(o.openingCash) || 0, mo: Date.parse(o.createdAt) || Date.now(),
+      giuKet: sach((mo && mo.custodianName) || (cuoi && (cuoi.nextCustodianName || cuoi.custodianName)) || o.staff),
+      giuLai: Number(c && c.retainedAmount) || 0, banGiao: Number(c && c.handedOverAmount) || 0,
+      lech: Number(c && c.finalVariance) || 0
+    });
+  }
+  // Bước đầu ca còn dở (2 đếm giao ca · 3 kiểm kê · 4 hạn dùng · 5 việc đầu ca).
+  async function tinhBuoc() {
+    if (!C.opening) return;
+    if ((await P.computeHandoverOpenLinesPOS()).length) CA.buoc = 2;
+    else if ((await P.computeShiftInventoryCountLinesPOS('open')).length) CA.buoc = 3;
+    else if (!C.opening.expiryCheckedAt && (await P.loadExpiryCheckLinesPOS()).length) CA.buoc = 4;
+    else CA.buoc = 5;
+  }
+  async function napViec(pha) {
+    const dau = pha === 'dau', s = dau ? C.opening : C.closing;
+    const defs = dau ? await P.computeOpeningChecklistPOS() : await P.computeClosingChecklistPOS();
+    const xongIds = new Set(((s && s[dau ? 'checklistDone' : 'closeChecklistDone']) || []).map(x => x.id));
+    const boIds = new Set(((s && s[dau ? 'checklistOverrides' : 'closeChecklistOverrides']) || []).map(x => x.id));
+    VIEC[pha] = defs.map(d => ({ id: d.id, nhan: d.label, ten: sach(d.label), bat: d.blocking, phu: sach(d.detail), auto: d.autoCheck }));
+    defs.forEach(d => {
+      delete VIEC_XONG[d.id];
+      if (xongIds.has(d.id) || (d.autoCheck && d.done)) VIEC_XONG[d.id] = 'xong';
+      else if (boIds.has(d.id)) VIEC_XONG[d.id] = 'bo';
+    });
+  }
+  async function napHet() {
+    await Promise.all([napNv(), napCaNay(), napChi(), napSo()]);
+    datCa();
+    await tinhBuoc();
+    if (C.opening) await napViec('dau');
+    veThe();
+  }
+  function veThe() {
+    veChanCa();
+    const t = document.querySelector('.mc2-kinh');
+    if (t) t.innerHTML = '<i></i>' + (CA.tt === 'dong' ? 'Đã đóng ngày' : CIN.length ? 'Trong ca · ' + CIN.map(c => esc(c.ten)).join(', ') : 'Chưa ai check-in');
+  }
+
+  // ── Chấm công ───────────────────────────────────────────────────────────
+  async function vao(e) {
+    const roles = Array.isArray(e.roles) ? e.roles.filter(r => typeof r === 'string' && r) : [];
+    const payTerms = {
+      payType: e.payType || null, hourlyRate: Number(e.hourlyRate) || 0, otEnabled: !!e.otEnabled,
+      otThresholdHours: Number(e.otThresholdHours) || 8, otRate: Number(e.otRate) || 0,
+      fixedMonthlySalary: Number(e.fixedMonthlySalary) || 0, snapshotAt: nowIso()
+    };
+    await F.collection('employee_shifts_gieogieo').add({ employeeId: e.id, employeeName: e.fullName, businessDate: ngay(), payTerms, roles, checkedInAt: nowIso(), checkedOutAt: null });
+    await napCaNay();
+  }
+  async function ra(e) {
+    const s = C.caNay.find(x => x.employeeId === e.id && !x.checkedOutAt);
+    if (!s) return;
+    await doc('employee_shifts_gieogieo', s.id).update({ checkedOutAt: nowIso() });
+    await napCaNay();
+  }
+  const pinO = () => {
+    const v = $('cin-pin').value, e = empTheoPin(v);
+    if (!e) { $('cin-loi').textContent = v ? 'Sai mã PIN nhân viên' : 'Nhập mã PIN nhân viên'; rungO($('cin-o')); }
+    return e;
+  };
+  const checkInThat = chay(async () => {
+    const e = pinO(); if (!e) return;
+    await napCaNay();
+    if (dangCa(e)) return void ($('cin-loi').textContent = 'Bạn đã check-in rồi, chưa check-out lần trước');
+    if (C.caNay.filter(s => s.employeeId === e.id).length >= 2) return void ($('cin-loi').textContent = 'Đã đạt tối đa 2 lần check-in/check-out trong hôm nay');
+    await vao(e);
+    veThe(); veCa(); toast('Đã check-in · ' + e.ten);
+  });
+  const checkOutThat = chay(async () => {
+    const e = pinO(); if (!e) return;
+    await napCaNay();
+    if (!dangCa(e)) return void ($('cin-loi').textContent = 'Bạn chưa check-in ca nào đang mở');
+    // Người giữ két không rời quầy khi chưa bàn giao (còn người khác) / chưa kết ca (người cuối).
+    if (CA.tt === 'mo' && CA.giuKet === e.ten) return CIN.length > 1 ? caGiao(true) : caKet();
+    await ra(e);
+    veThe(); veCa(); toast('Đã check-out · ' + e.ten);
+  });
+
+  N.kyNhanVien = async pin => {                        // người ký ở các màn Kho
+    const e = empTheoPin(pin);
+    if (!e) { toast(pin ? 'Sai mã PIN nhân viên' : 'Nhập PIN nhân viên'); return null; }
+    await napCaNay();
+    if (!dangCa(e)) { toast(e.ten + ' chưa check-in ca hôm nay — vào Ca làm việc để check-in trước'); return null; }
+    return { id: e.id, fullName: e.fullName };
+  };
+
+  // ── Mở ca ───────────────────────────────────────────────────────────────
+  let cho = null;                                     // PIN đã ký, chờ xử lý lệch quỹ
+  async function ghiMoCa(lyDo) {
+    const { e, quy, to, prev } = cho;
+    if ((await moRa().get()).exists) { cho = null; await napHet(); return toast('Ngày hôm nay đã mở ca rồi'); }
+    const d = {
+      businessDate: ngay(), openingCash: quy, denominations: to, ...ky(e), createdAt: nowIso(),
+      ...(prev ? { prevRetainedDate: prev.dateKey, prevRetainedAmount: prev.retainedAmount, prevVariance: quy - prev.retainedAmount } : {}),
+      ...(lyDo ? { openingVarianceNote: lyDo, openingVarianceAcknowledged: true } : {})
+    };
+    await moRa().set(d);
+    C.opening = P.shiftState.opening = d;
+    await P.loadSegmentsPOS(ngay());
+    await P.ensureOpeningSegmentPOS();
+    cho = null;
+    datCa(); veThe();
+    toast(lyDo ? 'Đã mở ca — đã ghi nhận chênh lệch' : 'Đã mở ca');
+    await dauCaThat(2);
+  }
+  function moCaXongThat() {
+    const quy = tongMenh('mo'), to = { ...MENH.mo };
+    hoiNv('Mở ca · ' + fmt(quy), 'Nhập PIN của người giữ két đã check-in.', dangCa, async e => {
+      const prev = await P.loadPrevRetainedInfo(), nguong = await P.getCashTolerancePOS();
+      cho = { e, quy, to, prev };
+      const l = prev ? quy - prev.retainedAmount : 0;
+      if (!prev || Math.abs(l) <= nguong) return ghiMoCa('');
+      caTrang('Quỹ đầu ca không khớp', `<div class="the"><div class="dong-c"><span class="chu">Ca trước giữ lại</span><b>${fmt(prev.retainedAmount)}</b></div><div class="dong-c"><span class="chu">Bạn vừa đếm</span><b>${fmt(quy)}</b></div><div class="dong-c"><span class="chu">${l < 0 ? 'Thiếu' : 'Dư'}</span><b class="do-chu">${fmt(Math.abs(l))}</b></div></div>
+        <div class="the"><div class="nhan-o">Nếu vẫn lệch sau khi đếm lại, ghi lý do</div><div class="o-nhap" id="lq-o"><input id="lq-ly" maxlength="200" placeholder="Lý do chênh lệch"></div></div>`,
+        chamBuoc(1, 4, 'dauCa') + `<div class="hai"><button class="nut trang" onclick="caMo()">Đếm lại</button><button class="nut" id="lq-ok">Vẫn mở ca</button></div>`);
+      $('lq-ok').onclick = chay(async () => {
+        const ly = $('lq-ly').value.trim();
+        if (!ly) { rungO($('lq-o')); return toast('Nhập lý do chênh lệch trước khi mở ca'); }
+        await ghiMoCa(ly);
+      });
+    });
+  }
+
+  // ── Đếm hàng (giao ca, kiểm kê) ─────────────────────────────────────────
+  const soGo = i => { const v = i.value.trim().replace(/\s/g, ''); return v === '' ? null : Number(v.replace(',', '.')); };
+  const dongSo = (ten, cho2, dv, k) => `<div class="dem-l"><div class="ca-row"><span><b>${esc(ten)}</b><small>${esc(cho2)}</small></span>${dv === 'g' ? `<button class="chip-nut dam" data-ten="${esc(ten)}" onclick="canDem(this,this.dataset.ten)">Cân trừ bì</button>` : ''}</div>
+    <div class="o-nhap o-dv"><input data-k="${k}" inputmode="decimal" placeholder="Đếm được..." aria-label="Số đếm ${esc(ten)}" oninput="soDem()"><em>${esc(dv)}</em></div></div>`;
+  function manSo(tua, phu, lines, nut, chan, thoat, xong) {
+    caTrang(tua, `<div class="ca-phu">${phu}</div><div class="the">${lines.map((l, i) => dongSo(l.itemName, l.locationName || '', l.unit, i)).join('')}</div>`,
+      chan + `<button class="nut" id="dem-ok" disabled>${nut}</button>`, thoat);
+    $('dem-ok').onclick = chay(async () => {
+      const so = lines.map((l, i) => soGo($('ca-cuon').querySelector(`input[data-k="${i}"]`)));
+      if (so.some(x => x === null || !Number.isFinite(x) || x < 0)) return toast('Có ô đếm chưa hợp lệ');
+      const le = lines.findIndex((l, i) => P.shiftInventoryCountIntegerPOS(l.unit) && !Number.isInteger(so[i]));
+      if (le >= 0) return toast(lines[le].itemName + ' chỉ nhận số nguyên');
+      await xong(so);
+    });
+  }
+  const datTon = (lines, so, ten) => Promise.allSettled(lines.map((l, i) => U.ledger.setLocationStock(l.itemId, l.locationId, so[i], ten)));
+
+  async function demGiaoDau() {
+    const lines = await P.computeHandoverOpenLinesPOS();
+    if (!lines.length) return dauCaThat(3);
+    const prev = await P.loadPrevHandoverCloseInfo();
+    lines.forEach(l => {
+      const c = prev && prev.lines.find(x => x.itemId === l.itemId && x.locationId === l.locationId);
+      l.closeQty = c ? Number(c.countedQty) || 0 : null; l.closeStaff = c ? prev.staff : ''; l.closeStaffId = c ? prev.staffEmployeeId : '';
+    });
+    manSo('Đếm giao ca đầu ca', 'Đếm thực tế hàng còn ở quầy.', lines, 'Xác nhận đếm', chamBuoc(2, 4, 'dauCa'), undefined, so1 => {
+      const lai = lines.map((l, i) => i).filter(i => lines[i].closeQty !== null && P.handoverIsOverThreshold(so1[i] - lines[i].closeQty, lines[i].closeQty));
+      const ghi = so2 => hoiNv('Đếm giao ca đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, e => ghiGiaoDau(lines, so1, so2, e));
+      if (!lai.length) return ghi([]);
+      const con = lai.map(i => lines[i]);
+      manSo('Đếm lại giao ca', con.length + ' món cần đếm lại để xác nhận.', con, 'Xác nhận đếm lại', chamBuoc(2, 4, 'dauCa'), undefined,
+        so => { const so2 = []; lai.forEach((i, j) => so2[i] = so[j]); return ghi(so2); });
+    });
+  }
+  async function ghiGiaoDau(lines, so1, so2, e) {
+    const now = nowIso(), bao = [];
+    const ra2 = lines.map((l, i) => {
+      const lai = so2[i] !== undefined;
+      if (lai && l.closeQty !== null) {
+        const khop = !P.handoverIsOverThreshold(so2[i] - so1[i], so1[i]), v = so2[i] - l.closeQty;
+        bao.push(() => F.collection('alerts_gieogieo').add({
+          type: 'handover_variance', severity: khop ? 'danger' : 'warning', businessDate: ngay(), createdAt: now,
+          title: `Chênh lệch giao ca — ${l.itemName}`, itemId: l.itemId, itemName: l.itemName, unit: l.unit,
+          closeQty: l.closeQty, openQty1: so1[i], openQty2: so2[i], varianceQty: v,
+          variancePct: l.closeQty !== 0 ? Math.round((v / l.closeQty) * 1000) / 10 : null,
+          closeStaff: l.closeStaff || '', closeStaffId: l.closeStaffId || '', openStaff: e.fullName, openStaffId: e.id,
+          recountMatched: khop, status: 'new'
+        }));
+      }
+      return { itemId: l.itemId, itemName: l.itemName, unit: l.unit, locationId: l.locationId, countedQty: so1[i],
+        countedQty2: lai ? so2[i] : null, recountRequired: lai, weighings: [], weighings2: [] };
+    });
+    await doc('handover_counts_gieogieo', ngay() + '_open').set({ businessDate: ngay(), phase: 'open', lines: ra2, ...ky(e), countedAt: now });
+    await Promise.allSettled(bao.map(f => f()));
+    await datTon(lines, lines.map((l, i) => so2[i] !== undefined ? so2[i] : so1[i]), e.fullName);
+    toast(bao.length ? 'Đã ghi nhận — ' + bao.length + ' món chênh lệch đã báo Quản lý' : 'Đã ghi nhận đếm giao ca');
+    await dauCaThat(3);
+  }
+
+  async function kiemKeDau() {
+    const lines = await P.computeShiftInventoryCountLinesPOS('open');
+    if (!lines.length) return dauCaThat(4);
+    manSo('Kiểm kê đầu ca', 'Đếm các nguyên liệu Quản lý chọn kiểm mỗi ca.', lines, 'Xác nhận kiểm kê', chamBuoc(3, 4, 'dauCa'), undefined,
+      so => hoiNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
+        await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: [] })), e);
+        await dauCaThat(4);
+      }));
+  }
+  async function ghiKiemKe(pha, counted, e) {
+    const mo = pha === 'open', ref = mo ? moRa() : dongRa(), truong = mo ? 'shiftInventoryOpenLines' : 'shiftInventoryCloseLines';
+    const s = await ref.get(), cu = s.exists ? s.data() : {}, co = new Set(counted.map(l => l.itemId)), now = nowIso();
+    const du = (cu[truong] || []).filter(l => !co.has(l.itemId)).concat(counted);
+    const batch = F.batch();
+    batch.set(ref, { [truong]: du, [mo ? 'shiftInventoryOpenAt' : 'shiftInventoryCloseAt']: now, [mo ? 'shiftInventoryOpenBy' : 'shiftInventoryCloseBy']: e.fullName,
+      ...(mo ? {} : { shiftInventoryCloseRecountIds: [] }) }, { merge: true });
+    batch.set(doc('shift_inventory_counts_gieogieo', ngay() + '_' + pha), { businessDate: ngay(), phase: pha, lines: du, ...ky(e), countedAt: now, pendingRecountItemIds: [] }, { merge: true });
+    await batch.commit();
+    await napSo();
+    toast('Đã lưu số kiểm kê ' + (mo ? 'đầu' : 'cuối') + ' ca');
+  }
+
+  // ── Hạn dùng ────────────────────────────────────────────────────────────
+  let hanDs = [];
+  async function hanThat() {
+    hanDs = await P.loadExpiryCheckLinesPOS();
+    if (!hanDs.length) {
+      await moRa().set({ expiryCheckedAt: nowIso() }, { merge: true });
+      await napSo(); CA.buoc = Math.max(CA.buoc, 5);
+      return viecDauThat();
+    }
+    caTrang('Kiểm hạn dùng', `<div class="ca-phu">Kiểm tra bằng mắt và mũi trước khi chọn.</div>${hanDs.map((x, i) => `<div class="the"><div class="the-t"><b>${esc(x.name)}</b></div>
+      <div class="ca-phu">${esc(x.code)}${x.left !== null ? ' · còn ' + fmtG(x.left) + ' ' + esc(x.unit) : ''} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
+      <div class="hai" style="margin:0">${x.extendable ? `<button class="nut trang" data-han="${i}" data-giu="1">Còn dùng được</button>` : ''}<button class="nut do-nhat" data-han="${i}" ${x.extendable ? '' : 'style="grid-column:1/-1"'}>Bỏ đi</button></div></div>`).join('')}`,
+      chamBuoc(4, 4, 'dauCa'), 'veCa()');
+    $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = () => hanChon(+b.dataset.han, !!b.dataset.giu); });
+  }
+  function hanChon(i, giu) {
+    const x = hanDs[i];
+    if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', 'dau');   // mã nguyên liệu: báo hết như POS
+    hoiNv(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
+      if (x.kind === 'item') await P.nlExtendOpenUnitPOS(x.ref, e, 'pos_open');
+      else if (giu) await P.prepExtendLotPOS(x.ref, e, 'pos_open');
+      else await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (kiểm đầu ca)');
+      await hanThat();
+    });
+  }
+
+  async function dauCaThat(n) {
+    if (n === 1) return caMo();
+    CA.buoc = Math.max(CA.buoc, n);
+    if (n === 2) return demGiaoDau();
+    if (n === 3) return kiemKeDau();
+    if (n === 4) return hanThat();
+    return viecDauThat();
+  }
+
+  // ── Việc đầu ca / cuối ca ───────────────────────────────────────────────
+  const MAN = { refill_below_min: ["moKhoMan('openRefillScreen','dau')", 'Đi châm quầy ›'], stockcount_due: ["moKhoMan('openStockCountScreen','dau')", 'Đi kiểm kê ›'],
+    prep_ready: ["moKhoMan('openPrepBatchScreen','dau')", 'Đi nấu ›'], count_handover: ['dauCa(2)', 'Đi đếm ›'] };
+  const dongViecThat = v => {
+    const tt = VIEC_XONG[v.id];
+    if (tt === 'xong' || tt === 'bo') return `<div class="viec xong"><span class="o">${tt === 'xong' ? '✓' : '–'}</span><span class="chu"><b>${v.ten}</b><small>${tt === 'bo' ? 'Đã bỏ qua có ghi lý do' : 'Đã xong'}</small></span></div>`;
+    const di = v.auto && MAN[v.auto];
+    return `<div class="viec lam"><span class="chu"><b>${v.ten}${v.bat ? ' <em>Bắt buộc</em>' : ''}</b>${v.phu ? `<small>${v.phu}</small>` : ''}</span>
+      <div class="v-nut"><button class="v-bo" onclick="moBoViec('${v.id}')">Bỏ qua</button>${di ? `<button class="v-xong" onclick="${di[0]}">${di[1]}</button>` : v.auto ? '' : `<button class="v-xong" onclick="viecXong('${v.id}')">✓ Đã làm xong</button>`}</div></div>`;
+  };
+  const viecDauGoc = window.viecDauCa;
+  async function viecDauThat() {
+    await napSo();
+    await napViec('dau');
+    CA.buoc = 5;
+    viecDauGoc();
+    veThe();
+  }
+  const nguoiTick = pha => pha === 'dau' ? dangCa : daLam;
+  function ghiViec(pha, id, lyDo) {
+    const v = VIEC[pha].find(x => x.id === id); if (!v) return;
+    hoiNv(v.ten, lyDo ? 'Nhập PIN người bỏ qua.' : 'Nhập PIN người làm.', nguoiTick(pha), async e => {
+      const dau = pha === 'dau';
+      const truong = lyDo ? (dau ? 'checklistOverrides' : 'closeChecklistOverrides') : (dau ? 'checklistDone' : 'closeChecklistDone');
+      const dong = lyDo ? { id, label: v.nhan, reason: lyDo, at: nowIso(), ...ky(e) } : { id, label: v.nhan, checkedAt: nowIso(), ...ky(e) };
+      await (dau ? moRa() : dongRa()).set({ [truong]: them(dong) }, { merge: true });
+      await napSo();
+      if (dau) await viecDauThat(); else await kcThat(8);
+      if (lyDo) toast('Đã bỏ qua — Quản lý sẽ thấy lý do này');
+    });
+  }
+  const phaViec = id => VIEC.dau.some(v => v.id === id) ? 'dau' : 'cuoi';
+
+  // ── Kết ca ──────────────────────────────────────────────────────────────
+  let ket = null;                                      // { expected, seg, m, nguong }
+  async function tinhKet() {
+    await Promise.all([napDon(), napChi(), napSo()]);
+    const seg = await P.ensureOpeningSegmentPOS(), nguong = await P.getCashTolerancePOS();
+    let m = null, expected;
+    if (seg && (Number(seg.seq) || 1) > 1) { m = await P.computeSegmentExpectedPOS(seg, Date.now()); expected = m.expected; }
+    else expected = await P.computeExpectedCashPOS(ngay(), C.opening.openingCash);
+    return (ket = { expected, seg, m, nguong });
+  }
+  function caTienThat() {
+    const chiTm = CHI.filter(c => c.ht === 'Tiền mặt');
+    CA.heThong = ket ? ket.expected : 0;
+    return { chiTm, tongChi: chiTm.reduce((a, c) => a + c.tien, 0) };
+  }
+  function caKetThat() {
+    if (CIN.length > 1) return toast('Các nhân viên khác cần check-out trước');
+    caTrang('Kết ca', `<div class="the"><h2>${CA.giuKet} là người cuối ca</h2><div class="ca-phu">${CA.giuKet} được check-out khi bắt đầu đối soát, sau đó đếm tiền và bàn giao.</div>${caNut('Đối soát tiền mặt', 'caBatDauKet()')}</div>`);
+  }
+  // Luật POS đang chạy: CHECK-OUT TRƯỚC rồi mới kết ca — giờ công không tính phần kết ca.
+  const batDauKet = chay(async () => {
+    const e = nguoiKet();
+    if (!e) return toast('Không xác định được người giữ két');
+    await napCaNay();
+    if (C.caNay.some(s => !s.checkedOutAt && s.employeeId !== e.id)) return toast('Các nhân viên khác cần check-out trước');
+    if (!daLam(e)) return toast(e.ten + ' chưa check-in hôm nay');
+    if (dangCa(e)) await ra(e);
+    veThe();
+    await tinhKet();
+    const c = C.closing || {};
+    const conKhop = c.cashPassedAt && Math.abs(Number(c.finalExpectedCash) - ket.expected) < 1;
+    if (conKhop && c.status === 'handed_over') return kcThat(8);
+    if (conKhop) return kcThat(2);
+    CA.lan = 0; CA.gc = ''; MENH.ket = {}; caDoiSoat();
+  });
+  const xacKet = chay(async () => {
+    CA.dem = tongMenh('ket');
+    await tinhKet();
+    const e = nguoiKet(), lech = CA.dem - ket.expected, dat = Math.abs(lech) <= ket.nguong;
+    const truoc = ((C.closing && C.closing.attempts) || []).length, het = !dat && truoc + 1 >= 2;
+    const luc = nowIso(), attempt = { actualCash: CA.dem, expectedCash: ket.expected, variance: lech, passed: dat, ...ky(e), enteredAt: luc };
+    const chot = dat || het;
+    await dongRa().set({
+      businessDate: ngay(), status: dat ? 'cash_passed' : (het ? 'cash_variance_recorded' : 'pending'), attempts: them(attempt),
+      ...(chot ? { cashPassedAt: luc, finalActualCash: CA.dem, finalExpectedCash: ket.expected, finalVariance: lech, closingStaff: e.fullName,
+        varianceAccepted: het || null, varianceNote: null, attemptCount: truoc + 1 } : {})
+    }, { merge: true });
+    if (!chot) { CA.lan = 1; await napSo(); toast('Số tiền chưa khớp — còn 1 lần đếm'); return caDoiSoat(); }
+    if (ket.seg) {
+      const s = ket.seg;
+      await doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)).set({
+        endAt: luc, endType: 'close', endCash: CA.dem, expectedEndCash: ket.expected, variance: lech, withinTolerance: dat,
+        ...(het ? { varianceAccepted: true, varianceNote: '' } : {}),
+        ...(ket.m ? { cashSales: ket.m.cashSales, cashExpenses: ket.m.cashExpenses, unattributedSales: ket.m.unattributedSales || 0 } : {}),
+        closingStaff: e.fullName, closingStaffId: e.id, status: 'closed'
+      }, { merge: true });
+      await dongRa().set({ segmentCount: Number(s.seq) || 1, lastSegmentStartCash: Number(s.startCash) || 0 }, { merge: true });
+    }
+    CA.lech = lech;
+    await napSo();
+    toast(dat ? 'Đã đối soát tiền mặt' : 'Đã ghi nhận mức lệch — Quản lý sẽ xem lại');
+    await kcThat(2);
+  });
+
+  const kcGoc = window.kc;
+  let chanDs = [];
+  async function kcThat(n) {
+    if (n === 1) { await tinhKet(); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
+    await napSo();
+    if (n === 2) {
+      chanDs = (await P.hasRefillOverrideTodayPOS()) ? [] : await P.computeBlockingRefillItemsPOS();
+      if (!chanDs.length) return kcThat(3);
+      return caTrang('Thiếu đồ bắt buộc', `<div class="the"><div class="the-t"><b>Chưa thể đóng ngày</b><span class="tag do">Thiếu hàng</span></div>
+        ${chanDs.map(x => `<div class="dong-c"><span class="chu"><b>${esc(x.itemName)}</b><small>${esc(x.destLocationName || 'Quầy')} còn ${fmtG(x.curAtDest)} · tối thiểu ${fmtG(x.min)}</small></span></div>`).join('')}</div>
+        ${caNut('Refill ngay', "moKhoMan('openRefillScreen','kc2')")}<button class="lien" onclick="moLyDo()">Không refill được — ghi lý do</button>`,
+        chanKc(2) + caNut('Đã refill xong — kiểm tra lại', 'kc(2)'));
+    }
+    if (n === 3) {
+      const ds = await P.computeRefillChecklistPOS();
+      if (!ds.length) return kcThat(4);
+      caTrang('Kiểm tra Refill', `<div class="ca-phu">Món đã bán hết 1 lần đóng gói mà chưa Refill, hoặc vừa có hao hụt nên cần tự kiểm tra lại.</div>
+        ${ds.map(x => `<div class="the"><div class="ca-row"><b>${esc(x.itemName)}</b><span class="tag-v">Chưa refill</span></div><div class="ca-phu">${x.isUncertain ? 'Vừa có hao hụt' : 'Đã bán tương đương ' + x.timesOver + ' ' + esc(x.packLabel)} tại ${esc(x.destLocationName || 'quầy')}.</div><label class="tich"><input type="checkbox" class="rf-tich">Đã kiểm tra món này</label></div>`).join('')}
+        ${caNut('Mở màn Refill ngay', "moKhoMan('openRefillScreen','kc3')", 'trang')}`,
+        chanKc(3) + '<button class="nut" id="rf-ok" onclick="kc(4)" disabled>Tiếp tục kết ca</button>');
+      const o = [...$('ca-cuon').querySelectorAll('.rf-tich')];
+      o.forEach(i => { i.onchange = () => { $('rf-ok').disabled = o.some(x => !x.checked); }; });
+      return;
+    }
+    if (n === 4) {
+      const lines = await P.computeHandoverCloseLinesPOS();
+      if (!lines.length) return kcThat(5);
+      return manSo('Đếm giao ca cuối ca', 'Đếm / cân thực tế còn lại ở quầy — ca mai đếm lại độc lập để đối chiếu.', lines, 'Xác nhận & tiếp tục', chanKc(4), undefined, async so => {
+        const e = nguoiKet(), now = nowIso(), moi = lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, locationId: l.locationId, countedQty: so[i], countedAt: now, weighings: [] }));
+        const co = new Set(moi.map(l => l.itemId)), du = ((C.closing && C.closing.handoverCloseLines) || []).filter(l => !co.has(l.itemId)).concat(moi);
+        await doc('handover_counts_gieogieo', ngay() + '_close').set({ businessDate: ngay(), phase: 'close', lines: du, ...ky(e), countedAt: now, pendingRecountItemIds: [], supersededAt: null });
+        await dongRa().set({ handoverCloseLines: du, handoverCloseAt: now, handoverCloseRecountIds: [], handoverCloseBy: e.fullName, handoverCloseByEmployeeId: e.id }, { merge: true });
+        await datTon(lines, so, e.fullName);
+        toast('Đã ghi nhận đếm giao ca');
+        await kcThat(5);
+      });
+    }
+    if (n === 5) return napBtp();
+    if (n === 6) return kiemKeCuoi();
+    if (n === 7) {
+      if (!(C.closing && C.closing.bankPassedAt)) {
+        await napDon();
+        const bank = P.computeExpectedBankPOS(ngay());
+        await dongRa().set({ status: 'bank_passed', bankPassedAt: nowIso(), bankAutoConfirmed: true, finalExpectedBank: bank, finalActualBank: bank, finalBankVariance: 0, ...(bank <= 0 ? { bankSkipped: true } : {}) }, { merge: true });
+        await napSo();
+      }
+      CA.dem = Number(C.closing.finalActualCash) || 0;
+      CA.lech = Number(C.closing.finalVariance) || 0;
+      return kcGoc(7);
+    }
+    return manDong();
+  }
+
+  // Bán thành phẩm: cân từng lô (lô quá hạn = bỏ, như POS), ghi bằng engine.
+  let btpDs = [], btpO = 0;
+  async function napBtp() {
+    const lines = await P.computePrepCountLinesPOS();
+    btpDs = lines.filter(l => l.activeBatches.length).map(l => {
+      const x = { ...l, perBatch: true, batchQty: {}, batchDone: {}, batchWeighings: {}, weighings: [], discardAll: !!l.hasExpired, counted: null };
+      l.activeBatches.forEach(b => { x.batchQty[b.id] = x.discardAll ? 0 : null; x.batchWeighings[b.id] = []; });
+      return x;
+    });
+    if (!btpDs.length) return kcThat(6);
+    btpO = 0; veBtpThat();
+  }
+  function veBtpThat() {
+    const l = btpDs[btpO], cuoi = btpO === btpDs.length - 1, du = l.activeBatches.every(b => l.batchQty[b.id] !== null);
+    caTrang('Đếm bán thành phẩm', `<div class="ca-phu">${btpO + 1}/${btpDs.length} loại · cân từng lô.${l.discardAll ? ' Có lô quá hạn — loại này bỏ hết.' : ''}</div>${btpO ? `<button class="chip-nut" style="margin-bottom:10px" id="btp-lui">‹ Xem lại loại trước</button>` : ''}
+      <div class="the"><div class="the-t"><b>${esc(l.prepName)}</b><span class="tag">${l.activeBatches.length} lô</span></div>${l.activeBatches.map(b => {
+        const v = l.batchQty[b.id], het = v === 0, can = v !== null && !het;
+        return `<div class="dem-l"><div class="ca-row"><span><b>Mã lô ${esc(b.batchCode || b.id)}</b><small>còn trên sổ ${fmtG(Number(b.qtyRemaining) || 0)} ${esc(l.unit || '')}</small></span>${can ? `<span class="bt-tt can">✓ Đã cân ${fmtG(v)} ${esc(l.unit || '')}</span>` : het ? '<span class="bt-tt het">✓ Đã báo hết</span>' : '<span class="bt-tt">Chưa làm</span>'}</div>
+        ${l.discardAll ? '' : `<div class="hai btp-nut"><button class="bt-can ${can ? 'chon' : ''} ${het ? 'mo' : ''}" data-can="${esc(b.id)}">${can ? '✓ Cân lại' : 'Cân trừ bì'}</button><button class="bt-het ${het ? 'chon' : ''}" data-het="${esc(b.id)}">${het ? '✓ Hết / mất tem' : 'Báo hết / không thấy tem'}</button></div>`}</div>`;
+      }).join('')}</div>`,
+      chanKc(5) + `<button class="nut" id="btp-ok" ${du ? '' : 'disabled'}>${du ? (cuoi ? 'Xác nhận & tiếp tục' : 'Loại tiếp theo') : 'Cân hoặc báo hết đủ các lô'}</button>`);
+    const ve = () => { const y = $('ca-cuon').scrollTop; veBtpThat(); $('ca-cuon').scrollTop = y; };
+    const lui = $('btp-lui'); if (lui) lui.onclick = () => { btpO--; veBtpThat(); };
+    $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => {
+      const id = n.dataset.can, b = l.activeBatches.find(x => x.id === id);
+      moCan({ ten: l.prepName + ' · lô ' + (b.batchCode || ''), dungCu: DUNG_CU, onXong: g => { l.batchQty[id] = Math.round(g * 100) / 100; ve(); } });
+    }; });
+    $('ca-cuon').querySelectorAll('[data-het]').forEach(n => { n.onclick = () => { const id = n.dataset.het; l.batchQty[id] = l.batchQty[id] === 0 ? null : 0; ve(); }; });
+    $('btp-ok').onclick = () => { if (!cuoi) { btpO++; return veBtpThat(); } ghiBtp(); };
+  }
+  const ghiBtp = chay(async () => {
+    const e = nguoiKet(), now = nowIso(), jobs = [], jobPrep = [], lines = [];
+    btpDs.forEach(l => {
+      l.counted = Math.round(l.activeBatches.reduce((s, b) => s + (Number(l.batchQty[b.id]) || 0), 0) * 100) / 100;
+      const r = U.prep.countCommitLine(l, { now, staff: e, businessDate: ngay() });
+      lines.push(r.line);
+      r.jobs.forEach(j => { jobs.push(j.promise); jobPrep.push(j.prepId); });
+    });
+    const kq = await Promise.allSettled(jobs);
+    const hong = [...new Set(kq.map((r, i) => r.status === 'rejected' ? jobPrep[i] : null).filter(Boolean))];
+    const co = new Set(lines.map(l => l.prepId));
+    const du = ((C.closing && C.closing.prepCountLines) || []).filter(l => !co.has(l.prepId)).concat(lines.filter(l => !hong.includes(l.prepId)));
+    await dongRa().set({ prepCountLines: du, prepCountAt: now, prepCountRecountIds: hong, prepCountBy: e.fullName, prepCountByEmployeeId: e.id }, { merge: true });
+    await napSo();
+    if (hong.length) { toast(hong.length + ' bán thành phẩm chưa lưu được — cân lại'); ban = false; return napBtp(); }
+    toast('Đã ghi nhận tồn bán thành phẩm');
+    await kcThat(6);
+  });
+
+  // Kiểm kê cuối ca: món đếm số + món cân theo từng mã đang mở (engine ghi phần lệch).
+  let kkXet = null;
+  async function kiemKeCuoi() {
+    const lines = await P.computeShiftInventoryCountLinesPOS('close');
+    if (!lines.length) return kcThat(7);
+    const moc = async (l, u) => {
+      const v = (await U.units.ref(l.itemId).child(u.id).once('value')).val();
+      if (!v || v.finishedDebt || v.discardPending) { u.gone = true; u.baseline = null; return; }
+      u.gone = false; u.baseline = Math.round((Number(v.unitBase) || 0) * 100) / 100; u.baselineSig = U.shift.absSig(v); u.countedAt = nowIso();
+    };
+    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l.itemName, '', l.unit, i)}</div>` :
+      `<div class="the"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${(l.reasons || []).length ? `<div class="ca-phu">${l.reasons.map(esc).join(' · ')}</div>` : ''}${l.units.map((u, j) =>
+        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span><span style="display:flex;gap:6px">${/^(g|ml)$/i.test(l.unit) ? `<button class="chip-nut dam" data-bi="${i}_${j}">Cân trừ bì</button>` : ''}<button class="chip-nut" data-mat="${i}_${j}">Không thấy mã</button></span></div>
+        <div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div></div>`).join('')}</div>`).join('');
+    caTrang('Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${than}`, chanKc(6) + '<button class="nut" id="kk-ok" disabled>Xác nhận kiểm kê</button>');
+    const xet = kkXet = () => {
+      if (!$('kk-ok')) return;
+      $('kk-ok').disabled = lines.some((l, i) => l.mode !== 'tem' ? !$('ca-cuon').querySelector(`input[data-k="${i}"]`).value.trim()
+        : l.units.some((u, j) => u.state !== 'missing' && !$('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`).value.trim()));
+    };
+    $('ca-cuon').querySelectorAll('input[data-u]').forEach(o => { o.addEventListener('input', () => {
+      const [i, j] = o.dataset.u.split('_').map(Number), l = lines[i], u = l.units[j];
+      l._devAck = false; u.weighed = soGo(o); u.state = u.weighed === null ? 'pending' : 'confirmed'; u.confirmVia = 'manual'; u.manualReason = 'Chọn tay trên màn kiểm kê';
+      u.doc = moc(l, u).catch(() => { u.baseline = null; }); xet();
+    }); });
+    $('ca-cuon').querySelectorAll('[data-bi]').forEach(n => { n.onclick = () => {
+      const [i, j] = n.dataset.bi.split('_').map(Number), l = lines[i], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
+      if (l.units[j].state === 'missing') return toast('Mã đang đánh dấu không thấy');
+      moCan({ ten: l.itemName + ' · ' + l.units[j].code, dungCu: DUNG_CU, donVi: l.unit, onXong: g => { o.value = g; o.dispatchEvent(new Event('input')); } });
+    }; });
+    $('ca-cuon').querySelectorAll('[data-mat]').forEach(n => { n.onclick = () => {
+      const [i, j] = n.dataset.mat.split('_').map(Number), u = lines[i].units[j], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
+      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; o.value = ''; o.disabled = bat;
+      n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('dam', bat); xet();
+    }; });
+    const seed = 'k' + Date.now().toString(36);
+    N.kiemKe = { lines, moc: (i, j) => moc(lines[i], lines[i].units[j]) };   // engine hỏi lại mốc qua đây
+    const ghi = async () => {
+      const e = nguoiKet(), out = [];
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        if (l.mode !== 'tem') {
+          const so = soGo($('ca-cuon').querySelector(`input[data-k="${i}"]`));
+          if (!Number.isFinite(so) || so < 0 || (P.shiftInventoryCountIntegerPOS(l.unit) && !Number.isInteger(so))) return toast('Số đếm chưa hợp lệ: ' + l.itemName);
+          out.push({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so, countedAt: nowIso(), weighings: [] });
+          continue;
+        }
+        for (const u of l.units) {
+          await u.doc;
+          if (u.state === 'confirmed' && (!Number.isFinite(u.weighed) || u.weighed < 0 || (u.capacity > 0 && u.weighed > u.capacity * 1.1)))
+            return toast('Số còn lại chưa hợp lệ: ' + l.itemName + ' · ' + u.code);
+          if (u.gone || (u.state === 'confirmed' && u.baseline === null)) return toast('Mã ' + u.code + ' đã thay đổi — mở lại bước kiểm kê');
+        }
+        try { await U.shift.applyLine(l, ngay(), e, seed); }
+        catch (err) {
+          if (err && err.code === 'SW_DEVIATION') { toast(err.message + ' Kiểm tra lại rồi bấm lần nữa để vẫn ghi.'); l._devAck = true; return; }
+          throw err;
+        }
+        out.push(P.shiftWeighSavedLinePOS(l, nowIso()));
+      }
+      await ghiKiemKe('close', out, e);
+      await kcThat(7);
+    };
+    $('kk-ok').onclick = chay(ghi);
+  }
+
+  // Màn đóng ngày: việc cuối ca + tóm tắt thật.
+  async function manDong() {
+    viecLoai = 'cuoi';
+    await napViec('cuoi');
+    const [hh, kk] = await Promise.all([
+      F.collection('stock_transactions_gieogieo').where('businessDate', '==', ngay()).where('type', '==', 'WASTE').get(),
+      F.collection('stock_counts_gieogieo').where('businessDate', '==', ngay()).get()]);
+    const c = conViec('cuoi'), cho2 = kk.docs.filter(d => d.data().status === 'pending_review').length;
+    caTrang('Đóng ngày', `${theGiao()}${theNhom('Checklist tham khảo', '', [['Tiền mặt đã đối soát', C.closing && C.closing.finalVariance ? 'Đã ghi nhận lệch' : 'Đạt', !(C.closing && C.closing.finalVariance)],
+      ['Hao hụt trong ngày', hh.size + ' giao dịch đã ghi', 1], ['Kiểm kê', kk.size + ' lần hôm nay, ' + cho2 + ' đang chờ Quản lý duyệt', 1], ['Chi phí phát sinh', CHI.length + ' khoản đã ghi hôm nay', 1]]
+      .map(([t, p, ok]) => `<div class="viec"><span class="o ${ok ? 'ok' : 'can'}">${ok ? '✓' : '!'}</span><span class="chu"><b>${t}</b><small>${p}</small></span></div>`).join('') + '<label class="tich"><input type="checkbox" id="dc-bill" onchange="soDong()">Xác nhận không còn bill nào đang xử lý dở dang</label>')}
+      ${theNhom('Việc cuối ca', c ? 'còn ' + c + ' bắt buộc' : 'đã đủ', VIEC.cuoi.map(dongViecThat).join(''))}`,
+      chanKc(8) + '<button class="nut" id="dc-ok" onclick="dongNgay()" disabled>Xác nhận đóng ngày</button>');
+  }
+  const dongNgayThat = chay(async () => {
+    const e0 = nguoiKet();
+    await tinhKet(); await napCaNay();
+    const c = C.closing || {};
+    if (c.status !== 'handed_over' && c.status !== 'closed') return toast('Chưa bàn giao tiền — làm bước 7 trước');
+    if (Math.abs(Number(c.finalExpectedCash) - ket.expected) >= 1) { toast('Có bill / chi tiền mặt mới sau đối soát — đếm lại tiền'); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
+    if (CIN.length) return toast(CIN[0].ten + ' đang trong ca — check-out hết mới đóng ngày được');
+    hoiNv('Đóng ngày', 'Nhập lại mã PIN của ' + CA.giuKet + ' — chữ ký chốt sổ cuối cùng.', e => e && e0 && e.id === e0.id, async e => {
+      const luc = nowIso();
+      await dongRa().set({ status: 'closed', closedAt: luc, closedByEmployeeId: e.id, closedByName: e.fullName,
+        closeDurationMin: c.cashPassedAt ? Math.round((Date.parse(luc) - Date.parse(c.cashPassedAt)) / 60000) : null }, { merge: true });
+      await P.autoCheckOutAllOnClose(luc, ngay());
+      U.duty.writeDigest(ngay()).catch(err => console.warn('[duty] tóm tắt ngày lỗi', err));
+      N.ketCa().catch(err => toast('Chưa chốt được tồn: ' + err.message));
+      await napHet(); toast('Đã đóng ngày'); veCa();
+    });
+  });
+
+  // ── Giao két giữa ca ────────────────────────────────────────────────────
+  const giaoXong = chay(async () => {
+    const { k, tu, den, ra: raCa } = giao, to = k === 'chung' ? 'chung' : null;
+    await tinhKet();
+    const v = tongMenh(k), l = v - ket.expected, lech = Math.abs(l) > ket.nguong;
+    if (lech && !giao.kiem && k !== 'chung') { giao.kiem = true; return caLuot('giao'); }
+    const eTu = empTheoTen(tu), eDen = empTheoTen(den), seg = ket.seg;
+    if (!seg || !eTu || !eDen) return toast('Không đọc được đoạn ca — thử lại');
+    const m = ket.m || await P.computeSegmentExpectedPOS(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
+    const dem = (key, e) => ({ denoms: { ...MENH[key] }, total: tongMenh(key), byId: e.id, byName: e.fullName, at: luc });
+    const out = to ? dem('chung', eTu) : dem('giao', eTu), vao2 = to ? dem('chung', eDen) : dem('nhan', eDen);
+    await doc('shift_segments_gieogieo', P.segDocId(ngay(), seg.seq)).set({
+      endAt: luc, endType: 'handover', endCash: v, expectedEndCash: m.expected, variance: l, withinTolerance: !lech,
+      cashSales: m.cashSales, cashExpenses: m.cashExpenses, unattributedSales: m.unattributedSales || 0,
+      outgoingCount: out, incomingCount: vao2, countRounds: (giao.sai || 0) + 1, countMode: to ? 'joint' : 'blind',
+      recountForced: !!giao.kiem, restartedByBill: false, agreedAt: luc, status: 'closed', nextCustodianId: eDen.id, nextCustodianName: eDen.fullName
+    }, { merge: true });
+    await doc('shift_segments_gieogieo', P.segDocId(ngay(), seq)).set({ businessDate: ngay(), seq, custodianId: eDen.id, custodianName: eDen.fullName,
+      startAt: luc, startType: 'handover', startCash: v, prevSeq: seg.seq, prevCustodianName: eTu.fullName, status: 'open', createdAt: luc }, { merge: true });
+    if (lech) await F.collection('alerts_gieogieo').add({ type: 'handover_cash_variance', title: 'Lệch tiền giao ca', businessDate: ngay(), seq: seg.seq,
+      outgoingName: eTu.fullName, outgoingId: eTu.id, incomingName: eDen.fullName, incomingId: eDen.id, startCash: Number(seg.startCash) || 0,
+      cashSales: m.cashSales, cashExpenses: m.cashExpenses, expectedCash: m.expected, countedCash: v, variance: l, tolerance: ket.nguong,
+      countRounds: (giao.sai || 0) + 1, countMode: to ? 'joint' : 'blind', recountForced: !!giao.kiem, cutAt: luc, agreedAt: luc, status: 'new', createdAt: luc }).catch(e => console.warn('[Giao ca] không tạo được cảnh báo', e));
+    await napSo(); datCa();
+    if (raCa) await ra(eTu);
+    veThe();
+    caTrang('Đã giao két', `<div class="ca-tom"><small>${tu} → ${den}</small><h2>${fmt(v)}</h2><small>${lech ? 'Đã ghi nhận lệch' : 'Khớp quỹ'}${raCa ? ' · ' + tu + ' đã check-out' : ''}</small></div>`, caNut('Về ca làm việc', 'veCa()'));
+  });
+
+  // ── Chi phí ─────────────────────────────────────────────────────────────
+  let chiCho = null;
+  const ghiChiThat = chay(async () => {
+    const v = tienCp(), pin = $('cp-pin').value, gc = $('cp-gc').value.trim(), e = empTheoPin(pin);
+    $('cp-loi').textContent = '';
+    if (!v) { $('cp-loi').textContent = 'Nhập số tiền'; return rungO($('cp-tien-o')); }
+    if (cpDm === 'Khác' && !gc) { $('cp-loi').textContent = 'Danh mục «Khác» phải ghi chú'; return rungO($('cp-gc-o')); }
+    if (!e) { $('cp-loi').textContent = pin ? 'Sai mã PIN nhân viên' : 'Nhập mã PIN nhân viên'; return rungO($('cp-pin-o')); }
+    await napCaNay();
+    if (!dangCa(e)) { $('cp-loi').textContent = 'Bạn chưa check-in'; return rungO($('cp-pin-o')); }
+    if (!chiCho || chiCho.dm !== cpDm || chiCho.v !== v || chiCho.gc !== gc) chiCho = { dm: cpDm, v, gc, key: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) };
+    await doc('expenses_gieogieo', chiCho.key).set({ periodType: 'onetime', date: ngay(), category: cpDm, amount: v, note: gc, ...ky(e),
+      paymentMethodId: null, paymentMethodLabel: 'Tiền mặt', baseType: 'cash', status: 'pending_review', source: 'pos', createdAt: nowIso() });
+    chiCho = null;
+    await napChi();
+    ['cp-tien', 'cp-gc', 'cp-pin'].forEach(i => $(i).value = ''); $('cp-tien-o').previousElementSibling.textContent = 'Số tiền'; $('cp-pin-o').classList.remove('loi');
+    if (cpTuCa) quayCp();
+    toast('Đã ghi chi phí — chờ Quản lý duyệt');
+  });
+
+  // ── Gắn vào vỏ ──────────────────────────────────────────────────────────
+  function gan() {
+    const veCaGoc = window.veCa, soDemGoc = window.soDem;
+    window.soDem = () => ($('kk-ok') && kkXet ? kkXet() : $('dem-ok') && soDemGoc());   // «Cân trừ bì» gọi soDem() ở cả hai màn
+    DICH.dau = ['Việc đầu ca', () => { moMan('m-ca'); window.tiepDauCa(); }];           // quay lại đúng bước còn dở
+    Object.assign(window, {
+      caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, dauCa: xem(dauCaThat),
+      viecDauCa: xem(viecDauThat), dongViec: dongViecThat,
+      viecXong: id => ghiViec(phaViec(id), id, ''),
+      boViec: () => {
+        const ly = $('bo-ly').value.trim();
+        if (!ly) { rungO($('bo-o')); return toast('Phải ghi lý do'); }
+        dongLop('o-boviec'); ghiViec(phaViec(boId), boId, ly);
+      },
+      caKet: caKetThat, caBatDauKet: batDauKet, xacKetCa: xacKet, kc: xem(kcThat), dongNgay: dongNgayThat, caChuyen: giaoXong,
+      ghiLyDo: chay(async () => {
+        const ly = $('ly-ly').value.trim();
+        if (!ly) { rungO($('ly-o')); return toast('Phải ghi lý do'); }
+        dongLop('o-lydo');
+        hoiNv('Không refill được', 'Nhập PIN người xác nhận.', daLam, async e => {
+          await dongRa().set({ refillOverrides: them({ items: chanDs.map(x => ({ itemId: x.itemId, itemName: x.itemName, curAtDest: x.curAtDest, min: x.min, destLocationName: x.destLocationName })), reason: ly, ...ky(e), confirmedAt: nowIso() }) }, { merge: true });
+          toast('Đã ghi lý do — Quản lý sẽ thấy');
+          await kcThat(3);
+        });
+      }),
+      // Bàn giao cuối ngày: người NHẬN ký bằng PIN (luật POS đang chạy).
+      xongBanGiao: () => {
+        const giu = caCon();
+        hoiNv('Nhận bàn giao · ' + fmt(CA.dem - giu), 'Nhập PIN người nhận (có làm hôm nay).', daLam, async e => {
+          const ban2 = Math.max(0, CA.dem - giu), luc = nowIso(), nguoi = (C.closing && C.closing.closingStaff) || '';
+          await doc('handover_records_gieogieo', ngay()).set({ businessDate: ngay(), actualCash: CA.dem, retainedAmount: giu, handedOverAmount: ban2, recipient: e.fullName, recipientEmployeeId: e.id, staff: nguoi, confirmedAt: luc });
+          await dongRa().set({ status: 'handed_over', handoverAt: luc, retainedAmount: giu, handedOverAmount: ban2, handoverRecipient: e.fullName }, { merge: true });
+          giuLaiCho = giu;
+          toast('Đã bàn giao');
+          await kcThat(8);
+        });
+      },
+      veCa: () => { veCaGoc(); veThe(); },
+      ghiChiPhi: ghiChiThat,
+      moCaSan: () => toast('Đang dùng dữ liệu thật — mở ca trong màn Ca làm việc'),
+      moCa: () => { napHet().then(() => moCaVo()).catch(e => toast('Không tải được ca: ' + e.message)); }
+    });
+  }
+
+  N.sanSang.then(async () => {
+    await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_ca_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
+    U = window.UnitEngine; F = N.st;
+    P = window.PosCa({ fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items) });
+    // Dữ liệu ví dụ của vỏ không được lẫn vào dữ liệu thật.
+    caViec.length = 0; caLechCu.length = 0; GIAO.length = 0; CB.het.length = 0; CB.nau.length = 0; caCan = {}; giaoXem = 2; daHoiBu = true;
+    // Dụng cụ cân thật (để «Cân trừ bì» không dùng bì ví dụ).
+    const dc = await F.collection('prep_vessels_gieogieo').get();
+    DUNG_CU.length = 0;
+    dc.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => v.active !== false && (v.variants || []).length)
+      .forEach(v => DUNG_CU.push({ id: v.id, name: v.name, variants: v.variants }));
+    gan();
+    await P.closeStaleEmployeeShifts();
+    await napHet();
+    N.caSanSang = true;
+    setInterval(() => { if (!ban && P.shiftState.businessDate !== ngay()) napHet().catch(e => console.warn('[ca] sang ngày', e)); }, 60000);
+  }).catch(e => { console.error(e); toast('Không tải được dữ liệu ca: ' + (e.message || e)); });
+})();

@@ -1,5 +1,14 @@
 // FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.
 window.PosGoc = (function () {
+// ── js/posgieo/pos_shift_closing.v2.js
+const HANDOVER_TOLERANCE_PCT = 0.05;
+// ── js/posgieo/pos_shift_closing.v2.js
+const HANDOVER_TOLERANCE_FLOOR = 1;
+// ── js/posgieo/pos_shift_closing.v2.js
+function handoverIsOverThreshold(diff, base) {
+  const nguong = Math.max(HANDOVER_TOLERANCE_FLOOR, Math.abs(base) * HANDOVER_TOLERANCE_PCT);
+  return Math.abs(diff) > nguong;
+}
 // ── js/posgieo/pos_stock_units.v1.js
 function computeOpenExpiry(hours, fromISO) {
   const h = Number(hours) || 0;
@@ -327,5 +336,5 @@ function computeConsumptionForOrder(order, recipes, toppingRecipes, packagingPre
 }
 // ── posgieo.html
 function posMgrError(msg) { const e = new Error(msg); e.autoReport = true; return e; }
-return { computeConsumptionForOrder, computeOpenExpiry, posMgrError, getBiggestPackagingUnitPOS, PACKAGING_BAGGING_DEFAULTS_POS, PKG_BAG_TABLE_DEFAULTS_POS, PKG_RULES_CONFIG_DEFAULTS_POS, vnDate };
+return { computeConsumptionForOrder, computeOpenExpiry, posMgrError, getBiggestPackagingUnitPOS, PACKAGING_BAGGING_DEFAULTS_POS, PKG_BAG_TABLE_DEFAULTS_POS, PKG_RULES_CONFIG_DEFAULTS_POS, vnDate, handoverIsOverThreshold };
 })();

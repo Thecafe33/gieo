@@ -13,10 +13,12 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
 | `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, châm quầy, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
+| `noi_ca.v1.js` | Màn Ca làm việc + Chi phí: đọc / ghi đúng nhánh và đúng trường của POS đang chạy; người ký ở màn Kho |
+| `pos_ca_goc.v1.js` | Đối soát tiền, đếm giao ca, kiểm kê, việc đầu ca, hạn dùng — phần tính nguyên văn (`node tools/noi_kho/trich_ca.js`) |
 
 Dựng lại: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
 
-Kiểm: `tools/noi_kho/e2e_noi_kho.js` — 38 ca trên trình duyệt + Firebase giả lập (cách chạy ở đầu file; `VO=v34`).
+Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `tools/noi_kho/e2e_noi_kho.js` — 38 mục bán / kho (`VO=v34`); `tools/noi_kho/e2e_noi_ca.js` — 36 mục, chạy trọn một ngày ca.
 
 ## Đã nối, đã thử trên trình duyệt
 
@@ -33,6 +35,15 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js` — 38 ca trên trình duyệt + Firebase
 | Nhận hàng theo đơn | Đơn đặt ghi đủ, sinh mã hộp, phiếu nhận |
 | Nấu mẻ | Bắt đầu, chốt nguyên liệu (đếm), hoàn thành, huỷ mẻ |
 | Châm quầy, hao hụt không tem, huỷ bán thành phẩm, kiểm kê | Có |
+| Chấm công | Check-in / check-out bằng PIN nhân viên thật, điều khoản lương, tối đa 2 lượt / ngày |
+| Mở ca | So với tiền giữ lại hôm trước; lệch thì bắt ghi lý do; mở đoạn ca số 1 |
+| Đầu ca | Đếm giao ca (đếm lại khi lệch, báo Quản lý), kiểm kê, huỷ lô quá hạn, việc đầu ca (tick / bỏ qua có PIN) |
+| Chặn bán | Chưa mở ca, chưa xong việc đầu ca, đã đóng ngày |
+| Chi phí | Tiền mặt, chờ duyệt |
+| Giao két giữa ca | Đếm hai phía, chốt đoạn ca, mở đoạn mới |
+| Kết ca | Đối soát (được đếm lại 1 lần), thiếu hàng ở quầy, đếm giao ca, bán thành phẩm (cân trừ bì), kiểm kê cuối ca (đếm số + cân theo mã), bàn giao, đóng ngày |
+
+Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két được **check-out trước** khi đối soát tiền (không phải sau khi bàn giao), để giờ công không tính phần kết ca.
 
 ## Đã nối nhưng CHƯA thử
 
@@ -40,13 +51,16 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js` — 38 ca trên trình duyệt + Firebase
 - Nấu mẻ có nguyên liệu dán tem (quét mã trước khi nấu) và chốt bằng **cân** (mới thử đếm).
 - Tìm lại mã mất, in lại tem, đánh dấu đã in.
 - Bổ sung bill «có trừ tồn».
-- Đóng ngày bấm qua màn (mới gọi thẳng `ketCa`).
+- Màn Ca: đếm chung khi giao két, giao két kèm check-out, «Còn dùng được» (gia hạn), «Không thấy mã», cảnh báo cân lệch lớn, nút «Refill ngay» / «Đi nấu» rồi quay lại.
 
 ## Chưa nối
 
 | Điểm | Ghi chú |
 |---|---|
-| Đếm đầu ca, cân cuối ca, kết ca ở màn Ca | Vẫn dữ liệu giả và **không báo gì** — engine có `shift.*`, `prep.countCommitLine` |
+| Công việc Quản lý giao tại điểm bán, «Cần cân lại», «Trách nhiệm của tôi» | Đang để trống / ẩn khi nối |
+| Hỏi lý do thiếu bán thành phẩm, «hỏi topping dùng bù» | Phần thiếu vẫn ghi sổ, chỉ chưa hỏi |
+| Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
+| Đăng nhập mã cửa hàng, chuông thông báo, lịch sử / doanh thu từ đơn thật | Vẫn dữ liệu giả |
 | Gợi ý nấu, thanh cảnh báo dùng trước | Để trống khi nối (không hiện gợi ý giả) |
 | Máy in (tem, bill), máy quét, ảnh phiếu nhận | Phần cứng / kho ảnh, chưa nối ở bản thử |
 | Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
@@ -54,7 +68,7 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js` — 38 ca trên trình duyệt + Firebase
 
 ## Còn là dữ liệu giả
 
-Menu và giá, chương trình tặng topping, nhân viên và PIN, ca, chi phí. `id` món của vỏ (`ts`, `mt`…) phải trùng khoá định mức `togo:<id>`.
+Menu và giá, chương trình tặng topping. `id` món của vỏ (`ts`, `mt`…) phải trùng khoá định mức `togo:<id>`.
 
 ## Lưu ý khi làm app thật
 

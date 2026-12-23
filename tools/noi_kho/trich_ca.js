@@ -1,0 +1,67 @@
+// Trích NGUYÊN VĂN các hàm TÍNH của màn Ca (POS đang chạy) vào «Posgieo 2.0/noi/pos_ca_goc.v1.js»,
+// gói thành window.PosCa(ctx) để không đụng tên của vỏ. Phần GHI nằm ở noi_ca.v1.js (đúng cấu trúc cũ).
+// Chạy: node tools/noi_kho/trich_ca.js. Không sửa tay file sinh ra.
+const fs = require('fs'), path = require('path'), acorn = require('acorn');
+const R = path.join(__dirname, '../..');
+const DE = [
+  'posDateKey', 'posDateKeyToDisplay', 'posWeekdayKey', 'isExpenseIncludedInCash', 'orderCashAmountPOS', 'orderBankAmountPOS',
+  'computeExpectedCashPOS', 'computeExpectedBankPOS', 'loadSegmentsPOS', 'ensureOpeningSegmentPOS', 'currentSegmentPOS', 'segDocId',
+  'computeSegmentExpectedPOS', 'handoverTolerancePOS', 'loadPrevRetainedInfo', 'getCashTolerancePOS',
+  'computeHandoverOpenLinesPOS', 'computeHandoverCloseLinesPOS', 'handoverIsOverThreshold',
+  'computeShiftInventoryCountLinesPOS', 'shiftWeighSavedLinePOS', 'shiftWeighIsTemItemPOS', 'shiftInventoryCountIntegerPOS',
+  'computeOpeningChecklistPOS', 'computeClosingChecklistPOS', 'computeRefillChecklistPOS', 'computeBlockingRefillItemsPOS',
+  'computePrepCountLinesPOS', 'closeStaleEmployeeShifts', 'autoCheckOutAllOnClose', 'refillRulesSnapPOS',
+  'loadPrevHandoverCloseInfo', 'hasRefillOverrideTodayPOS',
+  // hạn dùng
+  'loadExpiryCheckLinesPOS', 'prepExtendLotPOS', 'prepDiscardExpiredLotPOS', 'nlExtendOpenUnitPOS'];
+// Lớp nối cấp: dữ liệu, thông báo, và những việc dính giao diện.
+const CAP = ['fstore', 'db', 'UnitEngine', 'vnDate', 'toast', 'toastAutoReport', 'orders', 'shiftState', 'firebase',
+  'warmHandoverWeighPOS', 'loadEmployeeShiftsTodayCache', 'ensureKhoItemsPOS', 'KHO_ITEMS_CACHE', 'ensurePrepVesselsPOS',
+  'POSPrinter', 'POSTemPrinter', 'temEnsureConnected', 'renderFifoAlertBar'];
+
+const html = fs.readFileSync(path.join(R, 'posgieo.html'), 'utf8');
+const nguon = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['posgieo.html', m[1]]);
+for (const f of new Set([...html.matchAll(/<script[^>]*src="(js\/posgieo\/[^"?]+)/g)].map(m => m[1]))) nguon.push([f, fs.readFileSync(path.join(R, f), 'utf8')]);
+const khai = new Map();
+for (const [file, src] of nguon) {
+  for (const n of acorn.parse(src, { ecmaVersion: 'latest' }).body) {
+    if (n.type === 'FunctionDeclaration') khai.set(n.id.name, { file, node: n, text: src.slice(n.start, n.end) });
+    else if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.name)
+      khai.set(d.id.name, { file, node: d, text: 'var ' + src.slice(d.start, d.end) + ';' });
+  }
+}
+function dung(node, ra = new Set()) {
+  if (!node || typeof node.type !== 'string') return ra;
+  if (node.type === 'Identifier') ra.add(node.name);
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'property' && node.type === 'MemberExpression' && !node.computed) continue;
+    if (k === 'key' && node.type === 'Property' && !node.computed) continue;
+    if (Array.isArray(v)) v.forEach(x => dung(x, ra)); else if (v && typeof v.type === 'string') dung(v, ra);
+  }
+  return ra;
+}
+const lay = new Set(), hang = [...DE];
+while (hang.length) {
+  const t = hang.shift(), k = khai.get(t);
+  if (!k) { if (DE.includes(t)) throw new Error('Không thấy ' + t); continue; }
+  if (lay.has(t) || CAP.includes(t)) continue;
+  lay.add(t);
+  for (const u of dung(k.node)) if (khai.has(u) && u !== t) hang.push(u);
+}
+const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.findIndex(x => x.node === k.node) === i)
+  .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
+const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.\n'
+  + 'window.PosCa = function (ctx) {\nvar fstore = ctx.fstore, db = ctx.db, UnitEngine = ctx.UnitEngine, vnDate = ctx.vnDate, toast = ctx.toast,\n'
+  + '  toastAutoReport = ctx.toast, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },\n'
+  + '  KHO_ITEMS_CACHE = [], warmHandoverWeighPOS = async function () {}, loadEmployeeShiftsTodayCache = async function () {},\n'
+  + '  ensureKhoItemsPOS = async function () { KHO_ITEMS_CACHE = ctx.getItems(); }, ensurePrepVesselsPOS = async function () {},\n'
+  + '  POSTemPrinter = { printPrepBatchLabel: async function () { return false; }, printOpenLabel: async function () { return false; } };\n'
+  + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n')
+  + '\nreturn { ' + DE.join(', ') + ',\n  shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; } };\n};\n';
+new Function('window', out);
+fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_ca_goc.v1.js'), out);
+console.log(lay.size + ' tên, ' + out.split('\n').length + ' dòng');
+console.log('Phụ thuộc thêm:', [...lay].filter(t => !DE.includes(t)).join(' '));
+const canCap = new Set();
+for (const t of lay) for (const u of dung(khai.get(t).node)) if (khai.has(u) && !lay.has(u) && !CAP.includes(u)) canCap.add(u);
+console.log('Còn thiếu:', [...canCap].join(' '));

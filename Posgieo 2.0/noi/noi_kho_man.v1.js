@@ -111,6 +111,11 @@
       const v = (await db.ref('active_units_gieogieo/' + c.itemId + '/' + id + '/unitBase').once('value')).val();
       return Number(v ?? c.unitBase) || 0;
     };
+    // Người ký: đúng mã nhân viên và phải đang trong ca (luật POS) — N.kyNhanVien do noi_ca cung cấp.
+    resolveStaffPinAndCheckin = async o => {
+      if (!N.kyNhanVien) { toast('Đang tải dữ liệu nhân viên'); return null; }
+      return N.kyNhanVien(byId(o + 'Pin').value);
+    };
     const nguoi = async o => (await resolveStaffPinAndCheckin(o)) || null;
 
     submitOpenContainer = motLan(async (id, override) => {

@@ -54,7 +54,9 @@
         getItems: () => Object.values(D.items), getPreps: () => Object.values(D.preps),
         getRefillRule: id => D.refill.find(r => r.itemId === id) || null,
         getBiggestPackagingUnit: item => root.PosGoc.getBiggestPackagingUnitPOS(item),
-        appFns: { computeOpenExpiry: root.PosGoc.computeOpenExpiry, posMgrError: root.PosGoc.posMgrError },
+        appFns: { computeOpenExpiry: root.PosGoc.computeOpenExpiry, posMgrError: root.PosGoc.posMgrError, handoverIsOverThreshold: root.PosGoc.handoverIsOverThreshold,
+          shiftWeighCaptureBaselinePOS: (i, j) => N.kiemKe.moc(i, j) },
+        state: { _shiftInventoryCountStatePOS: () => N.kiemKe },     // màn kiểm kê cuối ca (noi_ca)
         hooks: { notify: m => N.thongBao(m), report: m => { ghiNhat('bao', m); N.thongBao(m); }, fifoChanged: bao, openUnitsChanged: bao, closeScanSheet: () => {} }
       });
       await ngheDuLieu();

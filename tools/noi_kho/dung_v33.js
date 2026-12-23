@@ -17,6 +17,6 @@ for (const t of ['fstore={', 'UnitEngine={', 'refillRulesSnapPOS=', 'getPrimaryR
   doi('\nconst ' + t, '\nvar ' + t);
 doi("Object.defineProperty(_prepSug,'list',{get:", "Object.defineProperty(_prepSug,'list',{configurable:true,get:");
 chen('&lt;/body&gt;&lt;/html&gt;</textarea>', '&lt;script src="../noi/noi_kho_man.v1.js"&gt;&lt;/script&gt;\n');
-chen('</body>', '<script src="../noi/noi_kho.v1.js"></script>\n<script src="../noi/noi_vo.v1.js"></script>\n');
+chen('</body>', '<script src="../noi/noi_kho.v1.js"></script>\n<script src="../noi/noi_vo.v1.js"></script>\n<script src="../noi/noi_ca.v1.js"></script>\n');
 fs.writeFileSync(path.join(D, 'thu_posgieo_moi_v33.html'), s);
 console.log('thu_posgieo_moi_v33.html');
