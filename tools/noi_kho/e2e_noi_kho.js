@@ -102,10 +102,10 @@ const DU_LIEU = () => {
   const cho = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await ngu(150); } return false; };
 
   // ── Bán ──
-  const ban = () => p.evaluate(() => {
+  const ban = () => p.evaluate(async () => {
     monDangChon = monOf('ts'); themMon('M'); themMon('M');
     gio[0].tops = [{ id: 'tcd', ten: 'Trân châu đen', gia: 5000, sl: 1 }]; gio[0].ice = ['r', 'c'];
-    xongDon('Tiền mặt', 0); return { id: DON[0].id, bill: DON[0].bill, total: DON[0].total };
+    await xongDon('Tiền mặt', 0); return { id: DON[0].id, bill: DON[0].bill, total: DON[0].total };
   });
   const d1 = await ban();
   await cho(async () => (await bills()).length === 1 && (await kho('tea')).A.unitBase === 280);
@@ -126,8 +126,8 @@ const DU_LIEU = () => {
 
   // ── Bổ sung bill «trừ trước kết ca» (không đụng tồn) ──
   const truocBs = (await kho('tea')).A.unitBase, soBill = (await bills()).length;
-  await p.evaluate(() => { Object.assign(BS, { on: true, ngay: Date.now() - 86400000, tru: 'before', tien: 'before' });
-    monDangChon = monOf('ts'); themMon('M'); xongDon('Tiền mặt', 0); BS.on = false; });
+  await p.evaluate(async () => { Object.assign(BS, { on: true, ngay: Date.now() - 86400000, tru: 'before', tien: 'before' });
+    monDangChon = monOf('ts'); themMon('M'); await xongDon('Tiền mặt', 0); BS.on = false; });
   await cho(async () => (await bills()).length === soBill + 1);
   await ngu(600);
   const bs = (await bills()).find(x => x.backfilled);
@@ -318,7 +318,7 @@ const DU_LIEU = () => {
   await tra('0911111111');
   const thay = await p.evaluate(() => khach && { ten: khach.ten, tem: khach.tem });
   kiem('thành viên: tra số thật ra đúng tên và số tem', thay && thay.ten === 'Khách Thử' && thay.tem === 5, thay);
-  await p.evaluate(id => { monDangChon = monOf(id); themMon('M'); themMon('M'); themMon('M'); xongDon('Tiền mặt', 0); }, monKhong);
+  await p.evaluate(async id => { monDangChon = monOf(id); themMon('M'); themMon('M'); themMon('M'); await xongDon('Tiền mặt', 0); }, monKhong);
   await cho(async () => (await khachDoc('0911111111')).stamps_today === 2);
   let k = await khachDoc('0911111111');
   kiem('tem: 3 ly chỉ tích 2 (trần ngày); đủ 6 → thêm 1 ly miễn phí', k.stamp_count === 1 && k.free_drink_available === 1 && k.stamps_today === 2 && k.stamp_prices.length === 1 && k.free_drink_caps.length === 1, k);
@@ -335,7 +335,7 @@ const DU_LIEU = () => {
   await p.evaluate(() => dongLop('o-qua'));
   await p.evaluate(() => NoiKho.st.collection('customers').doc('0911111111').update({ free_drink_caps: [60000] }));
   await tra('0911111111');
-  await p.evaluate(() => { moQua('tem'); document.querySelector('#qua-ds .qua:not([disabled])').click(); xacQua(); xongDon('Tiền mặt', 0); });
+  await p.evaluate(async () => { moQua('tem'); document.querySelector('#qua-ds .qua:not([disabled])').click(); xacQua(); await xongDon('Tiền mặt', 0); });
   await cho(async () => (await khachDoc('0911111111')).free_drink_available === 0);
   k = await khachDoc('0911111111');
   const billTang = (await bills()).find(x => x.voucherUsed);
@@ -367,7 +367,7 @@ const DU_LIEU = () => {
   kiem('tải lại app: lịch sử là đơn thật, không còn đơn ví dụ', ls.n === homNay.length && ls.tong === homNay.reduce((a, x) => a + x.total, 0) && !ls.coVidu, { ls, can: homNay.length });
   await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; });
   await p.waitForFunction(() => MENU.length > 0);
-  await p.evaluate(() => { monDangChon = monOf('ts'); themMon('M'); xongDon('Tiền mặt', 0); });
+  await p.evaluate(async () => { monDangChon = monOf('ts'); themMon('M'); await xongDon('Tiền mặt', 0); });
   await cho(async () => (await bills()).length === tatCa.length + 1);
   const maSau = (await bills()).map(x => x.billCode);
   kiem('sau khi tải lại, số bill đếm tiếp, không quay về', new Set(maSau).size === maSau.length, maSau);
@@ -408,8 +408,8 @@ const DU_LIEU = () => {
   await rest('PUT', 'togoSettings_gieogieo', { gift: { enabled: false }, discount: { enabled: true, minQty: 3, pct: 10, maxAmt: 8000 }, freeTopping: { enabled: false } });
   await ngu(700);
   const truocGiam = (await bills()).length;
-  const giam = await p.evaluate(() => { for (let i = 0; i < 3; i++) { monDangChon = monOf('ts'); themMon('M'); }
-    const r = { tam: tamTinh(), giam: giamKm(), tong: tongCuoi() }; moTach(); r.chia = tachDs.reduce((a, c) => a + c.gia, 0); moMan('m-tt'); xongDon('Tiền mặt', 0); return r; });
+  const giam = await p.evaluate(async () => { for (let i = 0; i < 3; i++) { monDangChon = monOf('ts'); themMon('M'); }
+    const r = { tam: tamTinh(), giam: giamKm(), tong: tongCuoi() }; moTach(); r.chia = tachDs.reduce((a, c) => a + c.gia, 0); moMan('m-tt'); await xongDon('Tiền mặt', 0); return r; });
   await cho(async () => (await bills()).length === truocGiam + 1);
   const bGiam = (await bills()).find(x => x.discountAmt);
   kiem('giảm theo số ly: trừ có trần, bill ghi discountAmt, tính riêng chia đúng tổng', giam.giam === 8000 && giam.tong === 82000 && giam.chia === 82000 && bGiam && bGiam.total === 82000 && bGiam.discountAmt === 8000, { giam, bGiam: bGiam && [bGiam.total, bGiam.discountAmt] });

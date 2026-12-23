@@ -71,6 +71,20 @@
   const duocTang = () => g().enabled && Number(g().buyQty) > 0 ? Math.floor(soDuDk() / g().buyQty) * (Number(g().freeQty) || 1) : 0;
   const daTang = () => gio.filter(l => l.tang === 'km').reduce((a, l) => a + l.sl, 0);
   window.conQuaKm = () => daTang() < duocTang();
+  // Giỏ đổi làm không còn đủ ly thì rút bớt ly tặng (chọn quà rồi giảm còn 4 ly không được giữ ly miễn phí).
+  N.sietQua = () => {
+    if (!cfg.gift) return 0;
+    let du = daTang() - duocTang(), bo = 0;
+    for (let i = gio.length - 1; i >= 0 && du > 0; i--) {
+      if (gio[i].tang !== 'km') continue;
+      const k = Math.min(du, gio[i].sl); gio[i].sl -= k; du -= k; bo += k;
+      if (!gio[i].sl) gio.splice(i, 1);
+    }
+    if (bo) toast('Giỏ không còn đủ ly — đã bỏ ' + bo + ' ly tặng');
+    return bo;
+  };
+  const veGioGoc = window.veGio;
+  window.veGio = function (...a) { N.sietQua(); return veGioGoc.apply(this, a); };
   const sizeTang = m => m.M ? ['M', m.M] : ['L', m.L];
   function lyDoChanQua(m, tran) {
     const p = sizeTang(m)[1];
@@ -114,6 +128,7 @@
   };
   const veTTGoc = window.veTT;
   window.veTT = function (...a) {
+    N.sietQua();
     veTTGoc.apply(this, a);
     const n = duocTang() - daTang(), chu = [...document.querySelectorAll('#tt-nhac .nhac span:not(.tron)')].find(e => e.textContent.includes('ly tặng chưa lấy'));
     if (chu) chu.textContent = 'Còn ' + n + ' ly tặng chưa lấy';

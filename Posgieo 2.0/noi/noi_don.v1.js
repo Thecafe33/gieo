@@ -9,7 +9,6 @@
   const khoa = ts => new Date((ts || Date.now()) + 7 * 3600000).toISOString().slice(0, 10);   // ngày theo giờ VN
   const duong = k => k.replace(/-/g, '/');
   const DA = { chung: 'c', rieng: 'r', khong: 'k' };
-  const them = {};                       // topping bổ sung trong phiên (engine3 chưa lưu được)
   DON = [];                              // bỏ đơn ví dụ
 
   // ── Số bill: giữ trước một số từ bộ đếm chung để bấm là có ngay, tải lại không trùng ──
@@ -41,18 +40,23 @@
   function don(khoaRT, o) {
     const id = (/(?:^|_)(s\d+)_[a-z0-9]+$/.exec(khoaRT) || [])[1] || khoaRT;   // đơn bán trong phiên giữ id cũ của vỏ
     const ts = Date.parse(o.createdAt) || so(o.luc) || Date.now();
+    // Vỏ để riêng phần bổ sung (addons), còn đơn trên máy chủ gộp vào dòng món và tổng như POS đang chạy → tách ra khi đọc.
+    const dsTop = ts => (ts || []).map(t => ({ ten: sach(t.name), gia: so(t.price), sl: so(t.qty) || 1, mien: !so(t.price) }));
     const items = (o.itemsArray || []).map(c => ({ ten: sach(c.name), size: sach(c.size), gia: so(c.price), sl: so(c.qty), da: DA[c.ice] || 'c',
-      tops: (c.toppings || []).map(t => ({ ten: sach(t.name), gia: so(t.price), sl: so(t.qty) || 1, mien: !so(t.price) })) }));
+      tops: dsTop((c.toppings || []).filter(t => !t.addon)) }));
+    const addons = Object.values(o.addons || {}).map(x => ({ seq: so(x.seq), tongLy: so(x.totalCups), ten: sach(x.itemName), size: sach(x.itemSize),
+      tops: dsTop(x.toppings), amount: so(x.amount), method: sach(x.method), at: Date.parse(x.at) || 0, cashGiven: so(x.cashGiven), change: so(x.cashChange) }));
+    const daThem = addons.reduce((t, x) => t + x.amount, 0);
     const groups = o.splitGroups && o.splitGroups.map(g => ({ method: sach(g.method), total: so(g.total), ck: sach(g.bankOrderId), nguoi: sach(g.bankConfirmedBy),
       cashGiven: so(g.cashGiven), change: so(g.cashChange), items: (g.items || []).map(x => ({ ten: sach(x.name), size: sach(x.size), gia: so(x.price), sl: 1, da: 'c', tops: [] })) }));
     const [dd, mm, yy] = String(o.date || '').split('/');
-    return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ship: !!o.isShip, method: sach(o.method), total: so(o.total),
+    return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ship: !!o.isShip, method: sach(o.method), total: so(o.total) - daThem,
       bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
-      ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons: them[id] || [],
+      ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons,
       tenKhach: sach(o.customerName), giam: so(o.discountAmt), voucher: sach(o.voucherUsed),
       ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: new Date(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming } } : {}) };
   }
-  const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy');
+  const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy' && !o.boSungCua);   // lượt trừ kho bổ sung không phải bill
 
   const ngayDon = {};                    // ngày → đơn (hôm nay nghe trực tiếp, hôm qua đọc một lần)
   function gopDon(k, v) {
@@ -80,11 +84,25 @@
     ngheRef.on('value', s => gopDon(k, s.val()), e => toast('Không tải được đơn: ' + esc(e.message)));
     giuSo(k);
   }
+  // Bổ sung topping: ghi lên đơn XONG mới báo «đã bổ sung» và in.
+  let dangBs = false;
   const addonGoc = window.xongAddon;
-  window.xongAddon = function (...a) {
-    const id = deId, r = addonGoc.apply(this, a), d = donOf(id);
-    if (d && d.addons.length) them[id] = d.addons;
-    return r;
+  window.xongAddon = async function (...args) {
+    if (dangBs || !addonConHan()) return;
+    const d = donOf(deId), ds = lyCuaDon(d), c = ds[AD.ly], t = tienAddon();
+    if (!c || !(t > 0)) return;
+    if (!N.bat || !N.billCua(d.id)) return toast('Đơn chưa gửi lên máy chủ — chờ giây lát rồi thêm');
+    const tienMat = AD.ht === 'TIỀN MẶT';
+    const bs = { at: new Date().toISOString(), staff: (typeof CA !== 'undefined' && CA.giuKet) || '', itemName: c.it.ten, itemSize: c.it.size,
+      seq: AD.ly + 1, totalCups: ds.length, amount: t, method: AD.ht, cashGiven: tienMat ? AD.dua : t, cashChange: tienMat ? AD.dua - t : 0,
+      toppings: TOP.filter(tp => AD.tops[tp.id]).map(tp => ({ id: tp.id, name: tp.ten, qty: AD.tops[tp.id], price: tp.gia })) };
+    dangBs = true;
+    try { await N.boSungBill(d, AD.ly, bs); }
+    catch (e) { return toast(e.chuaRo ? e.message : 'Chưa lưu được, chưa thu tiền — ' + e.message); }
+    finally { dangBs = false; }
+    const moi = donOf(d.id);             // máy chủ có thể đã trả bản mới — bỏ khoản này để vỏ tự thêm một lần
+    if (moi) moi.addons = moi.addons.filter(x => x.at !== Date.parse(bs.at));
+    return addonGoc.apply(this, args);
   };
 
   // ── Doanh thu: cộng từ đơn thật, đọc theo tháng khi cần ─────────────────
@@ -92,11 +110,21 @@
   function congNgay(ds) {
     const o = { tong: 0, tm: 0, ck: 0, ship: 0, mon: {} };
     for (const [, b] of ds) {
-      for (const g of b.splitGroups || [b]) { o.tong += so(g.total); o[g.method === 'TIỀN MẶT' ? 'tm' : 'ck'] += so(g.total); }
+      // Tổng bill gồm cả phần bổ sung; mỗi lần bổ sung có cách thu riêng.
+      const them = Object.values(b.addons || {}), tienThem = them.reduce((a, x) => a + so(x.amount), 0);
+      const phan = b.splitGroups || [{ method: b.method, total: so(b.total) - tienThem }];
+      for (const g of phan.concat(them.map(x => ({ method: x.method, total: x.amount })))) { o.tong += so(g.total); o[g.method === 'TIỀN MẶT' ? 'tm' : 'ck'] += so(g.total); }
       if (b.isShip) o.ship++;
-      for (const c of b.itemsArray || []) {
+      // Doanh thu theo món: chia tiền thật thu (sau giảm) theo giá gốc từng dòng để cộng lại đúng bằng tổng ngày.
+      const giaTop = (c, addon) => (c.toppings || []).filter(t => !!t.addon === addon).reduce((a, t) => a + so(t.price) * (so(t.qty) || 1), 0);
+      const dong = (b.itemsArray || []).map(c => ({ c, goc: (so(c.price) + giaTop(c, false)) * so(c.qty) }));
+      const gocTong = dong.reduce((a, x) => a + x.goc, 0), thuGoc = phan.reduce((a, g) => a + so(g.total), 0);
+      let con = thuGoc;
+      for (const x of dong) { x.tien = gocTong ? Math.round(x.goc * thuGoc / gocTong) : 0; con -= x.tien; }
+      if (con && gocTong) dong.reduce((a, x) => (x.goc > a.goc ? x : a)).tien += con;       // phần lẻ làm tròn
+      for (const { c, tien } of dong) {
         const x = o.mon[sach(c.name)] || (o.mon[sach(c.name)] = { sl: 0, tien: 0 });
-        x.sl += so(c.qty); x.tien += (so(c.price) + (c.toppings || []).reduce((a, t) => a + so(t.price) * (so(t.qty) || 1), 0)) * so(c.qty);
+        x.sl += so(c.qty); x.tien += tien + giaTop(c, true) * so(c.qty);
       }
     }
     return o;

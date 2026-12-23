@@ -170,7 +170,7 @@ const DU_LIEU = () => ({
   kiem('xong việc đầu ca thì bán được', await p.evaluate(() => duocBan() === true), await p.evaluate(() => [CA.tt, CA.buoc]));
 
   // ── Bán + chi phí ──
-  await p.evaluate(() => { monDangChon = monOf('ts'); themMon('M'); themMon('M'); xongDon('Tiền mặt', 0); });
+  await p.evaluate(async () => { monDangChon = monOf('ts'); themMon('M'); themMon('M'); await xongDon('Tiền mặt', 0); });
   await cho(async () => Object.keys((await rest('GET', 'orders_gieogieo')) || {}).length > 0);
   const TIEN = 60000;
   await p.evaluate(() => { moCp(); cpDm = 'Ống hút'; veCp(); $('cp-tien').value = '20'; $('cp-pin').value = '2222'; ghiChiPhi(); });
@@ -218,6 +218,16 @@ const DU_LIEU = () => ({
   if (await toiMan(/Kiểm tra Refill/, 2500)) { await p.evaluate(() => document.querySelectorAll('.rf-tich').forEach(i => i.click())); await bam('#rf-ok'); }
 
   // ── Đếm giao ca cuối, bán thành phẩm, kiểm kê ──
+  const banPrep = q => p.evaluate(async q => { const r = await UnitEngine.sale.sell({ id: 'thu_' + Date.now(), total: 0, need: {}, needPrep: { pearl: q }, data: { boSungCua: 'thu', itemsArray: [], total: 0 }, staff: '' }); await r.done; }, q);
+  await banPrep(100);                                  // sổ còn 900 g (bản lô Firestore chưa biết)
+  await p.evaluate(async () => {
+    const han = gio => new Date(Date.now() + gio * 3600000).toISOString(), st = NoiKho.st;
+    await st.collection('prep_items_gieogieo').doc('z').set({ name: 'Z thạch', unit: 'g', currentStock: 200, active: true });
+    for (const [id, code, gio] of [['zcu', 'ZCU', -1], ['zmoi', 'ZMOI', 24]]) {
+      await st.collection('prep_batches_gieogieo').doc(id).set({ prepId: 'z', prepName: 'Z thạch', unit: 'g', status: 'active', qtyInitial: 100, qtyRemaining: 100, unitBase: 100, batchCode: code, shelfLifeType: 'hours', finishedAt: han(-2), expiresAt: han(gio) });
+      await NoiKho.db.ref('active_units_gieogieo/z/' + id).set({ code, unitBase: 100, openedAt: Date.now(), capacity: 100, unit: 'g', chgBase: 100, rev: 1 });
+    }
+  });
   await toiMan(/Đếm giao ca cuối ca/);
   await go('#ca-cuon input[data-k="0"]', '28'); await bam('#dem-ok');
   await cho(async () => !!(await doc('handover_counts_gieogieo', HOM_NAY + '_close')));
@@ -226,9 +236,19 @@ const DU_LIEU = () => ({
   await chup('btp');
   await bam('#ca-cuon [data-can="lo1"]'); await ngu(400);
   await p.evaluate(() => { '1100'.split('').forEach(canPhim); canXong(); });      // 1100 g cả khay − 200 g bì
+  await ngu(400);
+  await banPrep(50);                                   // bán thêm SAU khi cân, trước khi xác nhận
+  await bam('#btp-ok');
+  await toiMan(/Đếm bán thành phẩm[\s\S]*ZMOI/);
+  kiem('lô quá hạn bỏ riêng, lô còn hạn vẫn có nút cân', await p.evaluate(() => !!document.querySelector('#ca-cuon [data-can="zmoi"]') && !document.querySelector('#ca-cuon [data-can="zcu"]')), await chu());
+  await bam('#ca-cuon [data-can="zmoi"]'); await ngu(400);
+  await p.evaluate(() => { '300'.split('').forEach(canPhim); canXong(); });           // 300 g cả khay − 200 g bì
   await ngu(400); await bam('#btp-ok');
-  await cho(async () => !!(await doc('daily_closings_gieogieo', HOM_NAY)).prepCountAt);
-  kiem('bán thành phẩm: cân trừ bì, lô còn đúng số cân', (await doc('prep_batches_gieogieo', 'lo1')).qtyRemaining === 900, await doc('prep_batches_gieogieo', 'lo1'));
+  await cho(async () => !!(await doc('daily_closings_gieogieo', HOM_NAY)).prepCountAt, 20000);
+  const dong = (await doc('daily_closings_gieogieo', HOM_NAY)).prepCountLines;
+  const tc = dong.find(l => l.prepId === 'pearl'), th = dong.find(l => l.prepId === 'z');
+  kiem('bán thành phẩm: đã bán 100 g, cân đúng thì không lệch; bán sau khi cân vẫn được trừ', (await doc('prep_batches_gieogieo', 'lo1')).qtyRemaining === 850 && tc.varianceQty === 0, [await doc('prep_batches_gieogieo', 'lo1'), tc]);
+  kiem('hai lô, một lô quá hạn: chỉ huỷ 100 g, giữ 100 g, không lệch', th.discardedQty === 100 && th.closingQty === 100 && th.varianceQty === 0 && (await doc('prep_batches_gieogieo', 'zmoi')).status === 'active', [th, await doc('prep_batches_gieogieo', 'zmoi')]);
   kiem('kiểm kê cuối ca: món đếm số và món cân theo mã', await toiMan(/Kiểm kê cuối ca/), await chu());
   await chup('kiem_ke_cuoi');
   await p.evaluate(() => { const s = $('ca-cuon').querySelector('input[data-k]'); s.value = '18'; s.dispatchEvent(new Event('input', { bubbles: true })); soDem(); });
@@ -257,7 +277,12 @@ const DU_LIEU = () => ({
   await p.evaluate(() => viecXong('c3')); await pin('2222');
   await cho(async () => ((await doc('daily_closings_gieogieo', HOM_NAY)).closeChecklistDone || []).length === 1);
   await ngu(800);
+  await p.evaluate(() => { window.pendGoc = UnitEngine.sale.pending; UnitEngine.sale.pending = async () => 1; });
   await p.evaluate(() => $('dc-bill').click()); await bam('#dc-ok'); await pin('2222');
+  await ngu(1500);
+  kiem('còn đơn chưa gửi thì chưa đóng ngày', (await doc('daily_closings_gieogieo', HOM_NAY)).status !== 'closed' && await p.evaluate(() => CA.tt !== 'dong'), await doc('daily_closings_gieogieo', HOM_NAY));
+  await p.evaluate(() => { UnitEngine.sale.pending = pendGoc; });
+  await bam('#dc-ok'); await pin('2222');
   await cho(async () => (await doc('daily_closings_gieogieo', HOM_NAY)).status === 'closed');
   dg = await doc('daily_closings_gieogieo', HOM_NAY);
   kiem('đóng ngày: chốt sổ có chữ ký', dg.status === 'closed' && dg.closedByEmployeeId === 'e2', dg);

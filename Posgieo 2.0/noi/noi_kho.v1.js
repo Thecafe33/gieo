@@ -169,7 +169,61 @@
     const b = bills.get(don.id);
     if (!b) throw new Error('Đơn này chưa ghi vào kho');
     const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
+    const them = (await db.ref(b.path + '/boSung').once('value')).val() || {};
+    for (const x of Object.values(them)) (await U.sale.cancel({ path: x.path, gui: x.gui, staff: nv || '' })).done
+      .catch(e => ghiNhat('huy_bo_sung_loi', e.message));
     return r.done;
+  };
+
+  // ── Bổ sung topping sau bill ─────────────────────────────────────────────
+  // Ghi đơn đúng dạng POS đang chạy (total gồm phần thêm, addons[], dòng món đã gắn topping), rồi trừ kho phần thêm
+  // bằng một lượt bán 0đ gắn vào đơn (huỷ đơn thì huỷ theo).
+  // Ly thứ `ly` (đếm trải theo số lượng) nhận topping: tách [các ly trước][ly đó][các ly sau] để số ly trên tem không đổi.
+  function ganTopping(src, ly, tops, at) {
+    const items = (src || []).map(c => ({ ...c, toppings: (c.toppings || []).map(t => ({ ...t })) }));
+    let i = 0, k = ly;
+    while (i < items.length && k >= (Number(items[i].qty) || 1)) { k -= Number(items[i].qty) || 1; i++; }
+    const dong = items[i]; if (!dong) throw new Error('không thấy ly này trong đơn');
+    const qty = Number(dong.qty) || 1, ban = n => ({ ...dong, qty: n, toppings: (dong.toppings || []).map(t => ({ ...t })) });
+    const phan = [...(k > 0 ? [ban(k)] : []), ban(1), ...(qty - k - 1 > 0 ? [ban(qty - k - 1)] : [])];
+    items.splice(i, 1, ...phan);
+    const dich = items[i + (k > 0 ? 1 : 0)];
+    tops.forEach(t => dich.toppings.push({ ...t, addon: true, addonAt: at }));
+    dich.toppingSum = dich.toppings.reduce((a, t) => a + (Number(t.price) || 0) * (Number(t.qty) || 1), 0);
+    return items;
+  }
+  N.boSungBill = async function (don, ly, bs) {
+    canBat();
+    const b = bills.get(don.id);
+    if (!b) throw new Error('đơn chưa gửi lên máy chủ');
+    const ref = db.ref(b.path), ma = 'bs' + Date.parse(bs.at).toString(36);
+    // Luật kho không cho ghi đè nguyên đơn (mã lượt `gui` chỉ ghi một lần) → đọc bản mới rồi chỉ ghi đúng các trường đổi.
+    if ((await db.ref('.info/connected').once('value')).val() === false) throw new Error('đang mất mạng');
+    const cur = (await han(ref.once('value'))).val();
+    if (!cur || cur.trangThai === 'huy') throw new Error('đơn đã huỷ hoặc không còn');
+    const daCo = cur.addons ? Object.values(cur.addons) : [];
+    if (daCo.length !== (don.addons || []).length) throw new Error('đơn vừa được thêm ở máy khác — mở lại đơn rồi thêm');
+    const truoc = cur.itemsArray, sau = ganTopping(cur.itemsArray, ly, bs.toppings, bs.at);
+    try {
+      await han(ref.update({ itemsArray: sau, items: sau.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '),
+        total: (Number(cur.total) || 0) + bs.amount, addons: daCo.concat([{ ...bs, ma }]) }));
+    } catch (e) {
+      if (/mạng|máy chủ chậm/.test(e.message)) throw Object.assign(new Error('Chưa rõ đã lưu chưa — mở lại đơn kiểm tra trước khi thu tiền'), { chuaRo: true });
+      throw e;
+    }
+    // Tiền đã ghi. Kho phần thêm lỗi thì ghi nhật ký và báo, không bắt thu tiền lại.
+    try {
+      const a = tinh(truoc), z = tinh(sau);
+      const them = (x, y) => Object.fromEntries(Object.entries(y).map(([k, v]) => [k, tron(v - (x[k] || 0))]).filter(([, v]) => v > 0));
+      const need = them(a.need, z.need), needPrep = them(a.needPrep, z.needPrep);
+      if (Object.keys(need).length || Object.keys(needPrep).length) {
+        const luc = new Date(bs.at), r = await U.sale.sell({ id: don.id + '_' + ma, total: 0, need, needPrep, staff: bs.staff || '',
+          data: { boSungCua: b.path.split('/').pop(), itemsArray: [], total: 0, method: '', billCode: don.bill, createdAt: bs.at, isToGo: true,
+            time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()), date: p2(luc.getDate()) + '/' + p2(luc.getMonth() + 1) + '/' + luc.getFullYear() } });
+        await ref.child('boSung/' + ma).set({ path: r.path, gui: r.gui });
+        r.done.catch(e => ghiNhat('bo_sung_kho_loi', e.message));
+      }
+    } catch (e) { ghiNhat('bo_sung_kho_loi', e.message); N.thongBao('Đã thu tiền bổ sung nhưng chưa trừ được kho: ' + e.message); }
   };
 
   // ── Mã tem ───────────────────────────────────────────────────────────────
@@ -234,18 +288,27 @@
 
   // ── Kết ca ───────────────────────────────────────────────────────────────
   N.choGui = () => N.bat ? U.sale.pending() : Promise.resolve(0);
-  N.ketCa = async function () {
+  // Gửi nốt hộp chờ rồi mới chốt tồn. Còn đơn chưa gửi / gửi lỗi / mất mạng thì báo lỗi — nơi gọi không được đi tiếp.
+  const han = (p, ms = 20000) => new Promise((ok, loi) => {
+    const t = setTimeout(() => loi(new Error('mất mạng hoặc máy chủ chậm')), ms);
+    p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); loi(e); });
+  });
+  N.guiHet = async function () {
     canBat();
-    await U.sale.flush();
+    const kq = await han(U.sale.flush());
+    const loi = kq.filter(r => r && r.error);
+    if (loi.length) throw new Error(loi.length + ' đơn gửi bị lỗi (' + loi[0].error + ')');
     const con = await U.sale.pending();
-    if (con) throw new Error('Còn ' + con + ' việc chưa gửi được lên máy chủ');
-    return U.sale.syncStock();
+    if (con) throw new Error('còn ' + con + ' đơn chưa gửi xong lên máy chủ');
   };
+  N.ketCa = async function () { await N.guiHet(); return han(U.sale.syncStock()); };
+  // Trước khi đếm bán thành phẩm: số trừ khi bán nằm ở realtime, đưa về bản lô rồi mới so với số cân.
+  N.dongBoBtp = async function (preps) { await N.guiHet(); return han(U.sale.syncStock({ preps })); };
 
   // ── Điểm chưa nối ────────────────────────────────────────────────────────
   // Gọi vào đây là báo rõ, không giả vờ đã ghi.
   N.CHUA_NOI = ['nhanHang', 'kiemKe', 'demDauCa', 'demCuoiCa', 'canLai', 'nauMe', 'xongMe', 'huyMe', 'doiChieuNL'];
-  N.ENGINE_CHUA_CO = ['boSungBill', 'truTonQuayKhiBan'];
+  N.ENGINE_CHUA_CO = ['truTonQuayKhiBan'];
   for (const ten of N.CHUA_NOI.concat(N.ENGINE_CHUA_CO))
     N[ten] = () => Promise.reject(new Error(N.ENGINE_CHUA_CO.includes(ten) ? 'engine3 chưa có: ' + ten : 'Chưa nối: ' + ten));
 

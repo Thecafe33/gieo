@@ -278,7 +278,7 @@
   async function donHomNay() {
     const k = P.posDateKey().replace(/-/g, '/');
     const v = (await N.db.ref('orders_gieogieo/' + k).once('value')).val() || {};
-    P.datDon(Object.values(v).filter(o => o && o.trangThai !== 'huy'));
+    P.datDon(Object.values(v).filter(o => o && o.trangThai !== 'huy' && !o.boSungCua));
   }
   const cho = () => new Promise(ok => { const t = setInterval(() => { if (N.caSanSang && window.PosCa) { clearInterval(t); ok(); } }, 150); });
   N.sanSang.then(async () => {
@@ -293,8 +293,15 @@
     await napHan();
     P.prepSugRefresh();
     const veCaGoc = window.veCa;
+    let lanNap = 0;
     window.veCa = function () {
       veCaGoc();
+      // Việc cân lại phát sinh sau lúc mở app: đọc lại khi mở màn Ca, có việc mới thì vẽ lại (chỉ khi còn đang ở màn chính).
+      if (Date.now() - lanNap > 15000) {
+        lanNap = Date.now();
+        const truoc = viec.length;
+        napViec().then(() => { if (viec.length !== truoc && document.querySelector('#ca-cuon button.ca-go')) window.veCa(); });
+      }
       const d = [...$('ca-cuon').querySelectorAll('button.ca-go')].find(b => b.textContent.startsWith('Cần cân lại'));
       if (d && viec.length) d.querySelector('small').textContent = viec.length + ' bán thành phẩm · ' + sach(viec[0].prepName);
     };

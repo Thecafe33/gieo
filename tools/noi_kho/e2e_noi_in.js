@@ -109,12 +109,12 @@ const CAU_NOI = `
   kiem('máy quét trả mã thật', await p.evaluate(() => /GG-TEM-1/.test($('quet-kq').innerText)), await p.evaluate(() => $('quet-kq').innerText));
 
   // ── Bán → in ──
-  await p.evaluate(() => { veBan(); __bill.length = 0; __tem.length = 0; monDangChon = MENU[0]; themMon('M'); themMon('M'); gio[0].ice = ['c', 'k']; xongDon('Tiền mặt', 0); });
+  await p.evaluate(async () => { veBan(); __bill.length = 0; __tem.length = 0; monDangChon = MENU[0]; themMon('M'); themMon('M'); gio[0].ice = ['c', 'k']; await xongDon('Tiền mặt', 0); });
   await cho(async () => (await so()).tem >= 2 && (await so()).ket >= 1);
   await ngu(800);
   let k = await so();
   kiem('bill tiền mặt: in 1 bill, 2 tem (mỗi ly một tem), mở két', k.anhBill === 1 && k.tem === 2 && k.ket === 1, k);
-  await p.evaluate(() => { donMoi(); __bill.length = 0; __tem.length = 0; monDangChon = MENU[0]; themMon('M'); xongDon('Chuyển khoản', 0, { ma: 'TTHD1' }); });
+  await p.evaluate(async () => { donMoi(); __bill.length = 0; __tem.length = 0; monDangChon = MENU[0]; themMon('M'); await xongDon('Chuyển khoản', 0, { ma: 'TTHD1' }); });
   await cho(async () => (await so()).tem >= 1 && (await so()).anhBill >= 1);
   await ngu(800);
   k = await so();

@@ -8,18 +8,51 @@
   N.thongBao = bao;
   const nguoi = () => (typeof CA !== 'undefined' && CA.giuKet) || '';
 
-  // Bán: taoDon() là chỗ duy nhất vỏ tạo đơn (tiền mặt, chuyển khoản, tính riêng). Giỏ còn nguyên lúc này.
+  // Bán: bill phải nằm chắc trên máy (engine3 ghi IndexedDB) XONG mới xoá giỏ và báo thành công.
+  // taoDon() là chỗ duy nhất vỏ tạo đơn (tiền mặt, chuyển khoản, tính riêng) → dựng đơn, lưu, rồi mới cho vỏ chạy tiếp.
   const taoDonGoc = window.taoDon;
+  let sanSang = null;                                       // đơn đã lưu, chờ vỏ dựng popup «xong»
   window.taoDon = function (...a) {
+    if (!sanSang) return taoDonGoc.apply(this, a);
+    const d = sanSang; sanSang = null;
+    if (!DON.some(x => x.id === d.id)) DON.unshift(d);
+    return d;
+  };
+  const che = document.createElement('div');                // đang lưu: chặn chạm (không đổi giỏ giữa chừng)
+  che.style.cssText = 'position:fixed;inset:0;z-index:65;display:none';
+  document.body.append(che);
+  let dangLuu = false;
+  const xongDonGoc = window.xongDon;
+  window.xongDon = async function (cach, thua, ck) {
+    if (dangLuu) return false;
+    if (!N.bat) { bao('Kho chưa nối — chưa thu được bill, giỏ còn nguyên'); return false; }
+    if (N.quanNgung) { bao('Cửa hàng này đã ngừng hoạt động — không bán được'); return false; }
+    if (cach !== 'Tách bill' && N.sietQua && N.sietQua()) { dongLop('o-ck'); veTT(); moMan('m-tt'); return false; }
     const chup = JSON.parse(JSON.stringify(gio)), ten = khach ? khach.ten : '';
     const giam = tamTinh() - tongCuoi();                      // bán qua App + giảm theo số ly
-    const d = taoDonGoc.apply(this, a);
+    const d = taoDonGoc.call(this, cach, thua, ck);
+    DON.splice(DON.indexOf(d), 1);                            // chưa lưu thì chưa vào lịch sử
     d.tenKhach = ten; d.giam = giam;
-    if (N.bat) N.banHang(d, chup, nguoi())
-      .then(kq => sauBan(d, kq, chup).catch(e => bao('Tem của bill ' + d.bill + ' chưa ghi: ' + e.message)))
-      .catch(e => bao('Chưa ghi được bill ' + d.bill + ': ' + e.message));
-    else bao('Kho chưa nối — bill ' + d.bill + ' chưa ghi');
-    return d;
+    const daNhanCK = !!d.ck || !!(d.groups || []).some(g => g.ck);
+    let kq;
+    dangLuu = true; che.style.display = '';
+    try {
+      for (;;) {
+        try { kq = await N.banHang(d, chup, nguoi()); break; }
+        catch (e) {
+          che.style.display = 'none';
+          console.error('[bán] chưa lưu được', e);
+          const phu = (daNhanCK ? 'ĐÃ nhận chuyển khoản — không bảo khách chuyển lại. ' : 'Giỏ còn nguyên. ') + e.message;
+          const lai = N.hoiLai ? await N.hoiLai('Chưa lưu được bill', phu, 'Thử lại') : window.confirm('Chưa lưu được bill. ' + phu);
+          if (!lai && !daNhanCK) return false;
+          che.style.display = '';
+        }
+      }
+    } finally { dangLuu = false; che.style.display = 'none'; }
+    sanSang = d;
+    xongDonGoc.call(this, cach, thua, ck);
+    sauBan(d, kq, chup).catch(e => bao('Tem của bill ' + d.bill + ' chưa ghi: ' + e.message));
+    return true;
   };
 
   // ── Thành viên · tem (nhánh `customers` dùng chung — giữ nguyên cấu trúc) ──
@@ -72,12 +105,13 @@
     };
     // Dòng «+N tem» của popup xong: theo trần 2 tem / ngày và bill có ly tặng.
     const xongGoc = window.xongDon;
-    window.xongDon = function (...a) {
+    window.xongDon = async function (...a) {
       const k = khach, coTang = gio.some(l => l.tang === 'km'), soLy = soLyMua();
-      xongGoc.apply(this, a);
-      if (!N.bat || !k) return;
+      const xong = await xongGoc.apply(this, a);
+      if (xong === false || !N.bat || !k) return xong;
       const them = coTang ? 0 : Math.min(soLy, Math.max(0, 2 - (k.homNay || 0)));
       $('xong-tem').innerHTML = `${esc(k.ten)} <b>+${them} tem</b> · ${(k.tem + them) % 6}/6 tem`;
+      return xong;
     };
     // Ly đổi tem: nhớ SĐT lúc đổi (POS cũng trừ đúng số đó). Trần giá và menu quà: noi_menu.v1.js.
     const quaGoc = window.xacQua;
@@ -89,6 +123,14 @@
   };
 
   // ── Chuyển khoản: giữ y cơ chế POS — nghe bank_confirmations/{mã}, dùng xong xoá đúng nút đó ──
+  // Vỏ cho chạm dòng «Đang chờ ngân hàng báo» để thử — khi nối thật thì chỉ ngân hàng hoặc «Xác nhận tay» (PIN) mới xong đơn.
+  window.ckTuDong = () => {};
+  // Mã như genBankOrderId của POS: quán khác GG01 chèn số quán để hai quán không trùng mã trên nhánh ngân hàng dùng chung.
+  const maCKGoc = window.maCK;
+  window.maCK = ts => {
+    const G = window.GieoData, quan = G && G.daDangNhap() && !G.laQuanCu() ? G.ckCode() : '';
+    return 'GG' + quan + maCKGoc(ts).slice(2);
+  };
   let ngheCK = null;
   const boNghe = () => { if (ngheCK) { ngheCK.ref.off('value', ngheCK.f); ngheCK = null; } };
   const moCKGoc = window.moCK;
@@ -131,15 +173,8 @@
       .then(() => { if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay'); })
       .catch(e => bao('Chưa hoàn được kho bill ' + d.bill + ': ' + e.message));
   });
-  // Đóng ngày: gửi nốt hộp chờ rồi chốt tồn hiển thị.
-  sauPin('dongNgay', () => null, () => { N.ketCa().catch(e => bao('Chưa chốt được tồn: ' + e.message)); });
 
-  const addonGoc = window.xongAddon;
-  window.xongAddon = function (...a) {
-    const r = addonGoc.apply(this, a);
-    if (N.bat) bao('Bổ sung bill chưa ghi kho (engine3 chưa có)');
-    return r;
-  };
+
 
   N.khoiDong({ rtPort: +q.get('rt') || 9000, fsPort: +q.get('fs') || 8080 })
     .then(async () => {

@@ -77,7 +77,7 @@ const HOM_NAY = khoa(VN()), HOM_QUA = khoa(VN(Date.now() - 86400000));
   kiem('vào đúng quán GG02, nhớ trên máy', vao.gan.storeId === 'gg02' && vao.dau === 'GG02' && !(await hienDn()), vao);
   kiem('menu là menu chung mọi quán (đúng lớp đường dẫn)', vao.mon.join() === 'Món quán một', vao.mon);
   await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; });
-  await p.evaluate(() => { monDangChon = MENU[0]; themMon('M'); xongDon('Tiền mặt', 0); });
+  await p.evaluate(async () => { monDangChon = MENU[0]; themMon('M'); await xongDon('Tiền mặt', 0); });
   await cho(async () => !!(await rest('GET', 'orders_gieogieo__gg02')));
   await ngu(800);
   kiem('đơn ghi vào nhánh của GG02, không lẫn sang GG01', !!(await rest('GET', 'orders_gieogieo__gg02')) && !(await rest('GET', 'orders_gieogieo')), { gg01: await rest('GET', 'orders_gieogieo') });

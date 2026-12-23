@@ -75,7 +75,8 @@
     if (gio.length) return toast('Giỏ đang có món — thanh toán hoặc xoá giỏ trước khi đăng xuất cửa hàng');
     if (CK) return toast('Đang chờ khách chuyển khoản — xong đơn rồi mới đăng xuất');
     hoiPin('Đăng xuất khỏi cửa hàng', 'Nhập mã quản lý. Máy sẽ phải nhập lại mã cửa hàng mới bán được.' + (CA.tt === 'mo' ? ' Ca hôm nay đang mở — đơn đã bán vẫn giữ nguyên.' : ''), MA_QL, async () => {
-      try { await window.UnitEngine.sale.flush(); } catch (e) { console.warn('[đăng xuất] còn đơn chưa gửi', e); }
+      // Đơn chưa gửi nằm trong hộp chờ của quán này — gỡ quán lúc còn đơn là bỏ rơi đơn.
+      try { await N.guiHet(); } catch (e) { return toast('Chưa đăng xuất được — ' + e.message); }
       window.GieoData.binding.clear();
       location.reload();
     });
@@ -87,11 +88,16 @@
     if (!N.bat) return void setTimeout(cho, 100);
     dn.classList.add('an'); veQuan();
     // Tên / địa chỉ mới nhất (Quản lý có thể sửa). Không kiểm lại mã: đổi mã không bắt máy đã gắn nhập lại.
-    N.st.collection('stores_gieogieo').doc(N.quan.storeId).get().then(d => {
+    // Quán bị Quản lý ngừng hoạt động thì máy đã gắn cũng không bán được (xét lại mỗi lần có mạng).
+    const xetQuan = () => N.st.collection('stores_gieogieo').doc(N.quan.storeId).get().then(d => {
       if (!d.exists) return;
       const s = d.data();
+      N.quanNgung = s.active === false;
+      if (N.quanNgung) toast('Cửa hàng này đã ngừng hoạt động — không bán được');
       N.quan = { ...N.quan, name: s.name || N.quan.name, address: s.address || '' };
       window.GieoData.binding.save(N.quan); veQuan(); veSdb();
     }).catch(e => console.warn('[đăng nhập quán] không tải được thông tin', e));
+    xetQuan();
+    window.addEventListener('online', xetQuan);
   })();
 })();

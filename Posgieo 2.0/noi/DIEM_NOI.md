@@ -97,3 +97,20 @@ Ba bước của POS cũ ở màn đếm bán thành phẩm mà bản nối đ�
 ## Chưa kiểm trên máy thật
 
 Máy in bill, máy in tem, két, máy quét mới chạy với cầu nối Android **giả** (kiểm byte lệnh gửi đi). Cần thử trên máy tính bảng của quán. Màn Máy in bỏ nút ngắt máy in tem vì app Android không có lệnh đó.
+
+## Sửa theo review 23/12 (`../REVIEW_NOI_ENGINE3_V34.md`)
+
+Kiểm: `tools/noi_kho/e2e_noi_review.js` (18) và các ca thêm trong `e2e_noi_ca.js`.
+
+- Bán: lưu bill xuống máy xong mới xoá giỏ / báo thành công; lỗi lưu thì giữ giỏ, cho thử lại.
+- Chuyển khoản: bỏ chạm thử ở dòng «đang chờ»; mã CK quán khác GG01 chèn số quán như POS đang chạy. Số tiền do function ngân hàng kiểm (giữ cơ chế cũ, chủ dự án chốt).
+- Đếm bán thành phẩm: đồng bộ số đã bán trước khi so; bán thêm sau khi cân không bị tính lệch; lô quá hạn bỏ riêng lô đó.
+- Đóng ngày: gửi hết đơn và chốt tồn xong mới ghi «đã đóng».
+- Bổ sung topping: ghi lên đơn đúng dạng POS đang chạy (`total` gồm phần thêm, `addons[]`), trừ kho bằng lượt bán 0đ (`boSungCua`, không tính là bill), huỷ đơn thì hoàn cả hai.
+- Ly tặng mua X tặng Y rút lại khi giỏ không còn đủ ly. Doanh thu theo món chia giảm giá, cộng khớp tổng ngày.
+- Đăng xuất bị chặn khi còn đơn chưa gửi; cửa hàng ngừng hoạt động thì máy đã gắn không bán được. Màn Ca đọc lại việc cân lại.
+
+Chưa làm / giữ nguyên:
+- Đối soát chuyển khoản cuối ca vẫn lấy số dự kiến làm số thực nhận, như POS đang chạy.
+- Phân công kiểm kê của Engine 2 (cấp 6, đang mặc định tắt) chưa nối vào màn Ca.
+- Các điểm tối ưu lượt đọc ở mục 4 của review chưa đo.
