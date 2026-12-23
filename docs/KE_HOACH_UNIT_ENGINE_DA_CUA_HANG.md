@@ -179,7 +179,7 @@ M1 Lớp truy cập dữ liệu ngoài engine ◄── (song song E4–E6)
 |---|---|---|
 | B1 | **Tem = sự thật.** Tồn NL = Σ `baseQty` tem sealed (Firestore) + Σ `unitBase` tem đang mở (RT). Khoản không gắn được vào mã → Sổ lệch | `_ueRecomputeCurrentStock` |
 | B2 | **RT là nguồn thật của phần đang mở**: `active_units_gieogieo/{itemId}/{containerId}` = `{code,itemName,unit,unitBase,capacity,openedAt(ms)}` (+ `finishedDebt`, `discardPending`, `shiftWeigh`, `lastPrepReconOp`, `lastMgrAdjustOp`); node đặc biệt `__prepLock` | `_ueActiveUnitsRef` |
-| B3 | **FIFO theo `openedAt`** (RT) | `_ueComputeAllocation` |
+| B3 | **FIFO theo `openedAt`** (RT) — riêng engine3, đường BÁN bỏ qua tem / lô đã quá hạn còn mở (chủ dự án chốt 23/12, review lần 6 ca 04); số trong đó giữ nguyên chờ đổ bỏ | `_ueComputeAllocation`, `_salePlan` |
 | B4 | **Nợ FIFO** dồn vào tem mở **gần nhất** | `_ueComputeAllocation` |
 | B5 | **Mở tem mới hấp thụ nợ** mọi tem âm cùng món (NL); BTP không | `unitEngineOnOpen` |
 | B6 | **Báo hết**: dương → WASTE; âm → node `finishedDebt` | `unitEngineFinishOpenUnit` |

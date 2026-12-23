@@ -6498,7 +6498,7 @@ function makeInventory(root,route) {
   let _sale=null;
   function _saleState(){
     if(!C.saleCore)throw new Error('sale: lõi ghi mới chưa bật (init saleCore:true)');
-    if(!_sale||_sale.ctx!==C)_sale={ctx:C,box:null,cache:{},watch:{},chain:{},busy:{},sold:{},days:{},seq:0};
+    if(!_sale||_sale.ctx!==C)_sale={ctx:C,box:null,han:null,cache:{},watch:{},chain:{},busy:{},sold:{},days:{},seq:0};
     return _sale;
   }
   function _saleBox(S){
@@ -6520,15 +6520,31 @@ function makeInventory(root,route) {
     if(C.storeId!=='gg01')throw new Error('sale: quán '+C.storeId+' cần rootRef (lớp đường dẫn hiện chưa ghi được nhiều nhánh một lượt)');
     return C.db.ref().update(up);
   }
+  // Hạn dùng của tem / lô đang mở (Firestore giữ, RT không có). Đường bán không chờ lâu: chưa đọc được thì trừ như cũ.
+  function _saleHan(S){
+    if(S.han)return S.han.san;
+    const h=S.han={nl:{},btp:{}};
+    const nghe=(q,khoa,lay)=>new Promise(ok=>{
+      const nhan=s=>{const m={};s.docs.forEach(d=>{m[d.id]=lay(d.data());});h[khoa]=m;ok();};
+      const hong=err=>{console.warn('[sale] không đọc được hạn dùng',err);if(S.han===h)S.han=null;ok();};
+      if(typeof q.onSnapshot==='function')q.onSnapshot(nhan,hong);else q.get().then(nhan,hong);
+    });
+    return h.san=Promise.all([
+      nghe(C.fstore.collection(STOCK_CONTAINERS_COLL).where('status','==','open'),'nl',d=>({t:Date.parse(d.expiresAt||'')})),
+      nghe(C.fstore.collection('prep_batches_gieogieo').where('status','==','active'),'btp',d=>d.shelfLifeType==='none'?{}
+        :d.shelfLifeType==='endOfDay'?{ngay:d.businessDate||''}:{t:Date.parse(d.expiresAt||'')})]);
+  }
   // Chia lượng cần trừ lên tem / lô đang mở (FIFO theo openedAt — B3; thiếu thì nợ dồn mã mở gần nhất — B4).
+  // Tem / lô đã QUÁ HẠN mà còn mở thì bỏ qua (số trong đó giữ nguyên chờ đổ bỏ); không còn mã hợp lệ → «thiếu», chờ xác nhận nguồn.
   function _salePlan(S,up,need,e,prep,tok){
-    const used={},thieu={},canMe={},canhBao=[];
+    const used={},thieu={},canMe={},canhBao=[],boHan={};
+    const han=(S.han||{})[prep?'btp':'nl']||{},quaHan=k=>{const h=han[k];return !!h&&(h.ngay?h.ngay<e.day:h.t<=e.luc);};
     for(const [id,qty] of Object.entries(need||{})){
       const map=S.cache[id]||{};
-      const units=Object.keys(map).filter(k=>k!=='__prepLock'&&map[k]&&!map[k].discardPending)
-        .map(k=>({id:k,openedAt:map[k].openedAt,unitBase:Number(map[k].unitBase)||0}));
+      const mo=Object.keys(map).filter(k=>k!=='__prepLock'&&map[k]&&!map[k].discardPending);
+      const units=mo.filter(k=>!quaHan(k)).map(k=>({id:k,openedAt:map[k].openedAt,unitBase:Number(map[k].unitBase)||0}));
       const {allocations,updates}=_ueComputeAllocation(units,qty);
-      if(!allocations.length){thieu[id]=qty;continue;}
+      if(!allocations.length){thieu[id]=qty;if(mo.length>units.length)boHan[id]=true;continue;}
       const lock=!prep&&map.__prepLock;                       // B12: bán trong lúc nguyên liệu đang khoá cân cho một mẻ
       if(lock)canMe[id]=String(lock.batchId||'');
       for(const a of allocations){
@@ -6548,7 +6564,7 @@ function makeInventory(root,route) {
         if(over)canhBao.push({itemId:id,unitId:a.unitId,code:n.code||'',thieuTem:over});
       }
     }
-    return {used,thieu,canMe,canhBao};
+    return {used,thieu,canMe,canhBao,boHan};
   }
   const _saleIds=e=>[...Object.keys(e.need||{}),...Object.keys(e.needPrep||{})];
   async function _saleReload(S,ids){await Promise.all(ids.map(async id=>{S.cache[id]=(await _saleRead('active_units_gieogieo/'+id))||{};}));}
@@ -6558,6 +6574,7 @@ function makeInventory(root,route) {
   async function _saleDoSell(S,e){
     const box=_saleBox(S),ids=_saleIds(e);
     await Promise.all(ids.map(id=>_saleWatch(S,id)));
+    await Promise.race([_saleHan(S),new Promise(r=>setTimeout(r,1500))]);
     let written=null;
     for(let lan=0;!written;lan++){
       if(e.type==='tru'){                                     // bill đã lưu với «chưa trừ» — nay trừ bù
@@ -6569,7 +6586,7 @@ function makeInventory(root,route) {
         if(lan>=SALE_TRIES)return {path:e.path,gui:e.gui,chuaTru:true};
       }
       const skip=e.type==='ban'&&lan>=SALE_TRIES,up={},tok=e.type==='tru'?e.gui+'_b':e.gui;
-      const none={used:{},thieu:{},canMe:{},canhBao:[]};
+      const none={used:{},thieu:{},canMe:{},canhBao:[],boHan:{}};
       const nl=skip?none:_salePlan(S,up,e.need,e,false,tok),btp=skip?none:_salePlan(S,up,e.needPrep,e,true,tok);
       const kho={truKho:{nl:nl.used,btp:btp.used},thieu:{nl:nl.thieu,btp:btp.thieu},canMe:nl.canMe};
       if(e.type==='ban')up[e.path]=_noUndef(Object.assign({},e.data,{gui:e.gui,luc:e.luc,tong:e.tong,ngay:e.day,trangThai:'xong'},kho,
@@ -6578,6 +6595,7 @@ function makeInventory(root,route) {
         [e.path+'/canMe']:kho.canMe,[e.path+'/chuaTru']:null,[e.path+'/can']:null});
       try{
         await _saleUpdate(S,up);
+        e.boHan=nl.boHan;
         written={thieuNL:nl.thieu,thieuBTP:btp.thieu,canhBao:nl.canhBao.concat(btp.canhBao),skip};
       }catch(err){
         if(!_saleDenied(err))throw err;                       // lỗi khác: giữ trong hộp chờ, flush() gửi lại
@@ -6669,7 +6687,7 @@ function makeInventory(root,route) {
       }
       const atomic=isAtomicUnitItem(d);
       t.set(aRef,_st({itemId,itemName:d.name||'',unit:d.unit||'',qty:-qty,kind:atomic?'atomic_unscanned':'no_open_tem',txType:'CONSUMPTION',
-        note:'Bán khi chưa có mã đang mở',referenceId:e.ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open',...(atomic?{}:{ue:22})}));
+        note:(e.boHan&&e.boHan[itemId])?'Mã đang mở đã quá hạn nên không trừ vào đó — xác nhận đã dùng mã nào':'Bán khi chưa có mã đang mở',referenceId:e.ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open',...(atomic?{}:{ue:22})}));
     });
   }
   async function _saleShortPrep(e,prepId,qty){

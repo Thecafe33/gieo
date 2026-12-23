@@ -175,6 +175,33 @@ async function khoiTao(page, port) {
     kiem('BTP chưa có lô: ghi «âm chờ đối chiếu» một lần, huỷ thì trả', a.untrackedPendingDelta === -60 && b.untrackedPendingDelta === 0, { a, b });
   }
 
+  // ── 8b. Lô quá hạn còn mở: không trừ vào đó (review lần 6, ca 04) ──
+  {
+    const p = await nap({ tra: { CU: tem(35, 1), MOI: tem(160, 2) }, sua: { S: tem(100, 3) }, tc: { L1: tem(50, 4), L2: tem(500, 5) } });
+    await p.evaluate(async () => {
+      const qua = new Date(Date.now() - 60000).toISOString(), con = new Date(Date.now() + 3600000).toISOString();
+      await st.doc('stock_containers_gieogieo/CU').update({ expiresAt: qua });
+      await st.doc('stock_containers_gieogieo/MOI').update({ expiresAt: con });
+      await st.doc('stock_containers_gieogieo/S').update({ expiresAt: qua });
+      await st.doc('prep_batches_gieogieo/L1').update({ shelfLifeType: 'endOfDay', businessDate: '2026-12-21' });
+      await st.doc('prep_batches_gieogieo/L2').update({ shelfLifeType: 'endOfDay', businessDate: '2026-12-22' });
+    });
+    await p.evaluate(() => ban({ id: 'bill_han_1', total: 1, need: { tra: 20, sua: 10 }, needPrep: { tc: 30 } }));
+    const k = await kho(), b = (await bills())['bill_han_1'];
+    kiem('quá hạn: tem cũ quá hạn giữ nguyên, trừ vào tem còn hạn', k.tra.CU.unitBase === 35 && k.tra.MOI.unitBase === 140, k.tra);
+    kiem('quá hạn: lô BTP «hết hạn khi đóng ngày» của hôm trước bị bỏ qua, lô hôm nay vẫn dùng', k.tc.L1.unitBase === 50 && k.tc.L2.unitBase === 470, k.tc);
+    kiem('quá hạn: không còn mã hợp lệ → vẫn lưu bill, ghi thiếu', k.sua.S.unitBase === 100 && b && b.trangThai === 'xong' && b.thieu.nl.sua === 10 && b.truKho.nl.tra.MOI === 20, b);
+    const lech = await p.evaluate(async () => coll('stock_anomalies_gieogieo'));
+    kiem('quá hạn: Sổ lệch ghi rõ cần xác nhận đã dùng mã nào', lech.length === 1 && lech[0].itemId === 'sua' && /quá hạn/.test(lech[0].note), lech);
+    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_han_1' }));
+    const k2 = await kho();
+    kiem('quá hạn: huỷ bill hoàn đúng mã đã trừ', k2.tra.MOI.unitBase === 160 && k2.tra.CU.unitBase === 35 && k2.sua.S.unitBase === 100 && k2.tc.L2.unitBase === 500, k2);
+    await p.evaluate(() => st.doc('stock_containers_gieogieo/CU').update({ expiresAt: new Date(Date.now() + 3600000).toISOString() }));   // gia hạn
+    await ngu(500);
+    await p.evaluate(() => ban({ id: 'bill_han_2', total: 1, need: { tra: 5 } }));
+    kiem('gia hạn xong: trừ lại theo thứ tự mở', (await kho('tra')).CU.unitBase === 30);
+  }
+
   // ── 9. Các đường ghi cũ (v22) vẫn chạy được dưới luật mới ──
   {
     const p = await nap({ tra: { A: tem(20, 1) } });
