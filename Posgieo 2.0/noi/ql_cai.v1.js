@@ -109,10 +109,19 @@
     const name = $('cq-ten').value.trim(), address = $('cq-dc').value.trim();
     if (!name || !address) return toast('Nhập đủ tên và địa chỉ');
     const list = (await root.GieoData.stores(true)).filter(x => root.GieoData.hopLe(x.id)), cur = N.view;
-    const id = 'gg' + String(list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 1) + 1).padStart(2, '0');
-    if (list.some(x => x.id === id)) return toast(id.toUpperCase() + ' đã có');
-    const code = storeNewCode(new Set(list.map(x => x.code))), ref = chung('stores_gieogieo').doc(id);
-    await ref.set({ name, address, code, active: true, catalogReady: false, createdAt: nay(), createdBy: 'management' });
+    const code = storeNewCode(new Set(list.map(x => x.code)));
+    let so = list.reduce((m, x) => Math.max(m, Number(x.id.slice(2)) || 0), 1), id = '', ref = null;
+    // Máy khác vừa lấy mã này thì giao dịch trả về false → lấy số kế tiếp, không ghi đè hồ sơ của nhau.
+    for (let lan = 0; !id && lan < 20; lan++) {
+      const thu = 'gg' + String(++so).padStart(2, '0'), r = chung('stores_gieogieo').doc(thu);
+      const duoc = await root.fstore.runTransaction(async t => {
+        if ((await t.get(r)).exists) return false;
+        t.set(r, { name, address, code, active: true, catalogReady: false, createdAt: nay(), createdBy: 'management' });
+        return true;
+      });
+      if (duoc) { id = thu; ref = r; }
+    }
+    if (!id) return toast('Không lấy được mã cửa hàng mới — tải lại rồi thử');
     toast('Đang chép danh mục sang ' + id.toUpperCase() + '…');
     const dem = await root.GieoData.seedNewStore(id);
     await ref.update({ catalogReady: true, seededAt: nay(), seedCounts: dem });

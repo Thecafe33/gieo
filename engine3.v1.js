@@ -5200,19 +5200,41 @@ function makeInventory(root,route) {
 
     // 1) Sửa tem, dòng ledger RECEIVING và tồn kho trong CÙNG một transaction, để không bao giờ
     //    tồn tại trạng thái "đã trừ tồn nhưng sổ vẫn ghi 30" hay ngược lại.
-    let dongLedger = [];
-    try{
-      dongLedger = (await C.fstore.collection('stock_transactions_gieogieo').where('referenceId','==',recId).get())
-        .docs.filter(d=>{ const t=d.data(); return t.type==='RECEIVING' && t.itemId===l.itemId && !t.correctedAt; });
-    }catch(err){ console.warn('[sửa phiếu nhận] không đọc được dòng ledger', err); }
+    // Bám theo dòng nhập GỐC (dòng đã sửa vẫn sửa tiếp được). Đọc lỗi thì dừng — không sửa tồn mà bỏ sổ.
+    const dongNhap = (await C.fstore.collection('stock_transactions_gieogieo').where('referenceId','==',recId).get())
+      .docs.filter(d=>{ const t=d.data(); return t.type==='RECEIVING' && t.itemId===l.itemId && !t.reversal; });
+    // Cùng NL nhiều dòng trên phiếu → chỉ sửa dòng đang mang đúng số của dòng được chọn.
+    const trung = dongNhap.filter(d=>Math.abs((Number(d.data().qty)||0) - Number(o.daGhiBase)) < 1e-9);
+    const dongLedger = trung.length ? [trung[0]] : dongNhap;
+    const recRef = C.fstore.collection('receiving_records_gieogieo').doc(recId);
+    let daLam = false;
     C.af.memoDropItems();
     const itemRef = C.fstore.collection('inventory_items_gieogieo').doc(l.itemId);
     await C.fstore.runTransaction(async t=>{
       const lock=await t.get(C.fstore.collection('prep_ingredient_locks_gieogieo').doc(l.itemId));
       if(lock.exists)throw new Error('NL đang chờ cân của mẻ — chốt mẻ trước khi sửa phiếu nhận');
+      // Phiếu là chốt: lần sửa này đã ghi rồi (thử lại) thì không động gì nữa; phiếu đổi ở nơi khác thì dừng.
+      const recDoc = await t.get(recRef);
+      if(!recDoc.exists) throw new Error('Không thấy phiếu nhận — tải lại.');
+      const rec = recDoc.data(), lanSua = rec.corrections || [];
+      daLam = lanSua.some(b=>b.op === o.op);
+      if(daLam) return;
+      if(lanSua.length !== o.lanSua || !(rec.lines||[]).some(x=>x.itemId===l.itemId && Number(x.qtyGoodBase)===o.daGhiBase))
+        throw new Error('Phiếu vừa được sửa ở nơi khác — đóng rồi mở lại để xem số mới.');
       const doc = await t.get(itemRef);
       if(!doc.exists) throw new Error('Nguyên liệu không tồn tại');
       const cur = Number(doc.data().currentStock)||0;
+      let daDoiDong = false;
+      const lines = (rec.lines||[]).map(x=>{
+        if(daDoiDong || x.itemId!==l.itemId || Number(x.qtyGoodBase)!==o.daGhiBase) return x;
+        daDoiDong = true;
+        // Giữ con số GỐC của lần nhận đầu tiên, không để lần sửa thứ hai đè mất nó.
+        return {...x, qtyGoodBase: baseDung, qtyGoodBaseOriginal: x.qtyGoodBaseOriginal != null ? x.qtyGoodBaseOriginal : o.daGhiBase, correctNote: lyDo};
+      });
+      t.update(recRef, {
+        lines, correctedAt: nowISO, correctedBy:'management', correctReason: lyDo,
+        corrections: lanSua.concat([{ ...o.buoc, op: o.op, at: nowISO, ledgerTxIds: dongLedger.map(d=>d.id) }])
+      });
       if(huy.length)huy.forEach(x=>t.update(C.fstore.collection(CTN_COLL).doc(x.id), {
         status:'voided',voidedAt:nowISO,voidedBy:'management',voidReason:lyDo,needsReview:false
       }));
@@ -5225,7 +5247,7 @@ function makeInventory(root,route) {
         const cu = d.data();
         t.update(d.ref, {
           qty: baseDung,
-          correctedFromQty: Number(cu.qty)||0,
+          correctedFromQty: cu.correctedFromQty != null ? Number(cu.correctedFromQty) : Number(cu.qty)||0,
           correctedAt: nowISO, correctedBy:'management', correctReason: lyDo,
           // Số "còn lại sau giao dịch" chụp lúc đó nay không còn đúng nữa. Để null thay vì
           // một con số sai — màn lịch sử kho tự bỏ dòng "còn lại" khi gặp null.
@@ -5240,21 +5262,25 @@ function makeInventory(root,route) {
 
     // Hàng theo LÔ mà lô đó đang MỞ: RT (nguồn thật của phần đang mở) vẫn giữ số cũ — trừ
     // đúng phần ghi thừa vào lô trong RT, không thì tồn tính lại theo tem không giảm gì.
+    // Lô đang mở nằm ở RT, ngoài giao dịch trên: trừ có đánh dấu mã lần sửa nên chạy lại bao nhiêu lần cũng chỉ trừ một.
+    // Lỗi thì ném ra để người dùng bấm lại.
     if(theoLo && tem.length && tem[0].status==='open' && thua){
-      try{
-        await _ueActiveUnitsRef(l.itemId).child(tem[0].id).transaction(cur=>{
-          if(cur===null) return null;
-          cur.unitBase = Math.round(((Number(cur.unitBase)||0) - thua)*100)/100;
-          cur.capacity = baseDung;
-          return cur;
-        });
-        await C.fstore.collection(CTN_COLL).doc(tem[0].id).update({ unitBase: C.FieldValue.increment(-thua) });
-      }catch(err){ console.warn('[sửa phiếu nhận] trừ lô đang mở trong RT lỗi', err); }
+      const dau = String(o.op).replace(/[.#$\[\]\/]/g,'_');
+      const kq = await _ueActiveUnitsRef(l.itemId).child(tem[0].id).transaction(cur=>{
+        if(cur===null) return null;
+        if(cur.fixOps && cur.fixOps[dau]) return cur;
+        cur.unitBase = Math.round(((Number(cur.unitBase)||0) - thua)*100)/100;
+        cur.capacity = baseDung;
+        cur.fixOps = { ...(cur.fixOps||{}), [dau]: true };
+        return cur;
+      });
+      const moi = kq && kq.snapshot && kq.snapshot.val();
+      if(moi) await C.fstore.collection(CTN_COLL).doc(tem[0].id).update({ unitBase: Number(moi.unitBase)||0 });
     }
     // [TEM = SỰ THẬT] Tem vừa huỷ/sửa dung tích → chốt tồn theo tổng mã.
     const itFix = (C.getItems()||[]).find(x=>x.id===l.itemId);
     if(isTemTrackedNL(itFix)) await recomputeTemStock(l.itemId).catch(err=>console.warn('[Tem] chốt tồn theo mã lỗi', err));
-    return { nowISO, lyDo, ledgerIds: dongLedger.map(d => d.id) };
+    return { nowISO, lyDo, daLam, ledgerIds: dongLedger.map(d => d.id) };
   }
 
   // ════════════════════════ E2 — CHÚ THÍCH / SỬA SỔ / FIFO (API mới) ════════════════════════
@@ -6867,7 +6893,7 @@ function makeInventory(root,route) {
     VERSION, init, P, fn, get storeId(){return C?.storeId;},
     isReady: () => !!C,
     // [E3-BÁN] lõi ghi một lượt khi bán
-    sale: { get on(){return !!C&&C.saleCore;}, sell: saleSell, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, syncStock: saleSyncStock },
+    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, syncStock: saleSyncStock },
     consts: { STOCK_CONTAINERS_COLL, STOCK_ANOMALY_COLL, PREP_RECON_LOCK_COLL, REVERSAL_CLAIM_STALE_MS },
     consume: { progress:fifoProgress, markOrderCancelled: consumeMarkOrderCancelled, compensateDuplicate: consumeCompensateDuplicate, recoverDuplicates: consumeRecoverDuplicates, reverseIngredient: _reverseIngredientConsumptionPOS, reversePrep: _reversePrepConsumptionPOS, allocate: unitEngineAllocateConsumption, reverse: unitEngineReverseAllocations, reverseClaimed: _ueClaimedReverseAllocations, prepSale: applyPrepConsumptionPOS,
       reverseOrder, reverseSales: reverseSalesConsumptionPOS, voidBackfill: _voidBackfillConsumptionPOS, backfillNoStock: consumeBackfillNoStock, writeTrace: consumeWriteTrace },

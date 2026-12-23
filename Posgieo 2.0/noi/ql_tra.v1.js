@@ -39,6 +39,9 @@
     cho = Promise.all(viec).then(() => { D.xong = true; N.veLai(); }).catch(e => { cho = null; N.nhatKy.push('tra cứu: ' + e.message); loi(e); });
     return cho;
   }
+  let banLuc = 0, banDang = false;
+  // Quay lại Sổ kho thì đọc lại lượng bán (bill mới trong ngày), tối đa mỗi 15 giây một lần.
+  const lamMoiBan = () => { if (root.QL_ALL || !D.xong || banDang || Date.now() - banLuc < 15000) return; banDang = true; docBan().then(() => { banDang = false; N.veLai(); }, () => { banDang = false; }); };
   async function docBan() {
     const days = [];
     for (let i = 0; i < 14; i++) { const d = vnDate(); d.setDate(d.getDate() - i); days.push(dkey(d)); }
@@ -49,8 +52,9 @@
       return Object.values(t).filter(x => Math.abs(x.qty) > 1e-9);
     };
     try {
-      const rows = await N.U.sale.rows({ days });
-      D.ban = gop(rows.filter(r => r.itemId)); D.banBtp = gop(rows.filter(r => r.prepId));
+      // Hỏi riêng nguyên liệu và bán thành phẩm (cùng một lượt đọc bill — engine nhớ 15 giây).
+      const [nl, btp] = await Promise.all([N.U.sale.rows({ days }), N.U.sale.rows({ days, kind: 'prep' })]);
+      D.ban = gop(nl); D.banBtp = gop(btp); banLuc = Date.now();
     } catch (e) { N.nhatKy.push('lượng bán: ' + e.message); }
   }
 
@@ -70,7 +74,10 @@
 
   // ── Lô ──────────────────────────────────────────────────────────────────
   const dangDung = b => b.status === 'active' || b.status === 'cooking';
-  const conLo = b => Number(b.status === 'used_up' || b.status === 'expired' || b.status === 'cancelled' ? 0 : b.qtyRemaining ?? b.unitBase) || 0;
+  // Lô đã hết / huỷ / bỏ = 0. Còn lại: số trực tiếp (kể cả 0) là chính, chưa có mới dùng số lưu.
+  const conLo = b => { if (b.status === 'used_up' || b.status === 'expired' || b.status === 'cancelled') return 0;
+    const u = ((D.rt || {})[b.prepId] || {})[b.id], n = u ? Number(u.unitBase) : NaN;
+    return u && u.unitBase != null && Number.isFinite(n) ? Math.round(n * 100) / 100 : Number(b.qtyRemaining ?? b.unitBase) || 0; };
   const sapHan = b => b.status === 'active' && b.expiresAt && ms(b.expiresAt) - ms(nowIso()) < 2 * 3600e3;
   const nhanLo = b => b.status === 'cooking' ? ['Đang nấu', ''] : b.status === 'active' ? (b.expiresAt && ms(b.expiresAt) <= ms(nowIso()) ? ['Hết hạn', 'do-n'] : sapHan(b) ? ['Sắp hết hạn', 'vang'] : ['Đang dùng', ''])
     : b.status === 'used_up' ? ['Đã hết', ''] : b.status === 'expired' ? ['Hết hạn, đã bỏ', 'do-n'] : b.status === 'cancelled' ? ['Đã huỷ mẻ', 'vang'] : [b.status || '', ''];
@@ -100,7 +107,7 @@
     });
     if (soLoai === 'nl') return tuSo([...D.soNl, ...D.ban], t => item(t.itemId)?.name || t.itemName || t.itemId, t => item(t.itemId)?.unit || t.unit || '');
     if (soLoai === 'btp') return tuSo([...D.soBtp, ...D.banBtp], t => prep(t.prepId)?.name || t.prepName || t.prepId, t => prep(t.prepId)?.unit || t.unit || '');
-    if (soLoai === 'pn') return D.pn.flatMap(r => (r.lines || []).map(l => the('vao', l.itemName || item(l.itemId)?.name || '', so(l.receivedGoodBase ?? l.receivedBase ?? l.qtyBase), item(l.itemId)?.unit || l.unit || '', ['Phiếu nhận', ''],
+    if (soLoai === 'pn') return D.pn.flatMap(r => (r.lines || []).map(l => the('vao', l.itemName || item(l.itemId)?.name || '', so(l.qtyGoodBase ?? l.receivedGoodBase ?? l.receivedBase ?? l.qtyBase), item(l.itemId)?.unit || l.unit || '', ['Phiếu nhận', ''],
       esc([gio(r.createdAt), r.receivedBy, r.supplier].filter(Boolean).join(' · ')))));
     return D.kk.map(c => { const ds = c.items || [], lech = ds.filter(x => Math.abs(Number(x.varianceBase) || 0) > 1e-9).length;
       return the('dc', 'Kiểm kho ' + gio(c.createdAt), so(ds.length), 'món', DUYET[c.status] || [c.status || '', ''], esc([c.countedBy, lech ? `lệch ${lech} món` : 'khớp'].filter(Boolean).join(' · '))); });
@@ -110,6 +117,7 @@
   root.traCuu = function () {
     const dau = `<div class="seg">${[['tem', 'Tem NL'], ['lo', 'Lô BTP'], ['so', 'Sổ kho']].map(([k, t]) => `<button class="${traTab === k ? 'on' : ''}" onclick="traTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
     napTra();
+    if (traTab === 'so') lamMoiBan();
     if (!D.xong) return dau + '<div class="the"><div class="trong">Đang đọc sổ kho…</div></div>';
     if (traTab === 'tem') { const nhom = NHOM_TEM.find(x => x[0] === temLoc) || NHOM_TEM[0];
       return dau + chips(NHOM_TEM.map(([k, t, ds]) => [k, `${t} ${ds().length}`]), temLoc, 'temLoc') + luoi(nhom[2]().slice().sort((a, b) => String(a.code).localeCompare(String(b.code))).slice(0, 80).map(theTem)); }

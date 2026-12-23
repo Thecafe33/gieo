@@ -162,9 +162,9 @@
       data.pickTopping = { n, toppingIds: ids };
     }
     const M = sachDong(f.nhom.M), L = sachDong(f.nhom.L), doiCt = JSON.stringify([M, L]) !== f.ctCu;
-    const ref = f.id ? N.db.ref(node + '/' + f.id) : N.db.ref(node).push();
-    const id = f.id || ref.key;
-    await ref.set(data);
+    // Món mới chỉ hiện ở quầy SAU khi lưu được công thức: lỗi giữa chừng thì làm lại cũng không ra hai món.
+    const id = f.id || N.db.ref(node).push().key, ref = N.db.ref(node + '/' + id);
+    if (f.id) await ref.set(data);
     if (doiCt) {
       const sizes = { ...(D.ct['togo:' + id]?.sizes || {}) };
       if (M.length || sizes[khoaSize(sizes, 'M')]) sizes[khoaSize(sizes, 'M')] = M;
@@ -172,6 +172,7 @@
       await saveRecipe('togo:' + id, sizes);
       await invalidateSalesCache('định mức món');
     }
+    if (!f.id) await ref.set(data);
     logAudit(f.id ? 'update' : 'create', 'menu_item', id, { name: ten });
     dong(); toast(f.id ? 'Đã cập nhật món' : 'Đã thêm món');
   });
@@ -218,15 +219,16 @@
       if (!(f.ra > 0)) return toast('Nhập sản lượng mẻ');
       if (f.cach === 'weight' && !(f.moiPhan > 0)) return toast('Nhập số g / ml dùng cho mỗi phần');
     }
-    const ref = f.id ? N.db.ref('toppings_gieogieo/' + f.id) : N.db.ref('toppings_gieogieo').push();
-    const id = f.id || ref.key, cu = f.id ? D.top[f.id] : {};
+    const id = f.id || N.db.ref('toppings_gieogieo').push().key, ref = N.db.ref('toppings_gieogieo/' + id), cu = f.id ? D.top[f.id] : {};
     // Quầy chỉ đọc priceTogo; priceTại chỗ cũ giữ nguyên.
-    await ref.set({ ...cu, name: ten, price: f.id ? Number(cu.price) || 0 : f.gia, priceTogo: f.gia });
+    const ghiTop = () => ref.set({ ...cu, name: ten, price: f.id ? Number(cu.price) || 0 : f.gia, priceTogo: f.gia });
+    if (f.id) await ghiTop();
     if (doiCt && vao.length) {
       const c = computeToppingCost(vao, f.ra, f.cach, f.moiPhan);
       await saveToppingRecipe(id, { toppingName: ten, batchInputs: vao, yieldMode: f.cach, batchYield: f.ra, yieldUnit: f.cach === 'weight' ? f.dv : '', qtyPerServing: f.cach === 'weight' ? f.moiPhan : 0, note: D.ctTop[id]?.note || '', costPerBatchUnit: c.costPerBatchUnit, costPerServing: c.costPerServing });
       await invalidateSalesCache('GOGS topping');
     }
+    if (!f.id) await ghiTop();
     logAudit(f.id ? 'update' : 'create', 'topping', id, { name: ten });
     dong(); toast(f.id ? 'Đã cập nhật topping' : 'Đã thêm topping');
   });

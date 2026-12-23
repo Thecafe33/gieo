@@ -151,14 +151,32 @@
       ...(don.groups ? { splitGroups: don.groups.map(nhomTra) } : {}),
       ...(bs ? { backfilled: true, backfillMode: khongTru ? 'before_close' : 'after_close', backfillCashTiming: bs.tien || 'after_close' } : {})
     };
-    const r = await U.sale.sell({
-      id: don.id + '_' + Math.random().toString(36).slice(2, 6), total: don.total,
-      ...(bs ? { businessDate: ngayKey(ngay) } : {}),
-      need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
-    });
+    // Mã giao dịch cố định từ lần bấm đầu: «Thử lại» trên cùng đơn không tạo bill thứ hai.
+    const ma = don.maGD || (don.maGD = don.id + '_' + Math.random().toString(36).slice(2, 6));
+    const day = bs ? ngayKey(ngay) : '';
+    // Bill bổ sung: ghi việc còn lại (tiền, giá vốn) xuống máy TRƯỚC khi bán — không ghi được thì chưa bán gì.
+    if (bs) themBoSung(ma, don, data, t, day, khongTru, nv || '', U.sale.pathOf(day, ma));
+    let r;
+    try {
+      r = await U.sale.sell({
+        id: ma, total: don.total,
+        ...(bs ? { businessDate: day } : {}),
+        need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
+      });
+    } catch (e) { if (bs) boViec(ma); throw e; }
+    // Từ đây bill đã được nhận: không bước nào được ném lỗi ra ngoài.
     bills.set(don.id, { path: r.path, gui: r.gui });
-    if (bs) danhDauLaiLo(r.path);
-    if (bs) ghiBoSung(r.path.split('/').pop(), don, data, t, ngayKey(ngay), khongTru, nv || '', r.path);
+    if (bs) {
+      danhDauLaiLo(r.path);
+      // Ghi tiền / giá vốn khi bill đã tới máy chủ; mất mạng thì vòng 30 giây làm từ bản trên máy.
+      r.done.catch(() => {}).then(() => (dangViec.get(ma) || Promise.resolve()).catch(() => {})).then(() => lamViec(ma))
+        .catch(baoBoSung({ bill: don.bill }, 'khoản bổ sung, sẽ tự ghi lại'));
+      const cash = tienTheo(data, 'TIỀN MẶT');
+      if (data.backfillCashTiming === 'after_close' && cash > 0) {
+        const [y, m, d] = day.split('-');
+        setTimeout(() => N.thongBao('Nộp ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt này CHUNG với tiền bàn giao ngày ' + d + '/' + m + '/' + y + ' — không để lại két'), 2500);
+      }
+    }
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => {
       if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho');
@@ -178,6 +196,7 @@
   const khoaViec = () => 'gg_bo_sung_' + N.quan.storeId;
   const dsViec = () => { try { return JSON.parse(root.localStorage.getItem(khoaViec())) || {}; } catch (e) { return {}; } };
   const luuViec = (id, v) => { const d = dsViec(); if (v && (v.tien || v.kho)) d[id] = v; else delete d[id]; root.localStorage.setItem(khoaViec(), JSON.stringify(d)); };
+  const boViec = id => { try { luuViec(id); } catch (e) { ghiNhat('bo_sung_bill', 'không gỡ được việc ' + id + ': ' + e.message); } };
   const dangViec = new Map();
   function lamViec(id) {
     if (dangViec.has(id)) return dangViec.get(id);
@@ -185,6 +204,8 @@
       let j = dsViec()[id]; if (!j) return;
       const o = (await han(db.ref(j.path).once('value'))).val();
       if (o && o.trangThai === 'huy') return luuViec(id);
+      // Chưa thấy bill (chưa gửi xong, hoặc tắt app trước khi bán) → chưa ghi tiền; quá 14 ngày thì bỏ việc.
+      if (!o) { if (Date.now() - (j.luc || Date.now()) > 14 * 86400000) luuViec(id); return; }
       if (j.tien) {
         const ref = hoSoNgay(j.day), cl = await han(ref.get());
         // Đã có khoản này rồi thì không ghi lại — ghi lại sẽ bật lại cờ «còn tiền phải nộp» Quản lý đã nhận.
@@ -204,14 +225,10 @@
   N.lamViecCon = () => Promise.all(Object.keys(dsViec()).map(id => lamViec(id).catch(e => ghiNhat('bo_sung_bill', id + ': ' + e.message))));
   root.setInterval(() => { if (N.bat && Object.keys(dsViec()).length) N.lamViecCon(); }, 30000);
   const themViec = (id, j) => { luuViec(id, j); lamViec(id).catch(baoBoSung({ bill: j.bill }, 'khoản bổ sung, sẽ tự ghi lại')); };
-  function ghiBoSung(id, don, data, t, day, khongTru, nv, path) {
+  function themBoSung(id, don, data, t, day, khongTru, nv, path) {
     const cash = tienTheo(data, 'TIỀN MẶT'), bank = tienTheo(data, 'CHUYỂN KHOẢN'), timing = data.backfillCashTiming;
     const tien = cash > 0 || bank > 0 ? { billCode: don.bill, cash, bank, timing, at: data.createdAt, staff: nv, total: Number(data.total) || 0 } : null;
-    if (tien && timing === 'after_close' && cash > 0) {
-      const [y, m, d] = day.split('-');
-      setTimeout(() => N.thongBao('Nộp ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt này CHUNG với tiền bàn giao ngày ' + d + '/' + m + '/' + y + ' — không để lại két'), 2500);
-    }
-    themViec(id, { path, day, bill: don.bill, tien, kho: khongTru ? { agg: t.need, prepAgg: t.needPrep } : null });
+    luuViec(id, { path, day, bill: don.bill, tien, kho: khongTru ? { agg: t.need, prepAgg: t.needPrep } : null, luc: Date.now() });
   }
   N.tienSauDong = function (don, bs) {                  // topping bổ sung bằng chuyển khoản tới sau khi ngày đã chốt
     const b = bills.get(don.id); if (!b) return;
@@ -233,6 +250,7 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= ngayKey(new Date())) return;
     st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: at }, at }, { merge: true })
       .catch(e => ghiNhat('dau_lai_lo', e.message));
+    st.collection('daily_sales_cache_gieogieo').doc(day).delete().catch(e => ghiNhat('dau_lai_lo', 'đệm doanh thu: ' + e.message));
   }
   N.billCua = id => bills.get(id) || null;
   N.nhoBill = (id, path, gui) => { bills.set(id, { path, gui }); };     // đơn đọc từ máy chủ cũng xoá được

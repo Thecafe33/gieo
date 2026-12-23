@@ -1605,13 +1605,18 @@ async function revLoadRange(from, to, onProgress, only, need24, needCogs={}){
     srcs.forEach(s=>jobs.push({ s, k, stable }));
   });
   let dirty = false;
+  // Bill quán Gieo ngày cũ đổi (bán bù, huỷ, thêm topping) → dấu pl_dirty; bản đệm lưu trước dấu đó phải đọc lại.
+  const G = typeof window !== 'undefined' ? window.GieoData : null, dau = {};
+  const dauQuan = id => dau[id] || (dau[id] = G.plDocDau(fstore, id).catch(e=>{ console.warn('[doanh thu] không đọc được dấu thay đổi', id, e); return {}; }));
   await pool(jobs, 16, async j=>{
     const key = j.s.key;
     let hit = (REV_MEM[key] || {})[j.k] || (j.stable ? (cache[key] || {})[j.k] : null);
+    if(hit && j.k < today && key.startsWith('gg_') && G?.plDocDau && G.plCoDau(await dauQuan(key.slice(3)), j.k, hit.luuLuc)) hit=null;
     if(hit && mcVersion(needCogs[key],j.k) && hit.cogsUsage?.v!==1) hit=null;
     if(hit && need24 && j.k === need24 && !hit.h24) hit = null;
     if(hit){ res[key][j.k] = hit; tick(); return; }
-    const sum = await j.s.run(j.k);
+    const batDau = new Date().toISOString(), sum = await j.s.run(j.k);
+    if(key.startsWith('gg_')) sum.luuLuc = batDau;
     res[key][j.k] = sum;
     if(j.stable){ (cache[key] = cache[key] || {})[j.k] = sum; dirty = true; }
     if(j.k !== today) (REV_MEM[key] = REV_MEM[key] || {})[j.k] = sum;
@@ -2863,7 +2868,7 @@ async function readGieoMonth(store,month){
   const rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   const range=(c,f)=>col(c).where(f,'>=',from).where(f,'<=',upto).get().then(rows);
   const P=firebase.firestore.FieldPath.documentId();
-  const [emps,schedules,shifts,expenses,assets,finance,hist,closes,alerts,adjust,items,rev]=await Promise.all([
+  const [emps,schedules,shifts,expenses,assets,finance,hist,closes,alerts,adjust,items]=await Promise.all([
     soft('nhân viên',loadEmployees(true),[]),soft('lịch làm việc',range('work_schedules_gieogieo','date'),[]),
     soft('chấm công',range('employee_shifts_gieogieo','businessDate'),[]),soft('chi phí',col('expenses_gieogieo').get().then(rows),[]),
     soft('tài sản',col('assets_gieogieo').get().then(rows),[]),soft('vốn đầu tư',col('finance_gieogieo').doc('current').get().then(d=>d.exists?d.data():{}),{}),
@@ -2871,8 +2876,7 @@ async function readGieoMonth(store,month){
     soft('kết ca',col('daily_closings_gieogieo').where(P,'>=',from).where(P,'<=',upto).get().then(rows),[]),
     soft('cảnh báo',col('alerts_gieogieo').where('createdAt','>=',from).where('createdAt','<=',end+'T99').get().then(rows),[]),
     soft('thưởng phạt',col('payroll_month_adjustments_gieogieo').where('monthKey','==',month).get().then(rows),[]),
-    soft('nguyên liệu',fstore.collection('inventory_items_gieogieo').get().then(rows),[]),
-    soft('doanh thu',revLoadRange(from,upto,null,['gg_'+store]).then(r=>r['gg_'+store]||{}),{})]);
+    soft('nguyên liệu',fstore.collection('inventory_items_gieogieo').get().then(rows),[])]);
   const byId=new Map(emps.map(e=>[e.id,e])),ten=id=>String(byId.get(id)?.fullName||'Nhân viên');
   // Việc chặn chốt
   const lich=attachPaySchedules(shifts,schedules),thieuLich=[],tinhDuoc=[];
@@ -2886,13 +2890,13 @@ async function readGieoMonth(store,month){
   const gonChi=e=>({id:e.id,category:e.category||'Khác',amount:Number(e.amount)||0,date:ggExpDays(e)[0],staff:e.staff||'',pay:e.paymentMethodLabel||''});
   const cho=trongThang.filter(e=>e.status==='pending_review').map(gonChi),duDoan=trongThang.filter(e=>e.status!=='pending_review'&&e.amountKind==='estimate').map(gonChi);
   // Số từng ngày
-  let days=null,mix=[],plError='',truLuong=null,dongHuy=[];
-  try{const r=await window.LaiLo.tinh({fstore,db,storeId:store,from,to:upto,fresh:true,lenient:true,truLuong:true});days=r.days;mix=r.mix||[];if(r.truLuong){truLuong=r.truLuong.khoan;dongHuy=r.truLuong.tho}}
+  let days=null,mix=[],plError='',truLuong=null,dongHuy=[],chuyenKhoanBill=0;
+  try{const r=await window.LaiLo.tinh({fstore,db,storeId:store,from,to:upto,fresh:true,lenient:true,truLuong:true,tomTatDon:o=>{const x=ggSummarize(o);return{ck:x.bank+x.foodBank}}});days=r.days;mix=r.mix||[];chuyenKhoanBill=r.ck||0;if(r.truLuong){truLuong=r.truLuong.khoan;dongHuy=r.truLuong.tho}}
   catch(e){console.warn('[Tổng kết tháng Gieo] không tính được lãi lỗ',store,e);plError=e.message||String(e)}
   const sum={};CLOSE_KEYS.forEach(k=>sum[k]=0);(days||[]).forEach(d=>CLOSE_KEYS.forEach(k=>{sum[k]+=Number(d[k])||0}));
   sum.soNgay=(days||[]).length;sum.soNgayLo=(days||[]).filter(d=>d.lai<0).length;CLOSE_KEYS.forEach(k=>sum[k]=Math.round(sum[k]));
   // Dòng tiền (tiền vào / ra trong tháng, không phải lãi)
-  const tienMat=closes.reduce((n,c)=>n+(Number(gieoReceiptState(c).receipt?.received)||0),0),chuyenKhoan=Object.values(rev).reduce((n,x)=>n+(Number(x.bank)||0)+(Number(x.foodBank)||0),0);
+  const tienMat=closes.reduce((n,c)=>n+(Number(gieoReceiptState(c).receipt?.received)||0),0),chuyenKhoan=chuyenKhoanBill;
   const daTra=expenses.filter(e=>{const d=e.paidDate===undefined?(e.date||e.startDate):e.paidDate;return e.status!=='rejected'&&e.status!=='pending_review'&&d>=from&&d<=upto});
   const muaHang=daTra.filter(e=>e.accountingTreatment==='inventory_purchase').reduce((n,e)=>n+(Number(e.amount)||0),0),chiKhac=daTra.reduce((n,e)=>n+(Number(e.amount)||0),0)-muaHang;
   // Thu hồi vốn: lãi trước khấu hao cộng dồn từ ngày bỏ vốn tới hết tháng (sổ gộp + số vừa tính của tháng này)
@@ -2908,8 +2912,8 @@ async function readGieoMonth(store,month){
   if(!truLuong)miss.push('hao hụt trừ lương');
   emps.forEach(e=>{
     if(!worksAt(e,'gieo')||(e.homeStore||'gg01')!==store||e.active===false)return;let luong=0;
-    for(let d=from;d<=upto;d=addDays(d,1)){const t=empPayTermsOn(e,d);if(t.payType&&!['hourly_full','hourly_part'].includes(t.payType))luong+=t.fixedMonthlySalary/nDays}
-    if(luong>0)staff.push({id:e.id,name:ten(e.id),hours:null,cost:Math.round(luong)});
+    for(let d=from;d<=upto;d=dkey(addDays(parseDkey(d),1))){const t=empPayTermsOn(e,d);if(t.payType&&!['hourly_full','hourly_part'].includes(t.payType))luong+=(Number(t.fixedMonthlySalary)||0)/nDays}
+    if(luong>0){const x=staff.find(x=>x.id===e.id);if(x)x.cost+=Math.round(luong);else staff.push({id:e.id,name:ten(e.id),hours:null,cost:Math.round(luong)})}
   });
   adj.forEach((a,id)=>{if(!staff.some(x=>x.id===id))staff.push({id,name:ten(id),hours:0,cost:0})});
   // Hao hụt đã duyệt của người ký bị TRỪ vào lương (như quanlygieo), trừ khoản đã «Khấu hao vào quán» (quanChiu).

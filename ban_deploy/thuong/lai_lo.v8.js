@@ -4,6 +4,8 @@
 (function(root){
 // ---- chỗ gắn với app (do tools/tao_lai_lo.js thêm) ----
 let _quan = 'gg01', _fs = null, _rt = null, _khoang = null;
+// _chat: đang tính để CHỐT THÁNG — thiếu một nguồn là dừng, không lấy số thay thế. _tomTatDon: nơi gọi gộp thêm số từ bill trong ngày.
+let _chat = false, _tomTatDon = null;
 let QL_VIEW = 'gg01', QL_ALL = false;
 const GieoData = { storeId: () => _quan };
 function plLuuTomTat(){}
@@ -68,6 +70,10 @@ async function loadCogsMaps(){
   const tSnap = await fstore.collection('cogs_gieogieo').doc('togo').get();
   COGS_TOGO = (tSnap.exists && tSnap.data().items) || {};
 }
+function loiBill(d, nguon, goc){
+  const k = dkey(d), e = new Error('Không đọc được bill ngày ' + k.slice(8) + '/' + k.slice(5,7) + ' (' + nguon + '). Kiểm tra mạng rồi tính lại.');
+  e.code = 'bill/read'; e.cause = goc; return e;
+}
 async function fetchOrdersForDate(d){
   const month = MONTH_KEYS[d.getMonth()], day = pad(d.getDate()), year = d.getFullYear();
   // Một ngày có thể có bill ở CẢ archive lẫn RTDB (bill bổ sung ghi vào RTDB sau khi ngày đó
@@ -81,13 +87,13 @@ async function fetchOrdersForDate(d){
     const docId = `${month}_${day}_${year}`;
     const doc = await fstore.collection('orders_gieogieo_archive').doc(docId).get();
     if(doc.exists) Object.entries(doc.data().orders || {}).forEach(([k,o]) => { byKey[k] = o; });
-  }catch(e){ console.warn('Archive orders read failed', e); }
+  }catch(e){ throw loiBill(d, 'kho lưu trữ', e); }
   // Đường cũ (không năm) rồi đường quầy mới (có năm) — đường mới thắng nếu trùng mã.
   for(const p of [`orders_gieogieo/${month}/${day}`, `orders_gieogieo/${year}/${pad(d.getMonth()+1)}/${day}`]){
     try{
       const snap = await db.ref(p).once('value');
       if(snap.exists()) Object.entries(snap.val() || {}).forEach(([k,o]) => { if(cungNam(o)) byKey[k] = o; });
-    }catch(e){ console.warn('RTDB orders read failed', e); }
+    }catch(e){ throw loiBill(d, p.split('/').length > 3 ? 'đường bill mới' : 'đường bill cũ', e); }
   }
   // POS ghi archive vào `orders_gieogieo_archive/{month}_{day}_{year}` (field `orders` = nguyên
   // node RTDB) rồi xoá các bill đó khỏi RTDB — archive là đường đọc duy nhất của ngày cũ.
@@ -114,6 +120,7 @@ async function ensurePriceHistory(force){
     PRICE_HISTORY = idx;
     _priceLoadedAt = Date.now();
   }catch(err){
+    if(_chat) throw err;
     // Không đọc được thì rơi về giá hiện tại — sai kiểu CŨ, nhưng không được làm
     // trắng báo cáo. Có cảnh báo trong console để còn lần ra.
     console.warn('[Giá] không đọc được lịch sử giá (tạm dùng giá hiện tại):', err);
@@ -155,6 +162,7 @@ async function ensureRecipeHistory(force){
     RECIPE_HISTORY = idx;
     _recipeHistLoadedAt = Date.now();
   }catch(err){
+    if(_chat) throw err;
     console.warn('[Định mức] không đọc được lịch sử định mức (tạm dùng định mức hiện tại):', err);
     RECIPE_HISTORY = RECIPE_HISTORY || {};
   }
@@ -196,6 +204,7 @@ async function ensurePrepRecipeHistory(force){
     PREP_RECIPE_HISTORY = idx;
     _prepRecipeHistLoadedAt = Date.now();
   }catch(err){
+    if(_chat) throw err;
     console.warn('[BTP] không đọc được lịch sử công thức mẻ (tạm dùng công thức hiện tại):', err);
     PREP_RECIPE_HISTORY = PREP_RECIPE_HISTORY || {};
   }
@@ -424,18 +433,24 @@ async function fetchSalesRange(startDate, endDate){
   let cached = {};
   try{ cached = await readCachedDays(startKey, endKey); }catch(err){ console.warn('read cache failed', err); }
 
-  const missing = days.filter(d=> !isCacheable(d) || !cached[dkey(d)]);
+  // Bán bù / huỷ / thêm topping vào ngày cũ ghi dấu pl_dirty → bản đệm ghi trước dấu đó không dùng nữa.
+  let dau = {};
+  if(Object.keys(cached).length && _DA().plDocDau) dau = await _DA().plDocDau(_fs, _quan);
+  const dungDem = d => { const k = dkey(d), c = cached[k];
+    return isCacheable(d) && !!c && !(_DA().plCoDau && _DA().plCoDau(dau, k, c.luuLuc)) && (!_tomTatDon || typeof c.ck === 'number'); };
+  const batDau = new Date().toISOString();
+  const missing = days.filter(d=> !dungDem(d));
   const fetchedResults = await Promise.all(missing.map(fetchOrdersForDate));
 
   const perDay = days.map(d=>{
     const key = dkey(d);
-    if(isCacheable(d) && cached[key]) return {date:key, ...cached[key]};
+    if(dungDem(d)) return {date:key, ...cached[key]};
     const idx = missing.findIndex(m=>dkey(m)===key);
     const orders = fetchedResults[idx];
     const agg = aggregateOrders(orders, key);
     const mix = rawMixFromOrders(orders);
-    const dayAgg = {...agg, mix};
-    if(isCacheable(d)) writeCachedDay(key, dayAgg);
+    const dayAgg = {...agg, mix, ...(_tomTatDon ? _tomTatDon(orders) : {})};
+    if(isCacheable(d)) writeCachedDay(key, {...dayAgg, luuLuc: batDau});
     return {date:key, ...dayAgg};
   });
 
@@ -452,7 +467,7 @@ async function fetchSalesRange(startDate, endDate){
       pd.substitutionCogsDelta = byDay[pd.date];
       pd.cogsActual = (Number(pd.cogsActual)||0) + byDay[pd.date];
     }});
-  }catch(err){ console.warn('[BTP bù] không đọc được điều chỉnh giá vốn', err); }
+  }catch(err){ if(_chat) throw err; console.warn('[BTP bù] không đọc được điều chỉnh giá vốn', err); }
 
   const totals = perDay.reduce((a,c)=>({
     revenue:a.revenue+c.revenue, bills:a.bills+c.bills, items:a.items+c.items,
@@ -1226,15 +1241,16 @@ function plTomTatNgay(d, be){
   o.uocTinh = !!(be && be.uocTinh);
   return o;
 }
+const tuyChon = p => _chat ? p : p.catch(()=>[]);
 async function computeDailyPLRange(startDate, endDate, opts){
   const startKey = dkey(startDate), endKey = dkey(endDate);
   const [salesRes, expAll, assets, cats, employees, schedules, ledgerRes, laborActual] = await Promise.all([
     fetchSalesRange(startDate, endDate),
     loadExpensesAll(),
     loadAssetsAll(),
-    loadExpenseCategories().catch(()=>[]),
-    loadEmployees().catch(()=>[]),
-    loadSchedulesForRange(startKey, endKey).catch(()=>[]),
+    tuyChon(loadExpenseCategories()),
+    tuyChon(loadEmployees()),
+    tuyChon(loadSchedulesForRange(startKey, endKey)),
     // [FIX #D — "ledger fail → waste=0 → lãi thổi cao giả tạo"] TRƯỚC ĐÂY .catch(()=>null) rồi
     // coi im lặng như "không có hao hụt" — Firestore chập chờn vài giây là đủ để cả khối Lãi/lỗ
     // hiện lãi CAO hơn thực tế đúng bằng hao hụt trong ngày, không có dấu hiệu gì báo con số
@@ -1245,7 +1261,7 @@ async function computeDailyPLRange(startDate, endDate, opts){
     // với computeLedgerRealMetrics nên con số không đổi.
     computeWasteByDateRange(startDate, endDate)
       .then(v => ({ ok: true, data: v }))
-      .catch(err => { console.warn('[P&L] đọc ledger (waste thật) lỗi — hao hụt sẽ hiện 0 và bị đánh dấu thiếu số liệu:', err); return { ok: false, data: null }; }),
+      .catch(err => { if(_chat) throw err; console.warn('[P&L] đọc ledger (waste thật) lỗi — hao hụt sẽ hiện 0 và bị đánh dấu thiếu số liệu:', err); return { ok: false, data: null }; }),
     HR_SETTINGS.useActualLaborCost
       // Lỗi đọc không phải là lương 0 hay ngân sách: không ghi đè sổ cũ bằng
       // một kết quả thiếu nguồn rồi âm thầm làm tụt luỹ kế.
@@ -1293,8 +1309,15 @@ function plBreakEven(pl, bienDuPhong){
   };
 }
 const _wasteIndexMissing = {};
-async function _ledgerWasteRows(coll, startKey, endKey, type){
+// Trong một lượt tính, lãi lỗ và lương cần đúng cùng các dòng hao hụt — chỉ đọc một lần.
+const _wasteDoc = new Map();
+function _ledgerWasteRows(coll, startKey, endKey, type){
   type = type || 'WASTE';
+  const k = [coll, startKey, endKey, type].join('|');
+  if(!_wasteDoc.has(k)){ const p = _ledgerWasteRowsDoc(coll, startKey, endKey, type); _wasteDoc.set(k, p); p.catch(()=>_wasteDoc.delete(k)); }
+  return _wasteDoc.get(k);
+}
+async function _ledgerWasteRowsDoc(coll, startKey, endKey, type){
   if(!_wasteIndexMissing[coll]){
     try{
       const snap = await fstore.collection(coll).where('type','==',type)
@@ -1383,7 +1406,7 @@ async function qlAllNapChung(){   // dữ liệu DÙNG CHUNG cần cho giá vố
   if(_qlAllChungDaNap) return;
   const [top, pres, ovr, bag, rules, rulesCfg, bagTbl] = await Promise.all([loadToppingRecipes(), loadPackagingPresets(), loadPackagingItemOverrides(),
     loadPackagingBaggingRules(), loadPackagingRules(), loadPackagingRulesConfig(), loadPackagingBaggingTable(),
-    loadRecipes(), loadHrSettings().catch(()=>null), ensurePriceHistory().catch(()=>null)]);
+    loadRecipes(), _chat ? loadHrSettings() : loadHrSettings().catch(()=>null), _chat ? ensurePriceHistory() : ensurePriceHistory().catch(()=>null)]);
   TOPPING_RECIPES = top; PACKAGING_PRESETS = pres; PACKAGING_ITEM_OVERRIDES = ovr; PACKAGING_BAGGING_RULES = bag;
   PACKAGING_RULES = rules; PACKAGING_RULES_CONFIG = rulesCfg; PACKAGING_BAGGING_TABLE = bagTbl;
   _qlAllChungDaNap = true;
@@ -1404,6 +1427,7 @@ const _dmQuan = {};   // danh mục NL / BTP + giá vốn nhập tay của từn
 // Chạy TUẦN TỰ (trạng thái dùng chung như chế độ Xem tất cả của quanlygieo). Dữ liệu dùng chung nạp lại sau 10 phút.
 function tinh(opts){
   const p = _khoa.then(async () => {
+    _chat = !!opts.lenient; _tomTatDon = opts.tomTatDon || null; _wasteDoc.clear();
     _fs = opts.fstore; _rt = opts.db; _quan = opts.storeId; QL_VIEW = opts.storeId; _khoang = [opts.from, opts.to];
     if(Date.now() - _napChungLuc > 600000){ _qlAllChungDaNap = false; _napChungLuc = Date.now(); }
     await qlAllNapChung();
@@ -1413,7 +1437,7 @@ function tinh(opts){
     if(dm && Date.now() - dm.at < 600000){ INVENTORY_ITEMS = dm.items; PREP_ITEMS = dm.preps; COGS_TOGO = dm.cogs; }
     else {
       memoDropAll(); _costMemo = {};
-      const [items, preps] = await Promise.all([loadInventoryItems(), loadPrepItems(), loadCogsMaps(), loadConfig().catch(() => null)]);
+      const [items, preps] = await Promise.all([loadInventoryItems(), loadPrepItems(), loadCogsMaps(), _chat ? loadConfig() : loadConfig().catch(() => null)]);
       INVENTORY_ITEMS = items; PREP_ITEMS = preps;
       _dmQuan[_quan] = { at: Date.now(), items, preps, cogs: COGS_TOGO };
     }
@@ -1423,7 +1447,8 @@ function tinh(opts){
     const tomTat = r.days.map(d => plTomTatNgay(d, plBreakEven(d, 1 - ((configForDate(d.date).targets.cogsPct) || 0) / 100)));
     // Đọc riêng cho phần lương: lỗi ở đây không làm mất số lãi lỗ (truLuong = null → nơi gọi báo «chưa đủ»).
     const truLuong = opts.truLuong ? await haoHutTruLuong(opts.from, opts.to).catch(e => { console.warn('[hao hụt trừ lương]', e); return null; }) : undefined;
-    return { days: r.days, tomTat, mix: r.salesRes.perDay.flatMap(d => d.mix || []), truLuong };
+    const ck = r.salesRes.perDay.reduce((n, d) => n + (Number(d.ck) || 0), 0);
+    return { days: r.days, tomTat, mix: r.salesRes.perDay.flatMap(d => d.mix || []), ck, truLuong };
   });
   _khoa = p.catch(() => {});
   return p;

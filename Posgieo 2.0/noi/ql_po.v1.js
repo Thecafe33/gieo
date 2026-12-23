@@ -253,6 +253,7 @@
     if (dongs.length === 1) { w.lineIdx = 0; w.step = 2; }
     veSua();
   };
+  root.fixRecWizLoi = m => mo('Chưa sửa xong', `<p class="goi" style="font-size:15px">${esc(m)}</p><div class="nutr"><button class="nut trang" onclick="closeFixRecWizard()">Đóng</button><button class="nut" id="sp-lai" onclick="fixRecWizGo(3)">Thử lại</button></div>`);
   root.chonDongSua = i => { const w = root.FIXREC_WIZ; Object.assign(w, { lineIdx: i, step: 2, donViFactor: null, donViName: null, soDung: '' }); veSua(); };
   root.chonDonViSua = k => { const c = fixRecWizTinh(), o = c.freeUnitOpts[k], w = root.FIXREC_WIZ; Object.assign(w, { donViFactor: o.baseQty, donViName: o.label, soDung: '' }); veSua(); };
   root.hauQua = function () {

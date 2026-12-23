@@ -83,7 +83,7 @@
     const dong = it.map(x => { const lech = Math.abs(Number(x.varianceBase) || 0) > 1e-9, u = x.unit || item(x.itemId)?.unit || '';
       return hang(esc(x.itemName || item(x.itemId)?.name || ''), x.countMode === 'unit' ? 'đếm theo mã' : 'Sổ ' + so(x.expectedBase) + ' ' + esc(u), lech ? `<em class="am">${so(x.countedBase)} ${esc(u)}</em>` : `<b>${so(x.countedBase)} ${esc(u)}</b>`); }).join('');
     mo('Kiểm kho ' + gio(c.createdAt), `<div class="goi">${esc(c.countedBy || '')} gửi. Duyệt thì tồn đổi theo số đếm; phiếu chờ không sửa tồn.</div>${dong}${(c.lostReportCodes || []).length ? `<div class="goi">Mã báo mất trong lượt này: ${c.lostReportCodes.map(esc).join(', ')}</div>` : ''}
-      <div class="nutr"><button class="nut trang" id="kk-bo" onclick="xlDuyetKk(${q(id)},false)">Từ chối</button><button class="nut" id="kk-ok" onclick="xlDuyetKk(${q(id)},true)">Duyệt phiếu</button></div>`);
+      <div class="nutr">${c.xuLy?.kieu === 'duyet' ? '' : `<button class="nut trang" id="kk-bo" onclick="xlDuyetKk(${q(id)},false)">Từ chối</button>`}<button class="nut" id="kk-ok" onclick="xlDuyetKk(${q(id)},true)">Duyệt phiếu</button></div>`);
   };
   let dang = false;
   root.xlDuyetKk = async function (id, duyet) {
@@ -101,7 +101,12 @@
     hoi(duyet ? 'Duyệt báo mất?' : 'Từ chối báo mất?', `${esc(r.code || '')} · ${esc(r.itemName || item(r.itemId)?.name || '')}. ${duyet ? 'Mã chuyển sang «báo mất», tồn giảm đúng phần còn của mã.' : 'Mã giữ nguyên, tồn không đổi.'}`, duyet ? 'Duyệt' : 'Từ chối', async () => {
       try {
         if (duyet) await N.U.lifecycle.approveLostReports(r.itemId, '', [r.code]);
-        else await root.fstore.collection('stock_lost_reports_gieogieo').doc(id).update({ status: 'rejected', reviewedAt: vnDate().toISOString(), reviewNote: 'Quản lý từ chối' });
+        else {
+          const ref = root.fstore.collection('stock_lost_reports_gieogieo').doc(id);
+          await root.fstore.runTransaction(async t => { const d = await t.get(ref);
+            if (!d.exists || d.data().status !== 'pending_review') throw new Error('Phiếu này đã được xử lý ở máy khác.');
+            t.update(ref, { status: 'rejected', reviewedAt: vnDate().toISOString(), reviewNote: 'Quản lý từ chối' }); });
+        }
         logAudit(duyet ? 'approve' : 'reject', 'lost_report', id, { code: r.code });
         toast(duyet ? 'Đã duyệt báo mất' : 'Đã từ chối');
       } catch (e) { loi(e); }
