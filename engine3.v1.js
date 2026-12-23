@@ -6431,22 +6431,49 @@ function makeInventory(root,route) {
       const person = Object.keys(byEmp).reduce((s, k) => s + _dAbs(byEmp[k].value), 0);
       totals.person += person; totals.recipe += pool.recipe; totals.unknown += pool.unknown; totals.dispute += pool.dispute; totals.waived += pool.waived; totals.varianceValue += value;
       const open = cs.filter(c => c.status === 'dispute' || c.status === 'contested' || c.status === 'pending_verify');
-      const status = !cs.length ? 'ok' : (cs.some(c => c.status === 'dispute' || c.status === 'contested') ? 'cho_quyet' : (cs.some(c => c.status === 'pending_verify') ? 'cho_xac_minh' : (pool.unknown > 0 && person === 0 ? 'chua_quy' : 'da_quy')));
+      const status = cs.some(c => c.dangPhanBo) ? 'dang_phan_bo' : !cs.length ? 'ok' : (cs.some(c => c.status === 'dispute' || c.status === 'contested') ? 'cho_quyet' : (cs.some(c => c.status === 'pending_verify') ? 'cho_xac_minh' : (pool.unknown > 0 && person === 0 ? 'chua_quy' : 'da_quy')));
       Object.keys(r.flows).forEach(f => { r.flows[f] = round2(r.flows[f]); });
       return Object.assign(r, { variance, value, allocations: Object.keys(byEmp).map(k => byEmp[k]).sort((a, b) => _dAbs(b.value) - _dAbs(a.value)), pool, status, openCaseIds: open.map(c => c.id), caseIds: cs.map(c => c.id) });
     });
     Object.keys(totals).forEach(k => { totals[k] = round2(totals[k]); });
     items.sort((a, b) => (b.value - a.value) || (_dAbs(b.flows.sales + b.flows.cooking) - _dAbs(a.flows.sales + a.flows.cooking)));
     const lech = items.filter(i => i.cases.length);
-    const needs = items.filter(i => i.status === 'cho_quyet' || i.status === 'cho_xac_minh');
+    const needs = items.filter(i => i.status === 'cho_quyet' || i.status === 'cho_xac_minh' || i.status === 'dang_phan_bo');
     const fmtN = n => (Math.round(n * 10) / 10).toLocaleString('vi-VN');
     const money = n => Math.round(n).toLocaleString('vi-VN') + 'đ';
     const lines = [];
     lines.push(lech.length ? lech.length + ' NL/BTP có lệch, tổng ' + money(totals.varianceValue) + ': đã quy cho người ' + money(totals.person) + ', lỗi định mức ' + money(totals.recipe) + ', chưa quy ' + money(totals.unknown) + (totals.dispute ? ', chờ bạn quyết ' + money(totals.dispute) : '') + '.' : 'Không có NL/BTP nào lệch.');
     lech.slice(0, 5).forEach(i => lines.push((i.kind === 'nl' ? 'NL ' : 'BTP ') + i.name + ' lệch ' + (i.variance > 0 ? '+' : '−') + fmtN(_dAbs(i.variance)) + ' ' + i.unit + ' (' + money(i.value) + ')' +
-      (i.allocations.length ? ': ' + i.allocations.slice(0, 3).map(a => (a.employeeName || '?') + ' ' + money(a.value)).join(', ') : ': chưa quy được') + (i.status === 'cho_quyet' ? ' — CHỜ BẠN QUYẾT' : i.status === 'cho_xac_minh' ? ' — chờ người khác cân lại' : '')));
+      (i.allocations.length ? ': ' + i.allocations.slice(0, 3).map(a => (a.employeeName || '?') + ' ' + money(a.value)).join(', ') : ': chưa quy được') + (i.status === 'cho_quyet' ? ' — CHỜ BẠN QUYẾT' : i.status === 'dang_phan_bo' ? ' — đang xử lý phân bổ' : i.status === 'cho_xac_minh' ? ' — chờ người khác cân lại' : '')));
     if (needs.length) lines.push(needs.length + ' vụ cần bạn hoặc người khác xử lý.');
     return { day: inp.day, items, totals, lines, needsAttention: needs.map(i => i.id), itemCount: items.length, lechCount: lech.length };
+  }
+  // [REVIEW-6 · 03] Lượt cân / báo hết do Engine 2 phân bổ không có hồ sơ ở duty_cases — đọc hồ sơ Engine 2 theo MÃ DÒNG sổ,
+  // chưa phân bổ xong thì vẫn hiện là lệch «đang xử lý phân bổ» (không được ghi «không có lệch»).
+  async function dutyPhanBoCases(stockTx, items) {
+    const rows = stockTx.filter(t => t.id && !t.voided && String(t.type || '').toUpperCase() === 'WASTE' && (t.engine2Owner || /^finish_.+_WASTE$/.test(t.id)));
+    if (!rows.length) return [];
+    const hoSo = {}, coll = C.fstore.collection('duty_digests_gieogieo').doc('_engine2').collection('cases');
+    for (let i = 0; i < rows.length; i += 10) (await coll.where('sourceId', 'in', rows.slice(i, i + 10).map(t => t.id)).get()).forEach(d => {
+      const c = d.data(); if (c.mode !== 'active' || c.status === 'voided' || c.status === 'superseded') return;
+      const cu = hoSo[c.sourceId]; if (!cu || (Number(c.revision) || 0) > (Number(cu.revision) || 0)) hoSo[c.sourceId] = c;
+    });
+    return rows.map(t => {
+      const hs = hoSo[t.id], r = t.responsibility || {}, tayChu = ['assigned_by_manager', 'manual'].includes(r.status);
+      if (!hs && !t.engine2Owner) return null;
+      const qty = _dAbs(Number(t.qty) || 0), it = items[t.itemId] || {};
+      const value = round2(_dAbs(Number(t.totalCost) || 0) || qty * (Number(t.costPerUnit) || Number(it.costPerUnit) || 0));
+      const c = { id: 'e2_' + t.id, type: 'nl', prepId: t.itemId, variance: -qty, value, allocations: [], pool: [], status: 'auto' };
+      if (tayChu && r.employeeId) c.allocations = [{ employeeId: r.employeeId, employeeName: r.employeeName || '', qty, value }];
+      else if (!hs || !['decided', 'closed'].includes(hs.status)) Object.assign(c, { status: 'pending_verify', dangPhanBo: true });
+      else {
+        const tong = Number(hs.quantity) || qty;
+        c.allocations = (hs.allocations || []).map(a => ({ employeeId: a.employeeId, employeeName: a.employeeName, qty: round2(qty * (Number(a.qty) || 0) / tong), value: round2(value * (Number(a.qty) || 0) / tong) }));
+        const du = round2(tong - (hs.allocations || []).reduce((n, a) => n + (Number(a.qty) || 0), 0));
+        if (du > 0.005) c.pool = [{ kind: 'unknown', value: round2(value * du / tong) }];
+      }
+      return c;
+    }).filter(Boolean);
   }
   async function dutyDigest(day) {
     const q = (coll) => C.fstore.collection(coll).where('businessDate', '==', day).get().then(s => s.docs.map(d => Object.assign({ id: d.id }, d.data())));
@@ -6456,15 +6483,26 @@ function makeInventory(root,route) {
     const items = {}, preps = {};
     itemsSnap.docs.forEach(d => { const x = d.data(); items[d.id] = { name: x.name, unit: x.unit, costPerUnit: x.costPerUnit }; });
     prepsSnap.docs.forEach(d => { const x = d.data(); preps[d.id] = { name: x.name, unit: x.unit, costPerUnit: x.costPerUnit }; });
-    return dutyBuildDigest({ day, stockTx, prepTx, cases, anomalies, items, preps });
+    cases.push(...await dutyPhanBoCases(stockTx, items));
+    const dg = dutyBuildDigest({ day, stockTx, prepTx, cases, anomalies, items, preps });
+    dg.choPhanBo = cases.filter(c => c.dangPhanBo).length;
+    return dg;
   }
   // Lập và LƯU tóm tắt ngày + thông báo cho chủ (gọi khi đóng ngày). Chờ các việc duty chạy nền xong trước.
+  // Phân bổ chạy sau khi đóng ngày → tóm tắt còn «đang xử lý» được lập lại khi đã có kết quả (chỉ ghi khi nội dung đổi).
+  async function dutyRefreshDigest(day) {
+    const s = await C.fstore.collection('duty_digests_gieogieo').doc(day).get();
+    if (!s.exists || !s.data().choPhanBo) return false;
+    const dg = await dutyDigest(day);
+    if (JSON.stringify(dg.lines) === JSON.stringify(s.data().lines)) return false;
+    await dutyWriteDigest(day); return true;
+  }
   async function dutyWriteDigest(day) {
     await dutyFlush();
     const dg = await dutyDigest(day), now = new Date(C.now()).toISOString();
     const top = dg.items.filter(i => i.cases.length).slice(0, 12).map(i => ({ kind: i.kind, id: i.id, name: i.name, unit: i.unit, variance: i.variance, value: i.value, status: i.status,
       allocations: i.allocations.slice(0, 4).map(a => ({ employeeId: a.employeeId, employeeName: a.employeeName, value: a.value })), pool: i.pool }));
-    await C.fstore.collection('duty_digests_gieogieo').doc(day).set(_st({ day, generatedAt: now, totals: dg.totals, lines: dg.lines, top, itemCount: dg.itemCount, lechCount: dg.lechCount, needsAttention: dg.needsAttention }));
+    await C.fstore.collection('duty_digests_gieogieo').doc(day).set(_st({ day, generatedAt: now, totals: dg.totals, lines: dg.lines, top, itemCount: dg.itemCount, lechCount: dg.lechCount, needsAttention: dg.needsAttention, choPhanBo: dg.choPhanBo || 0 }));
     await C.fstore.collection('alerts_gieogieo').doc('duty_digest_' + day).set(_st({ type: 'duty_digest', severity: dg.needsAttention.length ? 'warning' : 'info', status: 'new', businessDate: day, createdAt: now,
       title: 'Tóm tắt ngày ' + day + ' — ' + (dg.lechCount ? dg.lechCount + ' NL/BTP lệch' : 'không có lệch'), lines: dg.lines, totals: dg.totals, needsAttention: dg.needsAttention.length }), { merge: true });
     return dg;
@@ -7000,7 +7038,7 @@ function makeInventory(root,route) {
     util: { retry: _ueRetryAsync, round2, fmtQty: fmtPrepQty },
     duty: { CFG: DUTY, wasteDecision: dutyWasteDecision, closePolicy: dutyClosePolicy, markMixup: dutyMarkMixup, expireTask: dutyExpireTask, base: dutyBase, needsRecount: dutyNeedsRecount, needsNotify: dutyNeedsNotify, sameWeigh: dutySameWeigh, presence: dutyPresence, onDuty: dutyOnDuty,
       detectRecipeBias: dutyDetectRecipeBias, attributeInterval: dutyAttributeInterval, resolveVerification: dutyResolveVerification,
-      lotBookAt: dutyLotBookAt, lotBookAtExact: dutyLotBookAtExact, fleetCompliant: dutyFleetCompliant, setFleetCompliant: dutySetFleetCompliant, recoverVerifyUndo: dutyRecoverVerifyUndo, onNlWeigh: dutyOnNlWeigh, flush: dutyFlush, bg: dutyBg, buildDigest: dutyBuildDigest, digest: dutyDigest, writeDigest: dutyWriteDigest, gateCheck: dutyGateCheck, lotBookNow: dutyLotBookNow, onCount: dutyOnCount, verifyCommit: dutyVerifyCommit, expireTasks: dutyExpireTasks, listOpenTasks: dutyListOpenTasks,
+      lotBookAt: dutyLotBookAt, lotBookAtExact: dutyLotBookAtExact, fleetCompliant: dutyFleetCompliant, setFleetCompliant: dutySetFleetCompliant, recoverVerifyUndo: dutyRecoverVerifyUndo, onNlWeigh: dutyOnNlWeigh, flush: dutyFlush, bg: dutyBg, buildDigest: dutyBuildDigest, digest: dutyDigest, refreshDigest: dutyRefreshDigest, writeDigest: dutyWriteDigest, gateCheck: dutyGateCheck, lotBookNow: dutyLotBookNow, onCount: dutyOnCount, verifyCommit: dutyVerifyCommit, expireTasks: dutyExpireTasks, listOpenTasks: dutyListOpenTasks,
       reassign: dutyReassign, contest: dutyContest, keep: dutyKeep, resetBaseline: dutyResetBaseline, listCases: dutyListCases, usageSince: async (prepId, fromMs, toMs) => dutyUsageFromTx(await dutyLoadPrepTx(prepId, fromMs, toMs), fromMs, toMs), txTime: dutyTxTime },
     // [E6] Đồng hồ engine: now() (giờ máy chủ khi serverClock), offset (ms) đang dùng.
     clock: { now: () => C.now(), offset: () => C.clockOffset, isServer: () => !!C.serverClock }

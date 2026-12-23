@@ -202,6 +202,23 @@ async function khoiTao(page, port) {
     kiem('gia hạn xong: trừ lại theo thứ tự mở', (await kho('tra')).CU.unitBase === 30);
   }
 
+  // ── 8c. Tóm tắt ngày đọc cả hồ sơ phân bổ Engine 2 (review lần 6, ca 03) ──
+  {
+    const p = await nap({});
+    await p.evaluate(async day => {
+      await st.doc('inventory_items_gieogieo/tra').set({ name: 'Trà', unit: 'g', costPerUnit: 100 });
+      await st.doc('stock_transactions_gieogieo/w1').set({ type: 'WASTE', wasteKind: 'shift_weigh', engine2Owner: true, businessDate: day, itemId: 'tra', qty: -2, staffEmployeeId: 'chi' });
+    }, DAY);
+    const a = await p.evaluate(async day => (await UnitEngine.duty.writeDigest(day)).lines, DAY);
+    kiem('tóm tắt: chưa phân bổ xong thì ghi «đang xử lý», không ghi «không lệch»', /1 NL\/BTP có lệch, tổng 200đ/.test(a[0]) && a.some(l => /đang xử lý phân bổ/.test(l)), a);
+    await p.evaluate(async () => {
+      await st.doc('duty_digests_gieogieo/_engine2/cases/k1').set({ sourceId: 'w1', status: 'decided', mode: 'active', revision: 1, quantity: 2, amount: 200,
+        allocations: [{ employeeId: 'minh', employeeName: 'Minh', qty: 1, value: 100 }, { employeeId: 'chi', employeeName: 'Chi', qty: 1, value: 100 }] });
+    });
+    const r = await p.evaluate(async day => [await UnitEngine.duty.refreshDigest(day), (await doc('duty_digests_gieogieo/' + day)).lines, await UnitEngine.duty.refreshDigest(day)], DAY);
+    kiem('tóm tắt: có kết quả thì lập lại — Minh 100đ, Chi 100đ; gọi lần nữa không ghi', r[0] === true && r[2] === false && /đã quy cho người 200đ/.test(r[1][0]) && r[1].some(l => /Minh 100đ, Chi 100đ/.test(l)), r);
+  }
+
   // ── 9. Các đường ghi cũ (v22) vẫn chạy được dưới luật mới ──
   {
     const p = await nap({ tra: { A: tem(20, 1) } });

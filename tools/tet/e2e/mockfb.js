@@ -59,6 +59,7 @@
     return Object.entries(c).filter(([id,d])=>filters.every(([f,op,v])=>{
       const x = d[f] === undefined ? undefined : d[f];
       if(op==='==') return (v===null ? (x===null) : x===v);
+      if(op==='in') return v.includes(x);
       if(op==='>=') return x!=null && x>=v; if(op==='<=') return x!=null && x<=v; return true;
     })).map(([id,d])=>({id, data:()=>JSON.parse(JSON.stringify(d)), exists:true}));
   }

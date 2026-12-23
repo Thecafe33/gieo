@@ -752,7 +752,9 @@
       await dongRa().set({ status: 'closed', closedAt: luc, closedByEmployeeId: e.id, closedByName: e.fullName,
         closeDurationMin: c.cashPassedAt ? Math.round((Date.parse(luc) - Date.parse(c.cashPassedAt)) / 60000) : null }, { merge: true });
       await P.autoCheckOutAllOnClose(luc, ngay());
-      U.duty.writeDigest(ngay()).catch(err => console.warn('[duty] tóm tắt ngày lỗi', err));
+      const hom = ngay();
+      U.duty.writeDigest(hom).then(dg => { if (dg && dg.choPhanBo) [60000, 600000].forEach(ms => setTimeout(() => U.duty.refreshDigest(hom).catch(() => {}), ms)); })
+        .catch(err => console.warn('[duty] tóm tắt ngày lỗi', err));
       await napHet(); toast('Đã đóng ngày'); veCa();
     });
   });
@@ -958,6 +960,8 @@
     await napHet();
     ngheCa();
     N.caSanSang = true;
+    // Tóm tắt vài ngày gần đây còn «đang xử lý phân bổ» → lập lại nếu đã có kết quả.
+    for (let i = 1; i <= 3; i++) U.duty.refreshDigest(new Date(Date.parse(ngay() + 'T12:00:00Z') - i * 86400000).toISOString().slice(0, 10)).catch(e => console.warn('[duty] lập lại tóm tắt', e));
     setInterval(() => { if (!ban && P.shiftState.businessDate !== ngay()) napHet().then(ngheCa).catch(e => console.warn('[ca] sang ngày', e)); }, 60000);
   }).catch(e => { console.error(e); toast('Không tải được dữ liệu ca: ' + (e.message || e)); });
 })();
