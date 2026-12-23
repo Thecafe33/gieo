@@ -13,7 +13,7 @@ Hạn của chủ dự án: **08:00 ngày 24/12** có bản hoàn chỉnh, trừ
 | 2 | xong 24/12 | A3–A6 | Quầy: nhật ký mở két, chỉ tiêu ngày, lịch sử theo ngày, phí bán qua app |
 | 3 | xong 24/12 | B3 | Quản lý: xem nhật ký mở két, in lại tem; kiểm thử toàn bộ |
 | 4 | xong 24/12 | C1, C2 | `manage`: chi phí Gieo, trả tiền nhà cung cấp |
-| 5 | 03:50 | C3, C7, C10 | `manage`: chấm công, lương cố định, bảng lương |
+| 5 | xong 24/12 | C3, C7, C10 | `manage`: chấm công, lương cố định, bảng lương |
 | 6 | 04:55 | C4, C6 | `manage`: tài sản, vốn và hoà vốn |
 | 7 | 05:55 | C5 | `manage`: mục tiêu |
 | 8 | 07:00 | rà soát | Kiểm thử toàn bộ, việc trước khi deploy, báo cáo trước 08:00 |
@@ -36,6 +36,7 @@ Chủ dự án bỏ (tối 23/12): C8 ngày đặc biệt, C9 phân tích bán h
 - 24/12 09:00: nhắc bạn gửi ảnh dụng cụ đựng và bì gốc.
 
 ## Chờ quyết
+- Người lương cố định MỚI thêm được tính đủ từ đầu tháng (kể cả ngày trước khi vào làm) — giữ đúng như quanlygieo. Có cần ô «tính từ ngày»?
 
 - Gấu Noel trên quầy mới (mặc định: chưa làm).
 - Chế độ thử như app cũ (mặc định: chưa làm).

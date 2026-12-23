@@ -1,0 +1,93 @@
+// manage.html — Chấm công, lương cố định và Bảng lương của các quán Gieo
+// (Posgieo 2.0/KE_HOACH_LAM_TIEP.md C3, C7, C10). Chromium thật + Firebase trong bộ nhớ, chặn mạng ngoài. Không chạm dữ liệu thật.
+const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const ROOT=path.resolve(__dirname,'../..');let mock=fs.readFileSync(ROOT+'/tools/tet/e2e/mockfb.js','utf8');
+mock=mock.replace('Object.assign({},FS[key][id]||{},d)', '(function merge(a,b){for(const k of Object.keys(b)){const v=b[k];a[k]=v&&typeof v===\'object\'&&!Array.isArray(v)?merge(a[k]&&typeof a[k]===\'object\'?a[k]:{},v):v}return a})(FS[key][id]||{},d)');
+// Truy vấn khoảng mã tài liệu (FieldPath.documentId) cho «ngày chưa đóng sổ».
+mock=mock.replace('const x = d[f] === undefined ? undefined : d[f];',"const x = f==='__name__' ? id : (d[f] === undefined ? undefined : d[f]);");
+mock+=`
+firebase.firestore.FieldPath={documentId(){return '__name__'}};
+firebase.database.ServerValue={TIMESTAMP:0};firebase.firestore.FieldValue={delete(){return null},serverTimestamp(){return null},increment(n){return n},arrayUnion(){return []}};firebase.storage=()=>({ref:()=>({put:()=>Promise.resolve()})});
+(function(){const F=firebase.firestore;const nf=function(){const f=F();f.batch=()=>{const w=[];return {set(r,d,o){w.push(()=>r.set(d,o));return this},update(r,d){w.push(()=>r.update(d));return this},commit:()=>Promise.all(w.map(fn=>fn()))}};
+ f.runTransaction=async fn=>{const w=[];const r=await fn({get:ref=>ref.get(),update:(ref,d)=>{w.push(()=>ref.update(d))},set:(ref,d,o)=>{w.push(()=>ref.set(d,o))}});for(const x of w)await x();return r};
+ f.collectionGroup=c=>f.collection(c);return f};Object.assign(nf,F);firebase.firestore=nf})();
+(function(){const vn=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}),now=Date.now(),T=vn(now),M=T.slice(0,7),Y=T.slice(8)==='01'?T:vn(now-86400000);
+ const at=(d,h)=>new Date(d+'T'+String(h).padStart(2,'0')+':00:00+07:00').toISOString();
+ __FS.stores_gieogieo={gg01:{name:'Kênh 9',active:true},gg02:{name:'Điểm 2',active:true}};
+ __FS.employees_gieogieo={h1:{fullName:'Lan <Giờ>',pin:'1111',payType:'hourly_part',hourlyRate:20000,otEnabled:false,active:true,workStores:['gieo']},
+  f1:{fullName:'Hà Cứng',pin:'2222',payType:'fixed',fixedMonthlySalary:6000000,active:true,workStores:['gieo'],homeStore:'gg01'},
+  t1:{fullName:'Tí TC33',pin:'3333',payType:'hourly_full',hourlyRate:30000,active:true,workStores:['tc33']}};
+ __FS.employee_shifts_gieogieo={a:{employeeId:'h1',employeeName:'Lan <Giờ>',businessDate:Y,checkedInAt:at(Y,8),checkedOutAt:at(Y,12)}};
+ __FS.employee_shifts_gieogieo__gg02={b:{employeeId:'h1',employeeName:'Lan <Giờ>',businessDate:Y,checkedInAt:at(Y,13),checkedOutAt:at(Y,15)}};
+ __FS.work_schedules_gieogieo={['h1_'+Y]:{employeeId:'h1',employeeName:'Lan <Giờ>',date:Y,startTime:'08:00',endTime:'12:00',isOff:false}};
+ __FS.work_schedules_gieogieo__gg02={};
+ __FS.payroll_month_adjustments_gieogieo={['h1_'+M]:{employeeId:'h1',monthKey:M,thuong:[{amount:50000}],phat:[{amount:10000}]}};
+ __FS.employee_shifts_tc33={};__FS.employee_shifts_xofa={};__FS.work_schedules_tc33={};__FS.work_schedules_xofa={};
+ window.__T=T;window.__Y=Y;window.__M=M;})();`;
+const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(ROOT+path.sep)||!fs.existsSync(f)){res.writeHead(404);return res.end()}res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':'text/html; charset=utf-8');res.end(fs.readFileSync(f))});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ const b=await chromium.launch({executablePath:['/usr/bin/chromium','/opt/pw-browsers/chromium'].find(p=>fs.existsSync(p)),args:['--no-sandbox']});
+ let n=0;const check=(v,m)=>{assert.ok(v,m);n++;console.log('ok '+m)};
+ try{for(const width of [1366,390]){
+  const p=await b.newPage({viewport:{width,height:900},timezoneId:'Asia/Ho_Chi_Minh'}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  p.on('dialog',d=>d.type()==='prompt'?d.accept('Trùng hoá đơn'):d.accept());
+  await p.route('**/*',r=>{const u=r.request().url();if(u.includes('firebase-app-compat'))return r.fulfill({contentType:'application/javascript',body:mock});if(u.includes('firebasejs'))return r.fulfill({contentType:'application/javascript',body:''});if(u.startsWith(base+'/'))return r.continue();return r.abort()});
+  await p.goto(base+'/manage.html');await p.waitForFunction(()=>typeof live!=='undefined'&&live.rev&&!live.loadingKey);
+  const cho=v=>p.waitForFunction(v=>state.view===v&&!live.loadingKey&&live.ready[v]===loadKey()&&!document.querySelector('#dialog').open,v);
+  const chu=sel=>p.locator(sel).innerText();
+  await p.evaluate(()=>{state.store='all';navigate('cc')});await cho('cc');
+  await p.evaluate(()=>{state.attendanceDate=__Y;render()});await cho('cc');
+  let t=await chu('.attendance-page');
+  check(t.includes('Lan <Giờ>')&&t.includes('Kênh 9')&&t.includes('Điểm 2')&&await p.evaluate(()=>shifts.filter(s=>s.date===__Y).length===2),width+': «Tất cả» thấy ca của hai quán Gieo, chữ được escape');
+  check(await p.locator('#storeSwitcher .brand-tab',{hasText:'Gieo'}).count()===1,width+': có thẻ Gieo Gieo trên thanh chọn quán');
+  await p.evaluate(()=>setStore('gieo'));await cho('cc');
+  check(await p.evaluate(()=>state.store==='gg01'&&shifts.length>=1&&shifts.every(s=>s.store==='gg01')),width+': chọn Gieo → một quán Gieo');
+  t=await chu('.attendance-page');
+  check(t.includes('Áp dụng chung các quán Gieo'),width+': ngưỡng trễ riêng của Gieo');
+  await p.fill('#lateGrace','5');await p.locator('#lateGrace').dispatchEvent('change');await p.waitForFunction(()=>__FS.hr_settings_gieogieo?.current?.lateGraceMinutes===5);
+  check(await p.evaluate(()=>!__FS.hr_settings_tc33xofa?.current?.lateGraceMinutes),width+': không đụng ngưỡng TC33 / XOFA');
+  // Bổ sung, sửa, xoá ca.
+  await p.getByRole('button',{name:'Bổ sung ca'}).click();
+  check(await p.evaluate(()=>$('#shiftStore').value==='gg01'&&[...$('#shiftStore').options].map(o=>o.value).join()==='tc33,xofa,gg01,gg02'&&[...$('#shiftEmployee').options].map(o=>o.textContent).join('|')==='Hà Cứng|Lan <Giờ>'),width+': form ca bù có các quán Gieo và nhân viên Gieo');
+  await p.selectOption('#shiftEmployee',{label:'Lan <Giờ>'});
+  await p.evaluate(()=>{const f=document.querySelector('#dialog form');f.elements.start.value='18:00';f.elements.end.value='20:00';f.requestSubmit()});await cho('cc');
+  const moi=await p.evaluate(()=>Object.entries(__FS.employee_shifts_gieogieo).find(([,x])=>x.manualEntry));
+  check(moi&&moi[1].employeeId==='h1'&&moi[1].businessDate===await p.evaluate(()=>__Y)&&!('store' in moi[1])&&moi[1].checkedOutAt,width+': ca bù ghi đúng bảng quán Gieo '+JSON.stringify(moi));
+  check(await p.evaluate(()=>__Y===__T||!!__FS.pl_dirty_gieogieo?.gg01?.m?.[__Y+'_'+__Y]),width+': ngày cũ đánh dấu tính lại lãi/lỗ');
+  await p.evaluate(()=>editShift(shifts.find(s=>s.raw.manualEntry).id));
+  await p.evaluate(()=>{const f=document.querySelector('#dialog form');f.elements.end.value='21:00';f.requestSubmit()});await cho('cc');
+  check(await p.evaluate(()=>{const x=Object.values(__FS.employee_shifts_gieogieo).find(x=>x.manualEntry);return x.manualEdit&&x.manualEditBy==='manage'&&new Date(x.checkedOutAt)-new Date(x.checkedInAt)===3*3600000}),width+': sửa giờ ra');
+  await p.evaluate(()=>deleteAttendance(shifts.find(s=>s.raw.manualEntry).id));await p.waitForFunction(()=>!Object.values(__FS.employee_shifts_gieogieo).some(x=>x.manualEntry));await cho('cc');
+  check(true,width+': xoá ca');
+  // Bảng lương: gg02 thiếu lịch → báo, không làm hỏng cả trang.
+  await p.evaluate(()=>{state.store='all';navigate('luong')});await cho('luong');
+  const dong=()=>p.evaluate(()=>window.payrollRows.map(r=>({n:r.e.name,h:r.h,sum:r.sum,fixed:r.fixed,bonus:r.bonus,penalty:r.penalty,total:r.total})));
+  let rows=await dong(),lan=rows.find(r=>r.n.startsWith('Lan')),ha=rows.find(r=>r.n==='Hà Cứng');
+  const du=await p.evaluate(()=>{const d=Number(live.payroll.to.slice(8)),n=Number(live.payroll.today.slice(8));return Math.round(Array.from({length:n}).reduce(a=>a+6000000/d,0))});
+  check(lan&&lan.h===4&&lan.sum===80000&&lan.bonus===50000&&lan.penalty===10000&&lan.total===120000,width+': lương giờ + thưởng phạt Gieo '+JSON.stringify(lan));
+  check(ha&&ha.fixed===du&&ha.total===du,width+': lương cố định tính tới hôm nay cho quán chính '+JSON.stringify(ha)+' / '+du);
+  t=await chu('.payroll-page');
+  check(t.includes('1 ca Gieo chưa có lịch')&&t.includes('Tổng kết tháng')&&t.includes('Lương cố định'),width+': báo ca thiếu lịch, chỉ sang Tổng kết tháng');
+  check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': không cuộn ngang');
+  if(process.env.SCREENSHOT_DIR)await p.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'luong_gieo_'+width+'.png'),fullPage:true});
+  await p.evaluate(()=>setStore('gg02'));await cho('luong');
+  rows=await dong();check(!rows.some(r=>r.n==='Hà Cứng')&&!rows.some(r=>r.n==='Tí TC33'),width+': quán 2 không gánh lương cố định quán 1');
+  await p.evaluate(()=>setStore('tc33'));await cho('luong');
+  rows=await dong();check(rows.length===1&&rows[0].n==='Tí TC33'&&!(await chu('.payroll-page')).includes('chưa có lịch'),width+': TC33 như cũ '+JSON.stringify(rows));
+  // Hồ sơ lương cố định.
+  await p.evaluate(()=>{state.store='all';navigate('nv')});await cho('nv');
+  check(/6[.,]000[.,]000đ/.test(await chu('.staff-page')),width+': danh sách hiện lương cố định');
+  await p.evaluate(()=>editEmployee(employees.find(e=>e.name==='Hà Cứng').id));
+  check(await p.evaluate(()=>$('#empType').value==='fixed'&&!$('#empFixed').hidden&&$('#empHourly').hidden&&$('#empHome').value==='gg01'&&goalNumber($('#empSalary').value)===6000000),width+': mở hồ sơ lương cố định sửa được');
+  await p.fill('#empSalary','6500000');await p.selectOption('#empHome','gg02');await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await cho('nv');
+  check(await p.evaluate(()=>{const e=__FS.employees_gieogieo.f1,h=e.payHistory||[];return e.fixedMonthlySalary===6500000&&e.homeStore==='gg02'&&e.payType==='fixed'&&h.length===2&&h[0].fixedMonthlySalary===6000000&&h[1].effectiveFrom===__T}),width+': đổi lương giữ lịch sử, đổi quán chính');
+  await p.evaluate(()=>editEmployee());await p.fill('#empName','Mới Cứng');await p.fill('#empPin','4444');await p.selectOption('#empType','fixed');await p.fill('#empSalary','5000000');
+  await p.evaluate(()=>{document.querySelectorAll('input[name=stores]').forEach(c=>c.checked=c.value==='tc33');document.querySelector('#dialog form').requestSubmit()});await p.waitForTimeout(300);
+  check(await p.evaluate(()=>!Object.values(__FS.employees_gieogieo).some(e=>e.fullName==='Mới Cứng')),width+': lương cố định không làm ở Gieo thì không lưu');
+  await p.evaluate(()=>{document.querySelectorAll('input[name=stores]').forEach(c=>c.checked=c.value==='gieo')});await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await cho('nv');
+  check(await p.evaluate(()=>{const e=Object.values(__FS.employees_gieogieo).find(e=>e.fullName==='Mới Cứng');return e&&e.payType==='fixed'&&e.fixedMonthlySalary===5000000&&e.homeStore==='gg01'&&e.hourlyRate===0}),width+': thêm người lương cố định');
+  check(errors.length===0,width+': không lỗi JS '+errors.join(' | '));
+  await p.close();
+ }}finally{await b.close();server.close()}
+ console.log(n+' đạt');
+})().catch(e=>{console.error(e.message);process.exit(1)});

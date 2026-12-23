@@ -49,6 +49,6 @@ await p.locator('#outletButton').click();check(await p.locator('#chooserQuick .c
 await p.locator('#storeSearch').fill('xofa');check(await p.evaluate(()=>[...document.querySelectorAll('#chooserQuick .chooser-chip')].map(b=>b.textContent.trim()).join('|'))==='XOFA'&&await p.locator('.store-choice').count()===0,width+': tìm «xofa» → còn đúng nút XOFA');
 await p.locator('#storeSearch').press('Enter');check(await p.evaluate(()=>state.store==='xofa'),width+': Enter chọn nút khớp');
 await p.evaluate(()=>navigate('cc'));await p.waitForFunction(()=>!live.loadingKey&&live.ready.cc===loadKey());await p.locator('#outletButton').click();
-check(await p.evaluate(()=>[...document.querySelectorAll('#chooserQuick .chooser-chip')].map(b=>b.textContent.trim()).join('|')==='Tất cả|The cafe 33|XOFA'&&document.querySelector('.chooser-search').hidden&&!document.querySelector('.store-choice')&&!document.querySelector('#storeChoices .empty')),width+': Chấm công — chỉ 3 nút, không ô tìm, không danh sách');
+check(await p.evaluate(()=>[...document.querySelectorAll('#chooserQuick .chooser-chip')].map(b=>b.textContent.trim()).join('|')==='Tất cả|The cafe 33|XOFA'&&document.querySelectorAll('.store-choice').length>=16),width+': Chấm công — 3 nút và danh sách điểm Gieo');
 await p.close();}console.log('ALL PASS '+n)}finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});

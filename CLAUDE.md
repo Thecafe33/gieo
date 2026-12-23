@@ -57,6 +57,8 @@
 
 - **Chi phí Gieo + trả nhà cung cấp trong `manage.html`** (24/12, chưa deploy, chủ dự án duyệt kế hoạch `Posgieo 2.0/KE_HOACH_LAM_TIEP.md` C1, C2): tab Chi phí ▸ thẻ quán Gieo có «Khoản chi đã ghi» (thêm / sửa / xoá, đúng dạng bản ghi quanlygieo, `writeGieoExpense`; khoản ngày cũ ghi dấu `pl_dirty_gieogieo`) và «Trả nhà cung cấp» theo đơn đặt hàng (`writeGieoPoPayment`, `accountingTreatment:'inventory_purchase'`, mã `po_pay_*`, trùng số + ngày thì hỏi). Kiểm: `tools/ql_giao_dien/e2e_manage_chi_gieo.js`.
 
+- **Chấm công, lương cố định, bảng lương Gieo trong `manage.html`** (24/12, chưa deploy, C3, C7, C10 của kế hoạch trên): tab Chấm công / Bảng lương có quán Gieo (xem, bổ sung, sửa, xoá ca; ngưỡng trễ Gieo ở `hr_settings_gieogieo`; ca thiếu lịch chỉ báo, không làm hỏng trang; thưởng / phạt / lương duyệt đọc `payroll_month_adjustments_gieogieo`, hao hụt trừ lương vẫn ở Tổng kết tháng); form nhân viên khai «Lương cố định» + quán chính (`homeStore`). Kiểm: `tools/ql_giao_dien/e2e_manage_nhan_su_gieo.js`.
+
 ## Kế hoạch & tài liệu
 - **Đọc trước tiên: `docs/TRANG_THAI.md`** (bản hiện hành, việc còn mở, bản đồ tài liệu).
 - **Gói chờ deploy (16/11)**: `giao_file/dot_16-11_GOP_v22_gaunoel_quanly/` gồm 2 đợt CHƯA deploy (Gấu Noel v4, quanlygieo gộp) + file Hosting đợt 12/11 đã deploy (chép đè lại vô hại, JS giống hệt) — CHỈ Hosting, chủ dự án deploy một lượt. Sửa file thuộc gói → dựng lại gói gộp từ `ban_deploy/giangsinh/`.
