@@ -220,7 +220,8 @@ const DU_LIEU = () => {
   const chonLyDo = id => kho1(id => { const s = document.getElementById(id); s.selectedIndex = [...s.options].findIndex(o => o.value && o.value !== '__other__'); }, id);
 
   // ── Cả quán một kho ──
-  kiem('không còn ô Refill trong màn Kho', await f.evaluate(() => !document.getElementById('refillScreen') && !/Refill/.test(document.getElementById('khoScreen').innerText)));
+  const oKho = await f.evaluate(() => ({ man: !!document.getElementById('refillScreen'), o: [...document.querySelectorAll('.kho-tile-label')].map(e => e.textContent.trim()) }));
+  kiem('không còn ô Refill trong màn Kho', !oKho.man && oKho.o.length > 0 && !oKho.o.includes('Refill'), oKho);
 
   // ── Hao hụt nguyên liệu không tem ──
   await kho1(async () => { await openWasteScreen(); wasteSetTarget('item'); khoTxState.itemMode = 'notem'; wasteNoTemPick('sugar'); });

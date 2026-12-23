@@ -119,7 +119,8 @@ const DU_LIEU = () => {
 
   // ── 06 · đơn chính huỷ được, kho topping đang bị khoá ──
   const d6 = await ban();
-  await cho(async () => !!(await p.evaluate(id => NoiKho.billCua(id), d6.id)));
+  // Đợi đơn lên tới máy chủ rồi mới thêm topping (thêm trước đó thì luật kho từ chối).
+  await cho(async () => { const b = await p.evaluate(id => NoiKho.billCua(id), d6.id); return !!b && !!(await rest('GET', b.path)); });
   await p.evaluate(id => NoiKho.boSungBill(donOf(id), 0, { at: new Date().toISOString(), staff: 'Lan', itemName: 'Trà sữa Gieo', itemSize: 'M', seq: 1, totalCups: 1, amount: 5000, method: 'TIỀN MẶT', cashGiven: 5000, cashChange: 0, toppings: [{ id: 'thach', name: 'Thạch', qty: 1, price: 5000 }] }), d6.id);
   kiem('06 · chuẩn bị: topping đã trừ 30 ml', await cho(async () => (await kho('milk')).D.unitBase === 970), await kho('milk'));
   await rest('PUT', 'active_units_gieogieo/milk/__prepLock', { batchId: 'me-khac', at: Date.now() });
