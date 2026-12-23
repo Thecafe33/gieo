@@ -96,7 +96,16 @@ const web = http.createServer((q, r) => {
   kiem('để trống = chưa khai, không phải 0', await cho(async () => (await doc('finance_gieogieo', 'current')).handoverToleranceAmount === null));
 
   // ── tự động ──
+  // Review lần 6 · 07: quản lý thấy việc cân nhóm còn chờ, việc quá hạn đứng đầu.
+  await p.evaluate(async () => {
+    const t = NoiQL.st.collection('duty_digests_gieogieo').doc('_engine2').collection('tasks'), nay = dkey(vnDate()), qua = dkey(new Date(vnDate().getTime() - 2 * 86400000));
+    await t.doc('n1').set({ kind: 'mixup_group_weigh', pending: true, status: 'queued', itemName: 'Nhóm «Cốt»', assigneeName: 'Chi', businessDate: nay, createdAt: new Date().toISOString() });
+    await t.doc('n2').set({ kind: 'mixup_group_weigh', pending: true, status: 'queued', itemName: 'Nhóm «Sữa» <b>x</b>', assigneeName: 'Minh', businessDate: qua, createdAt: new Date().toISOString() });
+  });
   await p.evaluate(() => { caiTab = 'td'; ve(); }); await ngu(500);
+  const theCN = await p.evaluate(() => (document.querySelector('#cai-can-nhom') || {}).innerText || '');
+  kiem('tự động: quản lý thấy việc cân nhóm chờ, quá hạn đứng đầu, chữ được escape', /1 việc quá hạn[\s\S]*«Sữa» <b>x<\/b>[\s\S]*Quá hạn[\s\S]*«Cốt»[\s\S]*Đang chờ/.test(theCN), theCN);
+
   await chon('#td-bat', 'on'); await chon('#td-che', 'active'); await p.click('#cai-td'); await ngu(400);
   kiem('chạy thật mà chưa xác nhận máy thì chặn', !(await doc('duty_digests_gieogieo', '_automation_config')));
   await p.evaluate(() => document.querySelector('.gat[aria-label="Máy quầy đã cập nhật cho công việc tự động"]').click());

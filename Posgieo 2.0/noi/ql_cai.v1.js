@@ -30,6 +30,11 @@
       nghe(coll('duty_digests_gieogieo').doc('_automation_config'), s => { D.tuDong = mot(s); }),
       nghe(coll('duty_digests_gieogieo').doc('_automation'), s => { D.chay = mot(s); }),
       nghe(coll('duty_digests_gieogieo').doc('_engine2'), s => { D.e2 = mot(s); }),
+      // [REVIEW-6 · 07] việc cân nhóm dễ nhầm còn chờ làm ở quầy — quá hạn khi đã sang ngày hoặc ca được giao đã ra.
+      nghe(coll('duty_digests_gieogieo').doc('_engine2').collection('tasks').where('pending', '==', true).limit(100), s => {
+        D.canNhom = ds(s).filter(t => ['mixup_group_weigh', 'mixup_reweigh'].includes(t.kind) && !['done', 'cancelled', 'superseded'].includes(t.status));
+        Promise.all(D.canNhom.filter(t => t.shiftId).map(t => coll('employee_shifts_gieogieo').doc(t.shiftId).get().then(c => { t.caXong = !!(c.exists && c.data().checkedOutAt); }))).then(() => N.veLai()).catch(() => {});
+      }),
       nghe(coll('employees_gieogieo'), s => { D.nv = ds(s).filter(e => e.active !== false).sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), 'vi')); }),
     ]);
   });
@@ -222,6 +227,13 @@
   // ── Tự động ─────────────────────────────────────────────────────────────
   const chonNv = (id, dang_) => `<select id="${id}"><option value="">Chưa phân công</option>${D.nv.map(e => `<option value="${esc(e.id)}" ${dang_ === e.id ? 'selected' : ''}>${esc(e.fullName || '')}</option>`).join('')}</select>`;
   const chonMot = (id, ds, dang_) => `<select id="${id}">${ds.map(([k, t]) => `<option value="${k}" ${k === dang_ ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  function theCanNhom(ngay) {
+    const ds = (D.canNhom || []).map(t => ({ ...t, tre: t.businessDate < ngay || !!t.caXong })).sort((a, b) => Number(b.tre) - Number(a.tre) || String(a.createdAt).localeCompare(String(b.createdAt)));
+    if (!ds.length) return '';
+    const tre = ds.filter(t => t.tre).length;
+    return `<div class="the" id="cai-can-nhom">${dauThe('may', 'Cân nhóm dễ nhầm đang chờ', tre ? tre + ' việc quá hạn' : ds.length + ' việc chờ làm ở quầy')}
+      ${ds.map(t => `<div class="hang"><span class="chu">${esc(t.itemName || '')}<small>${t.kind === 'mixup_reweigh' ? 'Cân lại trước khi bán' : 'Cân bàn giao'} · ${esc(t.assigneeName || 'người mở ca')} · ${esc(String(t.businessDate || '').split('-').reverse().join('/'))}</small></span>${t.tre ? '<b style="color:#e0313b">Quá hạn</b>' : '<span>Đang chờ</span>'}</div>`).join('')}</div>`;
+  }
   function manTuDong() {
     const c = D.tuDong, e = D.e2, ngay = dkey(vnDate());
     const tt = !c.enabled ? 'Đang tắt' : D.chay.heartbeatAt ? 'Nhịp gần nhất ' + gio(D.chay.heartbeatAt) : 'Đã bật, chưa thấy bộ xử lý chạy';
@@ -235,7 +247,7 @@
         ${truong('Theo dõi', chonMot('e2-bat', [['off', 'Tắt'], ['on', 'Bật']], e.enabled ? 'on' : 'off'))}${truong('Cách hoạt động', chonMot('e2-che', [['shadow', 'Chạy thử — chỉ xem đề xuất'], ['active', 'Tự phân bổ và giao cân']], e.mode === 'active' ? 'active' : 'shadow'))}
         ${truong('Tính từ ngày', `<input id="e2-tu" type="date" value="${esc(e.fromDate || ngay)}">`)}
         <div class="hang"><span class="chu">Các máy quầy đã cập nhật<small>Bắt buộc khi tự phân bổ</small></span>${gat(!!e.fleetConfirmed, "this.classList.toggle('on')", 'Máy quầy đã cập nhật cho cân lệch')}</div>
-        <button class="nut rong" id="cai-e2" style="margin-top:12px" onclick="ghi(()=>caiLuuE2())">Lưu</button><div class="goi">Không tự ghi hao hụt lần nữa và không tự trừ lương. Cần bộ xử lý nền chạy kèm.</div></div></div>`;
+        <button class="nut rong" id="cai-e2" style="margin-top:12px" onclick="ghi(()=>caiLuuE2())">Lưu</button><div class="goi">Không tự ghi hao hụt lần nữa và không tự trừ lương. Cần bộ xử lý nền chạy kèm.</div></div>${theCanNhom(ngay)}</div>`;
   }
   const bat = nhan => document.querySelector(`#noi .gat[aria-label="${nhan}"]`).classList.contains('on');
   root.caiLuuTuDong = () => luu('cai-td', async () => {

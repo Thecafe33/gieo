@@ -130,10 +130,12 @@
         giaoDs = s.docs.map(d => ({ ...d.data(), id: d.id }));
       }
     } catch (e) { giaoBao = 'Chưa đọc được công việc. Bạn vẫn có thể thực hiện checklist và bán hàng.'; console.warn('[giao việc]', e); }
+    giaoDs = [...(N.viecNhom ? N.viecNhom() : []), ...giaoDs];   // việc cân nhóm không phụ thuộc công việc tự động
     giaoXem = 2; veGiao();
   };
   window.moViecGiao = function (i) {
     const r = giaoDs[i]; if (!r) return;
+    if (r.kind === 'e2_nhom') return caNhom(r.id);
     if (r.kind === 'duty_cases') return r.sourceStatus === 'pending_verify' ? caCanLai() : caTrachNhiem();
     moKhoMan(r.kind === 'stock_containers' ? 'openStockUseScreen' : r.kind === 'prep_batches' ? 'openPrepBatchScreen' : r.kind === 'purchase_orders' ? 'openPoReceiveScreen' : 'openStockUseScreen', viecLoai);
   };

@@ -868,6 +868,78 @@
     }, 700);
   }
 
+  // ── Cân nhóm dễ nhầm (việc bộ xử lý nền giao) ───────────────────────────
+  // [REVIEW-6 · 07] mixup_group_weigh (đích danh người có ca hôm sự cố, lúc bàn giao) và mixup_reweigh (lúc mở ca hôm sau)
+  // được tạo ở máy chủ; quầy là nơi làm. Số cân chỉ là bằng chứng — không đổi kho, không hiện số trên sổ.
+  let nhomDs = [], nhomKho = null;
+  const khoNhom = () => nhomKho || (nhomKho = window.UnitEngine2Store.create({ storeId: N.quan.storeId, fstore: N.st,
+    collection: k => window.GieoData.collFor(k + '_gieogieo', N.quan.storeId), now: () => U.clock.now() }));
+  // Việc người đang trong ca làm được; mỗi sự cố / nhóm chỉ lấy việc mới nhất.
+  const nhomCho = () => {
+    const moi = {};
+    nhomDs.filter(t => (t.assigneeIds || []).length ? C.caNay.some(s => !s.checkedOutAt && t.assigneeIds.includes(s.employeeId)) : CIN.length)
+      .forEach(t => { const k = t.kind + '|' + (t.watchId || t.incidentId) + '|' + (t.assigneeIds || []).join(); if (!moi[k] || String(t.createdAt) > String(moi[k].createdAt)) moi[k] = t; });
+    return Object.values(moi);
+  };
+  const nhomTen = t => (t.kind === 'mixup_reweigh' ? 'Cân lại trước khi bán · ' : 'Cân bàn giao · ') + sach(t.itemName);
+  const nhomAi = t => (t.assigneeName ? 'Giao cho ' + sach(t.assigneeName) : 'Người đang trong ca') + (t.businessDate < ngay() ? ' · quá hạn từ ' + String(t.businessDate).split('-').reverse().join('/') : '');
+  N.viecNhom = () => nhomCho().map(t => ({ kind: 'e2_nhom', id: t.id, title: nhomTen(t), reason: t.reason || '', employeeName: t.assigneeName || '' }));
+  function theNhomViec() {
+    const ds = nhomCho(), cu = $('ca-nhom-go');
+    if (cu) cu.remove();
+    if (!ds.length) return;
+    const moc = $('ca-cuon').querySelector('[onclick="caTrachNhiem()"]');
+    if (moc) moc.insertAdjacentHTML('beforebegin', caHang('Cân nhóm dễ nhầm', esc(nhomAi(ds[0])) + (ds.length > 1 ? ' · ' + ds.length + ' việc' : ''), 'caNhom()', 'M12 3v17M4 6h16M8 21h8M5 6l-3 8h6zM19 6l-3 8h6z', 'vang').replace('<button ', '<button id="ca-nhom-go" '));
+  }
+  function ngheNhom() {
+    if (!window.UnitEngine2Store) return;
+    khoNhom().sub('tasks').where('pending', '==', true).limit(100).onSnapshot(s => {
+      nhomDs = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(t => ['mixup_group_weigh', 'mixup_reweigh'].includes(t.kind) && !['done', 'cancelled', 'superseded'].includes(t.status));
+      if ($('ca-cuon') && $('ca-cuon').querySelector('[onclick="caTrachNhiem()"]')) theNhomViec();
+    }, e => console.warn('[cân nhóm]', e));
+  }
+  window.caNhom = chay(async id => {
+    await napCaNay();
+    moMan('m-ca');
+    const ds = nhomCho(), t = id ? ds.find(x => x.id === id) : ds.length === 1 ? ds[0] : null;
+    if (!ds.length) { toast('Không còn việc cân nhóm cho người đang trong ca'); return veCa(); }
+    if (t) return veNhom(t);
+    caTrang('Cân nhóm dễ nhầm', ds.map(x => `<div class="the"><h2>${esc(nhomTen(x))}</h2><div class="ca-phu">${esc(nhomAi(x))}</div><button class="nut trang" data-nhom="${esc(x.id)}">Mở</button></div>`).join(''));
+    $('ca-cuon').querySelectorAll('[data-nhom]').forEach(b => { b.onclick = () => caNhom(b.dataset.nhom); });
+  });
+  // Mỗi món một thẻ: bán thành phẩm cân từng lô đang mở; nguyên liệu nhập tổng (cả gói chưa mở), ghi sẵn các mã đang mở.
+  async function veNhom(t) {
+    const me = (t.items || []).some(x => x.kind === 'prep') ? await P.computePrepCountLinesPOS() : [];
+    const ds = await Promise.all((t.items || []).map(async x => {
+      if (x.kind === 'prep') {
+        const lo = (me.find(l => l.prepId === x.id) || {}).activeBatches || [];
+        return { x, o: lo.length ? lo.map(b => 'Mã lô ' + (b.batchCode || b.id)) : ['Tổng đang có'], phu: lo.length ? 'Cân từng lô đang mở' : 'Không thấy lô đang mở — nhập 0 nếu hết' };
+      }
+      const ma = Object.values((await U.units.ref(x.id).once('value')).val() || {}).map(u => u.code).filter(Boolean);
+      return { x, o: ['Tổng đang có'], phu: 'Gồm cả gói chưa mở' + (ma.length ? ' · đang mở: ' + ma.join(', ') : '') };
+    }));
+    caTrang('Cân nhóm dễ nhầm', `<div class="ca-phu">${esc(nhomTen(t))} — ${esc(nhomAi(t))}. Cân lúc không pha chế. Chỉ để kiểm tra, không đổi kho.</div>${ds.map((d, i) => `<div class="the"><div class="the-t"><b>${esc(sach(d.x.name))}</b></div><div class="ca-phu">${esc(sach(d.phu))}</div>${d.o.map((ten, j) => `
+      <div class="dem-l"><b>${esc(sach(ten))}</b><div class="o-nhap o-dv"><input data-o="${i}" id="nh-${i}-${j}" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><em>${esc(sach(d.x.unit || ''))}</em></div>${d.x.unit === 'g' ? `<div class="hai btp-nut" style="grid-template-columns:1fr"><button class="bt-can" data-can="nh-${i}-${j}">Cân trừ bì</button></div>` : ''}</div>`).join('')}</div>`).join('')}`,
+      `<button class="nut" id="nh-ok">Xác nhận</button>`, 'veCa()');
+    $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => moCan({ ten: 'Cân nhóm dễ nhầm', dungCu: DUNG_CU, onXong: g => { $(n.dataset.can).value = Math.round(g * 100) / 100; } }); });
+    $('nh-ok').onclick = () => {
+      const counts = {};
+      for (let i = 0; i < ds.length; i++) {
+        const o = [...$('ca-cuon').querySelectorAll(`[data-o="${i}"]`)].map(n => n.value.trim().replace(',', '.'));
+        if (o.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return toast('Cân đủ các món trong danh sách — hết thì nhập 0');
+        counts[ds[i].x.id] = Math.round(o.reduce((a, v) => a + Number(v), 0) * 100) / 100;
+      }
+      hoiPin(nhomTen(t), t.assigneeName ? 'Nhập PIN của ' + sach(t.assigneeName) + '.' : 'Nhập PIN người cân.', p => !!NV[p], chay(async p => {
+        const e = await N.kyNhanVien(p); if (!e) return;
+        if ((t.assigneeIds || []).length && !t.assigneeIds.includes(e.id)) return toast('Việc này giao cho ' + sach(t.assigneeName || 'người khác'));
+        const ok = await khoNhom().submitEvidence(t.id, { counts }, e);
+        nhomDs = nhomDs.filter(x => x.id !== t.id);
+        toast(ok ? 'Đã ghi số cân nhóm' : 'Việc này đã được làm rồi');
+        veCa();
+      }));
+    };
+  }
+
   // ── Gắn vào vỏ ──────────────────────────────────────────────────────────
   function gan() {
     const veCaGoc = window.veCa, soDemGoc = window.soDem;
@@ -907,7 +979,7 @@
           await kcThat(8);
         });
       },
-      veCa: () => { veCaGoc(); veThe(); },
+      veCa: () => { veCaGoc(); veThe(); theNhomViec(); },
       ghiChiPhi: ghiChiThat,
       moCaSan: () => toast('Đang dùng dữ liệu thật — mở ca trong màn Ca làm việc'),
       moCa: () => { napHet().then(() => moCaVo()).catch(e => toast('Không tải được ca: ' + e.message)); }
@@ -959,6 +1031,7 @@
     await P.closeStaleEmployeeShifts();
     await napHet();
     ngheCa();
+    ngheNhom();
     N.caSanSang = true;
     // Tóm tắt vài ngày gần đây còn «đang xử lý phân bổ» → lập lại nếu đã có kết quả.
     for (let i = 1; i <= 3; i++) U.duty.refreshDigest(new Date(Date.parse(ngay() + 'T12:00:00Z') - i * 86400000).toISOString().slice(0, 10)).catch(e => console.warn('[duty] lập lại tóm tắt', e));
