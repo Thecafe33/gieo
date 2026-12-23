@@ -72,10 +72,13 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 |---|---|
 | Số % trên đầu màn («68%») | Số ví dụ; POS cũ không có con số này, chưa rõ nên hiện gì |
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
-| Đơn ship | Vỏ chưa có nút đánh dấu ship |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
 | Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
-| Trừ tồn quầy khi bán | Engine3 chưa có — `locationStock` không đổi theo lượng bán |
+| Trừ tồn quầy khi bán | Engine3 chưa có — `locationStock` không đổi theo lượng bán. POS đang chạy còn ghi đè số quầy bằng số đếm giao ca đầu ca (`ledger.setLocationStock`), bản mới cũng chưa gọi → màn Châm quầy không gợi ý lấy thêm |
+
+## Chủ dự án bỏ (23/12)
+
+Đơn ship (không cần thêm ở bản mới). Chiến dịch bán hàng (rườm rà) — `trich_goiy.js` tắt nhà cung cấp gợi ý `campaigns`.
 
 ## Còn là dữ liệu giả
 

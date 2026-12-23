@@ -126,6 +126,34 @@ const web = http.createServer((q, r) => {
   kiem('lọc theo mã', t.includes('71') && !t.includes('shift_checklist'), t);
   await p.screenshot({ path: process.env.ANH2 || '/tmp/ql_cai2.png' });
 
+  // ── xuất dữ liệu: file dựng bằng mã app đang chạy, có đủ dòng bán của lõi mới ──
+  const nayK = await p.evaluate(() => dkey(vnDate())), [yy, mm, dd] = nayK.split('-');
+  await p.evaluate(async ([yy, mm, dd, nayK]) => {
+    // Một bản ghi = đơn + phần trừ kho của lõi bán mới (cùng nút orders_gieogieo).
+    await db.ref(NoiQL.U.sale.pathOf(nayK, 'b71')).set({ gui: true, luc: Date.now(), tong: 30000, ngay: nayK, truKho: { nl: { milk: { u1: 120 } } },
+      billCode: '71', total: 30000, method: 'cash', createdAt: new Date().toISOString(), time: '09:00', date: `${dd}/${mm}/${yy}`, itemsArray: [{ name: 'Trà sữa', size: 'M', qty: 2, price: 15000, toppings: [] }] });
+  }, [yy, mm, dd, nayK]);
+  const xuat = async mode => {
+    await p.click(`[data-xuat="${mode}"]`);
+    await p.waitForSelector('#xuat-tom', { timeout: 30000 });
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => caiXuatTai())]);
+    return { ten: dl.suggestedFilename(), f: JSON.parse(fs.readFileSync(await dl.path(), 'utf8')), tom: await p.evaluate(() => $('xuat-tom').innerText) };
+  };
+  await ngu(15500); // engine3 nhớ sổ bán của một ngày 15 giây
+  const g = await xuat('gon');
+  kiem('bản gọn: đúng tên file, đúng khoảng ngày', /^gieo-.*gon-.*\.json$/.test(g.ten) && g.f._khoang.denNgay === nayK && g.f._khoang.soNgay === 14, [g.ten, g.f._khoang]);
+  kiem('bản gọn: có bill và ly bán ra', g.tom.startsWith('1 bill · 2 ly'), g.tom);
+  kiem('bản gọn: trừ kho của lõi bán mới có trong tổng theo ngày', JSON.stringify(g.f.tomTat.khoTheoNgay[nayK] || {}).includes('120'), g.f.tomTat.khoTheoNgay);
+  kiem('bản gọn: không phần nào đọc lỗi', g.f._loiKhiDoc.length === 0, g.f._loiKhiDoc);
+  const d = await xuat('full');
+  kiem('bản đầy đủ: có từng bill và dòng trừ kho', d.f.duLieuTheoNgay.orders[nayK].length === 1 && d.f.duLieuTheoNgay.stock_transactions_gieogieo.some(r => r.itemId === 'milk' && r.qty === -120), Object.keys(d.f.duLieuTheoNgay));
+  const k = await xuat('kho');
+  kiem('bằng chứng kho: đúng điểm, kèm dòng bán', k.f.manifest.store === 'gg01' && k.f.dong_ban.nl.some(r => r.qty === -120) && k.f.manifest.errors.length === 0, [k.f.manifest.errors, k.tom]);
+  if (process.env.ANH3) await p.screenshot({ path: process.env.ANH3 });
+  await p.fill('#xuat-tu', '2025-01-01');
+  await p.click('[data-xuat="gon"]'); await ngu(300);
+  kiem('khoảng quá dài thì không xuất', await p.evaluate(() => !document.getElementById('xuat-tom')));
+
   console.log(`\n${dat} đạt, ${loi} hỏng`);
   await br.close(); web.close();
   process.exit(loi ? 1 : 0);

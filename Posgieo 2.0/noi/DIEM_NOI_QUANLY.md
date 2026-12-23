@@ -55,7 +55,7 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Món: sửa đúng nhánh quầy đang đọc (`menu_togo_gieogieo`, trống thì `menu_gieogieo`); giá M / L, nhóm, màu, khách tự chọn topping; công thức size M / L qua `saveRecipe` (có mốc lịch sử); xem lịch sử; xoá món. Không có nút «Đang bán» (dữ liệu cũ không có trường này).
 - Topping: tên, giá bán (`priceTogo`), công thức mẻ (`saveToppingRecipe`).
 - Bao bì: bộ theo size, ngoại lệ theo món. Chưa nối: quy tắc theo vật tư, túi & khay theo đơn, bảng số ly.
-- Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size). Chưa nối: chiến dịch, luật mời thêm món, cặp món và topping, hiệu quả.
+- Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size). Chưa nối: luật mời thêm món, cặp món và topping, hiệu quả. Chiến dịch: chủ dự án bỏ (23/12).
 
 ## Cài đặt
 - Cửa hàng: sửa tên / địa chỉ, đổi mã đăng nhập, ngừng / mở lại, thêm quán (cùng các bước app cũ), tiếp tục thiết lập, kiểm và đồng bộ danh mục.
@@ -63,5 +63,10 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Tự động: công việc tự động (`_automation_config`) và cân lệch (`_engine2`). Cần bộ xử lý nền; trên emulator chỉ kiểm được dữ liệu ghi xuống.
 - Nhật ký: 100 thao tác mới nhất hoặc theo ngày, tìm theo mã.
 
+## Xuất dữ liệu (23/12)
+Cài đặt ▸ Nhật ký & xuất: Bản gọn / Bản đầy đủ / Bằng chứng kho, dựng bằng mã của quanlygieo đang chạy (`ql_xuat_goc.v1.js`, sinh bằng `node tools/noi_ql/trich_xuat.js`), ghép thêm dòng trừ kho của lõi bán mới và đọc đơn ở đường năm / tháng / ngày. Kiểm: `tools/noi_ql/e2e_ql_cai.js`.
+
+**Lưu ý:** `ql_goc.v1.js` đã được sửa thẳng ở hai đợt review 4, 5 — chạy lại `trich_ql.js` sẽ **mất các sửa đó**. Cần chuyển các sửa vào chỗ khác trước khi sinh lại.
+
 ## Chưa nối
-Xuất dữ liệu · quy tắc bao bì theo vật tư, túi & khay, bảng số ly · chiến dịch, luật mời thêm món, cặp món–topping, hiệu quả gợi ý · BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động · cấp lại mã tem, «Bill ↔ Tem» · giá vốn / lãi lỗ ở manage từ bill của engine3.
+quy tắc bao bì theo vật tư, túi & khay, bảng số ly · luật mời thêm món, cặp món–topping, hiệu quả gợi ý · BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động · cấp lại mã tem, «Bill ↔ Tem» · giá vốn / lãi lỗ ở manage từ bill của engine3.

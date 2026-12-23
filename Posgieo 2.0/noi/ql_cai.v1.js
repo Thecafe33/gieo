@@ -304,10 +304,87 @@
   function manNk() {
     if (D.nk === null) { taiNk().then(() => ve(true), loi); return `<div class="the">${trong('Đang tải…')}</div>`; }
     return `<div class="luoi2"><div class="the">${dauThe('so', 'Nhật ký thao tác', loc.ngay ? 'Cả ngày đã chọn' : '100 thao tác mới nhất')}<div class="hai-o">${truong('Ngày', `<input type="date" id="nk-ngay" value="${loc.ngay}" onchange="caiNkNgay(this.value)">`)}${truong('Tìm mã, tên', `<input id="nk-tim" value="${esc(loc.tim)}" oninput="caiNkTim(this.value)">`)}</div><div id="nk-ds">${dongNk()}</div></div>
-      <div class="the">${dauThe('tai', 'Xuất dữ liệu', 'Theo kỳ')}${trong('Chưa nối trong bản thử.')}</div></div>`;
+      ${theXuat()}</div>`;
   }
   root.caiNkNgay = v => { loc.ngay = v; D.nk = null; ve(true); };
   root.caiNkTim = v => { loc.tim = v; $('nk-ds').innerHTML = dongNk(); };
+
+  // ── Xuất dữ liệu ──────────────────────────────────────────────────────
+  // File dựng bằng ĐÚNG mã của quanlygieo đang chạy (ql_xuat_goc: buildExportPayload; kiểm toán kho: UnitEngine2Export). Chỉ đọc.
+  const lui = n => dkey(vnDate(Date.now() - n * 86400000));
+  const X = { tu: '', den: '', dang: false, tin: '', kq: null };
+  // Bản mới bán không ghi dòng sổ Firestore (lõi bán của engine3) → ghép thêm các dòng bán, không thì file thiếu toàn bộ phần bán.
+  const dongBan = (kind, a, b) => N.U.sale.rows({ kind, days: root._expDateList(a, b) });
+  let daGhep = false;
+  function ghepDongBan() {
+    if (daGhep) return; daGhep = true;
+    const gocKy = root._expRange, gocTh = root.thLoadDuLieu;
+    // POS mới ghi đơn ở orders_gieogieo/{năm}/{tháng}/{ngày} (POS cũ: {tháng}/{ngày}); bỏ đơn huỷ và lượt trừ kho bổ sung như noi_don.
+    root.fetchOrdersForDate = async d => Object.values((await root.db.ref('orders_gieogieo/' + dkey(d).replace(/-/g, '/')).once('value')).val() || {})
+      .filter(o => o && o.trangThai !== 'huy' && !o.boSungCua);
+    const them = async (rows, kind, a, b) => {
+      const co = new Set(rows.map(r => r.id));
+      return rows.concat((await dongBan(kind, a, b)).filter(r => !co.has(r.id)));
+    };
+    root._expRange = async (ten, a, b) => {
+      const rows = await gocKy(ten, a, b);
+      const kind = ten === 'stock_transactions_gieogieo' ? 'nl' : ten === 'prep_transactions_gieogieo' ? 'prep' : '';
+      return kind ? them(rows, kind, a, b) : rows;
+    };
+    root.thLoadDuLieu = async (a, b) => { const du = await gocTh(a, b); du.txs = await them(du.txs, 'nl', a, b); return du; };
+  }
+  function ketQuaXuat() {
+    if (X.dang) return `<div class="trong" id="exportStatus">${esc(X.tin || 'Đang đọc dữ liệu…')}</div>`;
+    const k = X.kq;
+    if (!k) return '';
+    return `<div class="trong" id="xuat-tom">${esc(k.tom)} · ${Math.round(k.text.length / 1024).toLocaleString('vi-VN')} KB</div>${k.thieu.length ? `<div class="trong" id="xuat-thieu" style="color:#b42318">Đọc thiếu ${k.thieu.length} phần (đã ghi trong file): ${esc(k.thieu.join(', '))}</div>` : ''}
+      <button class="nut rong" style="margin-top:8px" onclick="caiXuatTai()">${ico('tai')}Tải file</button>
+      <button class="nut trang rong" style="margin-top:8px" onclick="caiXuatChep()">Chép nội dung (máy không tải được file)</button>`;
+  }
+  function theXuat() {
+    if (!X.tu) { X.tu = lui(13); X.den = lui(0); }
+    return `<div class="the">${dauThe('tai', 'Xuất dữ liệu', 'Tối đa 62 ngày một lần, chỉ đọc')}<div class="hai-o">${truong('Từ ngày', `<input type="date" id="xuat-tu" value="${esc(X.tu)}" onchange="caiXuatNgay()">`)}${truong('Đến ngày', `<input type="date" id="xuat-den" value="${esc(X.den)}" onchange="caiXuatNgay()">`)}</div>
+      ${[['gon', 'Bản gọn'], ['full', 'Bản đầy đủ'], ['kho', 'Bằng chứng kho']].map(([m, t]) => `<button class="nut trang rong" style="margin-top:8px" data-xuat="${m}" onclick="caiXuat('${m}')">${ico('tai')}${t}</button>`).join('')}
+      <div id="xuat-kq">${ketQuaXuat()}</div></div>`;
+  }
+  root.caiXuatNgay = () => { X.tu = $('xuat-tu').value; X.den = $('xuat-den').value; X.kq = null; $('xuat-kq').innerHTML = ''; };
+  root.caiXuat = async mode => {
+    if (X.dang) return toast('Đang xuất, đợi một chút');
+    if (root.QL_ALL) return toast('Chọn một điểm bán rồi xuất');
+    if (!X.tu || !X.den || X.tu > X.den) return toast('Chọn khoảng ngày hợp lệ');
+    if ((Date.parse(X.den) - Date.parse(X.tu)) / 86400000 >= 62) return toast('Khoảng quá dài, chọn tối đa 62 ngày');
+    X.dang = true; X.kq = null; X.tin = ''; ve(true);
+    try {
+      if (mode === 'kho') {
+        const q = root.QL_VIEW, G = root.GieoData;
+        const out = await root.UnitEngine2Export.build({
+          storeId: q, from: X.tu, to: X.den,
+          coll: k => G.collFor(k + '_gieogieo', q), nameFor: k => G.fsName(k + '_gieogieo', q),
+          rtRef: n => root.db.ref(n + '_gieogieo'), rtNameFor: n => G.rtPath(n + '_gieogieo', q),
+          serverOffset: async () => (await root.db.ref('.info/serverTimeOffset').once('value')).val(),
+          onStatus: t => { X.tin = t; const el = $('exportStatus'); if (el) el.textContent = t; },
+          meta: { app: 'quanlygieo2', unitEngine: N.U.VERSION, unitEngine2: null }
+        });
+        const m = out.manifest, nl = await dongBan('nl', X.tu, X.den), btp = await dongBan('prep', X.tu, X.den);
+        out.dong_ban = { ghiChu: 'Bản mới: lượt trừ kho khi bán nằm ở đây, không nằm trong sổ Firestore. Mã kiểm trong manifest không gồm mục này.', nl, btp };
+        X.kq = { text: JSON.stringify(out), ten: `gieo-${q}-kiemtoankho-${X.tu}_den_${X.den}.json`,
+          tom: `${m.docCount} bản ghi · ${nl.length + btp.length} dòng bán`, thieu: m.errors.map(e => e.section || e.phan || 'một phần') };
+      } else {
+        ghepDongBan();
+        root.exportFrom = X.tu; root.exportTo = X.den;
+        const p = await root.buildExportPayload(mode), cong = f => Object.values(p.tomTat.banHangTheoNgay).reduce((s, d) => s + f(d), 0);
+        X.kq = { text: JSON.stringify(p, null, 1), ten: root._expFileName(mode),
+          tom: `${cong(d => d.soBill)} bill · ${cong(d => d.soLy)} ly`, thieu: p._loiKhiDoc.map(e => e.phan) };
+      }
+    } catch (e) { loi(e); }
+    X.dang = false; ve(true);
+  };
+  root.caiXuatTai = () => { if (X.kq) { root.downloadJsonFile(X.kq.text, X.kq.ten); toast('Đang tải file'); } };
+  root.caiXuatChep = async () => {
+    if (!X.kq) return;
+    try { await navigator.clipboard.writeText(X.kq.text); toast('Đã chép'); }
+    catch (e) { $('xuat-kq').insertAdjacentHTML('beforeend', '<textarea readonly style="width:100%;height:180px;margin-top:8px"></textarea>'); const o = $('xuat-kq').querySelector('textarea'); o.value = X.kq.text; o.select(); }
+  };
 
   let tabTruoc = '';
   root.manCai = function () {

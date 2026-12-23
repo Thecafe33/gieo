@@ -126,15 +126,15 @@ const DU_LIEU = () => {
   await them('txn');
   ds = await gy();
   kiem('topping theo cặp khai sẵn (món tặng topping thì không mời mua)', ds.some(x => x.chips.includes('Trân châu đen') && /Trà xanh nhài/.test(x.dai)) && !ds.some(x => x.chips.length && /Trà sữa/.test(x.dai)), ds);
-  kiem('chiến dịch: thiếu đúng 1 ly L thì nhắc, chữ cấu hình được vô hiệu hoá', ds.some(x => /Thêm 1 ly L &lt;img/.test(x.dai)) && !await p.evaluate(() => window.BI), ds);
+  kiem('đã bỏ chiến dịch bán hàng: cấu hình cũ còn trên máy chủ cũng không gợi ý', !ds.some(x => /Thêm 1 ly L|Đủ rồi|Ngày hội/.test(x.dai)), ds);
   await p.evaluate(() => moGio());
   await ngu(500);
   const cao = () => p.evaluate(() => [$('gy-gio').querySelectorAll('.gy').length, Math.round($('gy-gio').getBoundingClientRect().height)]);
   const gon = await cao();
   if (process.env.ANH_DIR) await p.screenshot({ path: process.env.ANH_DIR + '/goiy_gio_gon.png' });
-  kiem('giỏ: gợi ý gọn một dòng, có nút đếm số còn lại', gon[0] === 1 && gon[1] <= 56 && await p.evaluate(() => $('gy-gio').querySelector('.gy-x').textContent === '+2'), [gon, await p.evaluate(() => $('gy-gio').textContent)]);
+  kiem('giỏ: gợi ý gọn một dòng, có nút đếm số còn lại', gon[0] === 1 && gon[1] <= 56 && await p.evaluate(() => $('gy-gio').querySelector('.gy-x').textContent === '+1'), [gon, await p.evaluate(() => $('gy-gio').textContent)]);
   await p.evaluate(() => $('gy-gio').querySelector('.gy-x').click());
-  kiem('bấm «+2»: bung đủ, có «Thu gọn»', (await cao())[0] === 3 && await p.evaluate(() => !!$('gy-gio').querySelector('.gy-gon')), await cao());
+  kiem('bấm «+1»: bung đủ, có «Thu gọn»', (await cao())[0] === 2 && await p.evaluate(() => !!$('gy-gio').querySelector('.gy-gon')), await cao());
   await bam('gy-gio', 'Trân châu đen');
   kiem('bấm topping: thêm đúng ly', (await gioGon()).some(l => l.id === 'txn' && l.tp === 'tcdx1'), await gioGon());
 

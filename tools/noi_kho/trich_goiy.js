@@ -9,6 +9,8 @@ window.PosGoiY = function (g) {
 ${src}
     // Vỏ giữ giỏ theo cách riêng: thêm topping / đổi size đi qua hàm của lớp nối.
     assistApplyTopping = g.apTopping; assistApplyUpsize = g.apUpsize;
+    // Chủ dự án bỏ «chiến dịch bán hàng» ở bản mới (23/12): cấu hình cũ còn trên máy chủ cũng không chạy.
+    assistProviderCampaigns = function () {};
     return { assistInit, assistLoadLocalCache, assistRefresh, assistAccept, assistChip, assistSkip, assistResetSession, assistFinalizeOrder, hienTai: () => _assistCurrent };
   }
 };

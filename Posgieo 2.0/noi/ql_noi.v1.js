@@ -59,7 +59,7 @@
     if (!root.firebase) await tai(SDK + 'firebase-app-compat.js');
     if (!root.firebase.database) await tai(SDK + 'firebase-database-compat.js');
     if (!root.firebase.firestore) await tai(SDK + 'firebase-firestore-compat.js');
-    for (const f of ['../../engine3.v1.js', '../../data_access.v9.js', 'ql_goc.v1.js']) await tai(new URL(f, GOC).href);
+    for (const f of ['../../engine3.v1.js', '../../data_access.v9.js', '../../unit_engine2_export_v2.js', 'ql_goc.v1.js', 'ql_xuat_goc.v1.js']) await tai(new URL(f, GOC).href);
     const app = root.firebase.initializeApp({ projectId: 'demo-gieo', apiKey: 'demo', databaseURL: 'https://demo-gieo-default-rtdb.firebaseio.com' }, 'noi-ql');
     const db = app.database(), st = app.firestore();
     db.useEmulator('127.0.0.1', +q.get('rt') || 9000, { mockUserToken: { sub: 'ql' } });
