@@ -376,14 +376,29 @@
   const phaViec = id => VIEC.dau.some(v => v.id === id) ? 'dau' : 'cuoi';
 
   // ── Kết ca ──────────────────────────────────────────────────────────────
-  let ket = null;                                      // { expected, seg, m, nguong }
+  let ket = null;                                      // { expected, seg, goc, m, nguong, moc }
   async function tinhKet() {
     await Promise.all([napDon(), napChi(), napSo()]);
     const seg = await P.ensureOpeningSegmentPOS(), nguong = await P.getCashTolerancePOS();
+    // [02] Đã đối soát thì đoạn cuối đã đóng (seg = null) — vẫn tính theo ĐÚNG đoạn đó, không đổi sang công thức cả ngày
+    // (đổi công thức là khoản hụt của ca trước hiện lại thành «có thay đổi», bắt đếm và ký lại).
+    const goc = seg || (C.closing && C.closing.cashPassedAt ? P.doan().slice(-1)[0] || null : null);
     let m = null, expected;
-    if (seg && (Number(seg.seq) || 1) > 1) { m = await P.computeSegmentExpectedPOS(seg, Date.now()); expected = m.expected; }
+    if (goc && (Number(goc.seq) || 1) > 1) { m = await P.computeSegmentExpectedPOS(goc, Date.now()); expected = m.expected; }
     else expected = await P.computeExpectedCashPOS(ngay(), C.opening.openingCash);
-    return (ket = { expected, seg, m, nguong });
+    // Mốc bill / chi tiền mặt CẢ NGÀY: chỉ cái này đổi mới phải đếm lại (kể cả bill mới và chi mới bằng tiền nhau).
+    const moc = { ban: P.cashSalesWindowPOS(ngay(), null, Infinity).total, chi: await P.cashExpensesWindowPOS(ngay(), null, Infinity) };
+    return (ket = { expected, seg, goc, m, nguong, moc });
+  }
+  const conKhop = c => !!(c && c.cashPassedAt) && (c.finalCashSales == null ? Math.abs(Number(c.finalExpectedCash) - ket.expected) < 1
+    : Math.abs(Number(c.finalCashSales) - ket.moc.ban) < 1 && Math.abs(Number(c.finalCashExpenses) - ket.moc.chi) < 1);
+  // Lệch tiền theo từng đoạn giữ két và cả ngày (các đoạn nối nhau nên cả ngày = tổng các đoạn).
+  function lechTheoDoan() {
+    const d = P.doan().filter(s => s.status === 'closed' && Number.isFinite(Number(s.variance)));
+    const lech = d.filter(s => Number(s.variance));
+    if (!lech.length) return C.closing && C.closing.finalVariance ? 'Đã ghi nhận lệch' : 'Đạt';
+    const tien = v => (v > 0 ? '+' : '−') + fmt(Math.abs(v)), tong = d.reduce((a, s) => a + Number(s.variance), 0);
+    return lech.map(s => sach(s.custodianName) + ' ' + tien(Number(s.variance))).join(' · ') + ' · cả ngày ' + (tong ? tien(tong) : 'khớp');
   }
   function caTienThat() {
     const chiTm = CHI.filter(c => c.ht === 'Tiền mặt');
@@ -404,10 +419,9 @@
     if (dangCa(e)) await ra(e);
     veThe();
     await tinhKet();
-    const c = C.closing || {};
-    const conKhop = c.cashPassedAt && Math.abs(Number(c.finalExpectedCash) - ket.expected) < 1;
-    if (conKhop && c.status === 'handed_over') return kcThat(8);
-    if (conKhop) return kcThat(2);
+    const c = C.closing || {}, khop = conKhop(c);
+    if (khop && c.status === 'handed_over') return kcThat(8);
+    if (khop) return kcThat(2);
     CA.lan = 0; CA.gc = ''; MENH.ket = {}; caDoiSoat();
   });
   const xacKet = chay(async () => {
@@ -417,22 +431,26 @@
     const truoc = ((C.closing && C.closing.attempts) || []).length, het = !dat && truoc + 1 >= 2;
     const luc = nowIso(), attempt = { actualCash: CA.dem, expectedCash: ket.expected, variance: lech, passed: dat, ...ky(e), enteredAt: luc };
     const chot = dat || het;
-    await dongRa().set({
+    const dong = {
       businessDate: ngay(), status: dat ? 'cash_passed' : (het ? 'cash_variance_recorded' : 'pending'), attempts: them(attempt),
       ...(chot ? { cashPassedAt: luc, finalActualCash: CA.dem, finalExpectedCash: ket.expected, finalVariance: lech, closingStaff: e.fullName,
+        finalCashSales: ket.moc.ban, finalCashExpenses: ket.moc.chi,
         varianceAccepted: het || null, varianceNote: null, attemptCount: truoc + 1 } : {})
-    }, { merge: true });
-    if (!chot) { CA.lan = 1; await napSo(); toast('Số tiền chưa khớp — còn 1 lần đếm'); return caDoiSoat(); }
-    if (ket.seg) {
-      const s = ket.seg;
-      await doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)).set({
+    };
+    if (!chot) { await dongRa().set(dong, { merge: true }); CA.lan = 1; await napSo(); toast('Số tiền chưa khớp — còn 1 lần đếm'); return caDoiSoat(); }
+    // [01] Sổ kết ca và đoạn ca ghi CÙNG NHAU — không để đã đối soát mà đoạn ca còn mở (hoặc ngược lại).
+    const b = F.batch(), s = ket.goc;
+    if (s) {
+      b.set(doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)), {
         endAt: luc, endType: 'close', endCash: CA.dem, expectedEndCash: ket.expected, variance: lech, withinTolerance: dat,
         ...(het ? { varianceAccepted: true, varianceNote: '' } : {}),
         ...(ket.m ? { cashSales: ket.m.cashSales, cashExpenses: ket.m.cashExpenses, unattributedSales: ket.m.unattributedSales || 0 } : {}),
         closingStaff: e.fullName, closingStaffId: e.id, status: 'closed'
       }, { merge: true });
-      await dongRa().set({ segmentCount: Number(s.seq) || 1, lastSegmentStartCash: Number(s.startCash) || 0 }, { merge: true });
+      Object.assign(dong, { segmentCount: Number(s.seq) || 1, lastSegmentStartCash: Number(s.startCash) || 0 });
     }
+    b.set(dongRa(), dong, { merge: true });
+    await b.commit();
     CA.lech = lech;
     await napSo();
     toast(dat ? 'Đã đối soát tiền mặt' : 'Đã ghi nhận mức lệch — Quản lý sẽ xem lại');
@@ -714,7 +732,7 @@
       F.collection('stock_transactions_gieogieo').where('businessDate', '==', ngay()).where('type', '==', 'WASTE').get(),
       F.collection('stock_counts_gieogieo').where('businessDate', '==', ngay()).get()]);
     const c = conViec('cuoi'), cho2 = kk.docs.filter(d => d.data().status === 'pending_review').length;
-    caTrang('Đóng ngày', `${theGiao()}${theNhom('Checklist tham khảo', '', [['Tiền mặt đã đối soát', C.closing && C.closing.finalVariance ? 'Đã ghi nhận lệch' : 'Đạt', !(C.closing && C.closing.finalVariance)],
+    caTrang('Đóng ngày', `${theGiao()}${theNhom('Checklist tham khảo', '', [['Tiền mặt đã đối soát', lechTheoDoan(), !(C.closing && C.closing.finalVariance) && !P.doan().some(s => Number(s.variance))],
       ['Hao hụt trong ngày', hh.size + ' giao dịch đã ghi', 1], ['Kiểm kê', kk.size + ' lần hôm nay, ' + cho2 + ' đang chờ Quản lý duyệt', 1], ['Chi phí phát sinh', CHI.length + ' khoản đã ghi hôm nay', 1]]
       .map(([t, p, ok]) => `<div class="viec"><span class="o ${ok ? 'ok' : 'can'}">${ok ? '✓' : '!'}</span><span class="chu"><b>${t}</b><small>${p}</small></span></div>`).join('') + '<label class="tich"><input type="checkbox" id="dc-bill" onchange="soDong()">Xác nhận không còn bill nào đang xử lý dở dang</label>')}
       ${theNhom('Việc cuối ca', c ? 'còn ' + c + ' bắt buộc' : 'đã đủ', VIEC.cuoi.map(dongViecThat).join(''))}`,
@@ -725,7 +743,7 @@
     await tinhKet(); await napCaNay();
     const c = C.closing || {};
     if (c.status !== 'handed_over' && c.status !== 'closed') return toast('Chưa bàn giao tiền — làm bước 7 trước');
-    if (Math.abs(Number(c.finalExpectedCash) - ket.expected) >= 1) { toast('Có bill / chi tiền mặt mới sau đối soát — đếm lại tiền'); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
+    if (!conKhop(c)) { toast('Có bill / chi tiền mặt mới sau đối soát — đếm lại tiền'); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
     if (CIN.length) return toast(CIN[0].ten + ' đang trong ca — check-out hết mới đóng ngày được');
     hoiNv('Đóng ngày', 'Nhập lại mã PIN của ' + CA.giuKet + ' — chữ ký chốt sổ cuối cùng.', e => e && e0 && e.id === e0.id, async e => {
       toast('Đang gửi đơn và chốt tồn…');
@@ -740,32 +758,56 @@
   });
 
   // ── Giao két giữa ca ────────────────────────────────────────────────────
+  // [01] Đóng đoạn cũ + mở đoạn mới trong MỘT giao dịch, có mã lượt giao để bấm lại không giao hai lần.
+  // Không ghi được thì người cũ vẫn giữ két, không có lúc nào quầy bán mà không ai giữ tiền.
   const giaoXong = chay(async () => {
     const { k, tu, den, ra: raCa } = giao, to = k === 'chung' ? 'chung' : null;
+    const ma = giao.ma || (giao.ma = 'gk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
     await tinhKet();
-    const v = tongMenh(k), l = v - ket.expected, lech = Math.abs(l) > ket.nguong;
-    if (lech && !giao.kiem && k !== 'chung') { giao.kiem = true; return caLuot('giao'); }
-    const eTu = empTheoTen(tu), eDen = empTheoTen(den), seg = ket.seg;
-    if (!seg || !eTu || !eDen) return toast('Không đọc được đoạn ca — thử lại');
-    const m = ket.m || await P.computeSegmentExpectedPOS(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
-    const dem = (key, e) => ({ denoms: { ...MENH[key] }, total: tongMenh(key), byId: e.id, byName: e.fullName, at: luc });
-    const out = to ? dem('chung', eTu) : dem('giao', eTu), vao2 = to ? dem('chung', eDen) : dem('nhan', eDen);
-    await doc('shift_segments_gieogieo', P.segDocId(ngay(), seg.seq)).set({
-      endAt: luc, endType: 'handover', endCash: v, expectedEndCash: m.expected, variance: l, withinTolerance: !lech,
-      cashSales: m.cashSales, cashExpenses: m.cashExpenses, unattributedSales: m.unattributedSales || 0,
-      outgoingCount: out, incomingCount: vao2, countRounds: (giao.sai || 0) + 1, countMode: to ? 'joint' : 'blind',
-      recountForced: !!giao.kiem, restartedByBill: false, agreedAt: luc, status: 'closed', nextCustodianId: eDen.id, nextCustodianName: eDen.fullName
-    }, { merge: true });
-    await doc('shift_segments_gieogieo', P.segDocId(ngay(), seq)).set({ businessDate: ngay(), seq, custodianId: eDen.id, custodianName: eDen.fullName,
-      startAt: luc, startType: 'handover', startCash: v, prevSeq: seg.seq, prevCustodianName: eTu.fullName, status: 'open', createdAt: luc }, { merge: true });
-    if (lech) await F.collection('alerts_gieogieo').add({ type: 'handover_cash_variance', title: 'Lệch tiền giao ca', businessDate: ngay(), seq: seg.seq,
-      outgoingName: eTu.fullName, outgoingId: eTu.id, incomingName: eDen.fullName, incomingId: eDen.id, startCash: Number(seg.startCash) || 0,
-      cashSales: m.cashSales, cashExpenses: m.cashExpenses, expectedCash: m.expected, countedCash: v, variance: l, tolerance: ket.nguong,
-      countRounds: (giao.sai || 0) + 1, countMode: to ? 'joint' : 'blind', recountForced: !!giao.kiem, cutAt: luc, agreedAt: luc, status: 'new', createdAt: luc }).catch(e => console.warn('[Giao ca] không tạo được cảnh báo', e));
+    const eTu = empTheoTen(tu), eDen = empTheoTen(den);
+    const daGhi = P.doan().find(s => s.handoverId === ma && s.status === 'open');   // lần trước đã ghi nhưng mất phản hồi
+    let v, lech;
+    if (daGhi) { v = Number(daGhi.startCash) || 0; lech = !!daGhi.startLech; }
+    else {
+      v = tongMenh(k);
+      const l = v - ket.expected, seg = ket.seg;
+      lech = Math.abs(l) > ket.nguong;
+      if (lech && !giao.kiem && k !== 'chung') { giao.kiem = true; return caLuot('giao'); }
+      if (!seg || !eTu || !eDen) return toast('Không đọc được đoạn ca — thử lại');
+      const m = ket.m || await P.computeSegmentExpectedPOS(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
+      const dem = (key, e) => ({ denoms: { ...MENH[key] }, total: tongMenh(key), byId: e.id, byName: e.fullName, at: luc });
+      const out = to ? dem('chung', eTu) : dem('giao', eTu), vao2 = to ? dem('chung', eDen) : dem('nhan', eDen);
+      const cu = doc('shift_segments_gieogieo', P.segDocId(ngay(), seg.seq)), moi = doc('shift_segments_gieogieo', P.segDocId(ngay(), seq));
+      try {
+        await F.runTransaction(async tx => {
+          const a = await tx.get(cu), b = await tx.get(moi);
+          if (b.exists && b.data().handoverId === ma) return;
+          if (!a.exists || a.data().status !== 'open' || b.exists) throw new Error('Két đã được giao hoặc đóng ở máy khác — mở lại màn Ca');
+          tx.set(cu, {
+            endAt: luc, endType: 'handover', endCash: v, expectedEndCash: m.expected, variance: l, withinTolerance: !lech,
+            cashSales: m.cashSales, cashExpenses: m.cashExpenses, unattributedSales: m.unattributedSales || 0,
+            outgoingCount: out, incomingCount: vao2, countRounds: (giao.sai || 0) + 1, countMode: to ? 'joint' : 'blind',
+            recountForced: !!giao.kiem, restartedByBill: false, agreedAt: luc, status: 'closed', nextCustodianId: eDen.id, nextCustodianName: eDen.fullName
+          }, { merge: true });
+          tx.set(moi, { businessDate: ngay(), seq, custodianId: eDen.id, custodianName: eDen.fullName,
+            startAt: luc, startType: 'handover', startCash: v, prevSeq: seg.seq, prevCustodianName: eTu.fullName, status: 'open', createdAt: luc,
+            handoverId: ma, startLech: lech });
+          if (lech) tx.set(doc('alerts_gieogieo', 'handover_' + ngay() + '_' + seg.seq), { type: 'handover_cash_variance', title: 'Lệch tiền giao ca', businessDate: ngay(), seq: seg.seq,
+            outgoingName: eTu.fullName, outgoingId: eTu.id, incomingName: eDen.fullName, incomingId: eDen.id, startCash: Number(seg.startCash) || 0,
+            cashSales: m.cashSales, cashExpenses: m.cashExpenses, expectedCash: m.expected, countedCash: v, variance: l, tolerance: ket.nguong,
+            countRounds: (giao.sai || 0) + 1, countMode: to ? 'joint' : 'blind', recountForced: !!giao.kiem, cutAt: luc, agreedAt: luc, status: 'new', createdAt: luc });
+        });
+      } catch (e) {
+        console.warn('[Giao ca]', e);
+        try { await napSo(); datCa(); veThe(); } catch (e2) { console.warn('[Giao ca] đọc lại', e2); }
+        // Không đọc lại được thì không dám nói «chưa giao»: bấm lại cùng lượt sẽ tự nhận ra, không giao hai lần.
+        if (!P.doan().some(s => s.handoverId === ma)) return toast('Chưa giao được két — bấm xác nhận lại. ' + (e.message || e.code || e));
+      }
+    }
     await napSo(); datCa();
-    if (raCa) await ra(eTu);
+    if (raCa && dangCa(eTu)) await ra(eTu);
     veThe();
-    caTrang('Đã giao két', `<div class="ca-tom"><small>${tu} → ${den}</small><h2>${fmt(v)}</h2><small>${lech ? 'Đã ghi nhận lệch' : 'Khớp quỹ'}${raCa ? ' · ' + tu + ' đã check-out' : ''}</small></div>`, caNut('Về ca làm việc', 'veCa()'));
+    caTrang('Đã giao két', `<div class="ca-tom"><small>${tu} → ${den}</small><h2>${fmt(v)}</h2><small>${lech ? 'Đã ghi nhận lệch' : 'Khớp quỹ'}${raCa ? ' · ' + tu + ' đã check-out' : ''}</small></div>`, caNut('Về ca làm việc', 'veCa()'))
   });
 
   // ── Chi phí ─────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ const R = path.join(__dirname, '../..');
 const DE = [
   'posDateKey', 'posDateKeyToDisplay', 'posWeekdayKey', 'isExpenseIncludedInCash', 'orderCashAmountPOS', 'orderBankAmountPOS',
   'computeExpectedCashPOS', 'computeExpectedBankPOS', 'loadSegmentsPOS', 'ensureOpeningSegmentPOS', 'currentSegmentPOS', 'segDocId',
-  'computeSegmentExpectedPOS', 'handoverTolerancePOS', 'loadPrevRetainedInfo', 'getCashTolerancePOS',
+  'computeSegmentExpectedPOS', 'cashSalesWindowPOS', 'cashExpensesWindowPOS', 'handoverTolerancePOS', 'loadPrevRetainedInfo', 'getCashTolerancePOS',
   'computeHandoverOpenLinesPOS', 'computeHandoverCloseLinesPOS', 'handoverIsOverThreshold',
   'computeShiftInventoryCountLinesPOS', 'shiftWeighSavedLinePOS', 'shiftWeighIsTemItemPOS', 'shiftInventoryCountIntegerPOS',
   'shiftWeighTemLinePOS', 'posItemWeighFactor',
