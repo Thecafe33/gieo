@@ -496,8 +496,9 @@
   // Bán thành phẩm: cân từng lô. Lô quá hạn bỏ riêng lô đó (engine tự huỷ lô quá hạn), lô còn hạn cân như thường.
   let btpDs = [], btpO = 0;
   const r2 = v => Math.round(v * 100) / 100;
-  const quaHan = b => b.shelfLifeType === 'endOfDay' || (!!b.expiresAt && new Date(b.expiresAt) <= new Date());
-  const soConHan = l => r2(l.activeBatches.filter(b => !quaHan(b)).reduce((s, b) => s + (Number(b.qtyRemaining) || 0), 0));
+  // «Quá hạn» xét theo một mốc giờ: số sổ, số cân và số đổ bỏ của một lượt chốt phải cùng mốc.
+  const quaHan = (b, luc = Date.now()) => b.shelfLifeType === 'endOfDay' || (!!b.expiresAt && new Date(b.expiresAt) <= new Date(luc));
+  const soConHan = (l, luc) => r2(l.activeBatches.filter(b => !quaHan(b, luc)).reduce((s, b) => s + (Number(b.qtyRemaining) || 0), 0));
   // Sổ của lô ngay lúc đọc số cân (số trừ khi bán nằm ở realtime) — để bán thêm sau khi cân không bị tính thành lệch.
   const mocLo = (prepId, lotId) => U.units.ref(prepId).child(lotId).once('value')
     .then(s => (s.val() ? Math.max(0, Number(s.val().unitBase) || 0) : null)).catch(() => null);
@@ -509,17 +510,17 @@
     }));
   }
   // Trừ phần bán sau lúc cân khỏi số cân rồi đặt số sổ mới. Lô quá hạn bỏ riêng, không tính vào số phải khớp.
-  async function khopSo(ds) {
+  async function khopSo(ds, chotLuc) {
     for (const l of ds) {
       for (const b of l.activeBatches) {
         const luc = await l.moc[b.id], nay = Math.max(0, Number(b.qtyRemaining) || 0);
         if (luc != null && l.batchQty[b.id] > 0) l.batchQty[b.id] = Math.max(0, r2(l.batchQty[b.id] - (luc - nay)));
         l.moc[b.id] = nay;
       }
-      l.sysQty = soConHan(l);
+      l.sysQty = soConHan(l, chotLuc);
     }
   }
-  async function chotSo(ds) { await N.guiHet(); await soRT(ds); await khopSo(ds); }
+  async function chotSo(ds, luc) { await N.guiHet(); await soRT(ds); await khopSo(ds, luc); }
   function dongBtp(l) {
     const x = { ...l, perBatch: true, batchQty: {}, batchDone: {}, batchWeighings: {}, weighings: [], discardAll: false, counted: null, moc: {} };
     l.activeBatches.forEach(b => { x.batchQty[b.id] = quaHan(b) ? 0 : null; x.batchWeighings[b.id] = []; });
@@ -551,6 +552,7 @@
     btpO = 0; veBtpThat();
   }
   function veBtpThat() {
+    btpDs[btpO].activeBatches.forEach(b => { if (quaHan(b)) btpDs[btpO].batchQty[b.id] = 0; });   // vừa quá hạn: không còn gì để cân
     const l = btpDs[btpO], cuoi = btpO === btpDs.length - 1, du = l.activeBatches.every(b => l.batchQty[b.id] !== null);
     caTrang('Đếm bán thành phẩm', `<div class="ca-phu">${btpO + 1}/${btpDs.length} loại · cân từng lô.${l.activeBatches.some(quaHan) ? ' Lô quá hạn phải bỏ, lô còn hạn cân như thường.' : ''}</div>${btpO ? `<button class="chip-nut" style="margin-bottom:10px" id="btp-lui">‹ Xem lại loại trước</button>` : ''}
       <div class="the"><div class="the-t"><b>${esc(l.prepName)}</b><span class="tag">${l.activeBatches.length} lô</span></div>${l.activeBatches.map(b => {
@@ -572,8 +574,9 @@
       l.moc[id] = null; l.batchQty[id] = l.batchQty[id] === 0 ? null : 0; ve();
     }; });
     $('btp-ok').onclick = chay(async () => {
-      try { await chotSo([l]); } catch (e) { return toast('Chưa so được số sổ — ' + e.message); }
-      l.counted = tong(l);
+      const luc = Date.now();
+      try { await chotSo([l], luc); } catch (e) { return toast('Chưa so được số sổ — ' + e.message); }
+      l.counted = tong(l, luc);
       // Lệch quá ngưỡng → bắt cân lại đúng 1 lần, không nói số / hướng lệch (cân mù). Vẫn lệch thì ghi nhận và đánh dấu nghi ngờ.
       if (l.activeBatches.some(b => !quaHan(b))) {
         let g = null;
@@ -592,7 +595,7 @@
       ban = false; await ghiBtp();
     });
   }
-  const tong = l => Math.round(l.activeBatches.reduce((s, b) => s + (Number(l.batchQty[b.id]) || 0), 0) * 100) / 100;
+  const tong = (l, luc) => Math.round(l.activeBatches.reduce((s, b) => s + (quaHan(b, luc) ? 0 : Number(l.batchQty[b.id]) || 0), 0) * 100) / 100;
   const ghiBtp = chay(async () => {
     const e = nguoiKet(), now = nowIso(), jobs = [], jobPrep = [], lines = [];
     try {
@@ -601,13 +604,14 @@
       if (themLoMoi(moi.filter(l => l.activeBatches.length))) { await soRT(btpDs); btpO = Math.max(0, btpDs.findIndex(l => l.activeBatches.some(b => l.batchQty[b.id] === null))); toast('Vừa có lô mới — cân thêm lô đó'); return veBtpThat(); }
       btpDs.forEach(l => { const m = moi.find(x => x.prepId === l.prepId); if (m) l.activeBatches = l.activeBatches.map(b => m.activeBatches.find(x => x.id === b.id) || b); });
       await soRT(btpDs);
-      await khopSo(btpDs);
+      await khopSo(btpDs, Date.parse(now));
     } catch (x) { return toast('Chưa ghi được — ' + x.message + '. Bấm lại khi có mạng'); }
     // Chụp khoản bán lúc hết lô TRƯỚC khi số cân ghi đè (cân xong là khoản âm về 0).
     let am = null;
     try { am = await P.prepShortageCollect(); } catch (x) { console.warn('[cân BTP] không chụp được khoản âm', x); }
+    const vuaHet = btpDs.flatMap(l => l.activeBatches.filter(b => quaHan(b, Date.parse(now)) && Number(l.batchQty[b.id]) > 0).map(b => sach(b.batchCode || b.id)));
     btpDs.forEach(l => {
-      l.counted = tong(l);
+      l.counted = tong(l, Date.parse(now));
       const r = U.prep.countCommitLine(l, { now, staff: e, businessDate: ngay() });
       lines.push(r.line);
       r.jobs.forEach(j => { jobs.push(j.promise); jobPrep.push(j.prepId); });
@@ -621,7 +625,7 @@
       ...(am ? { prepShortage: { ...((C.closing && C.closing.prepShortage) || {}), ...am }, prepShortageAnswered: false } : {}) }, { merge: true });
     await napSo();
     if (hong.length) { toast(hong.length + ' bán thành phẩm chưa lưu được — cân lại'); ban = false; return napBtp(); }
-    toast('Đã ghi nhận tồn bán thành phẩm');
+    toast(vuaHet.length ? 'Lô ' + vuaHet.join(', ') + ' vừa quá hạn — đã ghi đổ bỏ, nhớ bỏ đi' : 'Đã ghi nhận tồn bán thành phẩm');
     await kcThat(6);
   });
 
@@ -793,11 +797,12 @@
   function ngheCa() {
     const k = ngay();
     if (k === ngheNgay) return;
-    boNghe.forEach(f => f()); ngheNgay = k;
+    boNghe.forEach(f => f()); ngheNgay = k; N.daDong = false;
     const nghe = (ten, ref, tom) => ref.onSnapshot(s => {
       // Mất mạng mà máy chưa có bản nào = «chưa biết», không suy ra là chưa mở ca.
       if (s.metadata.hasPendingWrites || (s.metadata.fromCache && (s.exists === false || s.empty))) return;
       const v = tom(s);
+      if (ten === 'dong') N.daDong = v === 'closed';        // chặn bán ngay, không đợi đọc lại cả ca
       if (v !== dangBiet[ten]()) docLai(ten, v);
     }, e => console.warn('[ca] nghe ' + ten, e));
     boNghe = [
@@ -825,7 +830,7 @@
     window.soDem = () => ($('kk-ok') && kkXet ? kkXet() : $('dem-ok') && soDemGoc());   // «Cân trừ bì» gọi soDem() ở cả hai màn
     DICH.dau = ['Việc đầu ca', () => { moMan('m-ca'); window.tiepDauCa(); }];           // quay lại đúng bước còn dở
     const lyGoc = window.lyDoChan;                          // như POS đang chạy: chưa ai check-in thì không bán
-    window.lyDoChan = () => lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
+    window.lyDoChan = () => (N.daDong ? { tieu: 'Đã đóng ngày', phu: 'Hôm nay đã chốt sổ nên không tạo được bill mới.' } : null) || lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
     Object.assign(window, {
       caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, dauCa: xem(dauCaThat),
       viecDauCa: xem(viecDauThat), dongViec: dongViecThat,

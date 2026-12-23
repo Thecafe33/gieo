@@ -105,6 +105,7 @@
     if (!c || !(t > 0)) return;
     if (!N.bat || !N.billCua(d.id)) return toast('Đơn chưa gửi lên máy chủ — chờ giây lát rồi thêm');
     const tienMat = AD.ht === 'TIỀN MẶT';
+    if (tienMat && !duocBan()) return;                   // ngày vừa đóng: chưa thu tiền thì không nhận thêm
     const bs = { at: new Date().toISOString(), staff: (typeof CA !== 'undefined' && CA.giuKet) || '', itemName: c.it.ten, itemSize: c.it.size,
       seq: AD.ly + 1, totalCups: ds.length, amount: t, method: AD.ht, cashGiven: tienMat ? AD.dua : t, cashChange: tienMat ? AD.dua - t : 0,
       toppings: TOP.filter(tp => AD.tops[tp.id]).map(tp => ({ id: tp.id, name: tp.ten, qty: AD.tops[tp.id], price: tp.gia })) };
@@ -112,6 +113,7 @@
     try { await N.boSungBill(d, AD.ly, bs); }
     catch (e) { return toast(e.chuaRo ? e.message : 'Chưa lưu được, chưa thu tiền — ' + e.message); }
     finally { dangBs = false; }
+    if (!tienMat && !BS.on && (N.daDong || CA.tt === 'dong')) N.tienSauDong(d, bs);   // tiền đã về sau khi chốt: ghi để đối soát
     const moi = donOf(d.id);             // máy chủ có thể đã trả bản mới — bỏ khoản này để vỏ tự thêm một lần
     if (moi) moi.addons = moi.addons.filter(x => x.at !== Date.parse(bs.at));
     return addonGoc.apply(this, args);

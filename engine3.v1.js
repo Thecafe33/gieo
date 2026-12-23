@@ -4961,7 +4961,7 @@ function makeInventory(root,route) {
     // currentStock từ tổng unit; đồng bộ lỗi thì rơi về tin thẳng tonSauDem như trước giờ.
     const rtJobsOfItem = [];
     for (const b of activeBatches) {
-      const isExpired = b.shelfLifeType === 'endOfDay' || (b.expiresAt && new Date(b.expiresAt) <= new Date(C.now()));
+      const isExpired = b.shelfLifeType === 'endOfDay' || (b.expiresAt && new Date(b.expiresAt) <= new Date(now || C.now()));
       if (l.discardAll || isExpired) {
         discardedQty += Math.max(0, Number(b.qtyRemaining) || 0);
         if (!discardReason) discardReason = l.discardAll ? 'Nhân viên bỏ hết cuối ngày' : 'Quá hạn sử dụng';
@@ -6551,9 +6551,7 @@ function makeInventory(root,route) {
     });
     return bao;
   }
-  async function _saleCounterBack(e,bill){
-    const keys=o=>Object.keys((o&&o.nl)||{});
-    if(![...keys(bill.truKho),...keys(bill.thieu)].some(id=>C.getRefillRule(id)))return;
+  async function _saleCounterBack(e){
     const [mRef,xRef]=_saleCounterRefs(e);
     await C.fstore.runTransaction(async t=>{
       const [m,x]=await Promise.all([t.get(mRef),t.get(xRef)]);
@@ -6646,7 +6644,7 @@ function makeInventory(root,route) {
     const cham=(k)=>Object.assign({},bill.truKho&&bill.truKho[k],bill.thieu&&bill.thieu[k]);
     _saleTouch(S,cham('nl'),cham('btp'));
     await _saleCancelExtras(e,bill,hoanThieu||{});
-    await _saleCounterBack(e,bill);
+    await _saleCounterBack(e);
     await box.del(e.id);
     Promise.resolve(C.hooks.fifoChanged()).catch(()=>{});
     return {path:e.path,hoanThieu};
@@ -6843,10 +6841,9 @@ function makeInventory(root,route) {
       // Món không theo mã (ly, ống hút…) đã trừ thẳng tồn lúc bán — cộng lại theo mã sẽ ra 0.
       const it=await C.fstore.collection('inventory_items_gieogieo').doc(id).get();
       if(!it.exists||!isTemTrackedNL(it.data())){xong('nl',id);continue;}
-      const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
+      const rt=(await _saleRead('active_units_gieogieo/'+id))||{},truoc=loi.length;
       await Promise.all(Object.entries(rt).filter(([k,n])=>k!=='__prepLock'&&n&&!n.discardPending).map(([k,n])=>
         ghi(C.fstore.collection(STOCK_CONTAINERS_COLL).doc(k).update({unitBase:round2(n.unitBase)}),'mã '+k)));
-      const truoc=loi.length;
       await ghi(_ueRecomputeCurrentStock(id,undefined,true),'tồn '+id);
       if(loi.length===truoc){chot.push(id);xong('nl',id);}
     }

@@ -30,11 +30,18 @@
     if (!N.bat) { bao('Kho chưa nối — chưa thu được bill, giỏ còn nguyên'); return false; }
     if (N.quanNgung) { bao('Cửa hàng này đã ngừng hoạt động — không bán được'); return false; }
     if (cach !== 'Tách bill' && N.sietQua && N.sietQua()) { dongLop('o-ck'); veTT(); moMan('m-tt'); return false; }
+    // Như confirmPay của POS: xét lại cổng bán lúc LƯU. Tiền đã về (chuyển khoản, tính riêng) thì vẫn phải lưu.
+    const khoaBan = !BS.on && lyDoChan();
+    if (khoaBan && cach === 'Tiền mặt') { duocBan(); return false; }
     const chup = JSON.parse(JSON.stringify(gio)), ten = khach ? khach.ten : '';
     const giam = tamTinh() - tongCuoi();                      // bán qua App + giảm theo số ly
     const d = taoDonGoc.call(this, cach, thua, ck);
     DON.splice(DON.indexOf(d), 1);                            // chưa lưu thì chưa vào lịch sử
     d.tenKhach = ten; d.giam = giam;
+    if (khoaBan && (N.daDong || CA.tt === 'dong')) {          // ngày đã chốt: ghi dạng bổ sung sau kết ca để đối soát
+      d.bs = { ngay: Date.now(), tru: 'after', tien: 'after_close' };
+      bao('Ngày đã đóng — bill lưu dạng bổ sung để đối soát, không bảo khách trả lại');
+    }
     const daNhanCK = !!d.ck || !!(d.groups || []).some(g => g.ck);
     let kq;
     dangLuu = true; che.style.display = '';
@@ -64,6 +71,11 @@
     const id = firebase.firestore.FieldPath.documentId();
     const s = await N.st.collection('daily_closings_gieogieo').where(id, '>=', khoaNg(Date.now() - 14 * 86400000)).where(id, '<=', khoaNg(Date.now())).get();
     return s.docs.filter(d => d.data().status === 'closed').map(d => d.id).sort().pop() || null;
+  }
+  // Ngày đã đóng / chưa mở ca thì không mở bước thu tiền; tính riêng đã thu một phần thì cho thu nốt.
+  for (const [ten, duoc] of [['chonPT', () => false], ['traTach', () => tachLan.length > 0]]) {
+    const goc = window[ten];
+    window[ten] = function (...a) { if (!duoc() && !duocBan()) return; return goc.apply(this, a); };
   }
   window.moBs = function () {
     hoiPin('Bổ sung bill thiếu', 'Chỉ dùng khi ca đã kết mà phát hiện thiếu 1 bill. Nhập mã để tiếp tục.', MA_QL, async () => {
@@ -192,7 +204,10 @@
   // Huỷ bill: chỉ hoàn kho cho đơn đã ghi kho (đơn mẫu của vỏ thì thôi).
   sauPin('hoiXoaDon', () => donOf(deId), d => {
     if (d && N.billCua(d.id)) N.huyBill(d, 'quản lý')
-      .then(() => { if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay'); })
+      .then(kq => {
+        if (kq && kq.choHoan) return bao('Đã huỷ đơn ' + d.bill + ', đang chờ hoàn kho ' + kq.choHoan);
+        if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay');
+      })
       .catch(e => {
         // Kho không nhận lệnh huỷ: đơn vẫn còn hiệu lực → trả lại lịch sử.
         if (!DON.some(x => x.id === d.id)) DON = [d, ...DON].sort((a, b) => b.ts - a.ts);

@@ -152,3 +152,16 @@ Kiểm: `tools/noi_kho/e2e_noi_nghe.js` (7).
 Kiểm: `tools/noi_kho/e2e_noi_quay.js` (11).
 - Bán trừ tồn quầy, cộng số chờ châm, báo «Cần refill …» như POS đang chạy; huỷ bill trả lại.
 - Mở màn Kho thì chốt tồn hiển thị theo mã (tối đa một lần mỗi phút), vì đường bán không ghi `currentStock`.
+
+## Review lần 3 (23/12)
+
+Kiểm: `tools/noi_kho/e2e_noi_review3.js` (13) · ca lô hết hạn giữa lúc cân nằm trong `e2e_noi_ca.js`.
+- **01** · Lúc lưu đơn xét lại cổng bán như `confirmPay` của POS. Ngày đã đóng: tiền mặt bị chặn, giỏ còn nguyên; tiền đã về (chuyển khoản, tính riêng) thì lưu dạng bổ sung sau kết ca để đối soát.
+- **02** · Tiền và giá vốn của bill bổ sung được nhớ trên máy tới khi ghi xong (`gg_bo_sung_{quán}`), mở lại app làm nốt, đã có rồi thì không ghi lại.
+- **03** · Hạn của lô xét theo một mốc giờ cho số sổ, số cân và số đổ bỏ.
+- **04** · `syncStock` giữ mã cần chốt lại khi ghi bản sao tem lỗi.
+- **05** · Huỷ bill hoàn tồn quầy theo dấu đã lưu lúc bán, không theo quy tắc đang bật.
+- **06** · Đơn chính đã huỷ mà topping chưa hoàn được: báo «đang chờ hoàn kho», không trả đơn về lịch sử, tự làm tiếp.
+
+Còn hở: topping bổ sung trả bằng chuyển khoản sau khi đã đóng ngày, rồi huỷ cả đơn, thì khoản đối soát của phần topping không tự gỡ.
+

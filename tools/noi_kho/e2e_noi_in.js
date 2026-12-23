@@ -69,7 +69,7 @@ const CAU_NOI = `
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);
   await p.waitForFunction(() => window.NoiKho && NoiKho.bat && NoiKho.in && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
   await ngu(600);
-  await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; });
+  await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });
 
   // ── Màn Máy in ──
   await p.evaluate(() => moIn());

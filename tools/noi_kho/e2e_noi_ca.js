@@ -264,6 +264,7 @@ const DU_LIEU = () => ({
   await toiMan(/YMOI2/);
   kiem('lô mới xuất hiện: chỉ cân thêm lô đó, số đã cân giữ nguyên', await p.evaluate(() => /Đã cân 200/.test($('ca-cuon').innerText) && $('btp-ok').disabled), await chu());
   await canLo('ymoi2', '300');
+  await p.evaluate(() => NoiKho.st.collection('prep_batches_gieogieo').doc('ymoi2').update({ expiresAt: new Date(Date.now() - 1000).toISOString() }));   // quá hạn sau khi cân
   await bam('#btp-ok');
   await cho(async () => !!(await doc('daily_closings_gieogieo', HOM_NAY)).prepCountAt, 20000);
   const dong = (await doc('daily_closings_gieogieo', HOM_NAY)).prepCountLines;
@@ -271,7 +272,7 @@ const DU_LIEU = () => ({
   kiem('bán thành phẩm: đã bán 100 g, cân đúng thì không lệch; bán sau khi cân vẫn được trừ', (await doc('prep_batches_gieogieo', 'lo1')).qtyRemaining === 850 && tc.varianceQty === 0, [await doc('prep_batches_gieogieo', 'lo1'), tc]);
   const sy = dong.find(l => l.prepId === 'y');
   kiem('hai lô, một lô quá hạn: chỉ huỷ 200 g, giữ 200 g, không lệch', th.discardedQty === 200 && th.closingQty === 200 && th.varianceQty === 0 && (await doc('prep_batches_gieogieo', 'zmoi')).status === 'active', [th, await doc('prep_batches_gieogieo', 'zmoi')]);
-  kiem('loại phải cân lại: ghi đúng sau lần cân thứ hai', !!sy && sy.discardedQty === 200 && sy.closingQty === 300 && sy.varianceQty === 0, sy);
+  kiem('loại phải cân lại ghi đúng sau lần cân thứ hai; lô quá hạn giữa lúc cân thì đổ bỏ, không tính lệch', !!sy && sy.discardedQty === 300 && sy.closingQty === 200 && sy.varianceQty === 0 && (await doc('prep_batches_gieogieo', 'ymoi2')).status === 'expired', sy);
   kiem('kiểm kê cuối ca: món đếm số và món cân theo mã', await toiMan(/Kiểm kê cuối ca/), await chu());
   await chup('kiem_ke_cuoi');
   await p.evaluate(() => { const s = $('ca-cuon').querySelector('input[data-k]'); s.value = '18'; s.dispatchEvent(new Event('input', { bubbles: true })); soDem(); });

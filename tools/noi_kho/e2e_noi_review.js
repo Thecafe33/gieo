@@ -93,6 +93,7 @@ const DU_LIEU = () => {
   await p.evaluate(async du => { for (const [c, docs] of Object.entries(du)) for (const [id, d] of Object.entries(docs)) await NoiKho.st.collection(c).doc(id).set(d); }, DU_LIEU());
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
+  await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
   await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
@@ -160,6 +161,7 @@ const DU_LIEU = () => {
   kiem('lượt trừ kho bổ sung không hiện thành bill', await p.evaluate(() => DON.length === new Set(DON.map(d => d.bill)).size));
   await p.reload();
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
+  await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
   await p.evaluate(() => { const g = window.toast; window.TB = []; window.toast = m => { TB.push(String(m)); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); duocBan = () => true; });
   await p.waitForFunction(id => DON.some(d => d.id === id), idDon);
   kiem('bổ sung: tải lại trang vẫn còn tiền bổ sung', await p.evaluate(id => tongDaThu(donOf(id)) === 65000, idDon));
@@ -222,6 +224,7 @@ const DU_LIEU = () => {
   o = await donTren(bill);
   kiem('gián đoạn: tiền đã ghi kèm mã lượt trừ kho, kho chưa trừ phần thêm', o.total === 35000 && !!o.addons[0].kho && await lo() === t0 - 20, [o.total, o.addons && o.addons[0], await lo()]);
   const moLai = async () => { await p.reload(); await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
+    await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });
     await p.evaluate(() => { const g = window.toast; window.TB = []; window.toast = m => { TB.push(String(m)); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); duocBan = () => true; }); };
   await moLai();
   kiem('mở lại: trừ bù phần bổ sung', await cho(async () => await lo() === t0 - 50), [t0 - 50, await lo()]);

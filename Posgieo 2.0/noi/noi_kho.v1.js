@@ -68,8 +68,8 @@
       });
       await ngheDuLieu();
       N.bat = true;
-      root.addEventListener('online', () => { U.sale.flush().catch(() => {}); });
-      U.sale.flush().catch(e => ghiNhat('flush', e.message));
+      root.addEventListener('online', () => { U.sale.flush().then(() => N.lamViecCon()).catch(() => {}); });
+      U.sale.flush().then(() => N.lamViecCon()).catch(e => ghiNhat('flush', e.message));
       xong(N);
       return N;
     } catch (e) { loiSanSang(e); throw e; }
@@ -157,7 +157,7 @@
       need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
     });
     bills.set(don.id, { path: r.path, gui: r.gui });
-    if (bs) ghiBoSung(r.path.split('/').pop(), don, data, t, ngayKey(ngay), khongTru, nv || '');
+    if (bs) ghiBoSung(r.path.split('/').pop(), don, data, t, ngayKey(ngay), khongTru, nv || '', r.path);
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => {
       if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho');
@@ -172,21 +172,55 @@
   const hoSoNgay = day => st.collection('daily_closings_gieogieo').doc(day);
   const tienTheo = (d, ht) => d.splitGroups ? d.splitGroups.filter(g => g.method === ht).reduce((a, g) => a + (Number(g.total) || 0), 0) : d.method === ht ? Number(d.total) || 0 : 0;
   const baoBoSung = (don, viec) => e => { ghiNhat('bo_sung_bill', don.bill + ' · ' + viec + ': ' + e.message); N.thongBao('Bill ' + don.bill + ': chưa ghi được ' + viec); };
-  function ghiBoSung(id, don, data, t, day, khongTru, nv) {
-    const cash = tienTheo(data, 'TIỀN MẶT'), bank = tienTheo(data, 'CHUYỂN KHOẢN'), timing = data.backfillCashTiming;
-    if (cash > 0 || bank > 0) {
-      const upd = { postCloseBills: { [id]: { billCode: don.bill, cash, bank, timing, at: data.createdAt, staff: nv, total: Number(data.total) || 0 } } };
-      if (timing === 'after_close' && cash > 0) {
-        upd.postCloseCashPending = true;
-        const [y, m, d] = day.split('-');
-        setTimeout(() => N.thongBao('Nộp ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt này CHUNG với tiền bàn giao ngày ' + d + '/' + m + '/' + y + ' — không để lại két'), 2500);
+  // Bill đã nằm trên máy rồi mới tới tiền và giá vốn: ghi việc còn lại xuống máy, xong phần nào gạch phần đó,
+  // mất mạng hay tắt app thì mở lại vẫn làm nốt.
+  const khoaViec = () => 'gg_bo_sung_' + N.quan.storeId;
+  const dsViec = () => { try { return JSON.parse(root.localStorage.getItem(khoaViec())) || {}; } catch (e) { return {}; } };
+  const luuViec = (id, v) => { const d = dsViec(); if (v && (v.tien || v.kho)) d[id] = v; else delete d[id]; root.localStorage.setItem(khoaViec(), JSON.stringify(d)); };
+  const dangViec = new Map();
+  function lamViec(id) {
+    if (dangViec.has(id)) return dangViec.get(id);
+    const chay = (async () => {
+      let j = dsViec()[id]; if (!j) return;
+      const o = (await han(db.ref(j.path).once('value'))).val();
+      if (o && o.trangThai === 'huy') return luuViec(id);
+      if (j.tien) {
+        const ref = hoSoNgay(j.day), cl = await han(ref.get());
+        // Đã có khoản này rồi thì không ghi lại — ghi lại sẽ bật lại cờ «còn tiền phải nộp» Quản lý đã nhận.
+        if (!(cl.exists && ((cl.data() || {}).postCloseBills || {})[id]))
+          await han(ref.set({ postCloseBills: { [id]: j.tien }, ...(j.tien.timing === 'after_close' && j.tien.cash > 0 ? { postCloseCashPending: true } : {}) }, { merge: true }));
+        j = { ...j, tien: null }; luuViec(id, j);
       }
-      hoSoNgay(day).set(upd, { merge: true }).catch(baoBoSung(don, 'khoản tiền bổ sung của ngày ' + day));
-    }
-    if (khongTru) U.consume.backfillNoStock({ agg: t.need, prepAgg: t.needPrep }, id, { businessDate: day, billCode: don.bill })
-      .then(x => { if (x && x.failed) throw new Error(x.failed + ' dòng'); }).catch(baoBoSung(don, 'dòng giá vốn'));
+      if (j.kho) {
+        const x = await han(U.consume.backfillNoStock(j.kho, id, { businessDate: j.day, billCode: j.bill }));
+        if (x && x.failed) throw new Error(x.failed + ' dòng giá vốn');
+        luuViec(id, { ...j, kho: null });
+      }
+    })().finally(() => dangViec.delete(id));
+    dangViec.set(id, chay);
+    return chay;
   }
+  N.lamViecCon = () => Promise.all(Object.keys(dsViec()).map(id => lamViec(id).catch(e => ghiNhat('bo_sung_bill', id + ': ' + e.message))));
+  root.setInterval(() => { if (N.bat && Object.keys(dsViec()).length) N.lamViecCon(); }, 30000);
+  const themViec = (id, j) => { luuViec(id, j); lamViec(id).catch(baoBoSung({ bill: j.bill }, 'khoản bổ sung, sẽ tự ghi lại')); };
+  function ghiBoSung(id, don, data, t, day, khongTru, nv, path) {
+    const cash = tienTheo(data, 'TIỀN MẶT'), bank = tienTheo(data, 'CHUYỂN KHOẢN'), timing = data.backfillCashTiming;
+    const tien = cash > 0 || bank > 0 ? { billCode: don.bill, cash, bank, timing, at: data.createdAt, staff: nv, total: Number(data.total) || 0 } : null;
+    if (tien && timing === 'after_close' && cash > 0) {
+      const [y, m, d] = day.split('-');
+      setTimeout(() => N.thongBao('Nộp ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt này CHUNG với tiền bàn giao ngày ' + d + '/' + m + '/' + y + ' — không để lại két'), 2500);
+    }
+    themViec(id, { path, day, bill: don.bill, tien, kho: khongTru ? { agg: t.need, prepAgg: t.needPrep } : null });
+  }
+  N.tienSauDong = function (don, bs) {                  // topping bổ sung bằng chuyển khoản tới sau khi ngày đã chốt
+    const b = bills.get(don.id); if (!b) return;
+    themViec(b.path.split('/').pop() + '_' + Date.parse(bs.at).toString(36), { path: b.path, day: ngayKey(new Date()), bill: don.bill, kho: null,
+      tien: { billCode: don.bill, cash: 0, bank: bs.amount, timing: 'after_close', at: bs.at, staff: bs.staff || '', total: bs.amount } });
+  };
   async function goBoSung(id, don) {
+    luuViec(id);                                           // bỏ việc còn dở trước rồi mới gỡ phần đã ghi
+    await (dangViec.get(id) || Promise.resolve()).catch(() => {});
+    luuViec(id);
     if (don.bs.tru === 'before') { const x = await U.consume.voidBackfill(id); if (!x.ok) throw new Error('huỷ dòng giá vốn lỗi'); }
     const ref = hoSoNgay(ngayKey(new Date(don.bs.ngay))), cl = await ref.get();
     if (cl.exists && ((cl.data() || {}).postCloseBills || {})[id]) await ref.update({ ['postCloseBills.' + id]: root.firebase.firestore.FieldValue.delete() });
@@ -199,11 +233,26 @@
     if (!b) throw new Error('Đơn này chưa ghi vào kho');
     const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
     // Đơn chính huỷ được THẬT rồi mới hoàn phần bổ sung — bị từ chối (đang cân mẻ…) thì giữ nguyên cả hai.
-    const kq = await r.done;
-    if (!kq || !kq.pending) await N.khopBoSung(b.path);
+    let kq;
+    try { kq = await r.done; }
+    catch (e) {
+      const o = (await han(db.ref(b.path).once('value'))).val();
+      if (!o || o.trangThai !== 'huy') throw e;           // máy chủ không nhận lệnh huỷ đơn chính
+      kq = { path: b.path, choHoan: 'phần còn lại' };     // đơn đã huỷ, việc hoàn còn trong hộp chờ
+    }
+    if (!kq || !kq.pending) try { await N.khopBoSung(b.path); }
+    catch (e) { ghiNhat('bo_sung_kho_loi', e.message); kq = { ...kq, choHoan: 'topping' }; }
+    if (kq && kq.choHoan) theoDoiHoan(b.path, don.bill);
     if (don.bs) goBoSung(b.path.split('/').pop(), don).catch(baoBoSung(don, 'việc gỡ khoản bổ sung'));
     return kq;
   };
+
+  function theoDoiHoan(path, bill) {                        // làm tới khi kho về đủ; tắt app thì lúc đọc lại đơn làm tiếp
+    root.setTimeout(async () => {
+      try { await U.sale.flush(); if (await U.sale.pending()) throw new Error('còn việc chờ'); await N.khopBoSung(path); N.thongBao('Đã hoàn kho đủ cho đơn ' + bill); }
+      catch (e) { theoDoiHoan(path, bill); }
+    }, 15000);
+  }
 
   // ── Bổ sung topping sau bill ─────────────────────────────────────────────
   // Ghi đơn đúng dạng POS đang chạy (total gồm phần thêm, addons[], dòng món đã gắn topping). Mỗi lần bổ sung mang

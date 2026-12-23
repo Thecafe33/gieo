@@ -93,6 +93,7 @@ const DU_LIEU = () => {
   await p.evaluate(async du => { for (const [c, docs] of Object.entries(du)) for (const [id, d] of Object.entries(docs)) await NoiKho.st.collection(c).doc(id).set(d); }, DU_LIEU());
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
+  await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
   await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
@@ -361,6 +362,7 @@ const DU_LIEU = () => {
   const truocTai = tatCa.filter(x => x.trangThai !== 'huy');
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
+  await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
   await p.waitForFunction(n => DON.length === n, truocTai.length, { timeout: 10000 }).catch(() => {});
   const ls = await p.evaluate(() => ({ n: DON.length, tong: DON.reduce((a, d) => a + d.total, 0), coVidu: DON.some(d => /^d\d+$/.test(d.id)) }));
   const homNay = truocTai;   // đơn bổ sung nằm ở ngày hôm qua, lịch sử vẫn hiện (nhãn BILL LÙI)
