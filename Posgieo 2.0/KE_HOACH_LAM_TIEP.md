@@ -12,7 +12,7 @@ Hạn của chủ dự án: **08:00 ngày 24/12** có bản hoàn chỉnh, trừ
 | 1 | xong 23/12 | B1, B2 | Form nguyên liệu lồng quy cách; ảnh dụng cụ, bì; tải và đổi ảnh |
 | 2 | xong 24/12 | A3–A6 | Quầy: nhật ký mở két, chỉ tiêu ngày, lịch sử theo ngày, phí bán qua app |
 | 3 | xong 24/12 | B3 | Quản lý: xem nhật ký mở két, in lại tem; kiểm thử toàn bộ |
-| 4 | 02:45 | C1, C2 | `manage`: chi phí Gieo, trả tiền nhà cung cấp |
+| 4 | xong 24/12 | C1, C2 | `manage`: chi phí Gieo, trả tiền nhà cung cấp |
 | 5 | 03:50 | C3, C7, C10 | `manage`: chấm công, lương cố định, bảng lương |
 | 6 | 04:55 | C4, C6 | `manage`: tài sản, vốn và hoà vốn |
 | 7 | 05:55 | C5 | `manage`: mục tiêu |

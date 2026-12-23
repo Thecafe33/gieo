@@ -25,8 +25,8 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 
 `manage` đã có: Tổng quan đọc bill mới, chuông cảnh báo trên card quán, Lịch làm việc Gieo, Tổng kết tháng Gieo, Tiền mặt, duyệt chi.
 
-- [ ] **C1. Chi phí Gieo**: mới duyệt được, chưa nhập / sửa / xoá khoản chi.
-- [ ] **C2. Ghi tiền trả nhà cung cấp** theo phiếu nhận.
+- [x] **C1. Chi phí Gieo**: mới duyệt được, chưa nhập / sửa / xoá khoản chi.
+- [x] **C2. Ghi tiền trả nhà cung cấp** theo phiếu nhận.
 - [ ] **C3. Chấm công Gieo**: chưa xem / sửa ca (tab chỉ có The cafe 33 và XOFA).
 - [ ] **C4. Tài sản Gieo**: chưa thêm / sửa (khấu hao và thu hồi vốn cần số này).
 - [ ] **C5. Mục tiêu Gieo**: chỉ đọc. Chưa đặt KPI (giá trị đơn × số đơn) và chỉ tiêu nhân viên.
