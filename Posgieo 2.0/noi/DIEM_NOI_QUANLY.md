@@ -10,9 +10,10 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_kho.v1.js` | Kho ▸ Danh mục: nguyên liệu, bán thành phẩm |
 | `ql_vt.v1.js` | Kho ▸ Danh mục: Bì cân, Vị trí, Đếm |
 | `ql_tra.v1.js` | Kho ▸ Tra cứu & sổ, ô tìm mã |
+| `ql_xl.v1.js` | Kho ▸ Cần xử lý |
 | `ql_goc.v1.js` | sinh tự động (`tools/noi_ql/trich_ql.js`): đường ghi nguyên văn của `quanlygieo.html` |
 
-Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`.
+Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`.
 
 ## Đặt hàng
 - Gợi ý đặt: chốt tồn theo bill (`sale.syncStock`), lượng dùng = sổ kho (nấu, hao) **cộng** dòng bán trong bill engine3.
@@ -40,5 +41,12 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Xem «Tất cả»: chỉ đọc tem / lô của điểm đầu tiên, không có phần còn RT và lượng bán.
 - Chưa có: «Bill ↔ Tem», cấp lại mã (làm bên POS).
 
+## Kho ▸ Cần xử lý
+- Thiếu hàng (dưới ngưỡng / âm), lô và tem sắp / quá hạn.
+- Chờ duyệt: phiếu kiểm kho (đúng `approveStockCount` / `rejectStockCount` của app cũ), báo mất tem.
+- Lệch tem 7 ngày: mở sổ, tính lại tồn theo mã.
+- Vụ lệch 14 ngày (tranh chấp, bị phản đối): bằng chứng, giữ, phân lại, lỗi định mức, miễn.
+- Chưa nối: BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động. Chưa có: «đặt lại nền», xác nhận mọi máy đã cập nhật.
+
 ## Chưa nối
-Kho ▸ Cần xử lý · Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
+Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.

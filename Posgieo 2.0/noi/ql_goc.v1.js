@@ -460,6 +460,50 @@ async function applyStockTransaction(args){
 
 function isTemTrackedItem(it){ return UnitEngine.classify.isTemTracked(it); }
 
+async function approveStockCount(countId, reviewerNote){
+  const ref = fstore.collection('stock_counts_gieogieo').doc(countId);
+  const doc = await ref.get();
+  if(!doc.exists) throw new Error('Không tìm thấy lần kiểm kho này');
+  const data = doc.data();
+  const items = data.items || [];
+  // [TEM = SỰ THẬT] Dòng đếm theo mã (countMode 'unit'): tồn đã là tổng mã, KHÔNG ghi
+  // ADJUSTMENT theo số chênh nữa (trước đây cộng vào nợ ảo untrackedPendingDelta trong khi
+  // mã vẫn 'sealed' — đếm lần sau lại "khớp", khoản lệch nằm ẩn mãi). Mã không tìm thấy lúc
+  // kiểm kê đã được nhân viên báo mất → duyệt kiểm kê = duyệt luôn các phiếu báo mất đó:
+  // chuyển mã sang 'lost', tồn tự giảm đúng bằng mã đó.
+  const unitRows = items.filter(it => it.countMode === 'unit');
+  const lostJobs = unitRows.map(it => UnitEngine.lifecycle.approveLostReports(it.itemId, countId, data.lostReportCodes));
+  const jobs = [...lostJobs, ...items
+    .filter(it => it.countMode !== 'unit' && Number(it.varianceBase) !== 0)
+    .map(it => applyStockTransaction({
+      itemId: it.itemId, type: 'ADJUSTMENT', qty: Number(it.varianceBase),
+      note: `Điều chỉnh sau kiểm kho (đếm ${fmtNum(it.countedBase,2)} ${it.unit}, hệ thống ${fmtNum(it.expectedBase,2)} ${it.unit})`,
+      staff: data.countedBy || '', source: 'management', referenceId: countId,
+      txId:'stock_count_'+countId+'_'+it.itemId, anomalyKind: 'stock_count'
+    }))];
+  const results = await Promise.allSettled(jobs);
+  const failed = results.filter(r=>r.status==='rejected');
+  if(failed.length)throw new Error('Còn '+failed.length+' NL chưa điều chỉnh được (có thể đang chờ cân mẻ). Kiểm tra rồi duyệt lại; các dòng đã ghi sẽ không bị cộng/trừ lần hai.');
+  await ref.update({status:'approved', reviewedAt:vnDate().toISOString(), reviewNote: reviewerNote||''});
+  return {failedCount: failed.length};
+}
+
+async function rejectStockCount(countId, reviewerNote){
+  const ref = fstore.collection('stock_counts_gieogieo').doc(countId);
+  const doc = await ref.get();
+  const codes = doc.exists ? doc.data().lostReportCodes : null;
+  // Từ chối phiếu kiểm kê → từ chối luôn các phiếu báo mất của đúng lượt đó (mã giữ nguyên
+  // trạng thái). Không thì chúng nằm chờ và bị duyệt nhầm theo phiếu kiểm kê kế tiếp.
+  if(Array.isArray(codes) && codes.length){
+    const snap = await fstore.collection('stock_lost_reports_gieogieo').where('status','==','pending_review').get();
+    await Promise.all(snap.docs.filter(d=>codes.includes(d.data().code))
+      .map(d=>d.ref.update({status:'rejected', reviewedAt:vnDate().toISOString(), reviewNote:'Phiếu kiểm kê bị từ chối'})));
+  }
+  return ref.update({
+    status:'rejected', reviewedAt:vnDate().toISOString(), reviewNote: reviewerNote||''
+  });
+}
+
 async function loadPrepBatches(limitN){
   const n = limitN||80;
   const sapXep = list => list

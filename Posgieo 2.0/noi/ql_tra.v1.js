@@ -5,7 +5,7 @@
   const N = root.NoiQL;
   if (!N) return;
   const D = { mo: [], xem: [], het: [], lo: [], soNl: [], soBtp: [], pn: [], kk: [], ban: [], banBtp: [], rt: {}, xong: false };
-  N.du.tra = D;
+  N.du.traCuu = D;
   const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const q = s => esc(JSON.stringify(String(s)));
   const loi = e => root.showError((e && (e.message || e.code)) || String(e));
