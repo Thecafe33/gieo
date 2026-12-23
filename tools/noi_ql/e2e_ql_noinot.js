@@ -1,5 +1,6 @@
 // Vỏ Quản lý ▸ các phần nối sau cùng: BTP âm, lệch lô, đề xuất định mức, Engine 2, bao bì theo đơn / vật tư, gợi ý bán, Bill ↔ Tem — trên Firebase giả lập.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_ql/e2e_ql_noinot.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');

@@ -1,5 +1,6 @@
 // REVIEW_NOI_ENGINE3_V34_LAN_6 — ca 01 (giao két dở dang) và 02 (ca trước hụt làm đóng ngày bắt đếm lại) trên vỏ + lớp nối, Firebase giả lập.
 // Chạy: cd tools/loi_ghi && VO=v34 npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_review6.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');

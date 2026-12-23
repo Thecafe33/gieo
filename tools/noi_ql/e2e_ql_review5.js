@@ -1,5 +1,6 @@
 // Các ca phía Quản lý của REVIEW_NOI_ENGINE3_V34_LAN_5 (02–06): vỏ Quản lý v7 trên Firebase giả lập.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_ql/e2e_ql_review5.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');

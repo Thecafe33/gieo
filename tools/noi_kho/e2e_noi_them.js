@@ -1,5 +1,6 @@
 // Mở két tay, phí bán qua App, chỉ tiêu ngày và lịch sử cả tuần của quầy mới trên Firebase giả lập.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_them.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
@@ -63,11 +64,11 @@ const duong = k => k.replace(/-/g, '/');
   await p.goto(URL_);
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.in && NoiKho.napChiTieu, null, { timeout: 30000 });
   await p.evaluate(() => { window.TB = []; const g = window.toast; window.toast = m => { TB.push(m); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); });
-  const cho = async f => { for (let i = 0; i < 60; i++) { if (await f()) return true; await ngu(200); } return false; };
   const tb = () => p.evaluate(() => TB.join(' | '));
   const nhatKy = () => p.evaluate(async () => (await NoiKho.st.collection('cash_drawer_logs_gieogieo').get()).docs.map(d => d.data()));
   const an = id => p.evaluate(id => $(id).classList.contains('an'), id);
 
+  const cho = async f => { for (let i = 0; i < 60; i++) { if (await f()) return true; await ngu(200); } return false; };
   // ── chỉ tiêu ──
   kiem('viên trên đầu màn hiện đúng % hôm nay (68 000 / 100 000)', await cho(() => p.evaluate(() => document.querySelector('.bnp .chu').textContent === '68%')), await p.evaluate(() => document.querySelector('.bnp .chu').textContent));
   await p.evaluate(() => moCb()); await ngu(800);
@@ -76,6 +77,13 @@ const duong = k => k.replace(/-/g, '/');
   await p.screenshot({ path: process.env.ANH || '/tmp/them_ct.png' });
   await p.evaluate(() => dongLop('o-cb')); await ngu(400);
   kiem('chụp doanh thu ngày đã qua để tính tháng', await cho(async () => Number(HOM_NAY.slice(8)) === 1 || !!(await p.evaluate(async ym => (await NoiKho.st.collection('staff_target_days_gieogieo').doc(ym).get()).data(), HOM_NAY.slice(0, 7)))), null);
+
+  // tháng này chưa đặt chỉ tiêu → dùng cấu hình tháng gần nhất trước đó
+  await p.evaluate(async ([cu, nay]) => { const col = NoiKho.st.collection('staff_target_config_gieogieo'), x = (await col.doc(nay).get()).data(); await col.doc(cu).set({ ...x, weekday: { 0: 200000, 1: 200000, 2: 200000, 3: 200000, 4: 200000, 5: 200000, 6: 200000 } }); await col.doc(nay).delete(); }, ['2026-01', HOM_NAY.slice(0, 7)]);
+  await p.goto(URL_);
+  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.in && NoiKho.napChiTieu, null, { timeout: 30000 });
+  await p.evaluate(() => { window.TB = []; const g = window.toast; window.toast = m => { TB.push(m); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); });
+  kiem('tháng chưa đặt chỉ tiêu: lấy theo tháng gần nhất', await cho(() => p.evaluate(() => document.querySelector('.bnp .chu').textContent === '34%')), await p.evaluate(() => document.querySelector('.bnp .chu').textContent));
 
   // ── mở két ──
   await p.evaluate(() => moKet()); await ngu(200);

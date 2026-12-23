@@ -1,5 +1,6 @@
 // Các lỗi nêu trong «Posgieo 2.0/REVIEW_NOI_ENGINE3_V34.md» (tiền, mất đơn, quà tặng, bổ sung bill, doanh thu, đăng xuất).
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_review.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');

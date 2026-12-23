@@ -1,5 +1,6 @@
 // Chuông, việc được giao, cần cân lại, trách nhiệm, dùng bù của vỏ trên Firebase giả lập.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_bao.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
@@ -32,7 +33,7 @@ const DU_LIEU = () => {
   const prepTx = {};
   // 14 ngày bán trân châu đều (rải cả ngày) để máy tính được «nên nấu».
   for (let n = 1; n <= 16; n++) for (let h = 0; h < 24; h += 2)
-    prepTx['h' + n + '_' + h] = { businessDate: ngayTruoc(n), prepId: 'pearl', prepName: 'Trân châu', type: 'CONSUMPTION', qty: -2000, createdAt: new Date(Date.parse(ngayTruoc(n) + 'T' + p2(h) + ':00:00+07:00')).toISOString() };
+    prepTx['h' + n + '_' + h] = { businessDate: ngayTruoc(n), prepId: 'pearl', prepName: 'Trân châu', type: 'CONSUMPTION', qty: -200, createdAt: new Date(Date.parse(ngayTruoc(n) + 'T' + p2(h) + ':00:00+07:00')).toISOString() };
   return {
     employees_gieogieo: { e1: { fullName: 'Lan Thử', pin: '1111', active: true, payType: 'hourly', hourlyRate: 25000 }, e2: { fullName: 'Minh Thử', pin: '2222', active: true, payType: 'hourly', hourlyRate: 22000 } },
     employee_shifts_gieogieo: { s1: { employeeId: 'e1', employeeName: 'Lan Thử', businessDate: HOM_NAY, checkedInAt: gioTruoc(3) }, s2: { employeeId: 'e2', employeeName: 'Minh Thử', businessDate: HOM_NAY, checkedInAt: gioTruoc(2) } },
@@ -104,7 +105,8 @@ const DU_LIEU = () => {
   await cho(() => p.evaluate(() => CB.het.length && CB.nau.length && HAN.length), 15000);
   const cb = await p.evaluate(() => ({ het: CB.het, nau: CB.nau, han: HAN, so: document.querySelector('.bnp .tr em').textContent }));
   kiem('chuông: mã đã dùng hết theo sổ', cb.het.length === 1 && cb.het[0][1] === 'STA', cb.het);
-  kiem('chuông: nên nấu theo nhịp bán 14 ngày', cb.nau.length === 1 && /Trân châu — nấu/.test(cb.nau[0][0]), cb.nau);
+  const toiMuon = VN().getUTCHours() >= 21;            // cuối ngày máy thôi gợi ý nấu (luật của POS)
+  kiem('chuông: nên nấu theo nhịp bán 14 ngày', toiMuon ? cb.nau.length === 0 : cb.nau.length === 1 && /Trân châu — nấu/.test(cb.nau[0][0]), cb.nau);
   kiem('chuông: lô sắp hết hạn', cb.han.length === 1 && /LO1/.test(cb.han[0][1]), cb.han);
   kiem('chuông: số trên biểu tượng = tổng việc thật', cb.so === String(cb.het.length + cb.nau.length + cb.han.length), cb.so);
   await p.evaluate(() => moCb()); await anh('chuong');

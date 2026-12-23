@@ -110,7 +110,8 @@
     const d = await N.st.collection(CFG).doc(ym).get();
     if (d.exists) return stPickConfig(ym, [{ id: d.id, ...d.data() }]);
     const id = window.firebase.firestore.FieldPath.documentId();
-    const s = await N.st.collection(CFG).where(id, '<', ym).orderBy(id, 'desc').limit(1).get();
+    // Không sắp xếp ngược theo mã tài liệu (Firestore từ chối) — mỗi tháng một bản, đọc hết các tháng trước rồi chọn.
+    const s = await N.st.collection(CFG).where(id, '<', ym).get();
     return stPickConfig(ym, s.docs.map(x => ({ id: x.id, ...x.data() })));
   }
   // Chụp doanh thu các ngày đã qua trong tháng (chụp rồi không chụp lại); ngày đọc lỗi thì lượt sau chụp tiếp.

@@ -1,5 +1,6 @@
 // Vỏ Quản lý v7 ▸ Cài đặt: cửa hàng, quy trình ca, tự động, nhật ký — trên Firebase giả lập, đọc lại máy chủ sau mỗi thao tác.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_ql/e2e_ql_cai.js"
+process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
