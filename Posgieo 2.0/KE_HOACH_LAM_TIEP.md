@@ -15,7 +15,7 @@ Hạn của chủ dự án: **08:00 ngày 24/12** có bản hoàn chỉnh, trừ
 | 4 | xong 24/12 | C1, C2 | `manage`: chi phí Gieo, trả tiền nhà cung cấp |
 | 5 | xong 24/12 | C3, C7, C10 | `manage`: chấm công, lương cố định, bảng lương |
 | 6 | xong 24/12 | C4, C6 | `manage`: tài sản, vốn và hoà vốn |
-| 7 | 05:55 | C5 | `manage`: mục tiêu |
+| 7 | xong 24/12 | C5 | `manage`: mục tiêu |
 | 8 | 07:00 | rà soát | Kiểm thử toàn bộ, việc trước khi deploy, báo cáo trước 08:00 |
 
 C5 là màn mới, lẽ ra chờ duyệt mẫu. Vì hạn 08:00 nên làm thẳng theo dáng `manage`, gửi ảnh để duyệt sau.

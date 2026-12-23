@@ -61,6 +61,8 @@
 
 - **Tài sản và vốn Gieo trong `manage.html`** (24/12, chưa deploy, C4, C6): tab Tài sản có từng quán Gieo (`assets_gieogieo`, đúng dạng quanlygieo, có «giá trị thu hồi» — khấu hao = (giá − thu hồi) ÷ số tháng; đổi thì ghi dấu `pl_dirty` từ ngày mua); tab Điểm hoà vốn có nút «Vốn & thu hồi» từng quán (`finance_gieogieo/current`: vốn ban đầu, tiền dự trữ, ngày bắt đầu thu hồi — ghi gộp). Kiểm: `tools/ql_giao_dien/e2e_manage_tai_san_gieo.js`.
 
+- **Mục tiêu Gieo trong `manage.html`** (24/12, chưa deploy, C5): tab Mục tiêu ▸ «Đặt chỉ tiêu chủ» (`config_history_gieogieo` theo ngày áp dụng, chung mọi quán; kèm chỉ số khác + ngân sách lương; cùng ngày thì ghi đè; ngày đã qua hỏi lại và ghi dấu `pl_dirty` `_all`) và «Chỉ tiêu nhân viên» từng quán (`staff_target_config_gieogieo/{YYYY-MM}`, `stPickConfig` / `stDailyTargets` chép y posgieo). Kiểm: `tools/ql_giao_dien/e2e_manage_muc_tieu_gieo.js`.
+
 ## Kế hoạch & tài liệu
 - **Đọc trước tiên: `docs/TRANG_THAI.md`** (bản hiện hành, việc còn mở, bản đồ tài liệu).
 - **Gói chờ deploy (16/11)**: `giao_file/dot_16-11_GOP_v22_gaunoel_quanly/` gồm 2 đợt CHƯA deploy (Gấu Noel v4, quanlygieo gộp) + file Hosting đợt 12/11 đã deploy (chép đè lại vô hại, JS giống hệt) — CHỈ Hosting, chủ dự án deploy một lượt. Sửa file thuộc gói → dựng lại gói gộp từ `ban_deploy/giangsinh/`.

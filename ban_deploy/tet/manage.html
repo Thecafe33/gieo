@@ -346,6 +346,17 @@ html[data-theme="dark"] .outlet-widget{background:radial-gradient(ellipse at 12%
 .cost-store .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .cost-store .panel-head h2{display:flex;align-items:center}
 .be-von{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.kpi-big{font-size:26px!important;font-weight:750;min-height:56px}
+.kpi-tong{margin:2px 0 12px;font-size:15px}.kpi-tong b{font-size:22px}
+.kpi-more{margin:0 0 14px;border:1px solid var(--line);border-radius:14px;padding:0 14px}.kpi-more>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:650}
+.kpi-hist{margin-bottom:12px}
+.st-note{margin:0 0 14px!important}
+.st-thu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin-top:12px}
+.st-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:12px}
+.st-cal>i{text-align:center;font-style:normal;font-size:11px;font-weight:700;color:var(--sub)}
+.st-cal>button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;padding:2px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer}
+.st-cal>button b{font-size:14px}.st-cal>button small{font-size:10.5px}
+.st-cal>button.off{background:var(--fill);color:var(--sub);border-style:dashed}
 .gg-chi{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.gg-chi-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.gg-chi-head span{display:flex;flex-wrap:wrap;gap:8px}
 .cost-cats{display:grid;gap:7px;margin-bottom:14px}
 .cost-cat{display:grid;grid-template-columns:minmax(120px,1.1fr) 2fr auto;align-items:center;gap:12px;font-size:13px}
@@ -1501,6 +1512,49 @@ function gieoTargetForRange(hist, from, to, off, id){
   let sum = 0;
   for(let d = parseDkey(from); dkey(d) <= to; d = addDays(d, 1)){ if(isStoreOff(off, dkey(d), id)) continue; const t = gieoTargetsOn(hist, dkey(d)); sum += (Number(t.aov)||0) * (Number(t.billsPerDay)||0); }
   return Math.round(sum);
+}
+
+// [CHỈ TIÊU CHỦ GIEO] config_history_gieogieo — mỗi phiên bản { effectiveFrom, targets, labor } như quanlygieo (dùng chung mọi quán Gieo).
+const GG_KPI_DEF = { targets: { aov:46000, billsPerDay:60, ipt:1.73, cogsPct:33, laborCupTarget:3000, laborBillTarget:5200, wasteTargetPct:3, remakeTargetPct:2, stockoutTargetPct:2 },
+  labor: { fulltimeCost:6500000, parttimeHourly:18000, parttimeCount:2, parttimeHoursPerPerson:75 } };
+async function readGieoKpi(){
+  await ensureAuth();
+  const s = await fstore.collection('config_history_gieogieo').orderBy('effectiveFrom').get();
+  return s.docs.map(d=>({ ...d.data(), id: d.id })).sort((a,b)=>String(a.effectiveFrom||'').localeCompare(String(b.effectiveFrom||'')));
+}
+async function writeGieoKpi(v){
+  await ensureAuth(); const from = v.effectiveFrom; validDate(from);
+  const so = (obj, def)=>{ const o = {}; Object.keys(obj || {}).forEach(k=>{ if(!(k in def)) return; const n = Number(obj[k]); if(!Number.isFinite(n) || n < 0 || n > 100000000000) throw new Error('Có ô không phải số hợp lệ.'); o[k] = n; }); return o; };
+  const targets = so(v.targets, GG_KPI_DEF.targets), labor = so(v.labor, GG_KPI_DEF.labor);
+  if(!(targets.aov > 0) || !(targets.billsPerDay > 0)) throw new Error('Nhập giá trị đơn và số đơn mỗi ngày lớn hơn 0.');
+  if(targets.cogsPct >= 100) throw new Error('Tỷ lệ giá vốn phải dưới 100%.');
+  const hist = await readGieoKpi(); let base = null;
+  for(const h of hist){ if((h.effectiveFrom || '') <= from) base = h; else break; }
+  const rec = { effectiveFrom: from, targets: { ...GG_KPI_DEF.targets, ...(base && base.targets || {}), ...targets }, labor: { ...GG_KPI_DEF.labor, ...(base && base.labor || {}), ...labor }, createdAt: vnDate().toISOString() };
+  const col = fstore.collection('config_history_gieogieo');
+  // Đã có phiên bản đúng ngày này → ghi đè lên nó (hai bản cùng ngày thì không biết bản nào thắng).
+  if(base && base.effectiveFrom === from) await col.doc(base.id).set(rec, { merge: true });
+  else await col.add(rec);
+  _ggConfig = null;
+  if(from < dkey(vnDate())){ const at = vnDate().toISOString(); await fstore.collection('pl_dirty_gieogieo').doc('_all').set({ m: { [from + '_']: at }, at }, { merge: true }).catch(e=>console.warn('[lãi/lỗ] không ghi được dấu chỉ tiêu', e)); }
+  fstore.collection('audit_logs_gieogieo').add({ action: 'update', entity: 'kpi', entityId: from, details: rec.targets, actor: 'management', source: 'manage', createdAt: rec.createdAt }).catch(e=>console.warn('[audit] không ghi được', e));
+}
+// [CHỈ TIÊU NHÂN VIÊN] staff_target_config_gieogieo/{YYYY-MM} của từng quán — quầy chỉ hiện % đã đạt.
+async function readGieoStaffTarget(store){
+  await ggStoreCheck(store);
+  const s = await fstore.collection(ggName('staff_target_config_gieogieo', store)).get();
+  return s.docs.map(d=>({ ...d.data(), id: d.id }));
+}
+async function writeGieoStaffTarget(store, ym, v){
+  await ggStoreCheck(store);
+  if(!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(ym)) throw new Error('Tháng không hợp lệ.');
+  const tien = x=>{ const n = Math.round(Number(x) || 0); if(!Number.isSafeInteger(n) || n < 0 || n > 100000000000) throw new Error('Số tiền không hợp lệ.'); return n; };
+  const weekday = {}; ['0','1','2','3','4','5','6'].forEach(k=>{ weekday[k] = tien((v.weekday || {})[k]); });
+  const mode = v.mode === 'month' ? 'month' : 'weekday';
+  const data = { mode, weekday, monthTotal: mode === 'month' ? tien(v.monthTotal) : 0, offDays: (v.offDays || []).filter(k=>String(k).startsWith(ym + '-')).sort(), updatedAt: vnDate().toISOString() };
+  if(mode === 'month' ? !(data.monthTotal > 0) : !Object.values(weekday).some(n=>n > 0)) throw new Error('Nhập chỉ tiêu trước khi lưu.');
+  await fstore.collection(ggName('staff_target_config_gieogieo', store)).doc(ym).set(data);
+  fstore.collection('audit_logs_gieogieo').add({ action: 'update', entity: 'staff_target', entityId: ym, details: { mode, offDays: data.offDays.length }, storeId: store, actor: 'management', source: 'manage', createdAt: data.updatedAt }).catch(e=>console.warn('[audit] không ghi được', e));
 }
 
 // ==========================================================================
@@ -3227,7 +3281,7 @@ async function billLivePL(id,day){
     return result;
   }finally{PL_FILL_BUSY.delete(id)}
 }
-return{readGieoCapital,writeGieoCapital,readGieoPurchases,writeGieoPoPayment,readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
+return{readGieoKpi,writeGieoKpi,readGieoStaffTarget,writeGieoStaffTarget,GG_KPI_DEF,readGieoCapital,writeGieoCapital,readGieoPurchases,writeGieoPoPayment,readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
 
 })();
 
@@ -4160,7 +4214,7 @@ function payrollView(){
 function targetView(){
  const month=state.targetMonth,days=vnDate(Number(month.slice(0,4)),Number(month.slice(5)),0).getDate(),own=goals[month]||{},gieo=goalForMonth(month,'gieo'),count=live.records.filter(s=>s.active!==false).length;
  const mEnd=month+'-'+String(days).padStart(2,'0'),ggT=stores.filter(s=>s.brand==='gieo'&&s.active).map(st=>({st,off:offDaysOf(st.id,month+'-01',mEnd,live.tOff),goal:goalForRange(st.id,month+'-01',mEnd,live.tOff||null)}));
- return pageHead('Mục tiêu doanh thu','Mục tiêu tháng và mức đang có hiệu lực.',dateControl('month',month,'state.targetMonth=this.value;render()','Tháng mục tiêu'))+`<div class="target-layout"><form class="panel form-panel" onsubmit="saveTargets(event)"><div class="panel-head"><h2>Tháng ${month.slice(5)}/${month.slice(0,4)}</h2><span class="pill">${days} ngày</span></div>${[...hrStores(),{id:'all',name:'Mục tiêu chung',meta:'Mức kỳ vọng của toàn hệ thống',c:'var(--green)'}].map(st=>{const inherited=backend.targetMonthValue(goals,month,st.id);return `<div class="target-field"><div><label for="goal-${st.id}"><i class="swatch" style="background:${st.c}"></i>${esc(st.name)}</label><small>${st.id==='all'?'Đặt riêng, không bắt buộc bằng tổng từng quán':esc(st.meta)}</small></div><div><input class="input num" id="goal-${st.id}" name="${st.id}" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="${groupMoneyInput(own[st.id]||'')}" placeholder="${inherited?groupMoneyInput(inherited.value)+' đang dùng':'Chưa đặt'}" oninput="formatGoalInput(this,${days})" onblur="validateGoalInput(this)"><small id="daily-${st.id}" style="text-align:right">${inherited?'≈ '+money(inherited.value/days)+' ₫ / ngày':''}</small></div></div>`}).join('')}<p class="small muted">Ô trống dùng mức tháng gần nhất trước đó.</p><div class="form-actions">${goals[month]?'<button type="button" class="btn secondary" onclick="deleteTargetMonth()">Xoá mức tháng này</button>':''}<button type="submit" class="btn">${icon('check')}Lưu mục tiêu</button></div></form><aside class="panel target-explainer"><h2>Gieo Gieo · chỉ đọc</h2><p>Mục tiêu lấy từ Quản lý Gieo theo AOV × số bill/ngày, áp dụng theo từng ngày có hiệu lực.</p><div class="detail-row"><span>Tháng này · mỗi điểm</span><b>${money(gieo)}đ</b></div>${ggT.some(x=>x.off)?ggT.map(x=>`<div class="detail-row"><span>Gieo ${esc(x.st.code)} · nghỉ ${x.off} ngày</span><b>${money(x.goal)}đ</b></div>`).join('')+`<div class="detail-row"><span>${count} điểm đang mở · trừ ngày nghỉ</span><b>${money(ggT.reduce((n,x)=>n+x.goal,0))}đ</b></div>`:`<div class="detail-row"><span>${count} điểm đang mở</span><b>${money(gieo*count)}đ</b></div>`}<p>Sửa mục tiêu Gieo tại Quản lý Gieo › Cấu hình. Mục tiêu chung ở đây là mức bạn đặt riêng cho toàn hệ thống.</p><div class="target-history">${Object.keys(goals).filter(m=>['tc33','xofa','all'].some(k=>Number(goals[m]?.[k])>0)).sort().reverse().map(m=>`<button class="btn secondary" type="button" onclick="state.targetMonth='${m}';render()">Tháng ${m.slice(5)}/${m.slice(0,4)}</button>`).join('')}</div></aside></div>${offPanel(month)}${footer('secondary-footer')}`;
+ return pageHead('Mục tiêu doanh thu','Mục tiêu tháng và mức đang có hiệu lực.',dateControl('month',month,'state.targetMonth=this.value;render()','Tháng mục tiêu'))+`<div class="target-layout"><form class="panel form-panel" onsubmit="saveTargets(event)"><div class="panel-head"><h2>Tháng ${month.slice(5)}/${month.slice(0,4)}</h2><span class="pill">${days} ngày</span></div>${[...hrStores(),{id:'all',name:'Mục tiêu chung',meta:'Mức kỳ vọng của toàn hệ thống',c:'var(--green)'}].map(st=>{const inherited=backend.targetMonthValue(goals,month,st.id);return `<div class="target-field"><div><label for="goal-${st.id}"><i class="swatch" style="background:${st.c}"></i>${esc(st.name)}</label><small>${st.id==='all'?'Đặt riêng, không bắt buộc bằng tổng từng quán':esc(st.meta)}</small></div><div><input class="input num" id="goal-${st.id}" name="${st.id}" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="${groupMoneyInput(own[st.id]||'')}" placeholder="${inherited?groupMoneyInput(inherited.value)+' đang dùng':'Chưa đặt'}" oninput="formatGoalInput(this,${days})" onblur="validateGoalInput(this)"><small id="daily-${st.id}" style="text-align:right">${inherited?'≈ '+money(inherited.value/days)+' ₫ / ngày':''}</small></div></div>`}).join('')}<p class="small muted">Ô trống dùng mức tháng gần nhất trước đó.</p><div class="form-actions">${goals[month]?'<button type="button" class="btn secondary" onclick="deleteTargetMonth()">Xoá mức tháng này</button>':''}<button type="submit" class="btn">${icon('check')}Lưu mục tiêu</button></div></form><aside class="panel target-explainer"><h2>Gieo Gieo</h2><p>Chỉ tiêu chủ = giá trị đơn × số đơn mỗi ngày, áp dụng theo từng ngày có hiệu lực, chung mọi quán Gieo.</p><div class="detail-row"><span>Tháng này · mỗi điểm</span><b>${money(gieo)}đ</b></div>${ggT.some(x=>x.off)?ggT.map(x=>`<div class="detail-row"><span>Gieo ${esc(x.st.code)} · nghỉ ${x.off} ngày</span><b>${money(x.goal)}đ</b></div>`).join('')+`<div class="detail-row"><span>${count} điểm đang mở · trừ ngày nghỉ</span><b>${money(ggT.reduce((n,x)=>n+x.goal,0))}đ</b></div>`:`<div class="detail-row"><span>${count} điểm đang mở</span><b>${money(gieo*count)}đ</b></div>`}<div class="be-von"><button class="btn" type="button" onclick="ggKpiOpen()">${icon('edit')}Đặt chỉ tiêu chủ</button></div><h3 class="be-aside-h">Chỉ tiêu nhân viên</h3><div class="be-von">${(live.records||[]).filter(r=>r.active!==false).map(r=>`<button class="btn secondary" type="button" onclick="ggStOpen('${esc(r.id)}')">${icon('edit')}Gieo ${esc(r.id.toUpperCase())}</button>`).join('')||'<p>Chưa có quán Gieo.</p>'}</div><p>Quầy chỉ hiện phần trăm đã đạt, không hiện số tiền. Mục tiêu chung ở đây là mức bạn đặt riêng cho toàn hệ thống.</p><div class="target-history">${Object.keys(goals).filter(m=>['tc33','xofa','all'].some(k=>Number(goals[m]?.[k])>0)).sort().reverse().map(m=>`<button class="btn secondary" type="button" onclick="state.targetMonth='${m}';render()">Tháng ${m.slice(5)}/${m.slice(0,4)}</button>`).join('')}</div></aside></div>${offPanel(month)}${footer('secondary-footer')}`;
 }
 // [NGÀY NGHỈ GIEO — 16/10] Đặt / bỏ ngày nghỉ từng quán Gieo. Ghi special_days_gieogieo.offStores (backend.writeOffDays);
 // Quản lý Gieo đọc cùng chỗ → mục tiêu ngày nghỉ = 0 ở cả hai app.
@@ -4348,6 +4402,72 @@ async function ggVonSave(event,store){
  event.preventDefault();const f=new FormData(event.target),button=event.target.querySelector('[type="submit"]');button.disabled=true;
  const v={initialInvestment:goalNumber(f.get('initialInvestment')||0),cashReserve:goalNumber(f.get('cashReserve')||0),recoveryStartDate:f.get('recoveryStartDate')||null};
  const ok=await commitAction('ggvon:'+store,()=>backend.writeGieoCapital(store,v),async()=>{closeDialog();invalidateViews('hoavon','rev');await loadCurrent(true);toast('Đã lưu vốn và mốc thu hồi.')});
+ if(!ok&&button.isConnected)button.disabled=false;
+}
+// CHỈ TIÊU CHỦ GIEO (giá trị đơn × số đơn) + chỉ số khác, ngân sách lương — lưu theo phiên bản như quanlygieo.
+const GG_KPI_EXTRA=[['targets','ipt','Số món / đơn'],['targets','cogsPct','Giá vốn %'],['targets','wasteTargetPct','Hao hụt %'],['targets','remakeTargetPct','Làm lại %'],['targets','laborCupTarget','Công / ly · ₫'],['targets','laborBillTarget','Công / đơn · ₫'],['labor','fulltimeCost','Lương toàn thời gian / tháng · ₫'],['labor','parttimeHourly','Bán thời gian / giờ · ₫'],['labor','parttimeCount','Số người bán thời gian'],['labor','parttimeHoursPerPerson','Giờ / người / tháng']];
+async function ggKpiOpen(){
+ openDialog('Chỉ tiêu chủ · Gieo Gieo','<p class="inline-note">Đang đọc…</p>');
+ let hist;try{hist=await backend.readGieoKpi()}catch(err){openDialog('Chỉ tiêu chủ · Gieo Gieo',`<p class="empty">${esc(friendlyError(err))}</p>`);return}
+ const today=currentDate(),cur=[...hist].reverse().find(h=>(h.effectiveFrom||'')<=today),D=backend.GG_KPI_DEF,v={targets:{...D.targets,...(cur?.targets||{})},labor:{...D.labor,...(cur?.labor||{})}};
+ const tien=k=>/aov|Target$|Cost|Hourly/.test(k)&&!/Pct$/.test(k);
+ const o=(g,k,label,big)=>`<div class="field"><label for="kpi-${k}">${label}</label><input class="input num${big?' kpi-big':''}" id="kpi-${k}" data-g="${g}" data-k="${k}" inputmode="${tien(k)||k==='billsPerDay'?'numeric':'decimal'}" autocomplete="off" maxlength="17" value="${tien(k)?groupMoneyInput(v[g][k]):esc(v[g][k])}" oninput="${tien(k)?'this.value=groupMoneyInput(this.value);':''}ggKpiNote()"></div>`;
+ openDialog('Chỉ tiêu chủ · Gieo Gieo',`<form class="exp-form" onsubmit="ggKpiSave(event)"><div class="field"><label for="kpiFrom">Áp dụng từ ngày</label><input class="input" id="kpiFrom" type="date" required value="${today}"></div><div class="form-grid">${o('targets','aov','Giá trị đơn · ₫',1)}${o('targets','billsPerDay','Số đơn / ngày',1)}</div><p class="kpi-tong" id="kpiTong"></p><details class="kpi-more"><summary>Chỉ số khác và ngân sách lương</summary><div class="form-grid">${GG_KPI_EXTRA.map(([g,k,l])=>o(g,k,l)).join('')}</div><p class="small muted" id="kpiLuong"></p></details>${hist.length?`<div class="kpi-hist"><b>Đã đặt</b>${[...hist].reverse().slice(0,8).map(h=>`<div class="detail-row"><span>Từ ${dateVN(h.effectiveFrom)}</span><b>${money(h.targets?.aov||0)} ₫ × ${esc(h.targets?.billsPerDay||0)} đơn</b></div>`).join('')}</div>`:'<p class="small muted">Chưa đặt lần nào — đang dùng mức mặc định.</p>'}<div class="form-actions"><button type="button" class="btn secondary" onclick="closeDialog()">Huỷ</button><button type="submit" class="btn">Lưu</button></div></form>`);
+ ggKpiNote();
+}
+function ggKpiRead(){const v={targets:{},labor:{}};document.querySelectorAll('#dialog [data-k]').forEach(i=>{const t=i.value.trim();v[i.dataset.g][i.dataset.k]=/aov|Target$|Cost|Hourly/.test(i.dataset.k)&&!/Pct$/.test(i.dataset.k)?goalNumber(t||0):Number(t.replace(',','.')||0)});return v}
+function ggKpiNote(){
+ const o=$('#kpiTong');if(!o)return;const v=ggKpiRead(),L=v.labor,day=v.targets.aov*v.targets.billsPerDay;
+ o.innerHTML=day>0?`Mỗi quán <b class="num">${money(day)} ₫</b> / ngày`:'';
+ $('#kpiLuong').textContent='Ngân sách lương: '+money(L.fulltimeCost+L.parttimeHourly*L.parttimeCount*L.parttimeHoursPerPerson)+' ₫ / tháng (dùng cho ngày chưa có chấm công, lịch).';
+}
+async function ggKpiSave(event){
+ event.preventDefault();const button=event.target.querySelector('[type="submit"]'),v={...ggKpiRead(),effectiveFrom:$('#kpiFrom').value};
+ if(v.effectiveFrom<currentDate()&&!confirm('Áp dụng từ ngày đã qua: lãi / lỗ và mục tiêu của các ngày từ đó sẽ tính lại. Lưu?'))return;
+ button.disabled=true;
+ const ok=await commitAction('ggkpi',()=>backend.writeGieoKpi(v),async()=>{closeDialog();invalidateViews('target','rev','hoavon');await loadCurrent(true);toast('Đã lưu chỉ tiêu.')});
+ if(!ok&&button.isConnected)button.disabled=false;
+}
+// CHỈ TIÊU NHÂN VIÊN — stPickConfig / stDailyTargets chép y posgieo + quanlygieo.
+function stPickConfig(ym,docs){let best=null;(docs||[]).forEach(x=>{if(x&&x.id&&x.id<=ym&&(!best||x.id>best.id))best=x});if(!best)return null;return{mode:best.mode==='month'?'month':'weekday',weekday:{...(best.weekday||{})},monthTotal:Number(best.monthTotal)||0,offDays:best.id===ym?(best.offDays||[]).filter(k=>String(k).startsWith(ym+'-')):[],fromMonth:best.id}}
+function stDailyTargets(ym,cfg){
+ const out={};if(!cfg)return out;const [y,m]=ym.split('-').map(Number),n=vnDate(y,m,0).getDate(),off=new Set(cfg.offDays||[]),keys=[];
+ for(let i=1;i<=n;i++)keys.push(ym+'-'+String(i).padStart(2,'0'));
+ const soNgayBan=keys.filter(k=>!off.has(k)).length;
+ keys.forEach(k=>{if(off.has(k))out[k]=0;else if(cfg.mode==='month')out[k]=soNgayBan?(Number(cfg.monthTotal)||0)/soNgayBan:0;else out[k]=Number((cfg.weekday||{})[String(vnDate(k+'T12:00:00').getDay())])||0});
+ return out;
+}
+const ST_THU=[['1','T2'],['2','T3'],['3','T4'],['4','T5'],['5','T6'],['6','T7'],['0','CN']];
+let GG_ST=null;
+function stShortMoney(v){v=Number(v)||0;if(v>=1e6)return(v/1e6).toLocaleString('vi-VN',{maximumFractionDigits:2})+'tr';if(v>=1e3)return Math.round(v/1e3).toLocaleString('vi-VN')+'k';return v?String(Math.round(v)):'0'}
+async function ggStOpen(store){
+ const title='Chỉ tiêu nhân viên · Gieo '+store.toUpperCase();
+ openDialog(title,'<p class="inline-note">Đang đọc…</p>');
+ let docs;try{docs=await backend.readGieoStaffTarget(store)}catch(err){openDialog(title,`<p class="empty">${esc(friendlyError(err))}</p>`);return}
+ GG_ST={store,docs};ggStMonth(state.targetMonth);
+}
+function ggStMonth(ym){
+ if(!/^\d{4}-\d{2}$/.test(ym))return;const cfg=stPickConfig(ym,GG_ST.docs);
+ Object.assign(GG_ST,{ym,mode:cfg?cfg.mode:'weekday',weekday:cfg?cfg.weekday:{},monthTotal:cfg?cfg.monthTotal:0,off:new Set(cfg?cfg.offDays:[]),fromMonth:cfg?cfg.fromMonth:null});ggStRender();
+}
+function ggStRender(){
+ const s=GG_ST,thang=m=>m.slice(5)+'/'+m.slice(0,4);
+ const o=(id,label,v,on)=>`<div class="field"><label for="${id}">${label}</label><input class="input num" id="${id}" inputmode="numeric" autocomplete="off" maxlength="15" value="${v?groupMoneyInput(v):''}" placeholder="0" oninput="this.value=groupMoneyInput(this.value);${on}"></div>`;
+ openDialog('Chỉ tiêu nhân viên · Gieo '+s.store.toUpperCase(),`<form class="exp-form" onsubmit="ggStSave(event)"><div class="field"><label for="stThang">Tháng</label><input class="input" id="stThang" type="month" value="${s.ym}" onchange="ggStMonth(this.value)"></div>${!s.fromMonth?'<p class="inline-note st-note">Tháng này chưa có chỉ tiêu.</p>':s.fromMonth!==s.ym?`<p class="inline-note st-note">Tháng này chưa lưu riêng — đang dùng mức tháng ${thang(s.fromMonth)}. Bấm Lưu để chốt cho tháng ${thang(s.ym)}.</p>`:''}<div class="seg-pick">${[['weekday','Theo thứ'],['month','Theo tháng']].map(([k,l])=>`<label><input type="radio" name="stMode" value="${k}" ${s.mode===k?'checked':''} onchange="GG_ST.mode=this.value;ggStRender()"><span>${l}</span></label>`).join('')}</div>${s.mode==='weekday'?`<div class="st-thu">${ST_THU.map(([k,l])=>o('st-'+k,l,s.weekday[k],`GG_ST.weekday['${k}']=goalNumber(this.value||0);ggStCal()`)).join('')}</div>`:o('stTong','Chỉ tiêu cả tháng · ₫',s.monthTotal,'GG_ST.monthTotal=goalNumber(this.value||0);ggStCal()')}<p class="small muted">Bấm vào ngày để tắt / bật ngày nghỉ (ngày nghỉ không tính chỉ tiêu).</p><div id="stCal" class="st-cal"></div><div id="stSum"></div><div class="form-actions"><button type="button" class="btn secondary" onclick="closeDialog()">Huỷ</button><button type="submit" class="btn">Lưu tháng ${thang(s.ym)}</button></div></form>`);
+ ggStCal();
+}
+function ggStCal(){
+ const s=GG_ST,cal=$('#stCal');if(!cal)return;
+ const t=stDailyTargets(s.ym,{mode:s.mode,weekday:s.weekday,monthTotal:s.monthTotal,offDays:[...s.off]}),keys=Object.keys(t).sort(),lech=(vnDate(keys[0]+'T12:00:00').getDay()+6)%7;
+ cal.innerHTML=ST_THU.map(([,l])=>`<i>${l}</i>`).join('')+'<span></span>'.repeat(lech)+keys.map(k=>{const nghi=s.off.has(k);return `<button type="button" class="${nghi?'off':''}" aria-pressed="${nghi}" aria-label="Ngày ${Number(k.slice(8))}${nghi?', nghỉ':''}" onclick="ggStOff('${k}')"><b>${Number(k.slice(8))}</b><small>${nghi?'Nghỉ':stShortMoney(t[k])}</small></button>`}).join('');
+ const tong=keys.reduce((a,k)=>a+t[k],0),ban=keys.filter(k=>!s.off.has(k)).length;
+ $('#stSum').innerHTML=`<div class="detail-row"><span>Cả tháng</span><b class="num">${money(Math.round(tong))} ₫</b></div><div class="detail-row"><span>Ngày bán / nghỉ</span><b>${ban} / ${keys.length-ban}</b></div><div class="detail-row"><span>Trung bình mỗi ngày bán</span><b class="num">${money(Math.round(ban?tong/ban:0))} ₫</b></div>`;
+}
+function ggStOff(k){const o=GG_ST.off;if(o.has(k))o.delete(k);else o.add(k);ggStCal()}
+async function ggStSave(event){
+ event.preventDefault();const button=event.target.querySelector('[type="submit"]'),s=GG_ST,v={mode:s.mode,weekday:{...s.weekday},monthTotal:s.monthTotal,offDays:[...s.off]};
+ button.disabled=true;
+ const ok=await commitAction('ggst:'+s.store+':'+s.ym,()=>backend.writeGieoStaffTarget(s.store,s.ym,v),async()=>{closeDialog();toast('Đã lưu chỉ tiêu nhân viên.')});
  if(!ok&&button.isConnected)button.disabled=false;
 }
 // TAB CHI PHÍ — TC33 / XOFA nhập + duyệt (POS XOFA gửi từ Ca làm việc); Gieo đọc sổ lãi/lỗ quanlygieo (pl_days)

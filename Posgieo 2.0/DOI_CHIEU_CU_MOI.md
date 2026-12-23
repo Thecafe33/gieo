@@ -29,7 +29,7 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 - [x] **C2. Ghi tiền trả nhà cung cấp** theo phiếu nhận.
 - [x] **C3. Chấm công Gieo**: chưa xem / sửa ca (tab chỉ có The cafe 33 và XOFA).
 - [x] **C4. Tài sản Gieo**: chưa thêm / sửa (khấu hao và thu hồi vốn cần số này).
-- [ ] **C5. Mục tiêu Gieo**: chỉ đọc. Chưa đặt KPI (giá trị đơn × số đơn) và chỉ tiêu nhân viên.
+- [x] **C5. Mục tiêu Gieo**: chỉ đọc. Chưa đặt KPI (giá trị đơn × số đơn) và chỉ tiêu nhân viên.
 - [x] **C6. Điểm hoà vốn Gieo**: chưa sửa vốn ban đầu, tiền dự trữ, mốc thu hồi.
 - [x] **C7. Nhân viên lương cố định**: form ghi «quản lý tại Quản lý Gieo», mà Quản lý mới không có màn này.
 - [x] **C10. Bảng lương Gieo**: mới là cột giờ tham khảo (tiền lương đã tính ở Tổng kết tháng).
