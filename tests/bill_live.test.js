@@ -1,6 +1,6 @@
 // Một ngày/điểm: baseline được chia sẻ; add/change/delete không đọc lại node hay quán khác.
 'use strict';
-const assert=require('assert/strict');const BillLive=require('../bill_live.v1.js');
+const assert=require('assert/strict');const BillLive=require('../'+(process.env.BILL_LIVE||'bill_live.v1.js'));
 const refs=new Map();let reads=0;
 const db={ref(path){if(refs.has(path))return refs.get(path);let rows={},fail,resolve;const handlers={};
  const ref={rows, on(ev,fn,err){(handlers[ev]||(handlers[ev]=new Set())).add(fn);if(err)fail=err},off(ev,fn){handlers[ev]?.delete(fn)},once(){reads++;return new Promise(r=>resolve=r)},emit(ev,key,o){if(ev==='child_removed')delete rows[key];else rows[key]=o;for(const fn of handlers[ev]||[])fn({key,val:()=>o})},ready(){resolve({val:()=>({...rows})})},fail(e){fail(e)},size(){return Object.values(handlers).reduce((n,s)=>n+s.size,0)}};refs.set(path,ref);return ref}};

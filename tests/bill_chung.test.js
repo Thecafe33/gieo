@@ -19,7 +19,7 @@ const B = new Function('db', 'ensureAuth', "const MONTH_KEYS = ['jan','feb','mar
   '\nreturn { billPath, billYearOk, billWinSlide, watchBills };')(db, async () => {});
 
 eq(['tc33', 'xofa', 'gg01', 'gg02'].map(id => B.billPath(id, '2026-10-06')),
-  ['orders/2026/oct/06', 'orders_xolifa/oct/06', 'orders_gieogieo/oct/06', 'orders_gieogieo__gg02/oct/06'], 'Đường dẫn RT đúng như POS từng quán ghi');
+  ['orders/2026/oct/06', 'orders_xolifa/oct/06', 'orders_gieogieo/2026/10/06', 'orders_gieogieo__gg02/2026/10/06'], 'Đường dẫn RT đúng như POS từng quán ghi (quầy Gieo mới có năm)');
 eq([B.billYearOk({ date: '16/10/2026' }, '2026-10-16'), B.billYearOk({ date: '16/10/2025' }, '2026-10-16'), B.billYearOk({ createdAt: 'x' }, '2026-10-16')],
   [true, false, true], 'Bill năm khác (đường dẫn không năm) bị bỏ; TC33 không có date → giữ');
 eq([B.billWinSlide(new Set(['a', 'b', 'c']), 'a', 3), B.billWinSlide(new Set(['a', 'b', 'c']), 'b', 3), B.billWinSlide(new Set(['a', 'b']), 'a', 3)],

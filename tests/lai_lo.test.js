@@ -53,7 +53,8 @@ global.firebase = { firestore: { FieldPath: { documentId: () => ID } } };
 global.localStorage = { getItem: k => (k in LS ? LS[k] : null), setItem: (k, v) => { LS[k] = String(v); } };
 const DA = require('fs').readdirSync(path.join(__dirname, '..')).filter(f => /^data_access\.v\d+\.js$/.test(f)).sort((a, b) => +a.match(/\d+/)[0] - +b.match(/\d+/)[0]).pop();
 global.GieoData = require(path.join(__dirname, '..', DA)).GieoData;
-require(path.join(__dirname, '..', 'lai_lo.v7.js'));
+const BAN = process.env.LAI_LO || 'lai_lo.v7.js';   // bill_nam_moi.test.js chạy lại cả bộ này với bản v8
+require(path.join(__dirname, '..', BAN));
 const LaiLo = global.LaiLo;
 
 // Quán gg02: dữ liệu riêng nằm ở tên + '__gg02'; dữ liệu dùng chung (giá, công thức, cấu hình…) giữ tên cũ.
@@ -73,6 +74,12 @@ RT['orders_gieogieo__gg02/oct/15'] = {
   a: { total: 50000, date: '15/10/2026', time: '09:00', itemsArray: [{ itemId: 'cf', size: 'M', qty: 2, price: 25000 }] },
   b: { total: 30000, date: '15/10/2026', time: '15:00', itemsArray: [{ itemId: 'lạ', size: 'M', qty: 1, price: 30000 }] }       // món chưa có giá vốn
 };
+
+if (BAN === 'lai_lo.v8.js') {   // quầy mới: bill a ở đường có năm, b ở đường cũ, thêm bill đã huỷ và lượt trừ kho bổ sung → cùng số
+  const cu = RT['orders_gieogieo__gg02/oct/15'];
+  RT['orders_gieogieo__gg02/2026/10/15'] = { a: cu.a, h: { ...cu.a, total: 99000, trangThai: 'huy' }, s: { boSungCua: 'a', total: 0, itemsArray: [] } };
+  delete cu.a;
+}
 
 (async () => {
   const r = await LaiLo.tinh({ fstore, db, storeId: 'gg02', from: '2026-10-15', to: '2026-10-15' });
@@ -115,13 +122,13 @@ RT['orders_gieogieo__gg02/oct/15'] = {
   const r1 = reads['price_history_gieogieo'];
   FS['price_history_gieogieo'].p2 = { itemId: 'sua', effectiveFrom: '2026-10-16', price: 120, createdAt: '2026-10-16T01:00:00Z' };
   reads['price_history_gieogieo'] = 0;
-  delete require.cache[require.resolve(path.join(__dirname, '..', 'lai_lo.v7.js'))]; require(path.join(__dirname, '..', 'lai_lo.v7.js'));   // mở lại app: phiên mới, máy vẫn giữ lịch sử
+  delete require.cache[require.resolve(path.join(__dirname, '..', BAN))]; require(path.join(__dirname, '..', BAN));   // mở lại app: phiên mới, máy vẫn giữ lịch sử
   await global.LaiLo.tinh({ fstore, db, storeId: 'gg02', from: '2026-10-15', to: '2026-10-15' });
   eq([r1 >= 1, reads['price_history_gieogieo'], Object.keys(JSON.parse(LS['lai_lo_hist_v1_price_history_gieogieo']).docs).length], [true, 1, 2],
     'Lịch sử giá: lần sau chỉ đọc 1 mốc mới (createdAt > mốc đã có), trong máy đủ 2 mốc');
   // Cùng lỗi thu hồi vốn: một khoảng không có lương thật không được tự sinh ngân sách.
   FS['hr_settings_gieogieo'].current.useActualLaborCost=true;
-  delete require.cache[require.resolve(path.join(__dirname,'..','lai_lo.v7.js'))];require(path.join(__dirname,'..','lai_lo.v7.js'));
+  delete require.cache[require.resolve(path.join(__dirname,'..',BAN))];require(path.join(__dirname,'..',BAN));
   const zero=await global.LaiLo.tinh({fstore,db,storeId:'gg02',from:'2026-09-01',to:'2026-09-04'});
   eq(zero.days.map(d=>d.luong),[0,0,0,0],'bộ tính dùng chung: ngày cũ không phát sinh lương = 0');
   eq(zero.tomTat.every(d=>d.laborVersion===2&&d.laborCheckedAmount===0),true,'bộ tính dùng chung ghi dấu đã sửa lương');

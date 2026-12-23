@@ -134,6 +134,13 @@ const DU_LIEU = () => {
   await cho(async () => (await billNgay(K2)).length === 1);
   const [id1, o1] = (await billNgay(K2))[0] || [];
   kiem('bill nằm ở ngày đã chọn, mang cờ bổ sung', !!o1 && o1.backfilled === true && o1.backfillMode === 'before_close' && o1.backfillCashTiming === 'after_close' && o1.date === vn(K2), o1);
+  // manage chỉ tính lại lãi ngày cũ khi có dấu này (pl_dirty).
+  const dauLai = async day => !!((((await doc('pl_dirty_gieogieo', 'gg01')) || {}).m || {})[day + '_' + day]);
+  kiem('bán bù ghi dấu tính lại lãi ngày đó', await cho(() => dauLai(K2)), K2);
+  // Đường manage đọc (bill_live.v2) phải thấy đúng bill quầy vừa ghi.
+  await p.addScriptTag({ url: '/bill_live.v2.js' });
+  const duongDoc = await p.evaluate(day => BillLive.gieo('orders_gieogieo', day).paths[0], K2);
+  kiem('manage đọc đúng đường quầy ghi', Object.keys((await rest('GET', duongDoc)) || {}).length > 0, duongDoc);
   const e1 = await cho(async () => ((await dong(K2)).postCloseBills || {})[id1]);
   const h1 = await dong(K2);
   kiem('khoản nộp bổ sung vào hồ sơ đóng ngày', e1 && h1.postCloseBills[id1].cash === 30000 && h1.postCloseBills[id1].timing === 'after_close' && h1.postCloseCashPending === true && h1.status === 'closed', h1);

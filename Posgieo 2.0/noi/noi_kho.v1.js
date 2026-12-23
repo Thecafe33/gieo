@@ -157,6 +157,7 @@
       need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
     });
     bills.set(don.id, { path: r.path, gui: r.gui });
+    if (bs) danhDauLaiLo(r.path);
     if (bs) ghiBoSung(r.path.split('/').pop(), don, data, t, ngayKey(ngay), khongTru, nv || '', r.path);
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => {
@@ -225,6 +226,14 @@
     const ref = hoSoNgay(ngayKey(new Date(don.bs.ngay))), cl = await ref.get();
     if (cl.exists && ((cl.data() || {}).postCloseBills || {})[id]) await ref.update({ ['postCloseBills.' + id]: root.firebase.firestore.FieldValue.delete() });
   }
+  // manage / Quản lý chỉ tính lại lãi một ngày đã qua khi có dấu pl_dirty. Lõi ghi một lượt từ gốc RT nên
+  // data_access không tự thấy — bán bù, xoá hay thêm topping vào bill ngày cũ phải ghi dấu ở đây.
+  function danhDauLaiLo(path) {
+    const day = String(path).split('/').slice(1, 4).join('-'), at = new Date().toISOString();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= ngayKey(new Date())) return;
+    st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: at }, at }, { merge: true })
+      .catch(e => ghiNhat('dau_lai_lo', e.message));
+  }
   N.billCua = id => bills.get(id) || null;
   N.nhoBill = (id, path, gui) => { bills.set(id, { path, gui }); };     // đơn đọc từ máy chủ cũng xoá được
   N.huyBill = async function (don, nv) {
@@ -243,6 +252,7 @@
     if (!kq || !kq.pending) try { await N.khopBoSung(b.path); }
     catch (e) { ghiNhat('bo_sung_kho_loi', e.message); kq = { ...kq, choHoan: 'topping' }; }
     if (kq && kq.choHoan) theoDoiHoan(b.path, don.bill);
+    danhDauLaiLo(b.path);
     if (don.bs) goBoSung(b.path.split('/').pop(), don).catch(baoBoSung(don, 'việc gỡ khoản bổ sung'));
     return kq;
   };
@@ -336,6 +346,7 @@
       try {
         await han(ref.update({ itemsArray: sau, items: sau.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), total: (Number(cur.total) || 0) + bs.amount,
           addons: daCo.concat([{ ...bs, ma, may: MAY, ...(coKho ? { kho: { id: don.id + '_' + ma, need, needPrep } } : {}) }]), bsKhoa: null }));
+        danhDauLaiLo(b.path);
       } catch (e) {
         if (/mạng|máy chủ chậm/.test(e.message)) throw Object.assign(new Error('Chưa rõ đã lưu chưa — mở lại đơn kiểm tra trước khi thu tiền'), { chuaRo: true });
         throw e;

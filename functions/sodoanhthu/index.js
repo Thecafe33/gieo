@@ -55,11 +55,13 @@ async function donXofa(k) {
 }
 async function donGieo(id, k) {
   const p = C.phanNgay(k);
-  const [a, b] = await Promise.all([
+  const [a, cu, moi] = await Promise.all([
     db.collection(ggTen('orders_gieogieo_archive', id)).doc(`${p.mon}_${p.dd}_${p.yyyy}`).get().then(d => d.exists ? (d.data().orders || {}) : {}),
-    rt(`${ggTen('orders_gieogieo', id)}/${p.mon}/${p.dd}`)
+    rt(`${ggTen('orders_gieogieo', id)}/${p.mon}/${p.dd}`),
+    rt(`${ggTen('orders_gieogieo', id)}/${k.replace(/-/g, '/')}`)   // quầy mới: {năm}/{tháng số}/{ngày}
   ]);
-  return C.gopDon(a, b, p.yyyy);
+  // Quầy mới giữ lại bill đã huỷ và có bản ghi trừ kho bổ sung (boSungCua) — không tính vào doanh thu.
+  return C.gopDon(a, { ...(cu || {}), ...(moi || {}) }, p.yyyy).filter(o => o.trangThai !== 'huy' && !o.boSungCua);
 }
 async function doanhThuNgay(quan, k, kho) {
   if (quan === 'tc33') { if (!kho.menu) kho.menu = Object.values((await rt('menu')) || {}).filter(Boolean); return C.tinhTC33(await donTC33(k, kho), kho.menu); }

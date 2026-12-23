@@ -7,6 +7,7 @@ Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn
   PosX.html
   bed_no_nhom.v1.js
   bill_live.v1.js
+  bill_live.v2.js
   cham_cong.v1.js
   cham_cong.v2.js
   cham_cong.v3.js
@@ -65,6 +66,7 @@ Không xoá các file .js bản cũ đang có trong thư mục deploy (máy còn
   lai_lo.v5.js
   lai_lo.v6.js
   lai_lo.v7.js
+  lai_lo.v8.js
   manage.html
   music33.html
   nhac_quan.v8.js

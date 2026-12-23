@@ -1060,8 +1060,8 @@ html[data-theme="dark"] .nqh-chip{background:var(--ink);color:var(--bg)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
 <!-- [LÃI/LỖ GIEO TỰ TÍNH] lớp đổi tên bảng theo quán + bộ tính lãi / lỗ chép nguyên văn từ quanlygieo (tools/tao_lai_lo.js) -->
-<script src="bill_live.v1.js"></script>
-<script src="data_access.v9.js"></script><script src="lai_lo.v7.js"></script>
+<script src="bill_live.v2.js"></script>
+<script src="data_access.v9.js"></script><script src="lai_lo.v8.js"></script>
 <script>
 // Ngày nghiệp vụ theo UTC+7; timestamp/ISO vẫn là thời điểm thật. Không thay Date của SDK.
 function vnDate(...args){
@@ -1443,7 +1443,8 @@ async function gieoStores(){
 function ggName(base, id){ return id === GIEO_LEGACY ? base : base + '__' + id; }
 function gieoLabel(s, many){ if(!many) return 'Gieo Gieo'; const n = s.name || s.id.toUpperCase(); return /gieo/i.test(n) ? n : 'Gieo Gieo · ' + n; }
 // Như fetchOrdersForDate() của quanlygieo: đọc CẢ archive lẫn RT rồi gộp theo mã bill (RT thắng) — bill bổ sung có thể
-// ghi vào RT sau khi ngày đã archive. Đường dẫn RT không có năm → chỉ nhận bill đúng năm.
+// ghi vào RT sau khi ngày đã archive. Đường dẫn RT cũ không có năm → chỉ nhận bill đúng năm.
+// [BILL-NĂM] Quầy mới ghi {gốc}/{năm}/{tháng số}/{ngày} và giữ lại bill đã huỷ — đọc cả hai đường, bỏ bill huỷ.
 async function ggFetchDay(id, k){
   const d = parseDkey(k);
   const mon = MONTH_KEYS[d.getMonth()], dd = pad(d.getDate()), yyyy = d.getFullYear();
@@ -1451,11 +1452,11 @@ async function ggFetchDay(id, k){
   const coArchive = daysBetween(k, dkey(vnDate())) >= 3;
   const [a, b] = await Promise.all([
     coArchive ? fstore.collection(ggName('orders_gieogieo_archive', id)).doc(`${mon}_${dd}_${yyyy}`).get().then(doc=>doc.exists ? (doc.data().orders || {}) : {}) : Promise.resolve({}),
-    typeof window!=='undefined'&&window.BillLive&&k===dkey(vnDate()) ? window.BillLive.read({id,day:k,db,path:billPath(id,k)}) : db.ref(`${ggName('orders_gieogieo', id)}/${mon}/${dd}`).once('value').then(s=>s.val() || {})
+    k===dkey(vnDate()) ? window.BillLive.read({id,day:k,db,...billNguon(id,k)}) : Promise.all(billNguon(id,k).paths.map(p=>db.ref(p).once('value').then(s=>s.val() || {}))).then(([moi,cu])=>({...cu,...moi}))
   ]);
   const byKey = Object.assign({}, a);
   Object.entries(b).forEach(([key, o])=>{ if(o && (!o.date || String(o.date.split('/')[2]) === String(yyyy))) byKey[key] = o; });
-  return Object.values(byKey).filter(Boolean);
+  return Object.values(byKey).filter(window.BillLive.conBill);
 }
 // Mục tiêu Gieo — ĐỌC của quanlygieo, không cấu hình mới: mục tiêu doanh thu ngày = AOV × Bill/ngày của phiên bản
 // config_history_gieogieo có hiệu lực ngày đó (configForDate; chưa có phiên bản nào → DEFAULTS của quanlygieo).
@@ -2413,7 +2414,7 @@ async function readPlDays(records, from, to){
 }
 // ==========================================================================
 // [LÃI/LỖ GIEO TỰ TÍNH — 16/10] Chủ dự án: manage không phải chờ mở quanlygieo mới có lãi / lỗ. Ngày nào CHƯA CÓ
-// bản tóm tắt (pl_days) hoặc bản đã CŨ thì manage tự tính bằng lai_lo.v7.js (chép nguyên văn bộ tính của quanlygieo
+// bản tóm tắt (pl_days) hoặc bản đã CŨ thì manage tự tính bằng lai_lo.v8.js (chép nguyên văn bộ tính của quanlygieo
 // — cùng số) rồi ghi lại pl_days → quanlygieo / máy khác dùng lại, không ai tính lại ngày đã có số.
 //   · "Cũ": ngày đã qua mà bản ghi lúc ngày đó CHƯA HẾT (tính giữa ngày, sau đó còn bán); hôm nay: ghi quá 10 phút.
 //   · Chỉ tính trong PL_COMPUTE_BACK ngày gần nhất (ngày xa hơn: đã có sổ / cache ngày của quanlygieo).
@@ -2818,7 +2819,11 @@ function billPath(id, ymd){
   const d = parseDkey(ymd), mon = MONTH_KEYS[d.getMonth()], dd = pad(d.getDate());
   if(id === 'tc33') return `orders/${d.getFullYear()}/${mon}/${dd}`;
   if(id === 'xofa') return `orders_xolifa/${mon}/${dd}`;
-  return `${ggName('orders_gieogieo', id)}/${mon}/${dd}`;
+  return `${ggName('orders_gieogieo', id)}/${d.getFullYear()}/${pad(d.getMonth()+1)}/${dd}`;
+}
+// Nguồn bill của một ngày cho BillLive: Gieo nghe cả đường quầy mới lẫn đường cũ.
+function billNguon(id, ymd){
+  return id === 'tc33' || id === 'xofa' ? { path: billPath(id, ymd) } : window.BillLive.gieo(ggName('orders_gieogieo', id), ymd);
 }
 // XOFA / Gieo: đường dẫn RT không có năm → bỏ bill năm khác (như xoFetchDay / ggFetchDay).
 function billYearOk(o, ymd){ return !(o && o.date) || String(o.date).split('/')[2] === ymd.slice(0, 4); }
@@ -2839,7 +2844,7 @@ async function watchGieoDayClosed(id, ymd, on, onError){
 }
 async function watchBills(id, ymd, n, on){
   await ensureAuth(); validDate(ymd);
-  if(typeof window!=='undefined'&&window.BillLive){const stop=window.BillLive.listen({id,day:ymd,db,path:billPath(id,ymd)},on);return()=>{stop();window.BillLive.drop(id,ymd)}}
+  if(typeof window!=='undefined'&&window.BillLive){const stop=window.BillLive.listen({id,day:ymd,db,...billNguon(id,ymd)},on);return()=>{stop();window.BillLive.drop(id,ymd)}}
   const ref = db.ref(billPath(id, ymd)).limitToLast(n), win = new Set();
   const add = s => { win.add(s.key); const o = s.val(); if(o && typeof o === 'object' && billYearOk(o, ymd)) on('add', s.key, o); };
   const chg = s => { const o = s.val(); if(o && typeof o === 'object' && billYearOk(o, ymd)) on('change', s.key, o); };

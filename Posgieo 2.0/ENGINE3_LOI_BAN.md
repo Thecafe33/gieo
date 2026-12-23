@@ -28,7 +28,7 @@ Còn bất kỳ app nào chạy `unit_engine.v22.js` (POS cũ, `quanlygieo.html`
 | `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã của bill hôm nay và mọi món máy này đã bán / huỷ mà chưa chốt; cắt nhật ký lô còn 30 dòng. Gọi lúc đóng ca, trước khi đặt hàng |
 | `sale.rows({ itemId \| prepId, day })` | Đọc bill thành dòng sổ |
 
-Bill nằm ở `orders_gieogieo/{năm}/{tháng}/{ngày}/{mã}`. Phân công hao hụt, tóm tắt ngày, ghép pha nhầm và cân mẻ đã tự đọc thêm bill khi lõi bật.
+Bill nằm ở `orders_gieogieo/{năm}/{tháng số}/{ngày}/{mã}` (vd `2026/12/23`). Phân công hao hụt, tóm tắt ngày, ghép pha nhầm và cân mẻ đã tự đọc thêm bill khi lõi bật.
 
 Lỗi trả về từ `done`: lượt ghi bị từ chối hoặc hỏng. Bill vẫn còn trong hộp chờ, `flush()` gửi lại.
 
@@ -48,7 +48,7 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 | Việc | Hệ quả nếu dùng ngay |
 |---|---|
 | `currentStock` chỉ đúng sau `syncStock()` | Cảnh báo tồn thấp và gợi ý đặt hàng đi sau trong ngày |
-| Giá vốn trong lãi lỗ (`quanlygieo`, `manage`) còn đọc `stock_transactions` | Giá vốn thiếu phần bán. Phải chuyển sang đọc bill |
+| `quanlygieo` cũ đọc bill ở đường không năm | Không thấy bill của lõi mới. `manage` đã đọc được (`bill_live.v2.js`, `lai_lo.v8.js`): giá vốn tính từ bill × định mức, sổ kho chỉ dùng cho hao hụt |
 | Sửa bill (thêm, bớt topping) | Chỉ có huỷ rồi bán lại |
 | Huỷ kiểu cũ `consume.reverseSales` | Không hoàn được bill của lõi mới. Dùng `sale.cancel` |
 | Quán khác `gg01` | Cần `data_access.v10` hoặc truyền `rootRef` |
