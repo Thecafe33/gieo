@@ -117,6 +117,69 @@ const web = http.createServer((q, r) => {
   await p.evaluate(() => dong());
   await the('Ly', 'Thêm thao tác'); await ngu(200); await p.click('#pp-noi .chon');
   kiem('ngừng sử dụng', await cho(async () => (await doc('inventory_items_gieogieo', 'cup')).active === false), await doc('inventory_items_gieogieo', 'cup'));
+  // ── các ô thêm: quy cách khác, đơn vị đếm, tỉ trọng, bì gói, nhiều dụng cụ, bao bì ──
+  await p.evaluate(async () => {
+    const st = NoiQL.st;
+    await st.collection('ingredient_original_packs_gieogieo').doc('bi2').set({ name: 'Chai 1 lít', variants: [{ id: 'm', label: 'Có nắp', tareG: 40 }] });
+    for (let i = 2; i <= 6; i++) await st.collection('prep_vessels_gieogieo').doc('v' + i).set({ name: 'Ca ' + i, active: true, variants: [{ id: 'm', label: 'Mặc định', tareG: 100 }] });
+  });
+  await ngu(500);
+  const bamChu = async nhan => { await p.evaluate(nhan => [...document.querySelectorAll('#pp-noi button')].find(b => b.textContent.trim().includes(nhan)).click(), nhan); await ngu(200); };
+  const bat = async nhan => { await p.evaluate(nhan => document.querySelector(`#pp-noi .gat[aria-label="${nhan}"]`).click(), nhan); await ngu(200); };
+  const chon = async (id, v) => { await p.evaluate(([id, v]) => { const x = $(id); x.value = v; x.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]); await ngu(200); };
+  const theoTen = async ten => (await moi('inventory_items_gieogieo')).find(x => x.name === ten);
+
+  await p.evaluate(() => moNl()); await ngu(300);
+  await p.fill('#nl-name', 'Siro đào'); await chon('nl-unit', 'ml');
+  kiem('ml chưa có tỉ trọng thì chưa cân được', await p.evaluate(() => !$('nl-biGoi') && !$('pp-noi').innerText.includes('Dụng cụ cân')), await pp());
+  await p.fill('#nl-tiTrong', '1.3'); await ngu(200);
+  await p.fill('#nl-qcTen', 'chai'); await p.fill('#nl-qcHe', '750'); await p.fill('#nl-gia', '75000');
+  await bamChu('Thêm quy cách'); await p.fill('#qc-ten-0', 'thùng'); await p.fill('#qc-he-0', '9000');
+  await chon('nl-dem', 'k0'); await chon('nl-biGoi', 'bi2');
+  await p.fill('#qc-ten-0', 'thùng');
+  kiem('gõ tên quy cách thì ô đếm theo đổi chữ ngay', await p.evaluate(() => $('nl-dem').nextElementSibling.innerText.trim() === 'thùng'), await p.evaluate(() => $('nl-dem').nextElementSibling.innerText));
+  for (const t of ['Ca 3', 'Ca 2', 'Ca 4', 'Ca 5', 'Ca 6', 'Hộp 2 lít']) await bamChu(t);
+  const cuon = await p.evaluate(async () => { const h = $('o-pp').firstElementChild; h.scrollTop = 200; const truoc = h.scrollTop; themQc(); boQc(1); return [truoc, h.scrollTop]; });
+  kiem('vẽ lại form không nhảy về đầu', cuon[0] > 0 && cuon[0] === cuon[1], cuon);
+  await p.evaluate(() => { const h = $('o-pp').firstElementChild; h.scrollTop = h.scrollHeight; }); await ngu(2500);
+  await p.screenshot({ path: (process.env.ANH2 || '/tmp/ql_kho_form.png').replace('.png', '_moi.png') });
+  await p.click('#nl-luu');
+  kiem('tạo nguyên liệu với các ô mới', await cho(async () => !!(await theoTen('Siro đào'))), await moi('inventory_items_gieogieo'));
+  const sr = await theoTen('Siro đào');
+  kiem('quy cách, đơn vị đếm, giá, tỉ trọng, bì gói', sr.packagingUnits.map(x => x.name + x.baseQty).join() === 'chai750,thùng9000' && sr.countUnitName === 'thùng' && sr.costPerUnit === 100 && sr.densityGPerMl === 1.3 && sr.originalPackId === 'bi2', sr);
+  kiem('tối đa 5 dụng cụ, giữ thứ tự chọn', sr.vesselIds.join() === 'v3,v2,v4,v5,v6', sr.vesselIds);
+  await ngu(500);
+  await p.evaluate(id => moNl(id), sr.id); await ngu(300);
+  kiem('mở lại: đúng quy cách chính và đơn vị đếm', await p.evaluate(() => $('nl-qcTen').value === 'chai' && $('qc-ten-0').value === 'thùng' && $('nl-dem').value === 'k0' && $('nl-gia').value === '75000'), await p.evaluate(() => [$('nl-qcTen').value, $('nl-dem').value, $('nl-gia').value]));
+  await chon('nl-dem', 'goc'); await p.click('#nl-luu');
+  kiem('đếm theo đơn vị pha chế', await cho(async () => (await doc('inventory_items_gieogieo', sr.id)).countUnitName === ''), await doc('inventory_items_gieogieo', sr.id));
+
+  await ngu(500); await p.evaluate(() => moNl()); await ngu(300);
+  await p.fill('#nl-name', 'Túi đôi'); await chon('nl-unit', 'cái'); await p.fill('#nl-qcTen', 'xấp'); await p.fill('#nl-qcHe', '100');
+  await bat('Vật tư bao bì');
+  kiem('bao bì không chọn được tem từng gói', await p.evaluate(() => $('nl-trackingMode').value === 'batch' && ![...$('nl-trackingMode').options].some(o => o.value === 'unit')), await pp());
+  await p.click('#nl-luu');
+  kiem('tạo vật tư bao bì', await cho(async () => { const x = await theoTen('Túi đôi'); return x && x.isPackagingMaterial === true && x.trackingMode === 'batch' && x.stockManaged === true; }), await theoTen('Túi đôi'));
+  await ngu(500); await p.evaluate(() => moNl()); await ngu(300);
+  await p.fill('#nl-name', 'Đá viên'); await bat('Quản lý tồn kho'); await p.click('#nl-luu');
+  kiem('không quản lý tồn: không tem, không đơn vị đếm', await cho(async () => { const x = await theoTen('Đá viên'); return x && x.stockManaged === false && x.trackingMode === 'none' && x.countUnitName === '' && !x.vesselIds.length; }), await theoTen('Đá viên'));
+
+  // ── xoá hẳn ──
+  const xoa = async id => { await ngu(400); await p.evaluate(id => { them3(id); }, id); await ngu(200); await bamChu('Xoá hẳn'); };
+  await xoa('milk');
+  kiem('còn tồn / đã có tem: không xoá', await cho(async () => (await pp()).includes('còn tồn')) && !!(await doc('inventory_items_gieogieo', 'milk')), await pp());
+  await p.evaluate(() => dong());
+  const da = await theoTen('Đá viên');
+  await p.evaluate(async id => { await NoiQL.st.collection('recipes_gieogieo').doc('togo:x').set({ sizes: { M: [{ refType: 'item', itemId: id, qty: 1 }] } }); }, da.id);
+  await xoa(da.id);
+  kiem('đang nằm trong công thức: không xoá', await cho(async () => (await pp()).includes('công thức món')) && !!(await doc('inventory_items_gieogieo', da.id)), await pp());
+  await p.evaluate(() => dong());
+  const tui = await theoTen('Túi đôi');
+  await xoa(tui.id);
+  kiem('chưa dùng lần nào: hỏi lại trước khi xoá', await cho(async () => (await pp()).includes('chưa dùng lần nào')), await pp());
+  await bamChu('Xoá hẳn');
+  kiem('xoá được món tạo nhầm', await cho(async () => !(await doc('inventory_items_gieogieo', tui.id))), await doc('inventory_items_gieogieo', tui.id));
+
   await ngu(500);
   await p.screenshot({ path: process.env.ANH || '/tmp/ql_kho.png' });
   await p.evaluate(() => { moNl('milk'); }); await ngu(400);

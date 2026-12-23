@@ -178,7 +178,40 @@
   };
   root.them3 = function (id) {
     const m = item(id), tat = m.active === false;
-    mo(m.name, `<button class="chon" onclick="datDung('nl',${q(id)},${tat})"><span>${tat ? 'Dùng lại' : 'Ngừng sử dụng'}<small>${tat ? 'Hiện lại để nhập và pha' : 'Ẩn khỏi nhập hàng và công thức, giữ lịch sử'}${N.quanDs.length > 1 ? ' · áp dụng mọi quán' : ''}</small></span></button><div class="goi">Nguyên liệu đã dùng không xoá được.</div>`);
+    mo(m.name, `<button class="chon" onclick="datDung('nl',${q(id)},${tat})"><span>${tat ? 'Dùng lại' : 'Ngừng sử dụng'}<small>${tat ? 'Hiện lại để nhập và pha' : 'Ẩn khỏi nhập hàng và công thức, giữ lịch sử'}${N.quanDs.length > 1 ? ' · áp dụng mọi quán' : ''}</small></span></button><button class="chon" onclick="xoaNl(${q(id)})"><span>Xoá hẳn<small>Chỉ cho món tạo nhầm, chưa dùng lần nào</small></span></button><div class="goi">Nguyên liệu đã dùng không xoá được.</div>`);
+  };
+  // Tìm mã trong một tài liệu cấu hình (giá trị hoặc tên khoá) — công thức, mẻ, bao bì.
+  const coMa = (o, id) => o === id || (!!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => k === id || coMa(v, id)));
+  const NOI_DUNG = [['recipes_gieogieo', 'công thức món'], ['topping_recipes_gieogieo', 'công thức topping'], ['prep_items_gieogieo', 'công thức bán thành phẩm'],
+    ['packaging_presets_gieogieo', 'bộ bao bì theo size'], ['packaging_item_overrides_gieogieo', 'bao bì riêng theo món'], ['packaging_rules_gieogieo', 'quy tắc bao bì'],
+    ['packaging_bagging_table_gieogieo', 'bảng túi & khay']];
+  // Lý do KHÔNG xoá được ('' = xoá được). Đã dùng thì chỉ «Ngừng sử dụng» — xoá làm mồ côi tem, sổ kho, công thức.
+  async function lyDoKhongXoa(id) {
+    for (const quan of N.quanDs) {
+      const c = ten => root.GieoData.collFor(ten, quan.id), o = N.quanDs.length > 1 ? ' ở ' + quan.id.toUpperCase() : '';
+      const d = await c('inventory_items_gieogieo').doc(id).get();
+      if (d.exists && Number(d.data().currentStock)) return 'còn tồn' + o;
+      if (!(await c('stock_containers_gieogieo').where('itemId', '==', id).limit(1).get()).empty) return 'đã có tem' + o;
+      if (!(await c('stock_transactions_gieogieo').where('itemId', '==', id).limit(1).get()).empty) return 'đã có trong sổ kho' + o;
+      if ((await c('purchase_orders_gieogieo').get()).docs.some(x => x.data().status !== 'cancelled' && coMa(x.data().items || x.data().lines || [], id))) return 'đã có trong đơn đặt hàng' + o;
+    }
+    for (const [ten, nhan] of NOI_DUNG)
+      if ((await root.fstore.collection(ten).get()).docs.some(x => coMa(x.data(), id))) return 'đang nằm trong ' + nhan;
+    return '';
+  }
+  root.xoaNl = async function (id) {
+    const m = item(id); dong();
+    try {
+      const lyDo = await lyDoKhongXoa(id);
+      if (lyDo) return mo('Không xoá được', `<p class="goi" style="font-size:15px">«${esc(m.name)}» ${esc(lyDo)}. Xoá sẽ mất dấu tra cứu — dùng «Ngừng sử dụng» thay cho xoá.</p><div class="nutr"><button class="nut trang" onclick="dong()">Đóng</button>${m.active === false ? '' : `<button class="nut" onclick="datDung('nl',${q(id)},false)">Ngừng sử dụng</button>`}</div>`);
+      hoi('Xoá hẳn?', `«${esc(m.name)}» chưa dùng lần nào. Xoá rồi không lấy lại được${N.quanDs.length > 1 ? ' (mọi quán)' : ''}.`, 'Xoá hẳn', async () => {
+        try {
+          await root.fstore.collection('inventory_items_gieogieo').doc(id).delete(); memoDropItems();
+          logAudit('delete', 'inventory_item', id, { name: m.name || '' });
+          toast('Đã xoá');
+        } catch (e) { loi(e); }
+      }, true);
+    } catch (e) { loi(e); }
   };
   root.datDung = async function (kind, id, dungLai) {
     dong();
@@ -190,50 +223,106 @@
   };
 
   // Form nguyên liệu: chỉ ghi các ô có trên form; trường khác của bản ghi cũ giữ nguyên.
+  // nl.dem = quy cách nhân viên đếm: 'chinh' (ô Tên quy cách) · 'goc' (đơn vị pha chế) · 'k<i>' (quy cách khác).
   let nl = null, dangLuu = false;
-  const CAN_DUOC = ['g', 'ml', 'kg', 'l'];
+  const TOI_DA_DC = 5;
+  const laTheTich = u => u === 'ml' || u === 'l';
+  const canDuoc = () => vesselUnitSupported(nl.unit) || (laTheTich(nl.unit) && Number(nl.tiTrong) > 0);
   root.moNl = function (id) {
-    const m = id ? item(id) : null, qc = m ? quyCach(m) : null;
-    nl = { id: id || null, name: m?.name || '', unit: m?.unit || 'g', trackingMode: m ? (m.trackingMode || 'none') : 'unit', qcTen: qc ? qc.name : (m ? '' : 'gói'), qcHe: qc ? qc.f : (m ? 1 : 500),
-      gia: m ? Math.round((Number(m.costPerUnit) || 0) * (qc ? qc.f : 1) * 100) / 100 : '', tuNgay: dkey(vnDate()), min: m ? (Number(m.minStock) || 0) : 0,
+    const m = id ? item(id) : null;
+    const ds = (m?.packagingUnits || []).filter(p => p && p.name && Number(p.baseQty) > 0);
+    const chinh = ds[0] || null;          // quy cách đầu danh sách = quy cách chính (form lưu theo đúng thứ tự)
+    const he = chinh ? Number(chinh.baseQty) : (m ? 1 : 500);
+    nl = { id: id || null, name: m?.name || '', unit: m?.unit || 'g', trackingMode: m ? (m.trackingMode || 'none') : 'unit', qcTen: chinh ? chinh.name : (m ? '' : 'gói'), qcHe: he,
+      khac: ds.filter(p => p !== chinh).map(p => ({ name: p.name, baseQty: Number(p.baseQty) })),
+      dem: !chinh || chinh.name === m.countUnitName ? 'chinh' : ds.slice(1).some(p => p.name === m.countUnitName) ? 'k' + (ds.findIndex(p => p.name === m.countUnitName) - 1) : 'goc',
+      gia: m ? Math.round((Number(m.costPerUnit) || 0) * (chinh ? he : 1) * 100) / 100 : '', tuNgay: dkey(vnDate()), min: m ? (Number(m.minStock) || 0) : 0,
       han: Number(m?.openShelfLifeHours) || 0, printOpenLabel: !!m?.printOpenLabel, prepWholePack: !!m?.prepWholePack, staffCounts: m ? m.staffCounts !== false : true,
-      vesselId: (m?.vesselIds || [])[0] || '', nhom: m?.nhomDeNham || '' };
+      baoBi: !!m?.isPackagingMaterial, quanKho: m ? m.stockManaged !== false : true,
+      tiTrong: Number(m?.densityGPerMl) > 0 ? Number(m.densityGPerMl) : '', biGoi: m?.originalPackId || '', dungCu: [...(m?.vesselIds || [])], nhom: m?.nhomDeNham || '' };
     veNl();
   };
-  root.datNl = (k, v) => { nl[k] = v; if (k === 'unit' || k === 'trackingMode') veNl(); };
-  root.batNl = (k, nut_) => { nl[k] = !nl[k]; nut_.classList.toggle('on', nl[k]); nut_.setAttribute('aria-checked', nl[k]); };
+  root.datNl = (k, v) => { nl[k] = v; if (k === 'unit' || k === 'trackingMode') veNl(); else if (k === 'qcTen') doiNhanDem('chinh', v.trim() || 'Quy cách chính'); };
+  root.batNl = (k, nut_) => {
+    nl[k] = !nl[k]; nut_.classList.toggle('on', nl[k]); nut_.setAttribute('aria-checked', nl[k]);
+    if (k === 'baoBi' && nl.baoBi && nl.trackingMode === 'unit') nl.trackingMode = 'batch';   // bao bì không dán tem từng cái
+    if (k === 'baoBi' || k === 'quanKho') veNl();
+  };
+  root.datTiTrong = v => { const truoc = canDuoc(); nl.tiTrong = v; if (truoc !== canDuoc()) veNl(); };
+  root.themQc = () => { nl.khac.push({ name: '', baseQty: '' }); veNl(); };
+  root.boQc = i => {
+    const k = nl.dem[0] === 'k' ? Number(nl.dem.slice(1)) : -1;          // bỏ đúng quy cách đang đếm thì về quy cách chính
+    nl.khac.splice(i, 1); if (k === i) nl.dem = 'chinh'; else if (k > i) nl.dem = 'k' + (k - 1); veNl();
+  };
+  // Đang gõ tên quy cách thì đổi luôn chữ trong ô «đếm theo» (không vẽ lại cả form — mất con trỏ).
+  const doiNhanDem = (khoa, chu_) => {
+    const sl = $('nl-dem'), o = sl && [...sl.options].find(x => x.value === khoa); if (!o) return;
+    o.textContent = chu_;
+    const nut_ = sl.nextElementSibling; if (o.selected && nut_?.classList.contains('chon-nut')) nut_.firstChild.textContent = chu_;
+  };
+  root.datQc = (i, k, v) => { nl.khac[i][k] = v; if (k === 'name') doiNhanDem('k' + i, v.trim() || `Quy cách ${i + 2}`); };
+  root.chonDungCu = function (id) {
+    const i = nl.dungCu.indexOf(id);
+    if (i >= 0) nl.dungCu.splice(i, 1);
+    else { if (nl.dungCu.length >= TOI_DA_DC) return toast(`Tối đa ${TOI_DA_DC} dụng cụ — bỏ bớt một cái trước`); nl.dungCu.push(id); }   // thứ tự chọn = thứ tự trên POS
+    veNl();
+  };
   root.veNl = function () {
-    const tem = nl.trackingMode !== 'none', can = CAN_DUOC.includes(nl.unit);
+    const hop = $('o-pp').firstElementChild, cuon = $('o-pp').classList.contains('an') ? 0 : hop.scrollTop;   // vẽ lại không nhảy về đầu
+    const tem = nl.quanKho && nl.trackingMode !== 'none', can = nl.quanKho && canDuoc();
     const bat = (t, k) => hang(t, '', gat(!!nl[k], `batNl('${k}',this)`, t));
     const o = (k, v, them = '') => `<input id="nl-${k}" value="${esc(v)}" oninput="datNl('${k}',this.value)" ${them}>`;
     const chon = (k, ds) => `<select id="nl-${k}" onchange="datNl('${k}',this.value)">${ds.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(nl[k]) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    const theoDoi = [['unit', 'Tem từng gói'], ['batch', 'Tem theo lô'], ['none', 'Không dán tem']].filter(([k]) => !(nl.baoBi && k === 'unit'));
+    const demDs = [['chinh', nl.qcTen.trim() || 'Quy cách chính'], ...nl.khac.map((p, i) => ['k' + i, p.name.trim() || `Quy cách ${i + 2}`]), ['goc', `${nl.unit} (đơn vị pha chế)`]];
+    const khac = nl.khac.map((p, i) => `<div class="luoi-o ba">${truong('Quy cách khác', `<input id="qc-ten-${i}" value="${esc(p.name)}" placeholder="VD: thùng" oninput="datQc(${i},'name',this.value)">`)}
+      ${truong(`Bằng (${esc(nl.unit)})`, `<input id="qc-he-${i}" type="number" inputmode="decimal" value="${esc(p.baseQty)}" oninput="datQc(${i},'baseQty',this.value)">`)}
+      <button type="button" class="nut trang" onclick="boQc(${i})">Bỏ quy cách</button></div>`).join('');
+    const dcDs = N.du.vessels.filter(v => v.active !== false || nl.dungCu.includes(v.id));
+    const dungCu = !can ? '' : `<div class="truong" style="margin-top:12px"><span>Dụng cụ cân · chọn tối đa ${TOI_DA_DC}, theo thứ tự hiện trên quầy</span>
+      <div class="chip" style="flex-wrap:wrap">${dcDs.length ? dcDs.map(v => { const t = nl.dungCu.indexOf(v.id); return `<button type="button" class="${t >= 0 ? 'on' : ''}" aria-pressed="${t >= 0}" onclick="chonDungCu(${q(v.id)})">${t >= 0 ? t + 1 + ' · ' : ''}${esc(v.name || v.code || v.id)}</button>`; }).join('') : '<span class="goi">Chưa khai dụng cụ đựng — khai ở Danh mục ▸ Bì cân.</span>'}</div></div>`;
+    const biDs = [['', 'Không dùng bao gói gốc'], ...(N.du.packs || []).map(p => [p.id, p.name || p.id])];
+    if (nl.biGoi && !biDs.some(([k]) => k === nl.biGoi)) biDs.push([nl.biGoi, '(mẫu bì đã xoá)']);
     mo(nl.id ? item(nl.id).name : 'Nguyên liệu mới', `<div class="luoi-o ba"><div class="ca2">${truong('Tên nguyên liệu', o('name', nl.name, 'placeholder="VD: Sữa tươi"'))}</div>
-      ${truong('Theo dõi tem', chon('trackingMode', [['unit', 'Tem từng gói'], ['batch', 'Tem theo lô'], ['none', 'Không dán tem']]))}
+      ${nl.quanKho ? truong('Theo dõi tem', chon('trackingMode', theoDoi)) : ''}
       ${truong('Đơn vị pha chế', nl.id ? `<input value="${esc(nl.unit)}" disabled>` : chon('unit', STOCK_UNITS.map(u => [u, u])))}
       ${truong('Tên quy cách', o('qcTen', nl.qcTen, 'placeholder="VD: hộp"'))}${truong(`1 quy cách bằng (${esc(nl.unit)})`, o('qcHe', nl.qcHe, 'type="number" inputmode="decimal"'))}
       ${truong('Giá mỗi ' + esc(nl.qcTen || nl.unit), o('gia', nl.gia, 'type="number" inputmode="decimal"'))}${truong('Giá áp dụng từ', o('tuNgay', nl.tuNgay, `type="date" max="${dkey(vnDate())}"`))}
       ${truong(`Ngưỡng tối thiểu (${esc(nl.unit)})`, o('min', nl.min, 'type="number" inputmode="decimal"'))}
-      ${tem ? truong('Hạn sau mở (giờ, 0 = không)', o('han', nl.han, 'type="number" inputmode="numeric"')) + bat('In tem khi mở gói', 'printOpenLabel') + bat('Nấu nguyên gói', 'prepWholePack') : ''}
-      ${bat('NV kiểm kê', 'staffCounts')}
-      ${can ? truong('Dụng cụ cân', chon('vesselId', [['', 'Không cân'], ...N.du.vessels.map(v => [v.id, v.name || v.code || v.id])])) : ''}
+      ${nl.quanKho ? truong('Nhân viên đếm theo', chon('dem', demDs)) : ''}</div>
+      ${khac}<button type="button" class="nut trang" style="margin-top:10px" onclick="themQc()">+ Thêm quy cách</button>
+      <div class="luoi-o ba">${tem ? truong('Hạn sau mở (giờ, 0 = không)', o('han', nl.han, 'type="number" inputmode="numeric"')) + bat('In tem khi mở gói', 'printOpenLabel') + bat('Nấu nguyên gói', 'prepWholePack') : ''}
+      ${bat('Quản lý tồn kho', 'quanKho')}${bat('NV kiểm kê', 'staffCounts')}${bat('Vật tư bao bì', 'baoBi')}
+      ${nl.quanKho && laTheTich(nl.unit) ? truong('Tỉ trọng (g/ml) để cân được', `<input id="nl-tiTrong" type="number" inputmode="decimal" step="0.001" value="${esc(nl.tiTrong)}" placeholder="VD: 1,03" oninput="datTiTrong(this.value)">`) : ''}
+      ${can ? truong('Bì bao gói gốc', chon('biGoi', biDs)) : ''}
       ${truong('Nhóm dễ nhầm', o('nhom', nl.nhom, 'placeholder="Không"'))}</div>
+      ${dungCu}
       <div class="pp-chan"><span class="gian"></span><button class="nut trang" onclick="dong()">Huỷ</button><button class="nut" id="nl-luu" onclick="ghi(luuNl)">Lưu</button></div>`, 'rong');
+    hop.scrollTop = cuon;
   };
   root.luuNl = async function (daHoi) {
     if (dangLuu) return;
     const name = nl.name.trim(), qcTen = nl.qcTen.trim(), he = Number(nl.qcHe) || 0;
     if (!name) return toast('Nhập tên nguyên liệu');
     if (qcTen && !(he > 0)) return toast('Nhập 1 quy cách bằng bao nhiêu');
+    const khac = nl.khac.map(p => ({ name: p.name.trim(), baseQty: Number(p.baseQty) || 0 }));
+    if (khac.some(p => !p.name || !(p.baseQty > 0))) return toast('Quy cách khác: nhập đủ tên và số lượng, hoặc bấm Bỏ quy cách');
+    const tenQc = [qcTen, ...khac.map(p => p.name)].filter(Boolean);
+    if (new Set(tenQc).size !== tenQc.length) return toast('Hai quy cách đang trùng tên');
     if (nl.tuNgay > dkey(vnDate())) return toast('Ngày áp dụng giá không được ở tương lai');
-    const cu = nl.id ? item(nl.id) : null, coQc = !!qcTen && he > 1;
-    // Giữ các quy cách khác; chỉ thay quy cách đang dùng để đếm.
-    const khac = (cu?.packagingUnits || []).filter(p => p.name !== cu.countUnitName && p.name !== qcTen);
-    const packagingUnits = coQc ? [...khac, { name: qcTen, baseQty: he }] : khac;
+    const cu = nl.id ? item(nl.id) : null, coQc = !!qcTen && he > 0 && he !== 1;
+    const packagingUnits = coQc ? [{ name: qcTen, baseQty: he }, ...khac] : khac;
     const cpu = (Number(nl.gia) || 0) / (coQc ? he : 1);
-    const trackingMode = cu?.isPackagingMaterial && nl.trackingMode === 'unit' ? 'batch' : nl.trackingMode, tem = trackingMode !== 'none';
+    const quanKho = nl.quanKho;
+    const trackingMode = !quanKho ? 'none' : nl.baoBi && nl.trackingMode === 'unit' ? 'batch' : nl.trackingMode, tem = trackingMode !== 'none';
+    const demQc = !quanKho || nl.dem === 'goc' ? null : nl.dem === 'chinh' ? (coQc ? packagingUnits[0] : null) : khac[Number(nl.dem.slice(1))] || null;
+    const can = quanKho && canDuoc(), dcCo = N.du.vessels.length ? nl.dungCu.filter(id => N.du.vessels.some(v => v.id === id)) : nl.dungCu;
     const du = { name, minStock: Number(nl.min) || 0, costPerUnit: cpu, packagingUnits, staffCounts: nl.staffCounts, nhomDeNham: nhomDeNhamNorm(nl.nhom),
-      trackingMode, countUnitName: coQc ? qcTen : '', openShelfLifeHours: tem ? Number(nl.han) || 0 : 0, printOpenLabel: tem && nl.printOpenLabel, prepWholePack: tem && coQc && nl.prepWholePack,
-      vesselIds: CAN_DUOC.includes(nl.unit) && nl.vesselId ? [nl.vesselId, ...(cu?.vesselIds || []).slice(1).filter(x => x !== nl.vesselId)] : [] };
+      isPackagingMaterial: nl.baoBi, stockManaged: quanKho,
+      trackingMode, countUnitName: demQc ? demQc.name : '', openShelfLifeHours: tem ? Number(nl.han) || 0 : 0, printOpenLabel: tem && nl.printOpenLabel,
+      prepWholePack: tem && !!demQc && demQc.baseQty > 1 && nl.prepWholePack,
+      vesselIds: can ? dcCo.slice(0, TOI_DA_DC) : [], originalPackId: can ? nl.biGoi : '',
+      ...(laTheTich(nl.unit) ? { densityGPerMl: Number(nl.tiTrong) > 0 ? Number(nl.tiTrong) : 0 } : {}) };
     if (tem && cu && !isTemTrackedItem(cu) && (Number(cu.currentStock) || 0) > 0 && !daHoi)
       return hoi('Bật tem?', `Từ giờ tồn = tổng các mã. Số đang ghi ${so(cu.currentStock)} ${esc(cu.unit || '')} chưa có mã nào nên sẽ không được tính.`, 'Bật tem', () => { root.veNl(); root.luuNl(true); });
     dangLuu = true; const nut_ = $('nl-luu'); if (nut_) nut_.disabled = true;
@@ -253,7 +342,7 @@
         root.INVENTORY_ITEMS = root.INVENTORY_ITEMS.map(x => (x.id === nl.id ? { ...x, ...du } : x));
         if (doiGia) { await invalidateSalesCache('giá vốn nguyên liệu'); await recalcPrepCostsUsingItem(nl.id); }
       } else {
-        const ref = await addInventoryItem({ ...du, unit: nl.unit, currentStock: 0, isPackagingMaterial: false, stockManaged: true, originalPackId: '', densityGPerMl: 0 });
+        const ref = await addInventoryItem({ ...du, unit: nl.unit, currentStock: 0, densityGPerMl: du.densityGPerMl || 0 });
         if (cpu > 0) await recordItemPriceChange({ itemId: ref.id, itemName: name, unit: nl.unit, newPrice: cpu, oldPrice: null, effectiveFrom: dkey(vnDate()), source: 'seed' })
           .catch(e => N.nhatKy.push('mốc giá gốc: ' + e.message));
         dong(); toast('Đã thêm nguyên liệu');

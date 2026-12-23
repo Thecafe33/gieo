@@ -24,10 +24,10 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Tiền trả nhà cung cấp chỉ xem; ghi ở `manage` (phần `manage` chưa nối).
 
 ## Kho ▸ Danh mục
-- Nguyên liệu: tạo, sửa (ghi mốc giá, tính lại giá BTP), chỉnh tồn, ngừng dùng, lịch sử, xem tem. Trường không có trên form (tỉ trọng, mẫu bì nguyên gói, quy cách phụ) giữ nguyên khi sửa.
+- Nguyên liệu: tạo, sửa (ghi mốc giá, tính lại giá BTP), chỉnh tồn, ngừng dùng, lịch sử, xem tem. Form có đủ: vật tư bao bì (không cho tem từng gói), quản lý tồn kho, nhiều quy cách + chọn đơn vị đếm (quy cách đầu danh sách = quy cách chính, giá nhập theo nó), tỉ trọng (ml / l), bì bao gói gốc, tối đa 5 dụng cụ cân theo thứ tự chọn. «In tem» làm bên POS.
+- Xoá hẳn (⋮): chỉ món chưa từng dùng — mọi quán không còn tồn, không tem, không dòng sổ kho, không trong đơn đặt, công thức hay bao bì; còn lại dùng «Ngừng sử dụng».
 - BTP: tạo, sửa công thức (ghi lịch sử công thức), ngừng dùng, lịch sử, xem lô.
 - Lịch sử = sổ kho + lượng bán 14 ngày đọc từ bill.
-- Chưa có trên form vỏ: nguyên liệu «vật tư bao bì», chọn đơn vị kiểm kê khác quy cách, tỉ trọng, mẫu bì nguyên gói, nhiều dụng cụ cân, in tem, xoá hẳn.
 
 ## Kho ▸ Bì cân, Đếm
 - Dụng cụ đựng, bì bao gói: thêm, sửa, xoá (dụng cụ đang dùng thì gỡ khỏi BTP / nguyên liệu trước). Ảnh: giữ ảnh cũ khi sửa; chưa chọn ảnh mới, xoá mẫu không xoá file ảnh.
