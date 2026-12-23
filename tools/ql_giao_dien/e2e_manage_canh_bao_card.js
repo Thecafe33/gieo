@@ -35,25 +35,31 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   const p=await b.newPage({viewport:{width,height:900},deviceScaleFactor:width<500?2:1,timezoneId:'Asia/Ho_Chi_Minh'}),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERR '+e.message)});
   await p.route('**/*',r=>{const u=r.request().url();if(u.includes('firebase-app-compat'))return r.fulfill({contentType:'application/javascript',body:mock});if(u.includes('firebasejs'))return r.fulfill({contentType:'application/javascript',body:''});if(u.startsWith(base))return r.continue();return r.abort()});
   await p.goto(base+'/manage.html');await p.waitForFunction(()=>typeof live!=='undefined'&&live.rev&&!live.loadingKey);
-  const card=id=>p.locator('.outlet-widget[data-store="'+id+'"]');
-  await card('gg01').locator('.widget-warn').waitFor();
-  const nhan=await card('gg01').locator('.widget-warn').innerText();
-  check(nhan.replace(/\n+/g,' | ')==='1 việc chưa ai nhận | 2 cân quá hạn',width+': nhãn đúng card gg01 — '+nhan);
-  check(await p.locator('.widget-warn').count()===1,width+': card khác không gắn nhãn');
+  const card=id=>p.locator('.outlet-widget[data-store="'+id+'"]'),bell=card('gg01').locator('.widget-bell'),menu=p.locator('#gieoCbMenu.is-open');
+  await bell.waitFor();
+  const so=await bell.innerText();check(so.trim()==='3',width+': chuông trên đúng card gg01, đếm 3 — '+so);
+  check(await p.locator('.widget-bell').count()===1,width+': card khác không có chuông');
   if(process.env.ANH){await p.waitForTimeout(900);await card('gg01').screenshot({path:process.env.ANH+'/cb-card-'+width+'.png'})}
-  check(await p.evaluate(()=>{const c=document.querySelector('.outlet-widget[data-store="gg01"]');return c.scrollHeight<=c.clientHeight+1}),width+': card không bị tràn');
-  await card('gg01').locator('.widget-warn').click();
-  const t=await p.locator('#dialog').innerText();
-  check(t.includes('Lô <L1> hết hạn')&&t.includes('Minh và Chi không trong ca')&&t.includes('Nhóm «Cốt»')&&t.includes('Cốt sữa · Cốt trà')&&!t.includes('Topping')&&!t.includes('đã có người')&&!t.includes('ẩn\n'),width+': bấm vào ra đúng danh sách — '+t.replace(/\s+/g,' '));
-  if(process.env.ANH){await p.waitForTimeout(600);await p.screenshot({path:process.env.ANH+'/cb-dialog-'+width+'.png'})}
-  await p.evaluate(()=>closeDialog());
-  await p.evaluate(()=>render());check(await card('gg01').locator('.widget-warn').count()===1,width+': vẽ lại không mất, không nhân đôi');
-  await p.evaluate(()=>bfStatsPaint('gg01'));check(await card('gg01').locator('.widget-warn').count()===1,width+': bill mới vẽ lại card vẫn giữ nhãn');
+  check(await p.evaluate(()=>{const c=document.querySelector('.outlet-widget[data-store="gg01"]');return c.scrollHeight<=c.clientHeight+1&&c.scrollWidth<=c.clientWidth+1}),width+': card không bị tràn');
+  await bell.click();await menu.waitFor();
+  const d=await menu.innerText();
+  check(d.includes('Lô <L1> hết hạn')&&d.includes('Minh và Chi không trong ca')&&d.includes('Nhóm «Cốt»')&&d.includes('Cốt sữa · Cốt trà')&&!d.includes('Topping')&&!d.includes('đã có người'),width+': bấm chuông ra đúng danh sách — '+d.replace(/\s+/g,' '));
+  await p.waitForTimeout(400);
+  const vt=await p.evaluate(()=>{const m=document.querySelector('#gieoCbMenu').getBoundingClientRect(),c=document.querySelector('.widget-bell').getBoundingClientRect();return{duoi:m.top>=c.bottom-1,trong:m.left>=0&&m.right<=innerWidth,cham:m.right>=c.left}});
+  check(vt.duoi&&vt.trong&&vt.cham,width+': khung mở ngay dưới chuông, không tràn màn — '+JSON.stringify(vt));
+  if(process.env.ANH)await p.screenshot({path:process.env.ANH+'/cb-menu-'+width+'.png'});
+  await bell.click();check(await menu.count()===0,width+': bấm chuông lần nữa thì đóng');
+  await bell.click();await p.keyboard.press('Escape');check(await menu.count()===0,width+': Esc đóng');
+  await bell.click();await p.mouse.click(5,5);check(await menu.count()===0,width+': bấm ra ngoài đóng');
+  check(await p.locator('#dialog[open]').count()===0,width+': không mở nhầm chi tiết quán');
+  await bell.click();
+  await p.evaluate(()=>render());check(await card('gg01').locator('.widget-bell').count()===1,width+': vẽ lại không mất, không nhân đôi');
+  await p.evaluate(()=>bfStatsPaint('gg01'));check(await card('gg01').locator('.widget-bell').count()===1,width+': bill mới vẽ lại card vẫn giữ chuông');
   await p.evaluate(async()=>{const f=firebase.firestore(),g=f.collection('duty_digests_gieogieo');
    await g.doc('_automation').collection('cases').doc('c1').set({assigneeMissing:false,visible:true});
    for(const id of ['tre','qua'])await g.doc('_engine2').collection('tasks').doc(id).set({kind:'mixup_reweigh',pending:false,status:'done'})});
-  await p.waitForFunction(()=>!document.querySelector('.widget-warn'));
-  check(true,width+': xử lý xong thì nhãn tự mất');
+  await p.waitForFunction(()=>!document.querySelector('.widget-bell')&&!document.querySelector('#gieoCbMenu.is-open'));
+  check(true,width+': xử lý xong thì chuông và khung tự mất');
   check(errors.length===0,width+': không lỗi JS '+errors.join(' | '));await p.close();
  }console.log('ALL PASS ('+n+' kiểm)')}finally{await b.close();server.close()}
 })().catch(e=>{console.error(e.stack.slice(0,900));process.exit(1)});
