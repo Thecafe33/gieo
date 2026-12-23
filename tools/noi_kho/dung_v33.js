@@ -16,7 +16,13 @@ const doi = (cu, moi) => {
 for (const t of ['fstore={', 'UnitEngine={', 'refillRulesSnapPOS=', 'getPrimaryRefillRulePOS=', 'ensurePrepVesselsPOS=', 'posDateKey='])
   doi('\nconst ' + t, '\nvar ' + t);
 doi("Object.defineProperty(_prepSug,'list',{get:", "Object.defineProperty(_prepSug,'list',{configurable:true,get:");
+// Khuyến mãi thật (noi_menu.v1.js): điều kiện tặng thay được, tổng cuối trừ giảm giá, tính riêng chia đúng tổng.
+doi("const conQuaKm=()=>soLyMua()>=5&&!gio.some(l=>l.tang==='km');", "function conQuaKm(){return soLyMua()>=5&&!gio.some(l=>l.tang==='km')}");
+doi('const tongCuoi=()=>tamTinh()-giamApp();', 'function giamKm(){return 0}\nconst tongCuoi=()=>tamTinh()-giamApp()-giamKm();');
+doi("$('tt-goc').textContent=giamApp()?fmt(tamTinh())+' · Bán qua App −10%':'';",
+  "$('tt-goc').textContent=giamApp()||giamKm()?[fmt(tamTinh()),giamApp()?'Bán qua App −10%':'',giamKm()?'Giảm giá −'+fmt(giamKm()):''].filter(Boolean).join(' · '):'';");
+doi('tachDs.push({id:l.k+\'_\'+n,l,gia:giaLy(l)*(app?0.9:1)})});', 'tachDs.push({id:l.k+\'_\'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});if(tachDs.length)tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);');
 chen('&lt;/body&gt;&lt;/html&gt;</textarea>', '&lt;script src="../noi/noi_kho_man.v1.js"&gt;&lt;/script&gt;\n');
-chen('</body>', '<script src="../noi/noi_kho.v1.js"></script>\n<script src="../noi/noi_vo.v1.js"></script>\n<script src="../noi/noi_ca.v1.js"></script>\n');
+chen('</body>', '<script src="../noi/noi_kho.v1.js"></script>\n<script src="../noi/noi_vo.v1.js"></script>\n<script src="../noi/noi_menu.v1.js"></script>\n<script src="../noi/noi_don.v1.js"></script>\n<script src="../noi/noi_ca.v1.js"></script>\n');
 fs.writeFileSync(path.join(D, 'thu_posgieo_moi_v33.html'), s);
 console.log('thu_posgieo_moi_v33.html');

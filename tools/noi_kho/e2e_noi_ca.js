@@ -61,6 +61,8 @@ const DU_LIEU = () => ({
   await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
   await rest('DELETE', 'orders_gieogieo'); await rest('DELETE', 'active_units_gieogieo'); await rest('DELETE', 'rev_marks_gieogieo');
   await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });
+  await rest('PUT', 'menu_togo_gieogieo', { ts: { name: 'Trà sữa Gieo', priceM: 30000, priceL: 35000, type: 'Trà sữa' } });
+  await rest('DELETE', 'toppings_gieogieo'); await rest('DELETE', 'togoSettings_gieogieo'); await rest('DELETE', 'menu_gieogieo');
   await rest('PUT', 'active_units_gieogieo', {
     tea: { A: { code: 'STA', unitBase: 300, openedAt: '2026-12-21T01:00:00Z', capacity: 1000, unit: 'g' } },
     pearl: { lo1: { code: 'LO1', unitBase: 1000, openedAt: new Date(Date.now() - 3600000).toISOString(), capacity: 1000, unit: 'g', chgBase: 1000, rev: 1 },
@@ -84,7 +86,7 @@ const DU_LIEU = () => ({
   await p.evaluate(() => NoiKho.sanSang.then(() => true));
   await p.evaluate(async du => { for (const [c, docs] of Object.entries(du)) for (const [id, d] of Object.entries(docs)) await NoiKho.st.collection(c).doc(id).set(d); }, DU_LIEU());
   await p.goto(URL_);                                   // nạp lại để đọc dữ liệu vừa gieo
-  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang, null, { timeout: 30000 });
+  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   await p.evaluate(() => { const g = window.toast; window.toast = m => { console.log('TOAST ' + m); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); });
 
   const doc = (c, id) => p.evaluate(async ([c, id]) => (await NoiKho.st.collection(c).doc(id).get()).data() || null, [c, id]);

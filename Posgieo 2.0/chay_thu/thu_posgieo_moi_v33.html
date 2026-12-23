@@ -1435,7 +1435,7 @@ function xacQua(){const m=monOf(quaChon);
   dongLop('o-qua');toast((quaKieu==='tem'?'Đã đổi ly miễn phí: ':'Đã thêm ly tặng: ')+m.ten+' M');veMenu();veTT();if(quaKieu==='km')setTimeout(kiemTangTp,260)}   // hỏi quà xong mới hỏi topping
 // Mua 5 tặng 1: hỏi một lần khi vào màn Thanh toán, không có nút «Để sau» (như app cũ)
 let quaBoQua=0;   // số ly lúc bấm «Để sau»: chỉ tự hỏi lại khi khách gọi thêm
-const conQuaKm=()=>soLyMua()>=5&&!gio.some(l=>l.tang==='km');
+function conQuaKm(){return soLyMua()>=5&&!gio.some(l=>l.tang==='km')}
 function quaDeSau(){dongLop('o-qua');if(quaKieu==='km'){quaBoQua=soLyMua();veTT();setTimeout(kiemTangTp,260)}}
 function hoiQuaKm(){if(!conQuaKm()||soLyMua()<=quaBoQua)return false;setTimeout(()=>moQua('km'),380);return true}
 
@@ -1515,7 +1515,8 @@ const giaLy=l=>l.gia+l.tops.reduce((a,t)=>a+(t.mien?0:t.gia*t.sl),0);
 const tienDong=l=>giaLy(l)*l.sl;
 const tamTinh=()=>gio.reduce((a,l)=>a+tienDong(l),0);
 const giamApp=()=>app?Math.round(tamTinh()*0.1):0;
-const tongCuoi=()=>tamTinh()-giamApp();
+function giamKm(){return 0}
+const tongCuoi=()=>tamTinh()-giamApp()-giamKm();
 const soLy=()=>gio.reduce((a,l)=>a+l.sl,0);
 
 // ===================== LỚP / MÀN / TOAST =====================
@@ -1659,7 +1660,7 @@ function xongDa(){dongLop('o-da');dongLop('o-gio');veTT();moMan('m-tt');gioTu='t
 function demDa(){const d={c:0,r:0,k:0};gio.forEach(l=>{for(let n=0;n<l.sl;n++)d[l.ice[n]||'c']++});return ['c','r','k'].filter(m=>d[m]).map(m=>d[m]+' '+ICE[m].toLowerCase()).join(' · ')}
 function lyDuocTang(){return gio.filter(l=>TANG_TP.mon.includes(l.id)&&!l.freeXong&&!l.tang)}
 function veTT(){
-  if(!_so['tt-tong'])_so['tt-tong']=tamTinh();chaySo($('tt-tong'),tongCuoi());$('tt-goc').textContent=giamApp()?fmt(tamTinh())+' · Bán qua App −10%':'';
+  if(!_so['tt-tong'])_so['tt-tong']=tamTinh();chaySo($('tt-tong'),tongCuoi());$('tt-goc').textContent=giamApp()||giamKm()?[fmt(tamTinh()),giamApp()?'Bán qua App −10%':'',giamKm()?'Giảm giá −'+fmt(giamKm()):''].filter(Boolean).join(' · '):'';
   $('mini-sl').textContent=`Giỏ hàng · ${soLy()} ly`;const HIEN=3;
   $('mini-ds').innerHTML=gio.slice(0,HIEN).map(l=>`<div class="d"><span class="ten-m">${l.sl}× ${l.ten} ${l.size}${l.tops.length?' <small>+ '+l.tops.map(t=>t.ten+(t.mien&&!t.tuChon?' (tặng)':'')).join(', ')+'</small>':''}</span><span>${fmt(tienDong(l))}</span></div>`).join('')
     +(gio.length>HIEN?`<div class="them-m">+ ${gio.length-HIEN} món khác</div>`:'');
@@ -1761,7 +1762,7 @@ function xongTien(){xongDon('Tiền mặt',khachDua-tongCuoi())}
 
 // ===================== TÁCH BILL =====================
 let tachDs=[],tachLan=[];
-function moTach(){if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:giaLy(l)*(app?0.9:1)})});tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
+function moTach(){if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});if(tachDs.length)tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
 function veTach(){const da=tachDs.filter(c=>tachDa[c.id]).reduce((a,c)=>a+c.gia,0),con=tachDs.reduce((a,c)=>a+c.gia,0)-da;
   $('tach-da').textContent=fmt(da);$('tach-con').textContent=fmt(con);
   $('tach-ds').innerHTML=tachDs.map(c=>{const d=tachDa[c.id],ch=tachChon[c.id];return `<div class="tach ${d?'xong':ch?'on':''}" onclick="${d?'':`tachChon['${c.id}']=!tachChon['${c.id}'];veTach()`}"><span class="tick">${d||ch?'<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>':''}</span><span class="chu"><b>${c.l.ten}</b><small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}${d?' · đã trả '+d:''}</small></span><span>${fmt(c.gia)}</span></div>`}).join('');
@@ -8241,6 +8242,8 @@ showScreen('khoScreen');
 &lt;/body&gt;&lt;/html&gt;</textarea>
 <script src="../noi/noi_kho.v1.js"></script>
 <script src="../noi/noi_vo.v1.js"></script>
+<script src="../noi/noi_menu.v1.js"></script>
+<script src="../noi/noi_don.v1.js"></script>
 <script src="../noi/noi_ca.v1.js"></script>
 </body>
 </html>

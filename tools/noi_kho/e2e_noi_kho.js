@@ -21,6 +21,13 @@ const web = http.createServer((q, r) => {
   r.end(fs.readFileSync(f));
 });
 
+const MENU_THU = {
+  ts: { name: 'Trà sữa Gieo', priceM: 30000, priceL: 35000, type: 'Trà sữa', color: '#E23A5D' },
+  mt: { name: 'Matcha latte', priceM: 35000, priceL: 40000, type: 'Trà sữa', color: '#5c9a3a', pickTopping: { n: 1, toppingIds: ['tcd', 'thach'] } },
+  txn: { name: 'Trà xanh nhài', priceM: 25000, priceL: 30000, type: 'Trà trái cây', color: '#0f766e' },
+  chai: { name: 'Trà chai', priceL: 45000, type: 'Chai', color: '#1f8ea8' }
+};
+const KM_THU = { gift: { enabled: true, buyQty: 5, freeQty: 1 }, giftMenu: { capByCheapest: true, maxPrice: 0 }, freeTopping: { enabled: true, itemIds: ['ts'], toppingIds: ['thach'] } };
 const DU_LIEU = () => {
   const nl = (name, unit, them) => ({ name, unit, trackingMode: 'unit', stockManaged: true, active: true, currentStock: 0, costPerUnit: 1, packagingUnits: [], ...them });
   const tem = (itemId, code, status, base) => ({ itemId, itemName: itemId, code, status, baseQty: base, unitBase: base, unit: 'g', labelPrinted: true, receivedAt: '2026-12-20T00:00:00Z', openShelfLifeHours: 24 });
@@ -55,6 +62,9 @@ const DU_LIEU = () => {
   await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
   await rest('DELETE', 'orders_gieogieo'); await rest('DELETE', 'active_units_gieogieo'); await rest('DELETE', 'rev_marks_gieogieo');
   await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });
+  await rest('PUT', 'menu_togo_gieogieo', MENU_THU);
+  await rest('PUT', 'toppings_gieogieo', { tcd: { name: 'Trân châu đen', price: 5000, priceTogo: 5000 }, thach: { name: 'Thạch', price: 5000, priceTogo: 5000 } });
+  await rest('PUT', 'togoSettings_gieogieo', KM_THU);
   await rest('PUT', 'active_units_gieogieo', {
     tea: { A: { code: 'STA', unitBase: 300, openedAt: '2026-12-21T01:00:00Z', capacity: 1000, unit: 'g' } },
     pearl: { lo1: { code: 'LO1', unitBase: 2000, openedAt: '2026-12-22T01:00:00Z', capacity: 2000, unit: 'g', chgBase: 2000, rev: 1 } }
@@ -81,7 +91,7 @@ const DU_LIEU = () => {
   await p.evaluate(() => NoiKho.sanSang.then(() => true));
   await p.evaluate(async du => { for (const [c, docs] of Object.entries(du)) for (const [id, d] of Object.entries(docs)) await NoiKho.st.collection(c).doc(id).set(d); }, DU_LIEU());
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
-  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang, null, { timeout: 30000 });
+  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
@@ -265,7 +275,7 @@ const DU_LIEU = () => {
   if (process.env.ANH_DIR) {                    // ảnh các màn Kho sau khi nối, để xem bằng mắt
     const nut = p.getByRole('button', { name: 'Tiếp tục' });
     if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900);
-      await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(900); }
+      await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(4000); await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); dongLop('o-qua'); veBan(); $('toast').classList.add('an'); }); await ngu(1200); }
     for (const [ten, ham] of [['nhan', 'openPoReceiveScreen'], ['nau', 'openPrepBatchScreen'], ['cham', 'openRefillScreen'], ['haohut', 'openWasteScreen']]) {
       await p.evaluate(h => moKhoMan(h), ham); await ngu(1600);
       await p.screenshot({ path: process.env.ANH_DIR + '/' + ten + '.png' });
@@ -276,7 +286,7 @@ const DU_LIEU = () => {
   const moCk = () => p.evaluate(() => { monDangChon = monOf('cf'); themMon('M'); chonPT('bank'); return CK.ma; });
   const billCk = async ma => (await bills()).find(x => x.bankOrderId === ma);
   await p.evaluate(() => { monDangChon = null; });
-  const monKhong = await p.evaluate(() => MENU.find(x => !TANG_TP.mon.includes(x.id) && x.id !== 'ts').id);
+  const monKhong = 'txn';
   const moCk2 = () => p.evaluate(id => { monDangChon = monOf(id); themMon('M'); chonPT('bank'); return CK.ma; }, monKhong);
   const ma1 = await moCk2();
   await rest('PUT', 'bank_confirmations/' + ma1, { amount: 30000 });
@@ -319,7 +329,7 @@ const DU_LIEU = () => {
   k = await khachDoc('0911111111');
   const tranThat = k.free_drink_caps[0];
   await tra('0911111111');
-  const chanHet = await p.evaluate(t => { moQua('tem'); const ds = [...document.querySelectorAll('#qua-ds .qua')]; return ds.every((b, i) => b.disabled === MENU[i].M > t); }, tranThat);
+  const chanHet = await p.evaluate(t => { moQua('tem'); const ds = [...document.querySelectorAll('#qua-ds .qua')]; return ds.length === MENU.length && ds.every((b, i) => b.disabled === (MENU[i].M || MENU[i].L) > t); }, tranThat);
   kiem('ly đổi tem: chặn đúng theo trần trong hồ sơ, không còn số 35.000 viết cứng', chanHet && tranThat > 0 && tranThat < 35000, tranThat);
   await p.evaluate(() => dongLop('o-qua'));
   await p.evaluate(() => NoiKho.st.collection('customers').doc('0911111111').update({ free_drink_caps: [60000] }));
@@ -337,10 +347,75 @@ const DU_LIEU = () => {
   if (process.env.ANH) {                       // ảnh để người xem: qua màn đăng nhập thử, mở lại «Đang dùng»
     const nut = p.getByRole('button', { name: 'Tiếp tục' });
     if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900);
-      await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(900); }
+      await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(4000); await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); dongLop('o-qua'); veBan(); $('toast').classList.add('an'); }); await ngu(1200); }
     await p.evaluate(() => moKhoMan('openStockUseScreen')); await ngu(1800);
     await p.screenshot({ path: process.env.ANH });
   }
+
+  // ── Số bill, lịch sử, doanh thu từ đơn thật ──
+  await ngu(600);
+  const tatCa = await bills();
+  const ma = tatCa.map(x => x.billCode);
+  kiem('số bill lấy từ bộ đếm chung, không trùng nhau', new Set(ma).size === ma.length && ma.every(x => /^#\d{2,}-\d\d\.\d\d\.\d\d$/.test(x)), ma);
+  const truocTai = tatCa.filter(x => x.trangThai !== 'huy');
+  await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);
+  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
+  await p.waitForFunction(n => DON.length === n, truocTai.length, { timeout: 10000 }).catch(() => {});
+  const ls = await p.evaluate(() => ({ n: DON.length, tong: DON.reduce((a, d) => a + d.total, 0), coVidu: DON.some(d => /^d\d+$/.test(d.id)) }));
+  const homNay = truocTai;   // đơn bổ sung nằm ở ngày hôm qua, lịch sử vẫn hiện (nhãn BILL LÙI)
+  kiem('tải lại app: lịch sử là đơn thật, không còn đơn ví dụ', ls.n === homNay.length && ls.tong === homNay.reduce((a, x) => a + x.total, 0) && !ls.coVidu, { ls, can: homNay.length });
+  await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; });
+  await p.waitForFunction(() => MENU.length > 0);
+  await p.evaluate(() => { monDangChon = monOf('ts'); themMon('M'); xongDon('Tiền mặt', 0); });
+  await cho(async () => (await bills()).length === tatCa.length + 1);
+  const maSau = (await bills()).map(x => x.billCode);
+  kiem('sau khi tải lại, số bill đếm tiếp, không quay về', new Set(maSau).size === maSau.length, maSau);
+  await p.evaluate(() => { rvTab = 'today'; rvLoc = null; veRv(); moMan('m-rv'); });
+  await ngu(900);
+  const dt = await p.evaluate(() => ({ nay: soNgay(khoaNgay(Date.now())), chu: $('rv-tong').textContent }));
+  const canDt = (await bills()).filter(x => x.trangThai !== 'huy' && !x.backfilled).reduce((a, x) => a + x.total, 0);
+  kiem('doanh thu hôm nay cộng từ đơn thật', dt.nay.tong === canDt && dt.nay.tm + dt.nay.ck === canDt, { dt, canDt });
+  await p.evaluate(() => { rvmTab = 'month'; veRvm(); });
+  await ngu(600);
+  kiem('doanh thu theo món từ đơn thật', /Trà sữa Gieo/.test(await p.evaluate(() => $('rvm-ds').innerText)));
+  if (process.env.ANH_LS) { await p.evaluate(() => { document.querySelectorAll('.lop:not(.an)').forEach(x => x.classList.add('an')); });
+    const nut = p.getByRole('button', { name: 'Tiếp tục' });
+    if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900); await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(4000); }
+    await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); moHi(); $('toast').classList.add('an'); }); await ngu(1500); await p.screenshot({ path: process.env.ANH_LS }); }
+  await p.waitForFunction(() => window.NoiKho.du.cartons.length > 0);
+
+  // ── Menu và khuyến mãi thật ──
+  await p.evaluate(() => { donMoi(); document.querySelectorAll('.lop:not(.an)').forEach(x => x.classList.add('an')); veBan(); });
+  const tt = await p.evaluate(() => ({ ten: MENU.map(x => x.ten), top: TOP.map(x => x.ten), tang: [TANG_TP.mon.join(), TANG_TP.tp.join()], tc: monOf('mt').tuChon,
+    gia: [...document.querySelectorAll('#luoi-mon .mon .gia b')].map(e => e.textContent) }));
+  kiem('menu, topping, món tự chọn, chương trình tặng topping đọc từ POS', tt.ten.length === 4 && tt.ten.includes('Trà chai') && !tt.ten.includes('Cà phê muối') && tt.top.length === 2
+    && tt.tang.join('|') === 'ts|thach' && tt.tc.n === 1 && tt.gia.includes('45K'), tt);
+  const chiL = await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; moSize('chai'); const n = document.querySelector('#o-size button[onclick="themMon(\'M\')"]'); const r = n.disabled; dongLop('o-size'); return r; });
+  kiem('món chỉ có size L thì nút M tắt', chiL === true);
+  const km = await p.evaluate(() => {
+    for (let i = 0; i < 5; i++) { monDangChon = monOf('ts'); themMon('M'); }
+    const duoc = conQuaKm(); moQua('km');
+    const chan = Object.fromEntries([...document.querySelectorAll('#qua-ds .qua')].map(b => [b.querySelector('b').textContent, b.disabled]));
+    dongLop('o-qua'); return { duoc, chan };
+  });
+  kiem('mua 5 tặng 1: chặn món đắt hơn ly rẻ nhất đã mua', km.duoc && km.chan['Trà xanh nhài'] === false && km.chan['Trà sữa Gieo'] === false && km.chan['Matcha latte'] === true && km.chan['Trà chai'] === true, km);
+  const km10 = await p.evaluate(() => { for (let i = 0; i < 5; i++) { monDangChon = monOf('ts'); themMon('M'); }
+    moQua('km'); const t = $('qua-phu').textContent; chonQua(document.querySelector('#qua-ds .qua:not([disabled])'), 'ts'); xacQua(); return { t, con: conQuaKm() }; });
+  kiem('mua 10 được 2 ly (luật POS đang chạy)', /tặng 2 ly/.test(km10.t) && km10.con === true, km10);
+  await ngu(400);
+  await p.evaluate(() => { donMoi(); document.querySelectorAll('.lop:not(.an)').forEach(x => x.classList.add('an')); veBan(); });
+  await rest('PUT', 'togoSettings_gieogieo', { gift: { enabled: false }, discount: { enabled: true, minQty: 3, pct: 10, maxAmt: 8000 }, freeTopping: { enabled: false } });
+  await ngu(700);
+  const truocGiam = (await bills()).length;
+  const giam = await p.evaluate(() => { for (let i = 0; i < 3; i++) { monDangChon = monOf('ts'); themMon('M'); }
+    const r = { tam: tamTinh(), giam: giamKm(), tong: tongCuoi() }; moTach(); r.chia = tachDs.reduce((a, c) => a + c.gia, 0); moMan('m-tt'); xongDon('Tiền mặt', 0); return r; });
+  await cho(async () => (await bills()).length === truocGiam + 1);
+  const bGiam = (await bills()).find(x => x.discountAmt);
+  kiem('giảm theo số ly: trừ có trần, bill ghi discountAmt, tính riêng chia đúng tổng', giam.giam === 8000 && giam.tong === 82000 && giam.chia === 82000 && bGiam && bGiam.total === 82000 && bGiam.discountAmt === 8000, { giam, bGiam: bGiam && [bGiam.total, bGiam.discountAmt] });
+  if (process.env.ANH_MENU) { await p.evaluate(() => { donMoi(); document.querySelectorAll('.lop:not(.an)').forEach(x => x.classList.add('an')); $('toast').classList.add('an'); veBan(); }); await ngu(900);
+    const nut = p.getByRole('button', { name: 'Tiếp tục' });
+    if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900); await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(4000); await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); dongLop('o-qua'); veBan(); $('toast').classList.add('an'); }); await ngu(1200); }
+    await p.screenshot({ path: process.env.ANH_MENU }); }
 
   // ── Không có ?kho=emu: vỏ như cũ ──
   const p2 = await trang();

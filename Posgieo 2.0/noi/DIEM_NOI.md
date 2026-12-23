@@ -10,6 +10,8 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_kho.v1.js` | Bán, huỷ, mã tem, đổ ly — gọi `UnitEngine` |
 | `noi_vo.v1.js` | Bọc hàm của màn bán: tạo đơn, chuyển khoản, thành viên, tem, xoá đơn |
 | `noi_kho_man.v1.js` | Khung Kho: engine3 riêng, đè hàm ghi thật lên hàm giả |
+| `noi_menu.v1.js` | Menu, giá, size, topping, tặng topping thành viên, mua X tặng Y, giảm theo số ly (`menu_togo_gieogieo`, `toppings_gieogieo`, `togoSettings_gieogieo`) |
+| `noi_don.v1.js` | Lịch sử đơn, doanh thu, số bill (`orders_gieogieo`, `billCounters_gieogieo`, cùng dạng năm / tháng / ngày) |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
 | `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, châm quầy, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
@@ -18,7 +20,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 
 Dựng lại: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
 
-Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `tools/noi_kho/e2e_noi_kho.js` — 38 mục bán / kho (`VO=v34`); `tools/noi_kho/e2e_noi_ca.js` — 36 mục, chạy trọn một ngày ca.
+Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `tools/noi_kho/e2e_noi_kho.js` — 48 mục bán / kho / menu / lịch sử (`VO=v34`); `tools/noi_kho/e2e_noi_ca.js` — 36 mục, chạy trọn một ngày ca.
 
 ## Đã nối, đã thử trên trình duyệt
 
@@ -43,6 +45,13 @@ Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `t
 | Giao két giữa ca | Đếm hai phía, chốt đoạn ca, mở đoạn mới |
 | Kết ca | Đối soát (được đếm lại 1 lần), thiếu hàng ở quầy, đếm giao ca, bán thành phẩm (cân trừ bì), kiểm kê cuối ca (đếm số + cân theo mã), bàn giao, đóng ngày |
 
+| Menu | Món, giá M / L (món một size thì nút kia tắt), món tự chọn topping, topping giá To Go |
+| Khuyến mãi | Tặng topping thành viên; mua X tặng Y (nhiều lượt, lọc menu quà); giảm theo số ly có trần, bill ghi `discountAmt`; bán qua App ghi `appFeePct` |
+| Lịch sử, doanh thu | Đơn thật hôm nay và hôm qua; xoá được đơn đọc từ máy chủ; doanh thu ngày / tuần / tháng / năm và theo món |
+| Số bill | Giữ trước một số ở bộ đếm chung, tải lại không trùng (bản trước đếm theo đơn ví dụ nên bị trùng) |
+
+Vỏ tự vẽ khác POS cũ, đã theo POS cũ: mua 10 được 2 ly; gợi ý «đá riêng», «trân châu đen» viết cứng đã bỏ.
+
 Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két được **check-out trước** khi đối soát tiền (không phải sau khi bàn giao), để giờ công không tính phần kết ca.
 
 ## Đã nối nhưng CHƯA thử
@@ -60,7 +69,10 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 | Công việc Quản lý giao tại điểm bán, «Cần cân lại», «Trách nhiệm của tôi» | Đang để trống / ẩn khi nối |
 | Hỏi lý do thiếu bán thành phẩm, «hỏi topping dùng bù» | Phần thiếu vẫn ghi sổ, chỉ chưa hỏi |
 | Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
-| Đăng nhập mã cửa hàng, chuông thông báo, lịch sử / doanh thu từ đơn thật | Vẫn dữ liệu giả |
+| Đăng nhập mã cửa hàng, chuông thông báo, số % trên đầu màn | Vẫn dữ liệu giả |
+| Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
+| Đơn ship, «trợ lý bán hàng» (`sales_assist_config`) | Vỏ chưa có nút ship; gợi ý theo cấu hình Quản lý chưa nối |
+| Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
 | Gợi ý nấu, thanh cảnh báo dùng trước | Để trống khi nối (không hiện gợi ý giả) |
 | Máy in (tem, bill), máy quét, ảnh phiếu nhận | Phần cứng / kho ảnh, chưa nối ở bản thử |
 | Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
@@ -68,7 +80,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 
 ## Còn là dữ liệu giả
 
-Menu và giá, chương trình tặng topping. `id` món của vỏ (`ts`, `mt`…) phải trùng khoá định mức `togo:<id>`.
+Máy in, máy quét, chuông thông báo, đăng nhập cửa hàng. Doanh thu «năm» đọc cả 12 tháng từ Realtime Database — khi chạy thật nên đọc bản tóm tắt ngày để đỡ tốn lượt tải.
 
 ## Lưu ý khi làm app thật
 

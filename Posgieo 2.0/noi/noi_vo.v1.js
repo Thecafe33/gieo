@@ -12,8 +12,9 @@
   const taoDonGoc = window.taoDon;
   window.taoDon = function (...a) {
     const chup = JSON.parse(JSON.stringify(gio)), ten = khach ? khach.ten : '';
+    const giam = tamTinh() - tongCuoi();                      // bán qua App + giảm theo số ly
     const d = taoDonGoc.apply(this, a);
-    d.tenKhach = ten;
+    d.tenKhach = ten; d.giam = giam;
     if (N.bat) N.banHang(d, chup, nguoi())
       .then(kq => sauBan(d, kq, chup).catch(e => bao('Tem của bill ' + d.bill + ' chưa ghi: ' + e.message)))
       .catch(e => bao('Chưa ghi được bill ' + d.bill + ': ' + e.message));
@@ -78,20 +79,12 @@
       const them = coTang ? 0 : Math.min(soLy, Math.max(0, 2 - (k.homNay || 0)));
       $('xong-tem').innerHTML = `${esc(k.ten)} <b>+${them} tem</b> · ${(k.tem + them) % 6}/6 tem`;
     };
-    // Ly đổi tem: nhớ SĐT lúc đổi (POS cũng trừ đúng số đó), trần giá theo hồ sơ thay cho số 35.000 viết cứng.
+    // Ly đổi tem: nhớ SĐT lúc đổi (POS cũng trừ đúng số đó). Trần giá và menu quà: noi_menu.v1.js.
     const quaGoc = window.xacQua;
     window.xacQua = function () {
       const so = quaKieu === 'tem' && khach ? khach.so : '';
       quaGoc();
       if (so) gio[gio.length - 1].sdtTem = so;
-    };
-    const moQuaGoc = window.moQua;
-    window.moQua = function (kieu) {
-      moQuaGoc(kieu);
-      if (!N.bat || kieu !== 'tem' || !khach || !khach.tran) return;
-      const tran = khach.tran;
-      $('qua-phu').textContent = 'Bạn được tặng 1 ly miễn phí! (tối đa ' + fmt(tran) + ')';
-      $('qua-ds').innerHTML = MENU.slice(0, 7).map(m => `<button class="qua" ${m.M > tran ? 'disabled' : `onclick="chonQua(this,'${m.id}')"`}><i style="background:${m.mau}"></i><span class="chu"><b>${m.ten}</b><small>${m.M > tran ? 'Vượt trần ly tem ' + fmt(tran) : 'Size M · ' + fmt(m.M) + ' → 0đ'}</small></span></button>`).join('');
     };
   };
 

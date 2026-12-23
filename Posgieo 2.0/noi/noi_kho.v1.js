@@ -137,7 +137,7 @@
       date: p2(ngay.getDate()) + '/' + p2(ngay.getMonth() + 1) + '/' + ngay.getFullYear(),
       items: dong.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), itemsArray: dong,
       total: don.total, method: don.method, phone: don.phone || '', billCode: don.bill, isToGo: true,
-      isAppSale: !!don.app, createdAt: luc.toISOString(), cashGiven: don.cashGiven ?? don.total, cashChange: don.change || 0,
+      isAppSale: !!don.app, appFeePct: don.app ? 10 : null, discountAmt: don.giam > 0 ? don.giam : null, createdAt: luc.toISOString(), cashGiven: don.cashGiven ?? don.total, cashChange: don.change || 0,
       customerName: don.tenKhach || '',
       voucherUsed: dong.some(c => c._vKey) ? 'Ly miễn phí (6 tem)' : null,
       ...(don.ck ? { bankOrderId: don.ck, ...xacNhanCK(don.ckThuCong, don.ckNguoi) } : {}),
@@ -156,6 +156,7 @@
     return { path: r.path, gui: r.gui, done: r.done, dong };
   };
   N.billCua = id => bills.get(id) || null;
+  N.nhoBill = (id, path, gui) => { bills.set(id, { path, gui }); };     // đơn đọc từ máy chủ cũng xoá được
   N.huyBill = async function (don, nv) {
     canBat();
     const b = bills.get(don.id);

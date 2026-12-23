@@ -1,0 +1,152 @@
+// Lịch sử đơn, doanh thu và số bill của vỏ ↔ đơn thật (orders_gieogieo/{năm}/{tháng}/{ngày}, billCounters cùng dạng).
+// Không có ?kho=emu thì file này không làm gì.
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search), N = window.NoiKho;
+  if (!N || q.get('kho') !== 'emu') return;
+  const sach = s => String(s == null ? '' : s).replace(/[<>"'`&\\]/g, '');
+  const so = v => Number(v) || 0, hai = n => String(n).padStart(2, '0');
+  const khoa = ts => new Date((ts || Date.now()) + 7 * 3600000).toISOString().slice(0, 10);   // ngày theo giờ VN
+  const duong = k => k.replace(/-/g, '/');
+  const DA = { chung: 'c', rieng: 'r', khong: 'k' };
+  const them = {};                       // topping bổ sung trong phiên (engine3 chưa lưu được)
+  DON = [];                              // bỏ đơn ví dụ
+
+  // ── Số bill: giữ trước một số từ bộ đếm chung để bấm là có ngay, tải lại không trùng ──
+  const LUU = 'gg_so_bill';
+  let bo = {};
+  try { bo = JSON.parse(localStorage.getItem(LUU)) || {}; } catch (e) { bo = {}; }
+  const ghiNho = () => { try { localStorage.setItem(LUU, JSON.stringify(bo)); } catch (e) {} };
+  const dangGiu = new Set();
+  function giuSo(k) {
+    const x = bo[k] || (bo[k] = { cuoi: 0, giu: 0 });
+    if (!N.db || x.giu > x.cuoi || dangGiu.has(k)) return;
+    dangGiu.add(k);
+    N.db.ref('billCounters_gieogieo/' + duong(k)).transaction(c => Math.max(so(c), x.cuoi) + 1)
+      .then(r => { x.giu = so(r.snapshot.val()); ghiNho(); })
+      .catch(e => console.warn('[bill] chưa giữ được số', e))
+      .finally(() => dangGiu.delete(k));
+  }
+  window.maBill = (n, ts) => {
+    const k = khoa(ts), x = bo[k] || (bo[k] = { cuoi: 0, giu: 0 });
+    x.cuoi = x.giu > x.cuoi ? x.giu : x.cuoi + 1;        // mất mạng chưa giữ được số thì đếm tiếp trên máy
+    ghiNho(); giuSo(k);
+    const [y, m, d] = k.split('-');
+    return '#' + hai(x.cuoi) + '-' + d + '.' + m + '.' + y.slice(2);
+  };
+  const veTTGoc = window.veTT;
+  window.veTT = function (...a) { if (BS.on && BS.ngay) giuSo(khoa(BS.ngay)); return veTTGoc.apply(this, a); };
+
+  // ── Đơn từ máy chủ → dạng của vỏ ────────────────────────────────────────
+  function don(khoaRT, o) {
+    const id = (/(?:^|_)(s\d+)_[a-z0-9]+$/.exec(khoaRT) || [])[1] || khoaRT;   // đơn bán trong phiên giữ id cũ của vỏ
+    const ts = Date.parse(o.createdAt) || so(o.luc) || Date.now();
+    const items = (o.itemsArray || []).map(c => ({ ten: sach(c.name), size: sach(c.size), gia: so(c.price), sl: so(c.qty), da: DA[c.ice] || 'c',
+      tops: (c.toppings || []).map(t => ({ ten: sach(t.name), gia: so(t.price), sl: so(t.qty) || 1, mien: !so(t.price) })) }));
+    const groups = o.splitGroups && o.splitGroups.map(g => ({ method: sach(g.method), total: so(g.total), ck: sach(g.bankOrderId), nguoi: sach(g.bankConfirmedBy),
+      cashGiven: so(g.cashGiven), change: so(g.cashChange), items: (g.items || []).map(x => ({ ten: sach(x.name), size: sach(x.size), gia: so(x.price), sl: 1, da: 'c', tops: [] })) }));
+    const [dd, mm, yy] = String(o.date || '').split('/');
+    return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ship: !!o.isShip, method: sach(o.method), total: so(o.total),
+      bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
+      ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons: them[id] || [],
+      ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: new Date(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming } } : {}) };
+  }
+  const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy');
+
+  const ngayDon = {};                    // ngày → đơn (hôm nay nghe trực tiếp, hôm qua đọc một lần)
+  function gopDon(k, v) {
+    ngayDon[k] = conHieuLuc(v).map(([key, o]) => {
+      const d = don(key, o);
+      if (o.gui) N.nhoBill(d.id, 'orders_gieogieo/' + duong(k) + '/' + key, o.gui);
+      return d;
+    });
+    const tuMay = Object.values(ngayDon).flat(), co = new Set(tuMay.map(d => d.id));
+    // Đơn vừa bấm mà máy chủ chưa trả về (còn trong hộp chờ) vẫn phải thấy trong lịch sử.
+    DON = tuMay.concat(DON.filter(d => !d.khoaRT && !co.has(d.id))).sort((a, b) => b.ts - a.ts);
+    veHi();
+    if (deId && donOf(deId)) veDe();
+  }
+  let ngheNgay = '', ngheRef = null;
+  function ngheHomNay() {
+    const k = khoa();
+    if (k === ngheNgay) return;
+    if (ngheRef) ngheRef.off('value');
+    for (const x of Object.keys(ngayDon)) delete ngayDon[x];
+    ngheNgay = k;
+    const qua = khoa(Date.now() - 86400000);
+    N.db.ref('orders_gieogieo/' + duong(qua)).once('value').then(s => gopDon(qua, s.val()));
+    ngheRef = N.db.ref('orders_gieogieo/' + duong(k));
+    ngheRef.on('value', s => gopDon(k, s.val()), e => toast('Không tải được đơn: ' + esc(e.message)));
+    giuSo(k);
+  }
+  const addonGoc = window.xongAddon;
+  window.xongAddon = function (...a) {
+    const id = deId, r = addonGoc.apply(this, a), d = donOf(id);
+    if (d && d.addons.length) them[id] = d.addons;
+    return r;
+  };
+
+  // ── Doanh thu: cộng từ đơn thật, đọc theo tháng khi cần ─────────────────
+  let thang = {};                        // 'yyyy-mm' → { ngày: tổng }
+  function congNgay(ds) {
+    const o = { tong: 0, tm: 0, ck: 0, ship: 0, mon: {} };
+    for (const [, b] of ds) {
+      for (const g of b.splitGroups || [b]) { o.tong += so(g.total); o[g.method === 'TIỀN MẶT' ? 'tm' : 'ck'] += so(g.total); }
+      if (b.isShip) o.ship++;
+      for (const c of b.itemsArray || []) {
+        const x = o.mon[sach(c.name)] || (o.mon[sach(c.name)] = { sl: 0, tien: 0 });
+        x.sl += so(c.qty); x.tien += (so(c.price) + (c.toppings || []).reduce((a, t) => a + so(t.price) * (so(t.qty) || 1), 0)) * so(c.qty);
+      }
+    }
+    return o;
+  }
+  const RONG = { tong: 0, tm: 0, ck: 0, ship: 0, mon: {} };
+  const cua = k => (thang[k.slice(0, 7)] || {})[k] || RONG;
+  async function napThang(ds) {
+    const can = [...new Set(ds.filter(k => k <= khoa()).map(k => k.slice(0, 7)))].filter(m => !thang[m]);
+    await Promise.all(can.map(async m => {
+      const v = (await N.db.ref('orders_gieogieo/' + duong(m)).once('value')).val() || {};
+      thang[m] = Object.fromEntries(Object.entries(v).map(([d, b]) => [m + '-' + d, congNgay(conHieuLuc(b))]));
+    }));
+    return can.length > 0;
+  }
+  window.soNgay = k => { const o = cua(k); return { tong: o.tong, tm: o.tm, ck: o.ck }; };
+  const lui = n => khoa(Date.now() - n * 86400000);
+  function veShip() {
+    const nay = new Date(), thu = (nay.getDay() + 6) % 7;
+    const dem = ds => ds.reduce((a, k) => a + cua(k).ship, 0);
+    const tuan = Array.from({ length: thu + 1 }, (_, i) => lui(i)), thg = Array.from({ length: nay.getDate() }, (_, i) => lui(i));
+    $('rv-ship').innerHTML = `<div class="the-t"><b>Đơn ship</b></div><div class="so-4">${[['Hôm nay', [lui(0)]], ['Hôm qua', [lui(1)]], ['Tuần này', tuan], ['Tháng này', thg]]
+      .map(([n, ds]) => `<div><small>${n}</small><b>${dem(ds)}</b><em>đơn</em></div>`).join('')}</div>`;
+  }
+  const veRvGoc = window.veRv;
+  window.veRv = function () {
+    const ve = () => { veRvGoc(); veShip(); };
+    ve();
+    napThang([...khoangRv().ds, lui(0), lui(1), lui(7), lui(new Date().getDate() - 1)])
+      .then(moi => moi && ve()).catch(e => toast('Không tải được doanh thu: ' + esc(e.message)));
+  };
+  const moRvGoc = window.moRv;
+  window.moRv = function () { thang = {}; moRvGoc(); };     // mở lại là đọc số mới
+  window.veRvm = function () {
+    veTab('rvm-tab', rvmTab, 'chonRvmTab');
+    const n = new Date(), dau = rvmTab === 'today' ? new Date() : rvmTab === 'week' ? new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7)
+      : rvmTab === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1) : new Date(n.getFullYear(), 0, 1);
+    const ds = rvLoc && rvmTab === 'today' ? dayNgay(new Date(rvLoc[0]), new Date(rvLoc[1])) : dayNgay(dau, n);
+    const ve = () => {
+      const g = {};
+      for (const k of ds) for (const [ten, x] of Object.entries(cua(k).mon)) { const y = g[ten] || (g[ten] = { sl: 0, tien: 0 }); y.sl += x.sl; y.tien += x.tien; }
+      const xep = Object.entries(g).sort((a, b) => b[1].tien - a[1].tien), max = xep.length ? xep[0][1].tien || 1 : 1;
+      $('rvm-ds').innerHTML = xep.length ? `<div class="the-t"><b>Doanh thu theo món</b><small>${xep.length} món</small></div>` + xep.map(([ten, x], i) => `<div class="hang"><span class="stt ${i < 3 ? 'top' : ''}">${i + 1}</span><span class="chu"><b>${esc(ten)}</b><small>${x.sl} ly</small><div class="thanh"><i style="width:${x.tien / max * 100}%;animation-delay:${i * 30}ms"></i></div></span><span class="tien">${fmt(x.tien)}</span></div>`).join('')
+        : '<div class="trong">Chưa có đơn trong khoảng này.</div>';
+    };
+    ve();
+    napThang(ds).then(moi => moi && ve()).catch(e => toast('Không tải được doanh thu: ' + esc(e.message)));
+  };
+
+  N.sanSang.then(() => {
+    ngheHomNay();
+    setInterval(ngheHomNay, 60000);
+    N.donSanSang = true;
+  }).catch(() => {});
+})();
