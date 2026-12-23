@@ -128,8 +128,8 @@ const vn = n => new Date(Date.now() + 7 * 3600000 - n * 86400000).toISOString().
   kiem('đóng đơn thiếu', await cho(async () => (await doc('purchase_orders_gieogieo', 'PO2')).status === 'closed'), await doc('purchase_orders_gieogieo', 'PO2'));
 
   // ── phần chưa nối ──
-  await p.evaluate(() => moTrang('kho'));
-  kiem('Kho báo chưa nối, không hiện số ví dụ', (await chu()).includes('chưa nối') && !(await chu()).includes('Trân châu khô'), (await chu()).slice(0, 200));
+  await p.evaluate(() => moTrang('mon'));
+  kiem('Món báo chưa nối, không hiện số ví dụ', (await chu()).includes('chưa nối') && !(await chu()).includes('Trân châu khô'), (await chu()).slice(0, 200));
   await p.evaluate(() => moTrang('po'));
 
   // ── đổi điểm bán ──

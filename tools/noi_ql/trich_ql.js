@@ -13,12 +13,15 @@ const GOC = [                               // gốc cần lấy — phần ph�
   'fixRecWizTinh', 'fixRecWizApply',
   // gợi ý đặt
   'gydTinh', 'gydNap',
+  // danh mục nguyên liệu / bán thành phẩm
+  'addInventoryItem', 'applyStockTransaction', 'addPrepItem', 'computePrepCost', 'ensurePriceHistory', 'priceHistoryFor', 'prepEffectiveYield',
+  'ensurePrepRecipeHistory', 'PREP_RECIPE_HIST_COLL', 'nhomDeNhamNorm', 'isTemTrackedItem', 'vesselUnitSupported', 'STOCK_UNITS', 'PREP_MAX_VESSELS',
   // ghi đơn (bản cũ đọc trạng thái poDraftLines / poDraftMeta), nhật ký, hàm app engine gọi ngược
   'submitPurchaseOrder', 'logAudit', 'fmtNum', 'dkey', 'memoDropItems', 'memoDropPreps', 'loadPrepBatches', 'loadPrepItems'];
 // Lớp nối cấp riêng (giao diện, thông báo, đăng nhập) — không kéo bản thật.
 const BO = ['toast', 'showError', 'showLoading', 'closeEditSheet', 'openEditSheet', 'renderKhoPO', 'renderKhoContainers',
   'ensureAuth', 'ic', 'QL_ALL', 'poTab', 'confirmClosePONoMore', 'fixRecWizRender', 'fixRecWizGo', 'closeFixRecWizard',
-  'db', 'fstore', 'firebase', 'UnitEngine', 'GieoData', 'INVENTORY_ITEMS', 'QL_STORES', 'QL_VIEW', 'FIXREC_WIZ', 'FIXREC_CTN', 'FIXREC_CACHE'];
+  'db', 'fstore', 'firebase', 'UnitEngine', 'GieoData', 'INVENTORY_ITEMS', 'PREP_ITEMS', 'QL_STORES', 'QL_VIEW', 'FIXREC_WIZ', 'FIXREC_CTN', 'FIXREC_CACHE'];
 
 const html = fs.readFileSync(path.join(R, 'quanlygieo.html'), 'utf8');
 const nguon = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['quanlygieo.html', m[1]]);

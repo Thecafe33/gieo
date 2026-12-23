@@ -3,7 +3,11 @@ var PRICE_COLL = 'price_history_gieogieo';
 var PRICE_HISTORY = null;
 var _priceLoadedAt = 0;
 var _costMemo = {};
+var PREP_RECIPE_HIST_COLL = 'prep_recipe_history_gieogieo';
+var PREP_RECIPE_HISTORY = null;
+var _prepRecipeHistLoadedAt = 0;
 var CACHE_BUFFER_DAYS = 3;
+var STOCK_UNITS = ['g','ml','cái','kg','l','miếng'];
 var MEMO_TTL = 20000;
 var _memo = { items:null, itemsAt:0, preps:null, prepsAt:0 };
 var PREP_YIELD_MIN_SAMPLES_MGR = 3;
@@ -17,6 +21,7 @@ var PO_STATUS_LABEL = {
   // tự do" để nhập hàng bù — hoặc chấp nhận thiếu luôn) — xem confirmClosePONoMore().
   closed:    {label:'Đã đóng (thiếu)', color:'nf'}
 };
+var _qlRefillActive = null;
 var MET_SUM_V = 1;
 var _metSumOff = false;
 var _laDongBanThuong = t => t.type === 'CONSUMPTION' && !t.prepRecon && !t.wasteKind;
@@ -24,6 +29,8 @@ var _maxCreatedAt = rows => rows.reduce((m,t)=> (typeof t.createdAt === 'string'
 var _rowsOf = snap => snap.docs.map(d=>({id:d.id, ...d.data()}));
 var _ledgerRangeInflight = new Map();
 var LEDGER_SUM_COLL = 'ledger_day_summaries_gieogieo';
+var PREP_MAX_VESSELS = 5;
+var VESSEL_UNIT_FACTOR = { g: 1, kg: 1000 };
 var poDraftLines = [];
 var poDraftMeta = { supplier:'', note:'', priceFrom: dkey(vnDate()) };
 var GYD = { soNgay: 28, z90: 1.2816, thuDat: 1, songMs: 5 * 60 * 1000 };
@@ -129,6 +136,11 @@ function itemCostOn(itemId, dateKey){
   return dau.oldPrice != null ? Number(dau.oldPrice)||0 : (Number(dau.price)||0);
 }
 
+function priceHistoryFor(itemId){
+  const list = (PRICE_HISTORY && PRICE_HISTORY[itemId]) || [];
+  return list.slice().reverse();
+}
+
 async function recordItemPriceChange({itemId, itemName, unit, newPrice, oldPrice, effectiveFrom, source, poId, supplier, note}){
   const moi = Number(newPrice)||0;
   const cu  = oldPrice == null ? null : (Number(oldPrice)||0);
@@ -151,6 +163,29 @@ async function recordItemPriceChange({itemId, itemName, unit, newPrice, oldPrice
   return true;
 }
 
+async function ensurePrepRecipeHistory(force){
+  if(!force && PREP_RECIPE_HISTORY && Date.now() - _prepRecipeHistLoadedAt < 300000) return PREP_RECIPE_HISTORY;
+  const idx = {};
+  try{
+    const snap = await fstore.collection(PREP_RECIPE_HIST_COLL).get();
+    snap.forEach(d=>{
+      const r = { id: d.id, ...d.data() };
+      if(!r.prepId || !r.effectiveFrom) return;
+      (idx[r.prepId] = idx[r.prepId] || []).push(r);
+    });
+    Object.values(idx).forEach(list => list.sort((a,b)=>
+      String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)) ||
+      String(a.createdAt||'').localeCompare(String(b.createdAt||''))));
+    PREP_RECIPE_HISTORY = idx;
+    _prepRecipeHistLoadedAt = Date.now();
+  }catch(err){
+    console.warn('[BTP] không đọc được lịch sử công thức mẻ (tạm dùng công thức hiện tại):', err);
+    PREP_RECIPE_HISTORY = PREP_RECIPE_HISTORY || {};
+  }
+  _costMemo = {};
+  return PREP_RECIPE_HISTORY;
+}
+
 function logAudit(action, entity, entityId, details){
   return fstore.collection('audit_logs_gieogieo').add({
     action, entity, entityId: entityId||null, details: details||{},
@@ -170,6 +205,53 @@ async function loadInventoryItems(){
   const list = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
   _memo.items = list; _memo.itemsAt = Date.now();
   return list;
+}
+
+function addInventoryItem(data){
+  memoDropItems();
+  // [F2 — chủ dự án duyệt] Món có tem: tồn = tổng mã, nên tồn khởi tạo luôn 0 ở TẦNG GHI (form
+  // submitInventoryItem đã chặn sẵn; đây là chốt cuối cho mọi nơi gọi khác). Tồn khởi tạo ngoài mã
+  // sẽ bị lượt suy tồn kế tiếp xoá mất mà không ai biết.
+  const temTao = data.trackingMode === 'unit' || data.trackingMode === 'batch';
+  return fstore.collection('inventory_items_gieogieo').add({
+    name: data.name, unit: data.unit, currentStock: temTao ? 0 : (Number(data.currentStock)||0),
+    minStock: Number(data.minStock)||0, costPerUnit: Number(data.costPerUnit)||0,
+    // [FIX] packagingUnits vẫn được truyền vào từ submitInventoryItem nhưng
+    // trước đây KHÔNG được ghi ở đây → nguyên liệu tạo mới mất sạch quy cách
+    // đóng gói vừa khai, phải vào sửa lại mới có. Giờ lưu đúng.
+    packagingUnits: data.packagingUnits || [],
+    // staffCounts — nhân viên có phải đếm món này khi kiểm kê không.
+    // Mặc định true. Dữ liệu cũ không có field này được coi là true ở mọi nơi
+    // đọc (staffCounts !== false), nên bật tính năng KHÔNG làm món cũ biến mất
+    // khỏi màn kiểm kê của nhân viên.
+    staffCounts: data.staffCounts !== false,
+    // isPackagingMaterial — món này có phải vật tú bao bì (túi/ống hút/muỗng...)
+    // hay không, dùng để áp "Ngưỡng cảnh báo lệch (%) — Bao bì" riêng lúc duyệt
+    // kiểm kê thay vì ngưỡng chung (xem renderKhoStockCount()).
+    isPackagingMaterial: !!data.isPackagingMaterial,
+    // ---- Theo dõi & kiểm kê theo ĐƠN VỊ (chai/hộp/bao) — xem itemTrackingMode() ----
+    trackingMode: data.trackingMode || 'none',
+    countUnitName: data.countUnitName || '',
+    stockManaged: data.stockManaged !== false,
+    openShelfLifeHours: Number(data.openShelfLifeHours) || 0,
+    // printOpenLabel — nguyên liệu dùng thẳng không qua chế biến (topping...) mà bao bì gốc
+    // mang mã tem bị vứt ngay khi mở. Bật thì POS in tem mở mới (giữ mã cũ + giờ mở) để dán
+    // sang dụng cụ đựng, xem submitOpenContainer()/POSTemPrinter.printOpenLabel bên posgieo.
+    printOpenLabel: !!data.printOpenLabel,
+    // prepWholePack — [NẤU NGUYÊN GÓI] công thức chế biến luôn dùng trọn gói: POS quét gói còn nguyên + báo hết, không cân.
+    prepWholePack: !!data.prepWholePack,
+    // densityGPerMl — tỉ trọng g/ml cho nguyên liệu ml/l, để POS cân trừ bì được (posItemWeighFactor).
+    densityGPerMl: Number(data.densityGPerMl) > 0 ? Number(data.densityGPerMl) : 0,
+    // [MỚI] vesselIds — dụng cụ đựng dùng để CÂN món này ở POS (tự trừ bì), lấy
+    // chung thư viện prep_vessels_gieogieo với bán thành phẩm. Dành cho nguyên
+    // liệu MỞ GÓI RA LÀ DÙNG NGAY (trân châu, thạch dừa...) — thứ hao trong ngày
+    // theo tay múc chứ không theo định mức, nên cuối ca phải cân như BTP.
+    // Rỗng = POS không hiện nút cân, nhân viên gõ tay như trước.
+    vesselIds: Array.isArray(data.vesselIds) ? data.vesselIds : [],
+    // [NL-RECON] Bì bao gói gốc, tách biệt với dụng cụ đựng và vật tư bao bì bán hàng.
+    originalPackId: data.originalPackId || '',
+    updatedAt: vnDate().toISOString()
+  });
 }
 
 function fixRecHeSo(it, tem){
@@ -361,6 +443,13 @@ function updateInventoryItemMeta(id, data){
   return fstore.collection('inventory_items_gieogieo').doc(id).update({...data, updatedAt: vnDate().toISOString()});
 }
 
+async function applyStockTransaction(args){
+  if(args && args.type === 'RECEIVING') await _qlEnsureRefillRulesForEngine();
+  return UnitEngine.ledger.applyManual(args);
+}
+
+function isTemTrackedItem(it){ return UnitEngine.classify.isTemTracked(it); }
+
 async function loadPrepBatches(limitN){
   const n = limitN||80;
   const sapXep = list => list
@@ -404,6 +493,11 @@ function computePrepCost(batchInputs, batchYield){
   },0);
   const y = Number(batchYield)||0;
   return { totalInputCost: totalInput, costPerUnit: y>0 ? totalInput/y : 0 };
+}
+
+function addPrepItem(data){
+  memoDropPreps();
+  return fstore.collection('prep_items_gieogieo').add({...data, currentStock:0, active:true, createdAt:vnDate().toISOString()});
 }
 
 function updatePrepItem(id, data){
@@ -452,6 +546,15 @@ function cancelPurchaseOrder(id){
 async function loadReceivingRecords(limitN=20){
   const snap = await fstore.collection('receiving_records_gieogieo').orderBy('createdAt','desc').limit(limitN).get();
   return snap.docs.map(d=>({id:d.id, ...d.data()}));
+}
+
+async function _qlEnsureRefillRulesForEngine(){
+  if(_qlRefillActive) return true;
+  try{
+    const snap = await fstore.collection('refill_rules_gieogieo').where('active','==',true).get();
+    _qlRefillActive = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    return true;
+  }catch(err){ console.warn('[Hoàn kho] không đọc được refill rules', err); _qlRefillActive = null; return false; }
 }
 
 function _metSumFromRows(dateKey, stockRows, prepRows){
@@ -587,6 +690,12 @@ async function recalcPrepCostsUsingItem(itemId){
   if(failed) showError(`Đã lưu nguyên liệu nhưng ${failed} bán thành phẩm chưa cập nhật được giá — mở lại mục "Bán thành phẩm" và bấm Lưu để tính lại.`);
   return jobs.length - failed;
 }
+
+function nhomDeNhamNorm(v){ return String(v||'').trim().replace(/\s+/g,' ').slice(0,60); }
+
+function vesselUnitFactor(unit){ return VESSEL_UNIT_FACTOR[unit] || 0; }
+
+function vesselUnitSupported(unit){ return vesselUnitFactor(unit) > 0; }
 
 function poUnitLabelFor(it, factor){
   if(!it) return '';
