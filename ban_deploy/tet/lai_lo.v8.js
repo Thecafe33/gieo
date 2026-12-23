@@ -1341,6 +1341,18 @@ async function _ledgerWasteRowsDoc(coll, startKey, endKey, type){
   }
   return rows;
 }
+// [REVIEW-6 · 03] Lượt cân / báo hết do Engine 2 phân bổ: đọc đúng hồ sơ theo MÃ DÒNG sổ. Bản còn hiệu lực, số lần sửa mới nhất.
+async function _hoSoPhanBo(ids){
+  const out = {}, coll = fstore.collection('duty_digests_gieogieo').doc('_engine2').collection('cases');
+  for(let i=0; i<ids.length; i+=10){
+    const snap = await coll.where('sourceId','in',ids.slice(i,i+10)).get();
+    snap.forEach(d => { const c = d.data();
+      if(c.mode !== 'active' || c.status === 'voided' || c.status === 'superseded') return;
+      const cu = out[c.sourceId];
+      if(!cu || (Number(c.revision)||0) > (Number(cu.revision)||0)) out[c.sourceId] = c; });
+  }
+  return out;
+}
 // Khoản hao hụt TRỪ VÀO LƯƠNG — cùng cách xếp loại, định giá và khoá nhận diện với thangKetTrachNhiemNL + thangKetHaoHut
 // của quanlygieo (chỉ 3 loại: hao hụt lúc nấu, hao hụt đã khai, thiếu tồn). Đọc lỗi thì ném ra — không trừ thiếu trong im lặng.
 async function haoHutTruLuong(startKey, endKey){
@@ -1352,14 +1364,24 @@ async function haoHutTruLuong(startKey, endKey){
     fstore.collection('duty_cases_gieogieo').where('businessDate','>=',startKey).where('businessDate','<=',endKey).get()
   ]);
   // Lượt cân cuối ca đã có hồ sơ vụ lệch thì không tính lại toàn bộ cho người đứng cân.
-  const daCoVu = new Set(cases.docs.map(d=>d.data().shiftWeighOp).filter(Boolean)), out = [];
+  const daCoVu = new Set(cases.docs.map(d=>d.data().shiftWeighOp).filter(Boolean)), out = [], choPhanBo = [];
+  const hoSo = await _hoSoPhanBo(waste.filter(t => t.id && (t.engine2Owner || /^finish_.+_WASTE$/.test(t.id))).map(t => t.id));
   const them = (t, id, category, itemId, itemName, unit, qty, value, needsReview, btp) => {
     if(!(value > 0)) return;
-    const r = t.responsibility || {}, employeeId = r.employeeId || t.staffEmployeeId || '';
-    if(!employeeId) return;
+    const r = t.responsibility || {};
     const date = t.businessDate || String(t.createdAt||'').slice(0,10), at = t.createdAt || '';
-    out.push({ id, key: id || [category, date, itemId, at, qty].join('|'), employeeId, category, date, at, itemName, unit, qty, value,
-      needsReview, btp, reason: r.reason || t.reason || t.note || '' });
+    const day = (employeeId, q, v, reason) => employeeId && v > 0 && out.push({ id, key: id || [category, date, itemId, at, qty].join('|'),
+      employeeId, category, date, at, itemName, unit, qty: q, value: v, needsReview, btp, reason });
+    // Quản lý đã tự gán người trên dòng gốc thì theo quản lý. Không thì theo hồ sơ phân bổ; chưa phân bổ xong thì CHƯA trừ ai.
+    const tayChu = ['assigned_by_manager','manual'].includes(r.status), hs = !tayChu && hoSo[id];
+    if(!tayChu && (hs ? hs.decisionMode !== 'manual' : !!t.engine2Owner)){
+      if(!hs || !['decided','closed'].includes(hs.status)) return void choPhanBo.push({ id, date, at, itemName, unit, qty, value, btp });
+      const tong = Number(hs.quantity) || qty;
+      (hs.allocations || []).forEach(a => { const phan = (Number(a.qty)||0) / tong;
+        day(a.employeeId, Math.round(qty * phan * 1000) / 1000, Math.round(value * phan * 100) / 100, 'Chia theo phân bổ hao hụt'); });
+      return;
+    }
+    day(r.employeeId || t.staffEmployeeId || '', qty, value, r.reason || t.reason || t.note || '');
   };
   for(const t of waste.concat(adj)){
     if(!t.itemId) continue;
@@ -1375,7 +1397,7 @@ async function haoHutTruLuong(startKey, endKey){
   for(const t of prep){
     them(t, '', 'reportedWaste', t.prepId || '', t.prepName || t.prepId || 'BTP', t.unit || '', Math.abs(Number(t.qty)||0), Math.abs(Number(t.totalCost)||0), false, true);
   }
-  return { khoan: out.sort((a,b)=>b.value-a.value), tho: waste.concat(prep) };   // tho: dòng hao hụt đã đọc, cho bảng Kho
+  return { khoan: out.sort((a,b)=>b.value-a.value), tho: waste.concat(prep), choPhanBo };   // tho: dòng hao hụt đã đọc, cho bảng Kho
 }
 async function computeWasteByDateRange(startDate, endDate){
   const startKey = dkey(startDate), endKey = dkey(endDate);
