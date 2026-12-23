@@ -1,0 +1,763 @@
+// FILE SINH TỰ ĐỘNG bởi tools/noi_ql/trich_ql.js — nguyên văn từ quanlygieo.html, không sửa tay.
+var PRICE_COLL = 'price_history_gieogieo';
+var PRICE_HISTORY = null;
+var _priceLoadedAt = 0;
+var _costMemo = {};
+var CACHE_BUFFER_DAYS = 3;
+var MEMO_TTL = 20000;
+var _memo = { items:null, itemsAt:0, preps:null, prepsAt:0 };
+var PREP_YIELD_MIN_SAMPLES_MGR = 3;
+var PO_STATUS_LABEL = {
+  pending:   {label:'Chờ nhận hàng',   color:'amber'},
+  partial:   {label:'Đã nhận 1 phần',  color:'blue'},
+  received:  {label:'Đã nhận đủ',      color:'green'},
+  cancelled: {label:'Đã huỷ',          color:'red'},
+  // [MỚI] Khác "Huỷ": đơn này ĐÃ có hàng về (một phần), chỉ là phần thiếu sẽ KHÔNG về
+  // nữa từ đúng nhà cung cấp này (mua bù chỗ khác — đóng đơn xong POS mới mở lại "Nhận hàng
+  // tự do" để nhập hàng bù — hoặc chấp nhận thiếu luôn) — xem confirmClosePONoMore().
+  closed:    {label:'Đã đóng (thiếu)', color:'nf'}
+};
+var MET_SUM_V = 1;
+var _metSumOff = false;
+var _laDongBanThuong = t => t.type === 'CONSUMPTION' && !t.prepRecon && !t.wasteKind;
+var _maxCreatedAt = rows => rows.reduce((m,t)=> (typeof t.createdAt === 'string' && t.createdAt > m) ? t.createdAt : m, '');
+var _rowsOf = snap => snap.docs.map(d=>({id:d.id, ...d.data()}));
+var _ledgerRangeInflight = new Map();
+var LEDGER_SUM_COLL = 'ledger_day_summaries_gieogieo';
+var poDraftLines = [];
+var poDraftMeta = { supplier:'', note:'', priceFrom: dkey(vnDate()) };
+var GYD = { soNgay: 28, z90: 1.2816, thuDat: 1, songMs: 5 * 60 * 1000 };
+
+function vnDate(...args){
+  if(!vnDate.Type){
+    const NativeDate=Date,offset=7*3600000;
+    class VNDate extends NativeDate{
+      constructor(...a){
+        if(a.length>1)super(NativeDate.UTC(...a)-offset);
+        else if(a.length===1 && typeof a[0]==='string' && /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/.test(a[0]))
+          super(a[0].length===10?a[0]+'T00:00:00+07:00':a[0].replace(' ','T')+'+07:00');
+        else super(...a);
+      }
+      getTimezoneOffset(){return -420;}
+    }
+    for(const part of ['FullYear','Month','Date','Day','Hours','Minutes','Seconds','Milliseconds'])
+      VNDate.prototype['get'+part]=function(){return new NativeDate(+this+offset)['getUTC'+part]();};
+    for(const part of ['FullYear','Month','Date','Hours','Minutes','Seconds','Milliseconds'])
+      VNDate.prototype['set'+part]=function(...a){const d=new NativeDate(+this+offset);return this.setTime(d['setUTC'+part](...a)-offset);};
+    for(const method of ['toLocaleString','toLocaleDateString','toLocaleTimeString'])
+      VNDate.prototype[method]=function(locales,options){return NativeDate.prototype[method].call(this,locales,{timeZone:'Asia/Ho_Chi_Minh',...options});};
+    vnDate.Type=VNDate;
+  }
+  return new vnDate.Type(...args);
+}
+
+function fmtNum(n,d=1){ return (n||0).toLocaleString('vi-VN', {maximumFractionDigits:d}); }
+
+function pad(n){ return String(n).padStart(2,'0'); }
+
+function dkey(d){ d=vnDate(d); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+
+async function clearSalesCache(fromKey, toKey, storeId){
+  let q = (storeId && window.GieoData && storeId !== GieoData.storeId())
+    ? GieoData.collFor('daily_sales_cache_gieogieo', storeId) : fstore.collection('daily_sales_cache_gieogieo');
+  if(fromKey) q = q.where(firebase.firestore.FieldPath.documentId(), '>=', fromKey);
+  if(toKey)   q = q.where(firebase.firestore.FieldPath.documentId(), '<=', toKey);
+  const snap = await q.get();
+  const docs = snap.docs;
+  const CHUNK = 450;
+  for(let i=0; i<docs.length; i+=CHUNK){
+    const batch = fstore.batch();
+    docs.slice(i, i+CHUNK).forEach(d=>batch.delete(d.ref));
+    await batch.commit();
+  }
+  return docs.length;
+}
+
+async function invalidateSalesCache(reason, fromKey){
+  // Đổi giá/định mức → mọi giá vốn dẫn xuất đã nhớ đều hết hạn.
+  _costMemo = {};
+  // [ĐA CỬA HÀNG] Định mức, giá NL, bao bì, GOGS topping… DÙNG CHUNG mọi quán → bộ đệm doanh thu của MỌI quán
+  // đều hết hạn, không chỉ quán đang xem (trước đây GG02 giữ giá vốn cũ trong cache tới khi có người tự xoá).
+  const ds = (typeof QL_STORES !== 'undefined' && QL_STORES.length > 1) ? QL_STORES.map(x=>x.id) : [null];
+  for(const id of ds){
+    try{
+      const n = await clearSalesCache(fromKey, undefined, id);
+      if(n) console.info(`[cache] Đã xoá ${n} ngày cache${id?' ('+id+')':''} do đổi cấu hình: ${reason||''}`);
+    }catch(err){
+      console.warn('[cache] Xoá cache tự động thất bại (không ảnh hưởng dữ liệu vừa lưu) —', id||'', reason, err);
+    }
+  }
+}
+
+async function ensurePriceHistory(force){
+  if(!force && PRICE_HISTORY && Date.now() - _priceLoadedAt < 300000) return PRICE_HISTORY;
+  const idx = {};
+  try{
+    const snap = await fstore.collection(PRICE_COLL).get();
+    snap.forEach(d=>{
+      const r = { id: d.id, ...d.data() };
+      if(!r.itemId || !r.effectiveFrom) return;
+      (idx[r.itemId] = idx[r.itemId] || []).push(r);
+    });
+    Object.values(idx).forEach(list => list.sort((a,b)=>
+      String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)) ||
+      String(a.createdAt||'').localeCompare(String(b.createdAt||''))));
+    PRICE_HISTORY = idx;
+    _priceLoadedAt = Date.now();
+  }catch(err){
+    // Không đọc được thì rơi về giá hiện tại — sai kiểu CŨ, nhưng không được làm
+    // trắng báo cáo. Có cảnh báo trong console để còn lần ra.
+    console.warn('[Giá] không đọc được lịch sử giá (tạm dùng giá hiện tại):', err);
+    PRICE_HISTORY = PRICE_HISTORY || {};
+  }
+  _costMemo = {};
+  return PRICE_HISTORY;
+}
+
+function itemCostOn(itemId, dateKey){
+  const it = INVENTORY_ITEMS.find(x=>x.id===itemId);
+  const hienTai = it ? Number(it.costPerUnit)||0 : 0;
+  if(!dateKey) return hienTai;
+  const list = PRICE_HISTORY && PRICE_HISTORY[itemId];
+  if(!list || !list.length) return hienTai;
+  let chon = null;
+  for(const r of list){
+    if(String(r.effectiveFrom) <= dateKey) chon = r; else break;
+  }
+  if(chon) return Number(chon.price)||0;
+  const dau = list[0];
+  return dau.oldPrice != null ? Number(dau.oldPrice)||0 : (Number(dau.price)||0);
+}
+
+async function recordItemPriceChange({itemId, itemName, unit, newPrice, oldPrice, effectiveFrom, source, poId, supplier, note}){
+  const moi = Number(newPrice)||0;
+  const cu  = oldPrice == null ? null : (Number(oldPrice)||0);
+  if(cu != null && Math.abs(moi - cu) < 1e-9) return false;   // không đổi thì không ghi
+  const doc = {
+    itemId, itemName: itemName||'', unit: unit||'',
+    price: moi, oldPrice: cu,
+    effectiveFrom: effectiveFrom || dkey(vnDate()),
+    source: source || 'manual',
+    poId: poId || null, supplier: supplier || '', note: note || '',
+    by: 'management',
+    createdAt: vnDate().toISOString()
+  };
+  await fstore.collection(PRICE_COLL).add(doc);
+  // Nạp lại index ngay để mọi phép tính sau đó thấy mốc mới, không phải chờ 5 phút.
+  await ensurePriceHistory(true);
+  logAudit('price_change','inventory_item',itemId,{
+    oldPrice: cu, newPrice: moi, effectiveFrom: doc.effectiveFrom, source: doc.source, poId: doc.poId
+  });
+  return true;
+}
+
+function logAudit(action, entity, entityId, details){
+  return fstore.collection('audit_logs_gieogieo').add({
+    action, entity, entityId: entityId||null, details: details||{},
+    // [ĐA CỬA HÀNG] audit_logs dùng chung mọi quán — ghi quán đang xem để màn Kiểm toán gắn nhãn (thiếu = gg01).
+    storeId: (window.GieoData && GieoData.storeId()) || (QL_ALL ? null : QL_VIEW),
+    actor: 'management', createdAt: vnDate().toISOString()
+  }).catch(err=>console.warn('[Audit] Ghi log thất bại (không chặn thao tác):', err));
+}
+
+function memoDropItems(){ _memo.items = null; }
+
+function memoDropPreps(){ _memo.preps = null; }
+
+async function loadInventoryItems(){
+  if(_memo.items && Date.now() - _memo.itemsAt < MEMO_TTL) return _memo.items;
+  const snap = await fstore.collection('inventory_items_gieogieo').get();
+  const list = snap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
+  _memo.items = list; _memo.itemsAt = Date.now();
+  return list;
+}
+
+function fixRecHeSo(it, tem){
+  const t = (tem||[]).find(c=>Number(c.baseQty)>0);
+  if(t && (t.trackingMode||'unit') !== 'batch') return Number(t.baseQty);
+  if(t) return 0;                       // theo lô: 1 tem = cả lô, không quy ra "mấy cái"
+  const dv = it ? itemCountUnit(it) : null;
+  return dv && Number(dv.baseQty)>0 ? Number(dv.baseQty) : 1;
+}
+
+function fixRecDonViNhan(l, it, tem){
+  const t = (tem||[]).find(c=>Number(c.baseQty)>0);
+  if(t && t.trackingMode!=='batch') return {name:t.countUnitName || (it&&it.countUnitName) || l.unit || 'đơn vị', factor:Number(t.baseQty)};
+  if(!t && it && it.trackingMode==='unit') {
+    const dv = itemCountUnit(it);
+    if(dv && Number(dv.baseQty)>0) return {name:dv.name, factor:Number(dv.baseQty)};
+  }
+  const f = Number(l.receiveUnitFactor);
+  if(l.receiveUnitName && Number.isFinite(f) && f>0) return {name:l.receiveUnitName, factor:f};
+  // Phiếu cũ chỉ lưu g/ml không đủ bằng chứng để biết đã nhập 3 Chai hay 1 Thùng.
+  return {name:'', factor:0};
+}
+
+function fixRecWizDongs(){
+  const w = FIXREC_WIZ; if(!w) return [];
+  return (w.rec.lines||[]).filter(l=>Number(l.qtyGoodBase)>0);
+}
+
+function fixRecWizTinh(){
+  const w = FIXREC_WIZ; if(!w || w.lineIdx==null) return null;
+  const l = fixRecWizDongs()[w.lineIdx];
+  if(!l) return null;
+  const it = INVENTORY_ITEMS.find(x=>x.id===l.itemId);
+  const tem = (w.tem||[]).filter(c=>c.itemId===l.itemId);
+  const theoLo = !!(tem.length && tem[0].trackingMode === 'batch');
+  const heSo = theoLo ? 1 : fixRecHeSo(it, tem);
+  const theoDonVi = !theoLo && heSo>0 && tem.length;
+
+  // QR đơn vị: số nhập là số tem kiểm kê, không cho tự đổi quy cách của mã.
+  // Không QR đơn vị (cả tem theo LÔ): giữ đơn vị đã nhập trên phiếu. Phiếu cũ thiếu
+  // metadata thì yêu cầu chọn rõ, không tự lấy countUnitName của danh mục làm đơn vị nhập.
+  const coTheChonDonVi = tem.length === 0 || theoLo;
+  const recordedUnit = fixRecDonViNhan(l, it, tem);
+  const freeUnitOpts = coTheChonDonVi ? [
+    ...(recordedUnit.factor>0 ? [{label:recordedUnit.name, baseQty:recordedUnit.factor}] : []),
+    ...((it&&it.packagingUnits)||[]).map(p=>({label:p.name, baseQty:Number(p.baseQty)})),
+    {label:l.unit||'', baseQty:1}
+  ].filter((o,i,a)=>o.label && Number.isFinite(o.baseQty) && o.baseQty>0 &&
+    a.findIndex(x=>x.label===o.label && x.baseQty===o.baseQty)===i) : [];
+  const chosen = freeUnitOpts.find(o=>o.baseQty===Number(w.donViFactor) && (!w.donViName || o.label===w.donViName));
+  const needsUnit = coTheChonDonVi && !chosen && !(recordedUnit.factor>0);
+  const donViFactor = chosen ? chosen.baseQty : (recordedUnit.factor || 1);
+
+  const daGhiBase = Number(l.qtyGoodBase)||0;
+  const factor = theoDonVi ? heSo : donViFactor;
+  const donVi = theoDonVi ? recordedUnit.name : (chosen ? chosen.label : recordedUnit.name);
+  const daGhi = daGhiBase/factor;
+
+  const song   = tem.filter(c=>c.status==='sealed'||c.status==='open');
+  const daDung = tem.filter(c=>c.status==='open'||c.status==='finished');
+  // Huỷ tem CHƯA IN trước, rồi mới tới tem đã in — bớt được đúng ngần ấy con phải đi bóc
+  // khỏi kệ. Trong mỗi nhóm sắp theo mã để lần nào bấm cũng ra cùng một kết quả; sắp theo
+  // receivedAt thì vô nghĩa vì cả 30 tem của một lượt nhận sinh cùng một giây.
+  const nguyen = tem.filter(c=>c.status==='sealed' && !c.openedAt)
+    .sort((a,b)=> (a.labelPrinted?1:0)-(b.labelPrinted?1:0) || String(a.code||'').localeCompare(String(b.code||'')));
+
+  const raw = String(w.soDung).trim();
+  const soDung = raw==='' ? null : Number(raw);
+  const hopLe = !needsUnit && soDung!==null && isFinite(soDung) && soDung>=0 && (!theoDonVi || Number.isInteger(soDung));
+  const baseDung = hopLe ? soDung*factor : null;
+  const thua = hopLe ? daGhiBase - baseDung : null;
+
+  let huy = [], giu = song.slice(), canHuy = 0, thieuTem = 0;
+  if(hopLe && !theoLo && tem.length){
+    canHuy = song.length - soDung;
+    thieuTem = Math.max(0, canHuy - nguyen.length);
+    huy = nguyen.slice(0, Math.max(0, Math.min(canHuy, nguyen.length)));
+    giu = song.filter(c=>!huy.some(h=>h.id===c.id));
+  }
+  const tonHienTai = Number(it && it.currentStock) || 0;
+  // [MỚI] Có phải "sửa tăng" là AN TOÀN không: chỉ khi món này CHƯA TỪNG cần dán tem
+  // (trackingMode 'none') — món có bật dán tem (dù dòng này đang lỡ 0 tem) mà tăng số
+  // ở đây sẽ tạo ra tồn "ma": Firestore đúng số nhưng không có tem/container nào đại
+  // diện, Unit Engine bên POS sẽ không biết lấy hàng đó từ đâu khi bán/nấu. Trường hợp
+  // đó phải nhận lại qua đúng POS ▸ Nhận hàng để sinh tem thật.
+  const coDanTem = !!(it && (it.trackingMode==='unit' || it.trackingMode==='batch'));
+  return { l, it, tem, theoLo, heSo, theoDonVi, coTheChonDonVi, freeUnitOpts, donViFactor, needsUnit, coDanTem, factor,
+           daGhiBase, daGhi, donVi, song, daDung, nguyen,
+           soDung, hopLe, baseDung, thua, huy, giu, canHuy, thieuTem, tonHienTai };
+}
+
+async function fixRecWizApply(){
+  const w = FIXREC_WIZ;
+  if(!w || w.dangLuu) return;
+  const c = fixRecWizTinh();
+  // [SỬA] Cho phép cả thua<0 (tăng) khi KHÔNG có tem — cùng điều kiện với
+  // fixRecWizTiepTuc()/fixRecWizRenderTomTat(). Chặn tem>0 phòng trường hợp bấm thẳng
+  // vào Xác nhận qua đường khác (ít khả năng nhưng rẻ để chặn lại lần nữa cho chắc).
+  if(!c || !c.hopLe || Math.abs(c.thua) < 1e-9 || (c.thua < 0 && c.coDanTem)){ toast('⚠️ Dữ liệu không hợp lệ'); return; }
+  const lyDoNguoiDung = String(w.lyDo||'').trim();
+  if(!lyDoNguoiDung){ toast('⚠️ Phải ghi lý do'); fixRecWizGo(2); return; }
+  w.dangLuu = true;
+  const nut = document.getElementById('fixrecGo');
+  if(nut){ nut.disabled = true; nut.textContent = 'Đang ghi...'; }
+
+  const recId = w.recId, rec = w.rec, l = c.l, huy = c.huy, theoLo = c.theoLo, tem = c.tem;
+  const daGhiBase = c.daGhiBase, baseDung = c.baseDung, thua = c.thua;
+  try{
+    await ensureAuth();
+    // [E4.9] Kiểm khoá mẻ, sửa tem + dòng sổ RECEIVING (kèm vết amendments[]) + tồn trong MỘT
+    // transaction, trừ lô đang mở trong RT, chốt tồn theo mã — unit_engine.v1.js (lifecycle.fixReceipt).
+    const fx = await UnitEngine.lifecycle.fixReceipt(recId, { l, huy, theoLo, tem, thua, baseDung,
+      daGhi: c.daGhi, soDung: c.soDung, donVi: c.donVi, lyDoNguoiDung });
+    const nowISO = fx.nowISO, lyDo = fx.lyDo, dongLedger = fx.ledgerIds.map(id => ({ id }));
+
+    // 3) Cập nhật phiếu nhận VÀ ghi nhật ký sửa. `corrections` là mảng CHỈ THÊM, không bao
+    //    giờ ghi đè: phiếu mang con số mới nhưng vẫn kể lại được đầy đủ từng lần sửa.
+    const buoc = {
+      at: nowISO, by: 'management', itemId: l.itemId, name: l.name || '',
+      fromBase: daGhiBase, toBase: baseDung, deltaBase: -thua,
+      reason: lyDoNguoiDung,
+      voidedCodes: huy.map(x=>x.code||''),
+      keptCodes: theoLo ? [] : c.giu.map(x=>x.code||''),
+      ledgerTxIds: dongLedger.map(d=>d.id)
+    };
+    const lines = (rec.lines||[]).map(x => (x.itemId===l.itemId && Number(x.qtyGoodBase)===daGhiBase)
+      ? {...x, qtyGoodBase: baseDung,
+         // Giữ con số GỐC của lần nhận đầu tiên, không để lần sửa thứ hai đè mất nó.
+         qtyGoodBaseOriginal: (x.qtyGoodBaseOriginal != null ? x.qtyGoodBaseOriginal : daGhiBase),
+         correctNote: lyDo} : x);
+    await fstore.collection('receiving_records_gieogieo').doc(recId).update({
+      lines, corrections: (rec.corrections||[]).concat([buoc]),
+      correctedAt: nowISO, correctedBy:'management', correctReason: lyDo
+    });
+
+    // 4) Đơn đặt hàng cũng phải hạ số "đã nhận" xuống, nếu không đơn vẫn khoe đã nhận đủ 30
+    //    và trạng thái vẫn là 'received' — đối chiếu đặt/nhận sai từ gốc.
+    if(rec.poId){
+      try{ await poTruSoDaNhan(rec.poId, l.itemId, thua, buoc); }
+      catch(err){ console.error('[sửa phiếu nhận] cập nhật đơn đặt hàng lỗi', err);
+        toast('⚠️ Đã sửa phiếu nhưng chưa cập nhật được đơn đặt hàng — mở tab Đặt hàng kiểm tra'); }
+    }
+
+    logAudit('adjust','receiving_record',recId,{itemId:l.itemId, tu:daGhiBase, den:baseDung, lyDo:lyDoNguoiDung, temHuy:huy.length, soDongLedger:dongLedger.length});
+    toast(thua>0
+      ? `✅ Đã sửa · trừ ${fmtNum(thua,0)} ${l.unit||''} khỏi tồn${huy.length?` · huỷ ${huy.length} tem`:''}`
+      : `✅ Đã sửa · cộng thêm ${fmtNum(-thua,0)} ${l.unit||''} vào tồn`);
+    closeFixRecWizard();
+    renderKhoPO();
+  }catch(err){
+    console.error('fixRecWizApply lỗi', err);
+    if(FIXREC_WIZ) FIXREC_WIZ.dangLuu = false;
+    if(nut){ nut.disabled = false; nut.textContent = 'Xác nhận sửa'; }
+    showError('Không sửa được: '+(err.code||err.message||err));
+  }
+}
+
+async function poTruSoDaNhan(poId, itemId, thua, buoc){
+  const ref = fstore.collection('purchase_orders_gieogieo').doc(poId);
+  await fstore.runTransaction(async t=>{
+    const doc = await t.get(ref);
+    if(!doc.exists) return;
+    const data = doc.data();
+    const lines = (data.lines||[]).map(l=> l.itemId!==itemId ? l
+      : {...l, receivedGoodBase: Math.max(0, (Number(l.receivedGoodBase)||0) - thua)});
+    const duNhan  = lines.every(l => (Number(l.receivedGoodBase)||0) >= (Number(l.qtyExpectedBase)||0));
+    const coNhan  = lines.some(l => (Number(l.receivedGoodBase)||0) > 0);
+    // Đơn đã huỷ thì để yên trạng thái — sửa số không được hồi sinh một đơn đã đóng.
+    const status = data.status === 'cancelled' ? data.status
+      : (duNhan ? 'received' : (coNhan ? 'partial' : 'pending'));
+    t.update(ref, { lines, status,
+      corrections: (data.corrections||[]).concat([buoc]),
+      updatedAt: vnDate().toISOString() });
+  });
+}
+
+function itemStockManaged(it){ return !it || it.stockManaged !== false; }
+
+function itemCountUnit(it){
+  const base = { name: (it && it.unit) || '', baseQty: 1, isBase: true };
+  if(!it || !it.countUnitName) return base;
+  const p = (it.packagingUnits||[]).find(x=>x.name === it.countUnitName);
+  if(!p || !(Number(p.baseQty) > 0)) return base;
+  return { name: p.name, baseQty: Number(p.baseQty), isBase: false };
+}
+
+function updateInventoryItemMeta(id, data){
+  memoDropItems();
+  return fstore.collection('inventory_items_gieogieo').doc(id).update({...data, updatedAt: vnDate().toISOString()});
+}
+
+async function loadPrepBatches(limitN){
+  const n = limitN||80;
+  const sapXep = list => list
+    .sort((a,b)=>String(b.startedAt||'').localeCompare(String(a.startedAt||'')))
+    .slice(0, n);
+  // [GIẢM-ĐỌC] Trước đây đọc TOÀN BỘ lô (collection lớn dần mãi) rồi mới cắt lấy n lô
+  // mới nhất. Giờ để Firestore trả đúng n lô mới nhất theo startedAt. Lô nào thiếu
+  // startedAt thì orderBy không trả về — bản cũ xếp chúng cuối danh sách, nên chúng chỉ
+  // lọt vào kết quả khi tổng số lô có startedAt ÍT HƠN n: đúng trường hợp đó thì lui về
+  // đọc cả collection như cũ, để kết quả y hệt.
+  // Chỉ áp cho danh sách ngắn (màn Lịch sử lô, 80 lô, mở thường xuyên). Hai chỗ lấy 400/500
+  // lô hiếm khi chạy và lúc quán còn ít lô thì truy vấn thêm lại tốn hơn — giữ như cũ.
+  if(n <= 100){
+    const snap = await fstore.collection('prep_batches_gieogieo').orderBy('startedAt','desc').limit(n).get();
+    if(snap.size >= n) return sapXep(snap.docs.map(d=>({id:d.id, ...d.data()})));
+  }
+  const all = await fstore.collection('prep_batches_gieogieo').get();
+  return sapXep(all.docs.map(d=>({id:d.id, ...d.data()})));
+}
+
+async function loadPrepItems(){
+  if(_memo.preps && Date.now() - _memo.prepsAt < MEMO_TTL) return _memo.preps;
+  const snap = await fstore.collection('prep_items_gieogieo').get();
+  const list = snap.docs.map(d=>({id:d.id, ...d.data()}))
+    .sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''),'vi'));
+  _memo.preps = list; _memo.prepsAt = Date.now();
+  return list;
+}
+
+function prepEffectiveYield(p){
+  const thuc = Number(p && p.yieldActualAvg)||0;
+  const n = Number(p && p.yieldSampleCount)||0;
+  if(thuc > 0 && n >= PREP_YIELD_MIN_SAMPLES_MGR) return thuc;
+  return Number(p && p.batchYield)||0;
+}
+
+function computePrepCost(batchInputs, batchYield){
+  const totalInput = (batchInputs||[]).reduce((s,r)=>{
+    const it = INVENTORY_ITEMS.find(x=>x.id===r.itemId);
+    return s + (Number(r.qty)||0) * (Number(it && it.costPerUnit)||0);
+  },0);
+  const y = Number(batchYield)||0;
+  return { totalInputCost: totalInput, costPerUnit: y>0 ? totalInput/y : 0 };
+}
+
+function updatePrepItem(id, data){
+  memoDropPreps();
+  return fstore.collection('prep_items_gieogieo').doc(id).update({...data, updatedAt:vnDate().toISOString()});
+}
+
+async function loadPurchaseOrders(){
+  const snap = await fstore.collection('purchase_orders_gieogieo').orderBy('createdAt','desc').limit(50).get();
+  return snap.docs.map(d=>({id:d.id, ...d.data()}));
+}
+
+function addPurchaseOrder(data){
+  // [ĐA CỬA HÀNG — Bước 3] Đơn thuộc về CỬA HÀNG NHẬN (chủ dự án chốt 06/10: đặt đơn riêng, chọn đơn cho quán nào).
+  // Quán nhận khác quán đang xem → ghi thẳng vào sổ đơn của quán đó (POS quán đó thấy để nhận hàng).
+  const nhan = data.storeId || GieoData.storeId();
+  const coll = nhan !== GieoData.storeId() ? GieoData.collFor('purchase_orders_gieogieo', nhan) : fstore.collection('purchase_orders_gieogieo');
+  return coll.add({
+    storeId: nhan,
+    supplier: data.supplier || '',
+    note: data.note || '',
+    status: 'pending',
+    lines: data.lines.map(l=>({
+      itemId: l.itemId, name: l.name, unit: l.unit,
+      orderUnitName: l.orderUnitName || l.unit || '',
+      orderUnitFactor: Number(l.orderUnitFactor)||1,
+      qtyExpectedOrder: Number(l.qtyExpectedOrder)||0,
+      qtyExpectedBase: Number(l.qtyExpectedBase)||0,
+      // [MỚI] Giá của CHÍNH lần đặt này — giữ lại cả theo đơn vị đặt (đ/thùng, để
+      // đối chiếu với hoá đơn nhà cung cấp) lẫn theo đơn vị pha chế (đ/g, để khớp
+      // với mốc giá đã ghi). null = lần này không khai giá, dùng giá đang có.
+      unitPriceOrder: l.unitPriceOrder == null ? null : Number(l.unitPriceOrder)||0,
+      unitPriceBase:  l.unitPriceBase  == null ? null : Number(l.unitPriceBase)||0,
+      priceChanged: !!l.priceChanged,
+      receivedGoodBase: 0, receivedDamagedBase: 0, wrongProduct: false
+    })),
+    createdAt: vnDate().toISOString(),
+    createdBy: data.createdBy || ''
+  });
+}
+
+function cancelPurchaseOrder(id){
+  return fstore.collection('purchase_orders_gieogieo').doc(id).update({status:'cancelled', updatedAt: vnDate().toISOString()});
+}
+
+async function loadReceivingRecords(limitN=20){
+  const snap = await fstore.collection('receiving_records_gieogieo').orderBy('createdAt','desc').limit(limitN).get();
+  return snap.docs.map(d=>({id:d.id, ...d.data()}));
+}
+
+function _metSumFromRows(dateKey, stockRows, prepRows){
+  const keep = [], plain = {}, items = new Set();
+  stockRows.forEach(t=>{
+    if(t.itemId) items.add(t.itemId);
+    if(!_laDongBanThuong(t)){ keep.push(t); return; }
+    const k = t.itemId == null ? '' : (typeof t.itemId) + ':' + t.itemId;
+    const p = plain[k] || (plain[k] = { i: t.itemId == null ? '' : t.itemId, q: 0, n: 0 });
+    const dung = txConsumedQty(t);
+    p.q += dung; if(dung >= 0) p.n++;
+  });
+  return { v: MET_SUM_V, date: dateKey, stockMax: _maxCreatedAt(stockRows), prepMax: _maxCreatedAt(prepRows),
+    stockCount: stockRows.length, prepCount: prepRows.length, keep, plain: Object.values(plain), items: [...items],
+    prep: prepRows.filter(t => t.type === 'ADJUSTMENT' || t.type === 'WASTE') };
+}
+
+async function _metSumFresh(sum){
+  const [a, b] = await Promise.all([
+    fstore.collection('stock_transactions_gieogieo').where('businessDate','==',sum.date).where('createdAt','>',sum.stockMax || '').limit(1).get(),
+    fstore.collection('prep_transactions_gieogieo').where('businessDate','==',sum.date).where('createdAt','>',sum.prepMax || '').limit(1).get()
+  ]);
+  return a.empty && b.empty;
+}
+
+async function _ledgerRawRange(a, b){
+  const [s, p] = await Promise.all([
+    fstore.collection('stock_transactions_gieogieo').where('businessDate','>=',a).where('businessDate','<=',b).get(),
+    fstore.collection('prep_transactions_gieogieo').where('businessDate','>=',a).where('businessDate','<=',b).get()
+  ]);
+  return { stock: _rowsOf(s), prep: _rowsOf(p) };
+}
+
+function _ledgerRangeRows(startKey, endKey){
+  const key = startKey + '|' + endKey;
+  const cu = _ledgerRangeInflight.get(key);
+  if(cu && Date.now() - cu.at < 10000) return cu.p;
+  const p = _ledgerRangeRowsImpl(startKey, endKey);
+  const muc = { p, at: Date.now() };
+  _ledgerRangeInflight.set(key, muc);
+  p.catch(()=>{}).then(()=>setTimeout(()=>{ if(_ledgerRangeInflight.get(key) === muc) _ledgerRangeInflight.delete(key); }, 10000));
+  return p;
+}
+
+async function _ledgerRangeRowsImpl(startKey, endKey){
+  const out = { stock: [], plain: [], prep: [], items: new Set() };
+  const themGoc = r => { r.stock.forEach(t=>{ out.stock.push(t); if(t.itemId) out.items.add(t.itemId); }); r.prep.forEach(t=>out.prep.push(t)); };
+  const themSum = s => {
+    s.keep.forEach(t=>out.stock.push(t));
+    s.plain.forEach(x=>out.plain.push({ date: s.date, i: x.i === '' ? undefined : x.i, q: x.q, n: x.n }));
+    s.items.forEach(i=>out.items.add(i));
+    s.prep.forEach(t=>out.prep.push(t));
+  };
+  const homNay = dkey(vnDate());
+  const moc = vnDate(homNay+'T00:00:00'); moc.setDate(moc.getDate() - CACHE_BUFFER_DAYS - 1);
+  const ngayChotCuoi = dkey(moc);
+  const pastEnd = endKey < ngayChotCuoi ? endKey : ngayChotCuoi;
+  if(_metSumOff || pastEnd < startKey){ themGoc(await _ledgerRawRange(startKey, endKey)); return out; }
+
+  const tongHop = {};
+  try{
+    const snap = await fstore.collection(LEDGER_SUM_COLL)
+      .where(firebase.firestore.FieldPath.documentId(), '>=', 'met_'+startKey)
+      .where(firebase.firestore.FieldPath.documentId(), '<=', 'met_'+pastEnd).get();
+    const ung = snap.docs.map(d=>d.data()).filter(x => x && x.v === MET_SUM_V && x.date && typeof x.stockMax === 'string' && typeof x.prepMax === 'string'
+      && Array.isArray(x.keep) && Array.isArray(x.plain) && Array.isArray(x.items) && Array.isArray(x.prep));
+    if(!ung.length) await _metSumFresh({ date: startKey, stockMax: '9999', prepMax: '9999' });   // biết sớm thiếu index
+    const kq = await Promise.all(ung.map(x => _metSumFresh(x).then(ok=>({x, ok}))));
+    kq.forEach(({x, ok}) => { if(ok) tongHop[x.date] = x; });
+  }catch(err){
+    _metSumOff = true;
+    console.warn('[Sổ kho] chưa dùng được bản tổng hợp theo ngày — đọc sổ gốc như cũ.'
+      + (_histIsMissingIndex(err) ? ' Thiếu composite index (businessDate + createdAt): ' + (_histIndexUrl(err) || err.message) : ''), err);
+    themGoc(await _ledgerRawRange(startKey, endKey)); return out;
+  }
+
+  // Theo thứ tự ngày (giữ thứ tự dòng như khi đọc cả khoảng một lượt): đoạn thiếu đọc sổ gốc rồi lưu tổng hợp.
+  const builtAt = vnDate().toISOString();
+  let k = startKey;
+  while(k <= pastEnd){
+    if(tongHop[k]){ themSum(tongHop[k]); k = _dayShift(k, 1); continue; }
+    let b = k; while(_dayShift(b, 1) <= pastEnd && !tongHop[_dayShift(b, 1)]) b = _dayShift(b, 1);
+    const r = await _ledgerRawRange(k, b);
+    themGoc(r);
+    const ngayHopLe = new Set(); for(let x = k; x <= b; x = _dayShift(x, 1)) ngayHopLe.add(x);
+    const sTheoNgay = {}, pTheoNgay = {};
+    r.stock.forEach(t=>{ (sTheoNgay[t.businessDate] = sTheoNgay[t.businessDate] || []).push(t); });
+    r.prep.forEach(t=>{ (pTheoNgay[t.businessDate] = pTheoNgay[t.businessDate] || []).push(t); });
+    // Dòng mang businessDate sai dạng mà lọt vào khoảng → không lưu tổng hợp đoạn này (lần sau đọc gốc tiếp, không sót).
+    if(![...Object.keys(sTheoNgay), ...Object.keys(pTheoNgay)].some(x => !ngayHopLe.has(x))){
+      for(const x of ngayHopLe){
+        const sum = { ..._metSumFromRows(x, sTheoNgay[x] || [], pTheoNgay[x] || []), builtAt };
+        if(JSON.stringify(sum).length > 900000) continue;   // gần giới hạn 1 MB của một tài liệu → để đọc gốc
+        fstore.collection(LEDGER_SUM_COLL).doc('met_'+x).set(sum)
+          .catch(err => console.warn('[Sổ kho] không lưu được tổng hợp ngày', x, err));
+      }
+    }
+    k = _dayShift(b, 1);
+  }
+  if(endKey > pastEnd) themGoc(await _ledgerRawRange(_dayShift(pastEnd, 1), endKey));
+  return out;
+}
+
+function txConsumedQty(t){
+  if(!t) return null;
+  const q = Math.abs(Number(t.qty)||0);
+  if(t.type === 'CONSUMPTION') return t.reversal === true ? -q : q;
+  if(t.type === 'ADJUSTMENT' && t.reversal === true) return -q;
+  return null;
+}
+
+function _dayShift(k, n){ const d = vnDate(k+'T00:00:00'); d.setDate(d.getDate()+n); return dkey(d); }
+
+function qlStoreName(id){ const s = QL_STORES.find(x=>x.id===id); return (s && s.name) || String(id||'').toUpperCase(); }
+
+async function recalcPrepCostsUsingItem(itemId){
+  let preps = [];
+  try{ preps = await loadPrepItems(); }
+  catch(err){ console.warn('recalcPrepCostsUsingItem: không đọc được prep_items', err); return 0; }
+  const affected = preps.filter(p => (p.batchInputs||[]).some(r => r.itemId === itemId));
+  if(!affected.length) return 0;
+  const jobs = affected.map(p => {
+    // Dùng yield THẬT nếu đã đủ mẫu — nếu vẫn chia cho số khai thì mỗi lần đổi giá
+    // nguyên liệu sẽ xoá mất giá vốn mà POS vừa tính đúng theo số cân.
+    const { costPerUnit } = computePrepCost(p.batchInputs, prepEffectiveYield(p));
+    // Chỉ ghi khi giá thực sự đổi — tránh ghi Firestore vô ích mỗi lần lưu.
+    if(Math.abs((Number(p.costPerUnit)||0) - costPerUnit) < 1e-9) return null;
+    return updatePrepItem(p.id, { costPerUnit });
+  }).filter(Boolean);
+  if(!jobs.length) return 0;
+  const res = await Promise.allSettled(jobs);
+  const failed = res.filter(r => r.status==='rejected').length;
+  if(failed) showError(`Đã lưu nguyên liệu nhưng ${failed} bán thành phẩm chưa cập nhật được giá — mở lại mục "Bán thành phẩm" và bấm Lưu để tính lại.`);
+  return jobs.length - failed;
+}
+
+function poUnitLabelFor(it, factor){
+  if(!it) return '';
+  const f = Number(factor)||1;
+  if(f === 1) return it.unit || '';
+  const pk = (it.packagingUnits||[]).find(p => (Number(p.baseQty)||0) === f);
+  return pk ? pk.name : (it.unit || '');
+}
+
+function gydTinh(inp){
+  const ngayMo = (inp.days||[]).filter(d => d.key !== inp.todayKey && Object.values(d.q||{}).some(v => Number(v) > 0));
+  const homNay = (inp.days||[]).find(d => d.key === inp.todayKey) || { q: {} };
+  const toiThu2 = (GYD.thuDat - inp.todayDow + 7) % 7;      // 0 = hôm nay là thứ Hai
+  const kq = { toiThu2, week: { can: [], du: [] }, day: { can: [], du: [] } };
+  (inp.items||[]).forEach(it => {
+    const lay = d => Math.max(0, Number((d.q||{})[it.id]) || 0);
+    const theoThu = Array.from({ length: 7 }, () => []);
+    ngayMo.forEach(d => theoThu[d.dow].push(lay(d)));
+    const tatCa = ngayMo.map(lay);
+    const tb = tatCa.length ? tatCa.reduce((s, x) => s + x, 0) / tatCa.length : 0;
+    const tbThu = theoThu.map(a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : tb);   // thứ chưa có ngày mở → trung bình chung
+    const min = Math.max(0, Number(it.min) || 0);
+    if(!(tb > 0) && !(min > 0)) return;                      // không dùng trong 28 ngày, không khai tồn tối thiểu → bỏ qua
+    let ss = 0; ngayMo.forEach(d => { ss += (lay(d) - tbThu[d.dow]) ** 2; });
+    const sd = ngayMo.length > 1 ? Math.sqrt(ss / (ngayMo.length - 1)) : 0;
+    const e = (inp.e2 || {})[it.id] || {};
+    const est = Math.max(0, Number(e.estimate) || 0), high = Math.max(est, Number(e.high) || 0);
+    const thu = k => tbThu[(inp.todayDow + k) % 7];
+    const cong = (a, b) => { let s = 0; for(let k = a; k <= b; k++) s += thu(k); return s; };
+    const conHomNay = Math.max(0, thu(0) - lay(homNay));
+    const phanHomNay = thu(0) > 0 ? conHomNay / thu(0) : 0;
+    const co = Math.max(0, Number(it.stock) || 0) + Math.max(0, Number((inp.incoming || {})[it.id]) || 0);
+    const pk = (inp.pack || {})[it.id] || { factor: 1, name: it.unit || '' };
+    const f = Number(pk.factor) > 0 ? Number(pk.factor) : 1;
+    const lamTron = base => base > 1e-9 ? Math.ceil(base / f - 1e-9) : 0;
+    const dong = n => ({ id: it.id, name: it.name || '', packs: n, packName: pk.name || it.unit || '', factor: f });
+    // Đơn thứ Hai: dùng tới lúc đặt (hôm nay → hết Chủ nhật trước đó), rồi phải đủ thứ Hai → Chủ nhật.
+    const truoc = toiThu2 === 0 ? 0 : conHomNay + cong(1, toiThu2 - 1);
+    const chuKy = toiThu2 === 0 ? conHomNay + cong(1, 6) : cong(toiThu2, toiThu2 + 6);
+    const ngayChuKy = toiThu2 === 0 ? 6 + phanHomNay : 7;
+    const conLucDat = Math.max(0, co - truoc * (1 + est));
+    const duTru = Math.max(high * chuKy + GYD.z90 * sd * Math.sqrt(ngayChuKy), min);
+    const tuan = lamTron(chuKy * (1 + est) + duTru - conLucDat);
+    (tuan > 0 ? kq.week.can : kq.week.du).push(dong(tuan));
+    // Đặt lẻ hôm nay (thứ Hai thì chính là ngày đặt đơn tuần → không tính).
+    if(toiThu2 > 0){
+      const ngayLe = toiThu2 - 1 + phanHomNay;
+      const thieu = truoc * (1 + est) + high * truoc + GYD.z90 * sd * Math.sqrt(Math.max(0, ngayLe)) - co;
+      const le = thieu > 1e-9 ? lamTron(thieu) : 0;
+      (le > 0 ? kq.day.can : kq.day.du).push(dong(le));
+    }
+  });
+  const xep = a => a.sort((x, y) => String(x.name).localeCompare(String(y.name), 'vi'));
+  [kq.week.can, kq.week.du, kq.day.can, kq.day.du].forEach(xep);
+  return kq;
+}
+
+async function gydNap(pos){
+  const todayKey = dkey(vnDate()), start = _dayShift(todayKey, -GYD.soNgay);
+  const [L, e2Snap] = await Promise.all([
+    _ledgerRangeRows(start, todayKey),
+    fstore.collection('duty_digests_gieogieo').doc('_engine2').collection('models').doc('current').get()
+      .catch(err => { console.warn('[Gợi ý đặt] chưa đọc được mô hình Engine 2 — dự trữ không có phần hao hụt', err); return null; })
+  ]);
+  const theoNgay = {};
+  const cong = (k, id, q) => { if(!k || !id || !q) return; const d = theoNgay[k] || (theoNgay[k] = {}); d[id] = (d[id] || 0) + q; };
+  (L.plain || []).forEach(x => cong(x.date, x.i, Number(x.q) || 0));
+  (L.stock || []).forEach(t => {
+    if(t.type === 'WASTE') return cong(t.businessDate, t.itemId, Math.abs(Number(t.qty) || 0));
+    const dung = txConsumedQty(t);
+    if(dung !== null) cong(t.businessDate, t.itemId, dung);
+  });
+  const days = [];
+  for(let k = start; k <= todayKey; k = _dayShift(k, 1)) days.push({ key: k, dow: vnDate(k + 'T00:00:00').getDay(), q: theoNgay[k] || {} });
+  const items = (INVENTORY_ITEMS || []).filter(it => it.active !== false && itemStockManaged(it))
+    .map(it => ({ id: it.id, name: it.name || '', unit: it.unit || '', stock: Number(it.currentStock) || 0, min: Number(it.minStock) || 0 }));
+  const incoming = {}, pack = {};
+  (pos || []).forEach(po => {
+    const treo = po.status === 'pending' || po.status === 'partial';
+    (po.lines || []).forEach(l => {
+      if(!l.itemId) return;
+      if(treo) incoming[l.itemId] = (incoming[l.itemId] || 0) + Math.max(0, (Number(l.qtyExpectedBase) || 0) - (Number(l.receivedGoodBase) || 0));
+      if(pack[l.itemId] || po.status === 'cancelled') return;
+      const it = INVENTORY_ITEMS.find(x => x.id === l.itemId), f = Number(l.orderUnitFactor) || 0;
+      // Chỉ nhận đơn vị còn trong danh sách quy cách của món — form đơn đặt hàng chỉ chọn được các đơn vị đó.
+      if(it && (f === 1 || (it.packagingUnits || []).some(p => Number(p.baseQty) === f))) pack[l.itemId] = { factor: f, name: poUnitLabelFor(it, f) };
+    });
+  });
+  (INVENTORY_ITEMS || []).forEach(it => {
+    if(pack[it.id]) return;
+    const dem = (it.packagingUnits || []).find(p => p.name === it.countUnitName && Number(p.baseQty) > 1);
+    pack[it.id] = dem ? { factor: Number(dem.baseQty), name: dem.name } : { factor: 1, name: it.unit || '' };
+  });
+  const e2 = e2Snap && e2Snap.exists ? ((e2Snap.data() || {}).items || {}) : {};
+  return { items, days, todayKey, todayDow: vnDate().getDay(), incoming, e2, pack };
+}
+
+async function submitPurchaseOrder(){
+  // Đọc từ state, không từ DOM — ô có thể vừa bị vẽ lại vì lý do khác.
+  const supplier = (poDraftMeta.supplier||'').trim();
+  const note = (poDraftMeta.note||'').trim();
+  if(!poDraftLines.length){ toast('⚠️ Thêm ít nhất 1 nguyên liệu'); return; }
+  const ngayApDung = poDraftMeta.priceFrom || dkey(vnDate());
+  if(ngayApDung > dkey(vnDate())){ toast('⚠️ Ngày áp dụng giá không được ở tương lai'); return; }
+  const lines = poDraftLines.map(l=>{
+    const it = INVENTORY_ITEMS.find(x=>x.id===l.itemId);
+    const f = Number(l.unitFactor)||1;
+    const qty = Number(l.qty)||0;
+    // Giá gõ theo đơn vị đặt → quy về đơn vị pha chế để so với costPerUnit.
+    const giaDat = (l.priceOrder != null && l.priceOrder > 0) ? Number(l.priceOrder) : null;
+    const giaBase = giaDat != null && f > 0 ? giaDat / f : null;
+    const giaCu = Number(it && it.costPerUnit)||0;
+    return {
+      itemId: l.itemId, name: it?it.name:'', unit: it?it.unit:'',
+      unitPriceOrder: giaDat, unitPriceBase: giaBase,
+      priceChanged: giaBase != null && Math.abs(giaBase - giaCu) > 1e-9,
+      giaCuBase: giaCu,
+      // Giữ CẢ HAI: số theo đơn vị đặt (để hiển thị, để POS đếm) và số quy ra đơn vị
+      // pha chế (để cộng tồn kho). Trước đây chỉ giữ vế sau nên đơn vị đặt biến mất.
+      orderUnitName: poUnitLabelFor(it, f), orderUnitFactor: f, qtyExpectedOrder: qty,
+      qtyExpectedBase: qty * f
+    };
+  }).filter(l=>l.qtyExpectedBase>0);
+  if(!lines.length){ toast('⚠️ Số lượng đặt phải lớn hơn 0'); return; }
+  try{
+    const storeNhan = poDraftMeta.storeId || GieoData.storeId();
+    const poRef = await addPurchaseOrder({ supplier, note, lines, createdBy: '', storeId: storeNhan });
+    toast(storeNhan === GieoData.storeId() ? '✅ Đã tạo đơn đặt hàng — POS sẽ thấy khi nhận hàng'
+      : `✅ Đã tạo đơn cho ${qlStoreName(storeNhan)} (${storeNhan.toUpperCase()}) — POS cửa hàng đó sẽ thấy khi nhận hàng; danh sách đơn ở đây là của ${QL_VIEW.toUpperCase()}`);
+
+    // ---- Cập nhật giá cho những dòng CÓ đổi giá ----
+    // Hai việc, đúng thứ tự: ghi MỐC GIÁ (lịch sử, không xoá được) rồi mới cập nhật
+    // costPerUnit (giá "hiện tại" dùng cho giao dịch mới). Ngược lại thì có lúc giá
+    // hiện tại đã đổi mà lịch sử chưa có mốc — báo cáo cũ sẽ bị tính theo giá mới.
+    const doiGia = lines.filter(l=>l.priceChanged);
+    let daGhi = 0, loi = 0;
+    for(const l of doiGia){
+      try{
+        await recordItemPriceChange({ itemId: l.itemId, itemName: l.name, unit: l.unit,
+          newPrice: l.unitPriceBase, oldPrice: l.giaCuBase, effectiveFrom: ngayApDung,
+          source: 'po', poId: poRef && poRef.id, supplier });
+        await updateInventoryItemMeta(l.itemId, { costPerUnit: l.unitPriceBase });
+        daGhi++;
+      }catch(err){ console.error('[Giá] cập nhật theo PO thất bại', l.itemId, err); loi++; }
+    }
+    if(daGhi){
+      INVENTORY_ITEMS = await loadInventoryItems();
+      // Giá đổi → giá vốn bán thành phẩm dùng nguyên liệu đó cũng đổi, và các ngày
+      // đã cache phải được tính lại theo ĐÚNG mốc giá (ngày cũ vẫn ra số cũ).
+      await Promise.all(doiGia.map(l=>recalcPrepCostsUsingItem(l.itemId).catch(()=>0)));
+      // Mốc giá mới chỉ có hiệu lực TỪ ngayApDung (itemCostOn tra giá đúng ngày) — ngày
+      // trước đó vẫn ra đúng số cũ, chỉ cần tính lại từ ngayApDung trở đi.
+      await invalidateSalesCache('cập nhật giá theo đơn đặt hàng', ngayApDung);
+      toast(`✅ Đã tạo mốc giá mới cho ${daGhi} nguyên liệu, áp dụng từ ${ngayApDung}`);
+    }
+    if(loi) showError(`${loi} nguyên liệu chưa cập nhật được giá — đơn hàng vẫn đã tạo. Vào Kho → Nguyên liệu sửa giá tay cho những món đó.`);
+
+    poDraftLines = [];
+    poDraftMeta = { supplier:'', note:'', priceFrom: dkey(vnDate()) };
+    closeEditSheet(true);
+    poTab = 'po';
+    renderKhoPO();
+  }catch(err){ console.error(err); showError('Tạo đơn đặt hàng thất bại: '+(err.code||err.message||err)); }
+}
+
+function _histIsMissingIndex(err){
+  const m = String((err && (err.code||err.message)) || '');
+  return /failed-precondition|requires an index|index/i.test(m);
+}
+
+function _histIndexUrl(err){
+  const m = String((err && err.message) || '').match(/https:\/\/\S+/);
+  return m ? m[0].replace(/[).,]+$/,'') : '';
+}
