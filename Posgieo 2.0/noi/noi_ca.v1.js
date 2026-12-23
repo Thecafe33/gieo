@@ -500,32 +500,52 @@
   // Sổ của lô ngay lúc đọc số cân (số trừ khi bán nằm ở realtime) — để bán thêm sau khi cân không bị tính thành lệch.
   const mocLo = (prepId, lotId) => U.units.ref(prepId).child(lotId).once('value')
     .then(s => (s.val() ? Math.max(0, Number(s.val().unitBase) || 0) : null)).catch(() => null);
-  // Trước khi so số cân với sổ: gửi hết đơn, đưa số bán vào bản lô, đọc lại và trừ phần bán sau lúc cân.
-  async function chotSo(ds) {
-    await N.dongBoBtp(ds.map(l => l.prepId));
-    const moi = await P.computePrepCountLinesPOS();
+  // Số trừ khi bán nằm ở realtime: đọc thẳng từ đó (một lượt mỗi loại) thay vì ghi lại bản lô mỗi lần so.
+  async function soRT(ds) {
+    await Promise.all(ds.map(async l => {
+      const rt = (await U.units.ref(l.prepId).once('value')).val() || {};
+      l.activeBatches = l.activeBatches.map(b => (rt[b.id] && Number.isFinite(Number(rt[b.id].unitBase)) ? { ...b, qtyRemaining: Math.max(0, Number(rt[b.id].unitBase)) } : b));
+    }));
+  }
+  // Trừ phần bán sau lúc cân khỏi số cân rồi đặt số sổ mới. Lô quá hạn bỏ riêng, không tính vào số phải khớp.
+  async function khopSo(ds) {
     for (const l of ds) {
-      const m = moi.find(x => x.prepId === l.prepId);
-      if (m) l.activeBatches = l.activeBatches.map(b => m.activeBatches.find(x => x.id === b.id) || b);
       for (const b of l.activeBatches) {
         const luc = await l.moc[b.id], nay = Math.max(0, Number(b.qtyRemaining) || 0);
         if (luc != null && l.batchQty[b.id] > 0) l.batchQty[b.id] = Math.max(0, r2(l.batchQty[b.id] - (luc - nay)));
         l.moc[b.id] = nay;
       }
-      l.sysQty = soConHan(l);       // lô quá hạn bỏ riêng, không tính vào số phải khớp
+      l.sysQty = soConHan(l);
     }
   }
+  async function chotSo(ds) { await N.guiHet(); await soRT(ds); await khopSo(ds); }
+  function dongBtp(l) {
+    const x = { ...l, perBatch: true, batchQty: {}, batchDone: {}, batchWeighings: {}, weighings: [], discardAll: false, counted: null, moc: {} };
+    l.activeBatches.forEach(b => { x.batchQty[b.id] = quaHan(b) ? 0 : null; x.batchWeighings[b.id] = []; });
+    x.sysQty = soConHan(x);
+    return x;
+  }
+  // Máy khác nấu thêm giữa lúc đang đếm: thêm đúng lô / loại mới vào danh sách để cân, số đã cân giữ nguyên.
+  function themLoMoi(moi) {
+    let them = 0;
+    for (const m of moi) {
+      const l = btpDs.find(x => x.prepId === m.prepId);
+      if (!l) { btpDs.push(dongBtp(m)); them++; continue; }
+      for (const b of m.activeBatches) {
+        if (l.activeBatches.some(x => x.id === b.id)) continue;
+        l.activeBatches = l.activeBatches.concat([b]); l.batchQty[b.id] = quaHan(b) ? 0 : null; l.batchWeighings[b.id] = []; l.counted = null; them++;
+      }
+    }
+    return them;
+  }
   async function napBtp() {
-    let lines = await P.computePrepCountLinesPOS();
-    try { await N.dongBoBtp(lines.filter(l => l.activeBatches.length).map(l => l.prepId)); }
-    catch (e) { return toast('Chưa đếm được — ' + e.message); }
-    lines = await P.computePrepCountLinesPOS();
-    btpDs = lines.filter(l => l.activeBatches.length).map(l => {
-      const x = { ...l, perBatch: true, batchQty: {}, batchDone: {}, batchWeighings: {}, weighings: [], discardAll: false, counted: null, moc: {} };
-      l.activeBatches.forEach(b => { x.batchQty[b.id] = quaHan(b) ? 0 : null; x.batchWeighings[b.id] = []; });
-      x.sysQty = soConHan(x);
-      return x;
-    });
+    let ds;
+    try {
+      await N.guiHet();
+      ds = (await P.computePrepCountLinesPOS()).filter(l => l.activeBatches.length);
+      await soRT(ds);
+    } catch (e) { return toast('Chưa đếm được — ' + e.message); }
+    btpDs = ds.map(dongBtp);
     if (!btpDs.length) return kcThat(6);
     btpO = 0; veBtpThat();
   }
@@ -556,11 +576,11 @@
       // Lệch quá ngưỡng → bắt cân lại đúng 1 lần, không nói số / hướng lệch (cân mù). Vẫn lệch thì ghi nhận và đánh dấu nghi ngờ.
       if (l.activeBatches.some(b => !quaHan(b))) {
         let g = null;
-        try { g = await U.duty.gateCheck(l); } catch (e) { console.warn('[cân BTP] gateCheck', e); }
+        try { g = await U.duty.gateCheck({ ...l, activeBatches: l.activeBatches.filter(b => !quaHan(b)) }); } catch (e) { console.warn('[cân BTP] gateCheck', e); }
         if (g) {
           if (!l.recountDone && g.needs) {
             l.attempt1 = l.counted; l.recountDone = true; l.suspect = false; l.counted = null;
-            l.activeBatches.forEach(b => { l.batchQty[b.id] = null; l.batchWeighings[b.id] = []; });
+            l.activeBatches.forEach(b => { l.batchQty[b.id] = quaHan(b) ? 0 : null; l.batchWeighings[b.id] = []; });
             toast('Cân lại ' + sach(l.prepName) + ' thêm một lần nữa');
             return veBtpThat();
           }
@@ -574,7 +594,14 @@
   const tong = l => Math.round(l.activeBatches.reduce((s, b) => s + (Number(l.batchQty[b.id]) || 0), 0) * 100) / 100;
   const ghiBtp = chay(async () => {
     const e = nguoiKet(), now = nowIso(), jobs = [], jobPrep = [], lines = [];
-    try { await chotSo(btpDs); } catch (x) { return toast('Chưa ghi được — ' + x.message + '. Bấm lại khi có mạng'); }
+    try {
+      await N.dongBoBtp(btpDs.map(l => l.prepId));
+      const moi = await P.computePrepCountLinesPOS();
+      if (themLoMoi(moi.filter(l => l.activeBatches.length))) { await soRT(btpDs); btpO = Math.max(0, btpDs.findIndex(l => l.activeBatches.some(b => l.batchQty[b.id] === null))); toast('Vừa có lô mới — cân thêm lô đó'); return veBtpThat(); }
+      btpDs.forEach(l => { const m = moi.find(x => x.prepId === l.prepId); if (m) l.activeBatches = l.activeBatches.map(b => m.activeBatches.find(x => x.id === b.id) || b); });
+      await soRT(btpDs);
+      await khopSo(btpDs);
+    } catch (x) { return toast('Chưa ghi được — ' + x.message + '. Bấm lại khi có mạng'); }
     // Chụp khoản bán lúc hết lô TRƯỚC khi số cân ghi đè (cân xong là khoản âm về 0).
     let am = null;
     try { am = await P.prepShortageCollect(); } catch (x) { console.warn('[cân BTP] không chụp được khoản âm', x); }

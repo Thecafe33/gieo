@@ -73,6 +73,7 @@ const HOM_NAY = khoa(VN()), HOM_QUA = khoa(VN(Date.now() - 86400000));
   await anh('dang_nhap');
   await p.evaluate(() => dnVao());
   await p.waitForFunction(() => window.NoiKho && NoiKho.bat && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
+  await cho(() => p.evaluate(() => document.querySelector('.p-logo small').textContent === 'GG02'), 3000);   // nhãn đổi sau kho vài chục ms
   const vao = await p.evaluate(() => ({ gan: JSON.parse(localStorage.getItem('gieo_store_v1')), mon: MENU.map(m => m.ten), dau: document.querySelector('.p-logo small').textContent }));
   kiem('vào đúng quán GG02, nhớ trên máy', vao.gan.storeId === 'gg02' && vao.dau === 'GG02' && !(await hienDn()), vao);
   kiem('menu là menu chung mọi quán (đúng lớp đường dẫn)', vao.mon.join() === 'Món quán một', vao.mon);

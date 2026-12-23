@@ -6783,28 +6783,32 @@ function makeInventory(root,route) {
     }
     // Chỉ xoá mốc nhớ khi hộp chờ rỗng và không có lượt bán mới chạm món đó trong lúc đang chốt.
     const rong=!(await _saleBox(S).all()).length,xong=(k,id)=>{const d=_saleDirty(S);if(rong&&cho[k][id]&&d[k][id]===cho[k][id])delete d[k][id];};
-    const chot=[];
+    const chot=[],loi=[];
+    // Mã / lô chưa ghi được thì giữ mốc nhớ và báo lỗi ra ngoài (đóng ca không được coi là đã chốt).
+    const ghi=(p,ten)=>p.catch(e=>{if((e&&e.code)!=='not-found'&&!/No document to update/i.test(String(e&&e.message)))loi.push(ten+': '+((e&&e.message)||e));});
     for(const id of items){
       // Món không theo mã (ly, ống hút…) đã trừ thẳng tồn lúc bán — cộng lại theo mã sẽ ra 0.
       const it=await C.fstore.collection('inventory_items_gieogieo').doc(id).get();
       if(!it.exists||!isTemTrackedNL(it.data())){xong('nl',id);continue;}
       const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
       await Promise.all(Object.entries(rt).filter(([k,n])=>k!=='__prepLock'&&n&&!n.discardPending).map(([k,n])=>
-        C.fstore.collection(STOCK_CONTAINERS_COLL).doc(k).update({unitBase:round2(n.unitBase)}).catch(()=>{})));
-      await _ueRecomputeCurrentStock(id);
-      chot.push(id);xong('nl',id);
+        ghi(C.fstore.collection(STOCK_CONTAINERS_COLL).doc(k).update({unitBase:round2(n.unitBase)}),'mã '+k)));
+      const truoc=loi.length;
+      await ghi(_ueRecomputeCurrentStock(id,undefined,true),'tồn '+id);
+      if(loi.length===truoc){chot.push(id);xong('nl',id);}
     }
     for(const id of preps){
-      const rt=(await _saleRead('active_units_gieogieo/'+id))||{};
+      const rt=(await _saleRead('active_units_gieogieo/'+id))||{},truoc=loi.length;
       for(let [k,n] of Object.entries(rt)){
         if(k==='__prepLock'||!n)continue;
         if(n.chg&&Object.keys(n.chg).length>CHG_MAX)n=(await _saleTrimChg(id,k).catch(()=>null))||n;
-        await _ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}).catch(()=>{});
+        await ghi(_ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}),'lô '+k);
       }
-      await _ueRecomputeCurrentStock(id,'prep_batches_gieogieo');
-      xong('btp',id);
+      await ghi(_ueRecomputeCurrentStock(id,'prep_batches_gieogieo',true),'tồn '+id);
+      if(loi.length===truoc)xong('btp',id);
     }
     _saleDirtySave(S);
+    if(loi.length)throw new Error('chưa ghi được '+loi.length+' mã / lô ('+loi[0]+')');
     return {items:chot,preps:[...preps]};
   }
 

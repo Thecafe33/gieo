@@ -181,6 +181,69 @@ const DU_LIEU = () => {
   await p.evaluate(async id => { await NoiKho.huyBill(donOf(id), 'thử'); }, idDon);
   kiem('huỷ bill: hoàn cả phần bổ sung', await cho(async () => await lo() === truocHuy + 70), [truocHuy, await lo()]);
 
+  // ── Review lần 2 ──
+  const moDon = async n => { await p.evaluate(() => donMoi()); await them('ts', n); await p.evaluate(async () => { await xongDon('Tiền mặt', 0); }); await ngu(900); return p.evaluate(() => DON[0].id); };
+  const them1 = (id, ly) => p.evaluate(async ([id, ly]) => { deId = id; veDe(); AD = { buoc: 3, ly, tops: { tcd: 1 }, ht: 'TIỀN MẶT', dua: 5000 }; await xongAddon(); }, [id, ly]);
+  const donTren = bill => bills().then(x => x.find(o => o.billCode === bill && !o.boSungCua));
+  const billCua = id => p.evaluate(id => donOf(id).bill, id);
+  const xoaDon = id => p.evaluate(async id => { deId = id; hoiXoaDon(); $('pin-nhap').value = MA_QL; $('xoa-ly').value = 'thử xoá'; xacPin(); }, id);
+
+  // 02 · huỷ bị từ chối (đang cân mẻ) thì không hoàn topping
+  let t0 = await lo(), id = await moDon(1);
+  await them1(id, 0);
+  await cho(async () => await lo() === t0 - 50);
+  await rest('PUT', 'active_units_gieogieo/tea/__prepLock', { batchId: 'x', at: new Date().toISOString() });
+  await ngu(800);
+  let bill = await billCua(id);
+  await xoaDon(id);
+  await ngu(2500);
+  kiem('huỷ bị từ chối: giữ nguyên đơn và cả phần bổ sung', await tbCo('Chưa xoá được bill') && await lo() === t0 - 50 && (await donTren(bill)).trangThai !== 'huy' && await p.evaluate(id => !!donOf(id), id), [await lo(), t0 - 50, (await donTren(bill)).trangThai]);
+  await rest('DELETE', 'active_units_gieogieo/tea/__prepLock');
+  await ngu(1200);
+  await xoaDon(id);
+  kiem('hết cân mẻ thì huỷ được, hoàn đủ cả hai lượt', await cho(async () => await lo() === t0), [t0, await lo()]);
+
+  // 03 · hai lượt bổ sung cùng lúc: một được nhận, một bị từ chối rõ ràng
+  t0 = await lo(); id = await moDon(2);
+  const hai = await p.evaluate(async id => {
+    const bs = k => ({ seq: k + 1, toppings: [{ id: 'tcd', name: 'Trân châu đen', qty: 1, price: 5000 }], amount: 5000, method: 'TIỀN MẶT', at: new Date(Date.now() + k).toISOString(), staff: '' });
+    const r = await Promise.allSettled([0, 1].map(k => NoiKho.boSungBill(donOf(id), k, bs(k))));
+    return r.map(x => x.status === 'fulfilled' ? 'được' : x.reason.message);
+  }, id);
+  bill = await billCua(id);
+  await ngu(1500);
+  let o = await donTren(bill);
+  kiem('hai lượt cùng lúc: đúng một lượt ghi tiền, trừ kho một lần, lượt kia báo lỗi', hai.filter(x => x === 'được').length === 1 && hai.some(x => /thêm topping ở máy khác|vào đơn này/.test(x)) && o.total === 65000 && o.addons.length === 1 && await lo() === t0 - 70 && !o.bsKhoa, [hai, o.total, o.addons.length, await lo(), t0 - 70]);
+
+  // 04 · đóng app sau khi ghi tiền, chưa kịp trừ kho: mở lại thì trừ đúng một lần, huỷ hoàn đủ
+  t0 = await lo(); id = await moDon(1); bill = await billCua(id);
+  await p.evaluate(() => { UnitEngine.sale.sell = async () => { throw new Error('giả lập đóng app'); }; });
+  await them1(id, 0);
+  o = await donTren(bill);
+  kiem('gián đoạn: tiền đã ghi kèm mã lượt trừ kho, kho chưa trừ phần thêm', o.total === 35000 && !!o.addons[0].kho && await lo() === t0 - 20, [o.total, o.addons && o.addons[0], await lo()]);
+  const moLai = async () => { await p.reload(); await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang && NoiKho.donSanSang, null, { timeout: 30000 });
+    await p.evaluate(() => { const g = window.toast; window.TB = []; window.toast = m => { TB.push(String(m)); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); duocBan = () => true; }); };
+  await moLai();
+  kiem('mở lại: trừ bù phần bổ sung', await cho(async () => await lo() === t0 - 50), [t0 - 50, await lo()]);
+  await moLai(); await ngu(1500);
+  kiem('mở lại lần nữa: không trừ hai lần', await lo() === t0 - 50, [t0 - 50, await lo()]);
+  await p.evaluate(async id => { await NoiKho.huyBill(donOf(id), 'thử'); }, id);
+  kiem('huỷ đơn sau gián đoạn: kho về đúng như trước khi bán', await cho(async () => await lo() === t0), [t0, await lo()]);
+
+  // 05 · ghi bản lô lỗi thì chốt tồn phải báo lỗi, hết lỗi thì chạy lại xong
+  await p.evaluate(() => donMoi());
+  await moDon(1);
+  const kq = await p.evaluate(async () => {
+    const F = NoiKho.st, goc = F.runTransaction.bind(F);
+    F.runTransaction = f => goc(t => f({ get: r => t.get(r), set: (...a) => t.set(...a), delete: r => t.delete(r), update: (r, d) => { if (/prep_batches/.test(r.path)) throw new Error('giả lập lỗi ghi lô'); return t.update(r, d); } }));
+    const loi = await NoiKho.ketCa().then(() => '', e => e.message);
+    F.runTransaction = goc;
+    const sau = await NoiKho.ketCa().then(() => '', e => e.message);
+    return { loi, sau };
+  });
+  kiem('lỗi ghi lô: chốt tồn báo lỗi, chạy lại khi hết lỗi thì xong', /chưa ghi được .*lô lo1/.test(kq.loi) && kq.sau === '' && (await doc('prep_batches_gieogieo', 'lo1')).qtyRemaining === await lo(), [kq, await lo(), (await doc('prep_batches_gieogieo', 'lo1')).qtyRemaining]);
+  await p.evaluate(() => donMoi());
+
   // ── Đăng xuất khi còn đơn chưa gửi ──
   await p.evaluate(() => { donMoi(); window.pendGoc = UnitEngine.sale.pending; UnitEngine.sale.pending = async () => 1; hoiDangXuat(); });
   await p.evaluate(() => { $('pin-nhap').value = MA_QL; xacPin(); });

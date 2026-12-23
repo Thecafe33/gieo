@@ -114,3 +114,14 @@ Chưa làm / giữ nguyên:
 - Đối soát chuyển khoản cuối ca vẫn lấy số dự kiến làm số thực nhận, như POS đang chạy.
 - Phân công kiểm kê của Engine 2 (cấp 6, đang mặc định tắt) chưa nối vào màn Ca.
 - Các điểm tối ưu lượt đọc ở mục 4 của review chưa đo.
+
+## Sửa theo review lần 2, 23/12 (`../REVIEW_NOI_ENGINE3_V34_LAN_2.md`)
+
+- **01 · Kẹt cân lại khi có lô quá hạn:** cổng cân lại chỉ nhận các lô còn hạn (engine không trừ lô quá hạn lần hai); cân lại giữ 0 cho lô phải bỏ.
+- **02 · Huỷ bị từ chối:** đợi đơn chính huỷ được mới hoàn topping; bị từ chối thì đơn hiện lại trong lịch sử.
+- **03 · Hai lượt bổ sung cùng lúc:** giữ khoá `bsKhoa` trên đơn bằng giao dịch (tự hết hạn sau 30 giây), lượt sau được báo rõ.
+- **04 · Mất liên kết kho:** `addons[].kho` (mã + lượng) ghi cùng lúc với tiền; `NoiKho.khopBoSung(đơn)` trừ / hoàn cho khớp mỗi khi đọc đơn, chạy lại không trừ hai lần. Chỉ máy đã thu mới trừ bù. Lượt dở chỉ được làm nốt khi máy còn đọc đơn đó (hôm nay và hôm qua).
+- **05 · Chốt tồn lỗi vẫn báo xong:** `engine3` `sale.syncStock` ném lỗi kèm mã / lô chưa ghi và giữ mốc để chạy lại.
+- **Lượt đọc khi đếm BTP:** số trừ khi bán đọc thẳng từ realtime (một lượt mỗi loại); danh sách lô đọc 2 lần (mở màn, trước khi ghi), bản lô ghi 1 lần. Lô mới xuất hiện giữa chừng thì chỉ cân thêm lô đó.
+
+Luật realtime thật khi dán phải cho ghi `orders_gieogieo/…/{đơn}/bsKhoa`.

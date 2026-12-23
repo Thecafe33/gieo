@@ -59,7 +59,19 @@
   const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy' && !o.boSungCua);   // lượt trừ kho bổ sung không phải bill
 
   const ngayDon = {};                    // ngày → đơn (hôm nay nghe trực tiếp, hôm qua đọc một lần)
+  // Đơn có bổ sung: khớp lại kho (làm nốt phần dở sau khi đóng app, hoàn khi đơn bị huỷ ở máy khác). Lỗi thì lần đọc sau làm lại.
+  const daKhop = new Set();
+  function khopKho(k, v) {
+    for (const [key, o] of Object.entries(v || {})) {
+      if (!o || !o.addons || !N.bat) continue;
+      const dau = k + '/' + key + '/' + Object.keys(o.addons).length + '/' + (o.trangThai || '');
+      if (daKhop.has(dau)) continue;
+      daKhop.add(dau);
+      N.khopBoSung('orders_gieogieo/' + duong(k) + '/' + key).catch(e => { daKhop.delete(dau); console.warn('[bổ sung] chưa khớp được kho', e.message); });
+    }
+  }
   function gopDon(k, v) {
+    khopKho(k, v);
     ngayDon[k] = conHieuLuc(v).map(([key, o]) => {
       const d = don(key, o);
       if (o.gui) N.nhoBill(d.id, 'orders_gieogieo/' + duong(k) + '/' + key, o.gui);

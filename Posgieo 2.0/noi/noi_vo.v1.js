@@ -171,7 +171,13 @@
   sauPin('hoiXoaDon', () => donOf(deId), d => {
     if (d && N.billCua(d.id)) N.huyBill(d, 'quản lý')
       .then(() => { if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay'); })
-      .catch(e => bao('Chưa hoàn được kho bill ' + d.bill + ': ' + e.message));
+      .catch(e => {
+        // Kho không nhận lệnh huỷ: đơn vẫn còn hiệu lực → trả lại lịch sử.
+        if (!DON.some(x => x.id === d.id)) DON = [d, ...DON].sort((a, b) => b.ts - a.ts);
+        const i = DA_XOA.findIndex(x => x.bill === d.bill); if (i >= 0) DA_XOA.splice(i, 1);
+        veHi();
+        bao('Chưa xoá được bill ' + d.bill + ' — ' + e.message);
+      });
   });
 
 

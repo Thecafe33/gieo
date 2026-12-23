@@ -169,15 +169,16 @@
     const b = bills.get(don.id);
     if (!b) throw new Error('Đơn này chưa ghi vào kho');
     const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
-    const them = (await db.ref(b.path + '/boSung').once('value')).val() || {};
-    for (const x of Object.values(them)) (await U.sale.cancel({ path: x.path, gui: x.gui, staff: nv || '' })).done
-      .catch(e => ghiNhat('huy_bo_sung_loi', e.message));
-    return r.done;
+    // Đơn chính huỷ được THẬT rồi mới hoàn phần bổ sung — bị từ chối (đang cân mẻ…) thì giữ nguyên cả hai.
+    const kq = await r.done;
+    if (!kq || !kq.pending) await N.khopBoSung(b.path);
+    return kq;
   };
 
   // ── Bổ sung topping sau bill ─────────────────────────────────────────────
-  // Ghi đơn đúng dạng POS đang chạy (total gồm phần thêm, addons[], dòng món đã gắn topping), rồi trừ kho phần thêm
-  // bằng một lượt bán 0đ gắn vào đơn (huỷ đơn thì huỷ theo).
+  // Ghi đơn đúng dạng POS đang chạy (total gồm phần thêm, addons[], dòng món đã gắn topping). Mỗi lần bổ sung mang
+  // `kho` = mã + lượng của lượt trừ kho, ghi CÙNG LÚC với tiền; lượt đó là một lần bán 0đ có mã cố định (`boSungCua`).
+  // khopBoSung() đọc lại đơn rồi trừ / hoàn cho khớp — chạy bao nhiêu lần cũng được, đóng app giữa chừng vẫn làm nốt.
   // Ly thứ `ly` (đếm trải theo số lượng) nhận topping: tách [các ly trước][ly đó][các ly sau] để số ly trên tem không đổi.
   function ganTopping(src, ly, tops, at) {
     const items = (src || []).map(c => ({ ...c, toppings: (c.toppings || []).map(t => ({ ...t })) }));
@@ -192,38 +193,80 @@
     dich.toppingSum = dich.toppings.reduce((a, t) => a + (Number(t.price) || 0) * (Number(t.qty) || 1), 0);
     return items;
   }
+  const MAY = (() => {
+    let m = '';
+    try { m = localStorage.getItem('gg_may') || ''; if (!m) { m = 'm' + Math.random().toString(36).slice(2, 10); localStorage.setItem('gg_may', m); } } catch (e) {}
+    return m || 'm0';
+  })();
+  const dangKhop = new Map();                       // đường đơn → việc khớp đang chạy (chốt ca phải chờ)
+  N.khopBoSung = function (path) {
+    const chay = (dangKhop.get(path) || Promise.resolve()).catch(() => {}).then(() => khopMot(path));
+    dangKhop.set(path, chay);
+    chay.finally(() => { if (dangKhop.get(path) === chay) dangKhop.delete(path); }).catch(() => {});
+    return chay;
+  };
+  async function khopMot(path) {
+    const doc = async p => (await db.ref(p).once('value')).val();
+    let o = await doc(path);
+    if (!o || !o.addons) return;
+    // Trạng thái «đã huỷ» đang thấy có thể mới ở máy, máy chủ chưa nhận — đợi gửi xong rồi đọc lại.
+    if (o.trangThai === 'huy') { await U.sale.flush(); o = await doc(path); if (!o) return; }
+    const goc = path.slice(0, path.lastIndexOf('/') + 1), ngayDon = path.split('/').slice(1, 4).join('-');
+    for (const x of Object.values(o.addons)) {
+      if (!x.kho) continue;
+      const duong = goc + x.kho.id, luot = await doc(duong);
+      if (o.trangThai === 'huy') {
+        if (luot && luot.trangThai === 'huy') continue;
+        try { await (await U.sale.cancel({ path: duong, staff: x.staff || '' })).done; }
+        catch (e) { if (!/không thấy bill/.test(e.message)) throw e; }        // chưa từng trừ thì không có gì để hoàn
+      } else if (!luot && x.may === MAY) {                                     // chỉ máy đã thu mới trừ — tránh hai máy trừ đôi
+        const luc = new Date(x.at);
+        const r = await U.sale.sell({ id: x.kho.id, businessDate: ngayDon, total: 0, need: x.kho.need || {}, needPrep: x.kho.needPrep || {}, staff: x.staff || '',
+          data: { boSungCua: path.split('/').pop(), itemsArray: [], total: 0, method: '', billCode: o.billCode || '', createdAt: x.at, isToGo: true,
+            time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()), date: o.date || '' } });
+        r.done.catch(e => ghiNhat('bo_sung_kho_loi', e.message));
+      }
+    }
+  }
   N.boSungBill = async function (don, ly, bs) {
     canBat();
     const b = bills.get(don.id);
     if (!b) throw new Error('đơn chưa gửi lên máy chủ');
-    const ref = db.ref(b.path), ma = 'bs' + Date.parse(bs.at).toString(36);
-    // Luật kho không cho ghi đè nguyên đơn (mã lượt `gui` chỉ ghi một lần) → đọc bản mới rồi chỉ ghi đúng các trường đổi.
+    const ref = db.ref(b.path), ma = 'bs' + Date.parse(bs.at).toString(36) + Math.random().toString(36).slice(2, 5);
+    // Luật kho không cho ghi đè nguyên đơn (mã lượt `gui` chỉ ghi một lần) nên không dùng giao dịch trên cả đơn được:
+    // giữ khoá `bsKhoa` bằng giao dịch → đọc bản mới → ghi các trường đổi và nhả khoá trong MỘT lượt.
     if ((await db.ref('.info/connected').once('value')).val() === false) throw new Error('đang mất mạng');
-    const cur = (await han(ref.once('value'))).val();
-    if (!cur || cur.trangThai === 'huy') throw new Error('đơn đã huỷ hoặc không còn');
-    const daCo = cur.addons ? Object.values(cur.addons) : [];
-    if (daCo.length !== (don.addons || []).length) throw new Error('đơn vừa được thêm ở máy khác — mở lại đơn rồi thêm');
-    const truoc = cur.itemsArray, sau = ganTopping(cur.itemsArray, ly, bs.toppings, bs.at);
-    try {
-      await han(ref.update({ itemsArray: sau, items: sau.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '),
-        total: (Number(cur.total) || 0) + bs.amount, addons: daCo.concat([{ ...bs, ma }]) }));
-    } catch (e) {
-      if (/mạng|máy chủ chậm/.test(e.message)) throw Object.assign(new Error('Chưa rõ đã lưu chưa — mở lại đơn kiểm tra trước khi thu tiền'), { chuaRo: true });
-      throw e;
+    const lech = (await db.ref('.info/serverTimeOffset').once('value')).val() || 0, khoa = ref.child('bsKhoa');
+    let giu = false;
+    for (let lan = 0; !giu && lan < 10; lan++) {
+      if (lan) await new Promise(ok => setTimeout(ok, 500));
+      const t = await han(khoa.transaction(v => (v && Date.now() + lech - v.t < 30000 ? undefined : { ma, t: Date.now() + lech }), undefined, false));
+      giu = t.committed;
     }
-    // Tiền đã ghi. Kho phần thêm lỗi thì ghi nhật ký và báo, không bắt thu tiền lại.
+    if (!giu) throw new Error('máy khác đang thêm topping vào đơn này — thử lại');
     try {
+      const cur = (await han(ref.once('value'))).val();
+      if (!cur || cur.trangThai === 'huy') throw new Error('đơn đã huỷ hoặc không còn');
+      const daCo = cur.addons ? Object.values(cur.addons) : [];
+      if (daCo.length !== (don.addons || []).length) throw new Error('đơn vừa được thêm topping ở máy khác — mở lại đơn rồi thêm');
+      const truoc = cur.itemsArray, sau = ganTopping(cur.itemsArray, ly, bs.toppings, bs.at);
       const a = tinh(truoc), z = tinh(sau);
       const them = (x, y) => Object.fromEntries(Object.entries(y).map(([k, v]) => [k, tron(v - (x[k] || 0))]).filter(([, v]) => v > 0));
       const need = them(a.need, z.need), needPrep = them(a.needPrep, z.needPrep);
-      if (Object.keys(need).length || Object.keys(needPrep).length) {
-        const luc = new Date(bs.at), r = await U.sale.sell({ id: don.id + '_' + ma, total: 0, need, needPrep, staff: bs.staff || '',
-          data: { boSungCua: b.path.split('/').pop(), itemsArray: [], total: 0, method: '', billCode: don.bill, createdAt: bs.at, isToGo: true,
-            time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()), date: p2(luc.getDate()) + '/' + p2(luc.getMonth() + 1) + '/' + luc.getFullYear() } });
-        await ref.child('boSung/' + ma).set({ path: r.path, gui: r.gui });
-        r.done.catch(e => ghiNhat('bo_sung_kho_loi', e.message));
+      const coKho = Object.keys(need).length || Object.keys(needPrep).length;
+      try {
+        await han(ref.update({ itemsArray: sau, items: sau.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), total: (Number(cur.total) || 0) + bs.amount,
+          addons: daCo.concat([{ ...bs, ma, may: MAY, ...(coKho ? { kho: { id: don.id + '_' + ma, need, needPrep } } : {}) }]), bsKhoa: null }));
+      } catch (e) {
+        if (/mạng|máy chủ chậm/.test(e.message)) throw Object.assign(new Error('Chưa rõ đã lưu chưa — mở lại đơn kiểm tra trước khi thu tiền'), { chuaRo: true });
+        throw e;
       }
-    } catch (e) { ghiNhat('bo_sung_kho_loi', e.message); N.thongBao('Đã thu tiền bổ sung nhưng chưa trừ được kho: ' + e.message); }
+    } catch (e) {
+      if (!e.chuaRo) khoa.transaction(v => (v && v.ma === ma ? null : undefined), undefined, false).catch(() => {});
+      throw e;
+    }
+    // Tiền đã ghi. Trừ kho lỗi thì báo, không bắt thu lại — lượt trừ còn ghi trên đơn, mở lại app sẽ làm tiếp.
+    await N.khopBoSung(b.path).catch(e => { ghiNhat('bo_sung_kho_loi', e.message); N.thongBao('Đã thu tiền bổ sung, chưa trừ được kho — sẽ tự làm lại: ' + e.message); });
   };
 
   // ── Mã tem ───────────────────────────────────────────────────────────────
@@ -295,6 +338,7 @@
   });
   N.guiHet = async function () {
     canBat();
+    await han(Promise.all([...dangKhop.values()]));         // lượt trừ / hoàn topping đang dở phải vào hộp chờ trước
     const kq = await han(U.sale.flush());
     const loi = kq.filter(r => r && r.error);
     if (loi.length) throw new Error(loi.length + ' đơn gửi bị lỗi (' + loi[0].error + ')');
