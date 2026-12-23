@@ -784,11 +784,48 @@
     toast('Đã ghi chi phí — chờ Quản lý duyệt');
   });
 
+  // ── Máy khác mở ca / đóng ngày / check-in ───────────────────────────────
+  // POS đang chạy nghe trực tiếp ba thứ này. Thay đổi từ máy khác mới đọc lại; máy này tự ghi thì đã biết.
+  let ngheNgay = '', boNghe = [];
+  const hen = {};
+  const chuKyCa = ds => ds.map(x => x.id + (x.checkedOutAt ? '-' : '+')).sort().join();
+  const dangBiet = { dong: () => (C.closing && C.closing.status) || '', mo: () => C.opening ? 'co' : '', ca: () => chuKyCa(C.caNay) };
+  function ngheCa() {
+    const k = ngay();
+    if (k === ngheNgay) return;
+    boNghe.forEach(f => f()); ngheNgay = k;
+    const nghe = (ten, ref, tom) => ref.onSnapshot(s => {
+      // Mất mạng mà máy chưa có bản nào = «chưa biết», không suy ra là chưa mở ca.
+      if (s.metadata.hasPendingWrites || (s.metadata.fromCache && (s.exists === false || s.empty))) return;
+      const v = tom(s);
+      if (v !== dangBiet[ten]()) docLai(ten, v);
+    }, e => console.warn('[ca] nghe ' + ten, e));
+    boNghe = [
+      nghe('dong', dongRa(), s => s.exists ? s.data().status || '' : ''),
+      nghe('mo', moRa(), s => s.exists ? 'co' : ''),
+      nghe('ca', F.collection('employee_shifts_gieogieo').where('businessDate', '==', k), s => chuKyCa(s.docs.map(d => ({ id: d.id, ...d.data() }))))
+    ];
+  }
+  function docLai(ten, v) {
+    clearTimeout(hen[ten]);
+    hen[ten] = setTimeout(async () => {
+      if (ban) return docLai(ten, v);
+      if (v === dangBiet[ten]()) return;
+      try {
+        if (ten === 'ca') { await napCaNay(); veThe(); return; }
+        ban = true;                                        // đọc lại cả ca: không cho thao tác chen ngang rồi bị ghi đè
+        try { await napHet(); } finally { ban = false; }
+      } catch (e) { console.warn('[ca] đọc lại', e); }
+    }, 700);
+  }
+
   // ── Gắn vào vỏ ──────────────────────────────────────────────────────────
   function gan() {
     const veCaGoc = window.veCa, soDemGoc = window.soDem;
     window.soDem = () => ($('kk-ok') && kkXet ? kkXet() : $('dem-ok') && soDemGoc());   // «Cân trừ bì» gọi soDem() ở cả hai màn
     DICH.dau = ['Việc đầu ca', () => { moMan('m-ca'); window.tiepDauCa(); }];           // quay lại đúng bước còn dở
+    const lyGoc = window.lyDoChan;                          // như POS đang chạy: chưa ai check-in thì không bán
+    window.lyDoChan = () => lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
     Object.assign(window, {
       caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, dauCa: xem(dauCaThat),
       viecDauCa: xem(viecDauThat), dongViec: dongViecThat,
@@ -872,7 +909,8 @@
     gan();
     await P.closeStaleEmployeeShifts();
     await napHet();
+    ngheCa();
     N.caSanSang = true;
-    setInterval(() => { if (!ban && P.shiftState.businessDate !== ngay()) napHet().catch(e => console.warn('[ca] sang ngày', e)); }, 60000);
+    setInterval(() => { if (!ban && P.shiftState.businessDate !== ngay()) napHet().then(ngheCa).catch(e => console.warn('[ca] sang ngày', e)); }, 60000);
   }).catch(e => { console.error(e); toast('Không tải được dữ liệu ca: ' + (e.message || e)); });
 })();

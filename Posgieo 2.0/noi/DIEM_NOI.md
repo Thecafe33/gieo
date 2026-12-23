@@ -15,7 +15,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_quan.v1.js` | Đăng nhập / đăng xuất cửa hàng bằng mã 6 ký tự; quán khác GG01 ghi vào nhánh `__{mã}` qua `data_access.v9.js` (bán hàng và khung Kho). Kiểm: `tools/noi_kho/e2e_noi_quan.js` (13 mục) |
 | `noi_in.v1.js` | Máy in bill, máy in tem, máy quét, két: chạy đúng mã in của POS đang chạy (`pos_in_goc.v1.js`, sinh bằng `tools/noi_kho/trich_in.js`). In khi bán, in lại (tem trong 20 phút, ghi `label_reprints`), phiếu + tem bổ sung, tem kho / tem mở / tem mẻ ở màn Kho và Chế biến. Kiểm: `tools/noi_kho/e2e_noi_in.js` (16 mục, cầu nối Android giả) |
 | `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
-| `noi_goiy.v1.js` + `pos_goiy_goc.v1.js` | Gợi ý bán thêm: luật nguyên văn `pos_assist.v1.js` (`node tools/noi_kho/trich_goiy.js`), cấu hình `sales_assist_config_gieogieo`, nhật ký gợi ý, hồ sơ thói quen khách. Kiểm: `tools/noi_kho/e2e_noi_goiy.js` (13) |
+| `noi_goiy.v1.js` + `pos_goiy_goc.v1.js` | Gợi ý bán thêm: luật nguyên văn `pos_assist.v1.js` (`node tools/noi_kho/trich_goiy.js`), cấu hình `sales_assist_config_gieogieo`, nhật ký gợi ý, hồ sơ thói quen khách. Kiểm: `tools/noi_kho/e2e_noi_goiy.js` (15). Giỏ và thanh toán hiện một dòng gọn, bấm «+N» mới bung đủ |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
 | `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, châm quầy, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
@@ -70,7 +70,6 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 
 | Điểm | Ghi chú |
 |---|---|
-| Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
 | Số % trên đầu màn («68%») | Số ví dụ; POS cũ không có con số này, chưa rõ nên hiện gì |
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
 | Đơn ship | Vỏ chưa có nút đánh dấu ship |
@@ -141,3 +140,9 @@ Kiểm: `tools/noi_kho/e2e_noi_bs.js` (11). Giống POS đang chạy:
 - Tiền ghi `postCloseBills` (và `postCloseCashPending`) vào hồ sơ đóng ngày của ngày đó.
 - «Trước kết ca»: không trừ tồn, ghi dòng giá vốn; xoá bill thì huỷ dòng đó và gỡ khoản tiền.
 - Lịch sử chỉ đọc đơn hôm nay, hôm qua: bill bổ sung cho ngày cũ hơn, tải lại là không còn thấy để xoá.
+
+## Ca từ máy khác · chưa ai check-in (23/12)
+
+Kiểm: `tools/noi_kho/e2e_noi_nghe.js` (7).
+- Máy khác mở ca, check-in / check-out, đóng ngày: máy đang mở biết ngay, không cần tải lại.
+- Chưa ai check-in thì không bán (như POS đang chạy). Trước đó vỏ không chặn.

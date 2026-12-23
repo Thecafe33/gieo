@@ -75,23 +75,37 @@
   N.gyNhan = i => lam(() => A.assistAccept(i));
   N.gyChon = (i, c) => lam(() => A.assistChip(i, c));
   N.gyBoQua = i => lam(() => A.assistSkip(i));
-  window.gyThe = (x, gon, them) => {
+  // Giỏ và thanh toán: gợi ý gọn một dòng để không chiếm chỗ của món; bấm «+N» (hoặc vào chữ) mới bung đủ.
+  const css = document.createElement('style');
+  css.textContent = `#gy-gio .gy.gon,#gy-tt .gy.gon{padding:5px 6px 5px 12px;gap:8px;font-size:12.5px;border-radius:999px}
+#gy-gio .gy.gon .chu,#gy-tt .gy.gon .chu{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+#gy-gio .gy.gon .ico,#gy-tt .gy.gon .ico{width:17px;height:17px}`;
+  document.head.append(css);
+  let moKhung = false;
+  N.gyKhung = v => { moKhung = v; veGy(); };
+  window.gyThe = (x, gon, them, khung) => {
     const nut = x.chips
       ? (gon ? x.chips.slice(0, 1) : x.chips).map((c, ci) => `<button class="gy-nut" onclick="event.stopPropagation();NoiKho.gyChon(${x.id},${ci})">+ ${esc(c.label)}</button>`).join('')
       : x.nut ? `<button class="gy-nut" onclick="event.stopPropagation();NoiKho.gyNhan(${x.id})">${esc(x.nut)}</button>` : '';
-    const nhieu = x.chips && !gon;
+    const nhieu = x.chips && !gon, bung = khung ? 'NoiKho.gyKhung(true)' : 'gyMo=true;veGy()';
     return `<div class="gy ${x.mau} ${gon ? 'gon' : ''}"${nhieu ? ' style="flex-wrap:wrap"' : ''}><svg class="ico" viewBox="0 0 24 24">${x.qua ? icoQua : '<path d="M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/>'}</svg>
-    <span class="chu">${gon ? x.ngan : x.dai}</span>${nhieu ? `<div style="order:3;flex-basis:100%;display:flex;flex-wrap:wrap;gap:14px 8px">${nut}</div>` : nut}
-    ${gon && them ? `<button class="gy-x" aria-label="Xem thêm gợi ý" onclick="event.stopPropagation();gyMo=true;veGy()">+${them}</button>` : `<button class="gy-x" aria-label="Bỏ qua gợi ý" onclick="event.stopPropagation();NoiKho.gyBoQua(${x.id})">✕</button>`}</div>`;
+    <span class="chu"${gon ? ` onclick="event.stopPropagation();${bung}"` : ''}>${gon ? x.ngan : x.dai}</span>${nhieu ? `<div style="order:3;flex-basis:100%;display:flex;flex-wrap:wrap;gap:14px 8px">${nut}</div>` : nut}
+    ${gon && them ? `<button class="gy-x" aria-label="Xem thêm gợi ý" onclick="event.stopPropagation();${bung}">+${them}</button>` : `<button class="gy-x" aria-label="Bỏ qua gợi ý" onclick="event.stopPropagation();NoiKho.gyBoQua(${x.id})">✕</button>`}</div>`;
   };
   // Như vỏ, chỉ khác: gợi ý xác nhận thói quen khách không nổi ở màn bán (POS đang chạy cũng vậy).
   window.veGy = () => {
     const ds = gyDs(), du = ds.map(x => gyThe(x)).join('');
-    $('gy-gio').innerHTML = du; $('gy-tt').innerHTML = du;
+    if (!ds.length) moKhung = false;
+    const khung = !ds.length ? '' : moKhung ? du + '<button class="gy-gon" onclick="NoiKho.gyKhung(false)">Thu gọn</button>' : gyThe(ds[0], true, ds.length - 1, true);
+    $('gy-gio').innerHTML = khung; $('gy-tt').innerHTML = khung;
     const ban = ds.filter(x => !x.an); if (!ban.length) gyMo = false;
     $('gy-ban').innerHTML = !ban.length ? '' : gyMo ? ban.map(x => gyThe(x)).join('') + '<button class="gy-gon" onclick="gyMo=false;veGy()">Thu gọn</button>' : gyThe(ban[0], true, ban.length - 1);
     $('luoi-mon').style.paddingBottom = ban.length ? '200px' : '';
   };
+  for (const ten of ['moGio', 'donMoi', 'xoaHet']) {                        // mở lại giỏ / đơn mới: về dạng gọn
+    const goc = window[ten];
+    window[ten] = function (...a) { moKhung = false; return goc.apply(this, a); };
+  }
 
   // Bill đã nằm trên máy → ghi nhật ký gợi ý + cộng thói quen khách (như POS), rồi làm lại từ đầu.
   N.goiYXong = (don, billId) => { try { A.assistFinalizeOrder(don, billId); } catch (e) { console.warn('[gợi ý]', e); } };

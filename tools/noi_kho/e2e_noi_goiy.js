@@ -127,7 +127,13 @@ const DU_LIEU = () => {
   kiem('topping theo cặp khai sẵn (món tặng topping thì không mời mua)', ds.some(x => x.chips.includes('Trân châu đen') && /Trà xanh nhài/.test(x.dai)) && !ds.some(x => x.chips.length && /Trà sữa/.test(x.dai)), ds);
   kiem('chiến dịch: thiếu đúng 1 ly L thì nhắc, chữ cấu hình được vô hiệu hoá', ds.some(x => /Thêm 1 ly L &lt;img/.test(x.dai)) && !await p.evaluate(() => window.BI), ds);
   await p.evaluate(() => moGio());
-  if (process.env.ANH_DIR) { await ngu(600); await p.screenshot({ path: process.env.ANH_DIR + '/goiy_gio.png' }); }
+  await ngu(500);
+  const cao = () => p.evaluate(() => [$('gy-gio').querySelectorAll('.gy').length, Math.round($('gy-gio').getBoundingClientRect().height)]);
+  const gon = await cao();
+  if (process.env.ANH_DIR) await p.screenshot({ path: process.env.ANH_DIR + '/goiy_gio_gon.png' });
+  kiem('giỏ: gợi ý gọn một dòng, có nút đếm số còn lại', gon[0] === 1 && gon[1] <= 56 && await p.evaluate(() => $('gy-gio').querySelector('.gy-x').textContent === '+2'), [gon, await p.evaluate(() => $('gy-gio').textContent)]);
+  await p.evaluate(() => $('gy-gio').querySelector('.gy-x').click());
+  kiem('bấm «+2»: bung đủ, có «Thu gọn»', (await cao())[0] === 3 && await p.evaluate(() => !!$('gy-gio').querySelector('.gy-gon')), await cao());
   await bam('gy-gio', 'Trân châu đen');
   kiem('bấm topping: thêm đúng ly', (await gioGon()).some(l => l.id === 'txn' && l.tp === 'tcdx1'), await gioGon());
 
@@ -138,7 +144,7 @@ const DU_LIEU = () => {
   ds = await gy();
   kiem('khách quen: nhắc hỏi lại đá, không nổi ở màn bán', ds.some(x => x.an && /đá riêng/i.test(x.dai) && x.nut === 'Chỉnh đá') && !await p.evaluate(() => $('gy-ban').textContent.includes('chọn đá')), ds);
   const soTruoc = (await gy()).length;
-  await p.evaluate(() => { moGio(); const x = document.querySelector('#gy-gio .gy-x'); x.click(); });
+  await p.evaluate(() => { moGio(); NoiKho.gyKhung(true); document.querySelector('#gy-gio .gy-x').click(); });
   kiem('bỏ qua: gợi ý đó không hiện lại trong đơn', !(await gy()).some(x => x.nut === 'Chỉnh đá'), [soTruoc, await gy()]);
 
   // ── Chốt đơn ──

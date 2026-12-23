@@ -128,7 +128,7 @@ const DU_LIEU = () => ({
   await bam('#lq-ok');
   kiem('chưa ghi lý do thì chưa mở ca', !(await doc('daily_openings_gieogieo', HOM_NAY)));
   await go('#lq-ly', 'quên ghi phiếu chi'); await bam('#lq-ok');
-  await cho(async () => !!(await doc('daily_openings_gieogieo', HOM_NAY)));
+  await cho(async () => !!(await doc('daily_openings_gieogieo', HOM_NAY)) && !!(await doc('shift_segments_gieogieo', HOM_NAY + '_1')));
   const mo = await doc('daily_openings_gieogieo', HOM_NAY), doan1 = await doc('shift_segments_gieogieo', HOM_NAY + '_1');
   kiem('mở ca: ghi quỹ, mệnh giá, chênh lệch và đoạn ca số 1', mo.openingCash === 1000000 && mo.denominations['500000'] === 2 && mo.prevVariance === 100000 && mo.openingVarianceNote && doan1?.custodianId === 'e1' && doan1.status === 'open', { mo, doan1 });
 
