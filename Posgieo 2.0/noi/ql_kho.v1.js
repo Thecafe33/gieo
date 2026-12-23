@@ -28,7 +28,7 @@
     const chua = t => () => `<div class="the"><div class="trong">${t} chưa nối dữ liệu thật trong bản thử này.</div></div>`;
     return `<label class="tim" style="background:#fff;height:48px;margin:0 0 12px">${ico('tim')}<input placeholder="Tìm nguyên liệu, bán thành phẩm…" value="${esc(tim)}" oninput="timKho(this.value)" autocomplete="off"></label><div id="kq-tim"></div>`
       + tabs([['dm', 'Danh mục'], ['xl', 'Cần xử lý'], ['tra', 'Tra cứu & sổ']], khoTab, 'khoTab')
-      + ({ dm: root.danhMuc, xl: chua('Cần xử lý'), tra: chua('Tra cứu & sổ') }[khoTab])();
+      + ({ dm: root.danhMuc, xl: root.canXuLyThat || chua('Cần xử lý'), tra: root.traCuu }[khoTab])();
   };
   root.timKho = function (v) { tim = v; $('kq-tim').innerHTML = ''; locCard(boDau(v.trim())); };
   root.moTrang = function (k) { if (k === 'kho') { khoTab = 'dm'; dmTab = 'nl'; nlLoc = 'all'; tim = ''; } di(k); };

@@ -9,9 +9,10 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_po.v1.js` | Đặt hàng: đơn, phiếu nhận, sửa phiếu 3 bước, gợi ý đặt |
 | `ql_kho.v1.js` | Kho ▸ Danh mục: nguyên liệu, bán thành phẩm |
 | `ql_vt.v1.js` | Kho ▸ Danh mục: Bì cân, Vị trí, Đếm |
+| `ql_tra.v1.js` | Kho ▸ Tra cứu & sổ, ô tìm mã |
 | `ql_goc.v1.js` | sinh tự động (`tools/noi_ql/trich_ql.js`): đường ghi nguyên văn của `quanlygieo.html` |
 
-Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`.
+Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`.
 
 ## Đặt hàng
 - Gợi ý đặt: chốt tồn theo bill (`sale.syncStock`), lượng dùng = sổ kho (nấu, hao) **cộng** dòng bán trong bill engine3.
@@ -32,5 +33,12 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`.
 - Không bày «ngưỡng lệch khi đếm» của vỏ: POS mới không đọc số đó.
 - Chưa có: đối chiếu «đã dùng so với bill» (`varianceCheck`) — giữ giá trị cũ khi sửa.
 
+## Kho ▸ Tra cứu & sổ
+- Tem: 6 nhóm; phần còn của tem đang mở đọc từ RT. Sửa lượng còn, «đã xem», khôi phục gói báo hết oan — đều qua engine.
+- Lô: sửa sản lượng mẻ (`prep.editYield`), sửa hạn, khôi phục lô báo hết nhầm, tỷ lệ bỏ 30 ngày.
+- Sổ: biến động NL / BTP (sổ kho + lượng bán theo bill 14 ngày), phiếu nhận, phiếu kiểm kho.
+- Xem «Tất cả»: chỉ đọc tem / lô của điểm đầu tiên, không có phần còn RT và lượng bán.
+- Chưa có: «Bill ↔ Tem», cấp lại mã (làm bên POS).
+
 ## Chưa nối
-Kho (Cần xử lý, Tra cứu & sổ) · Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
+Kho ▸ Cần xử lý · Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
