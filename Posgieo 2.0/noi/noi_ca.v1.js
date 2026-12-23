@@ -515,7 +515,7 @@
     const lui = $('btp-lui'); if (lui) lui.onclick = () => { btpO--; veBtpThat(); };
     $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => {
       const id = n.dataset.can, b = l.activeBatches.find(x => x.id === id);
-      moCan({ ten: l.prepName + ' · lô ' + (b.batchCode || ''), dungCu: DUNG_CU, onXong: g => { l.moc[id] = mocLo(l.prepId, id); l.batchQty[id] = r2(g); ve(); } });
+      N.can({ prepId: l.prepId, ten: l.prepName + ' · lô ' + (b.batchCode || ''), onXong: g => { l.moc[id] = mocLo(l.prepId, id); l.batchQty[id] = r2(g); ve(); } });
     }; });
     $('ca-cuon').querySelectorAll('[data-het]').forEach(n => { n.onclick = async () => {
       const id = n.dataset.het, b = l.activeBatches.find(x => x.id === id);
@@ -616,7 +616,7 @@
     $('ca-cuon').querySelectorAll('[data-bi]').forEach(n => { n.onclick = () => {
       const [i, j] = n.dataset.bi.split('_').map(Number), l = lines[i], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
       if (l.units[j].state === 'missing') return toast('Mã đang đánh dấu không thấy');
-      moCan({ ten: l.itemName + ' · ' + l.units[j].code, dungCu: DUNG_CU, donVi: l.unit, he: heSo(l), onXong: (g, lan) => {
+      N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + l.units[j].code, onXong: (g, lan) => {
         o.value = g; o.dispatchEvent(new Event('input')); l.units[j].weighings = lan.map(x => ({ ...x })); } });
     }; });
     $('ca-cuon').querySelectorAll('[data-mat]').forEach(n => { n.onclick = () => {
@@ -857,7 +857,7 @@
     caTrang('Cân nhóm dễ nhầm', `<div class="ca-phu">${esc(nhomTen(t))} — ${esc(nhomAi(t))}. Cân lúc không pha chế. Chỉ để kiểm tra, không đổi kho.</div>${ds.map((d, i) => `<div class="the"><div class="the-t"><b>${esc(sach(d.x.name))}</b></div><div class="ca-phu">${esc(sach(d.phu))}</div>${d.o.map((ten, j) => `
       <div class="dem-l"><b>${esc(sach(ten))}</b><div class="o-nhap o-dv"><input data-o="${i}" id="nh-${i}-${j}" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><em>${esc(sach(d.x.unit || ''))}</em></div>${d.x.unit === 'g' ? `<div class="hai btp-nut" style="grid-template-columns:1fr"><button class="bt-can" data-can="nh-${i}-${j}">Cân trừ bì</button></div>` : ''}</div>`).join('')}</div>`).join('')}`,
       `<button class="nut" id="nh-ok">Xác nhận</button>`, 'veCa()');
-    $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => moCan({ ten: 'Cân nhóm dễ nhầm', dungCu: DUNG_CU, onXong: g => { $(n.dataset.can).value = Math.round(g * 100) / 100; } }); });
+    $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => { const x = ds[Number(n.dataset.can.split('-')[1])].x; N.can({ [x.kind === 'prep' ? 'prepId' : 'itemId']: x.id, ten: 'Cân nhóm dễ nhầm · ' + sach(x.name), onXong: g => { $(n.dataset.can).value = Math.round(g * 100) / 100; } }); }; });
     $('nh-ok').onclick = () => {
       const counts = {};
       for (let i = 0; i < ds.length; i++) {

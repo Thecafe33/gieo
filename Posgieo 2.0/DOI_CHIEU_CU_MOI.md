@@ -7,8 +7,8 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 
 ## A. Quầy mới
 
-- [ ] **A1. Cân có ảnh dụng cụ và bì gốc** (mẫu `docs/mau/mau_posgieo_can_anh_v1.html`).
-- [ ] **A2. Cân lúc giao ca, hao hụt, cân mẻ đưa ra mọi dụng cụ**, không lọc theo món, không có bì gốc. Dễ chọn sai.
+- [x] **A1. Cân có ảnh dụng cụ và bì gốc** (mẫu `docs/mau/mau_posgieo_can_anh_v1.html`).
+- [x] **A2. Cân lúc giao ca, hao hụt, cân mẻ đưa ra mọi dụng cụ**, không lọc theo món, không có bì gốc. Dễ chọn sai.
 - [ ] **A3. Mở két tay** không hỏi lý do và người mở, không ghi nhật ký. Quản lý không biết ai mở.
 - [ ] **A4. Chỉ tiêu ngày cho nhân viên.** Con số «68%» trên đầu màn đang là số giả; app cũ tính từ mục tiêu ngày.
 - [ ] **A5. Lịch sử** chỉ xem được hôm nay và hôm qua; app cũ chọn được ngày.

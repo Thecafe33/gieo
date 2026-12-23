@@ -179,7 +179,7 @@
     const ve = () => { const y = $('ca-cuon').scrollTop; veViec(t, d); $('ca-cuon').scrollTop = y; };
     $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => {
       const id = n.dataset.can, b = d.activeBatches.find(x => x.id === id);
-      moCan({ ten: sach(d.prepName) + ' · lô ' + sach(b.batchCode), dungCu: DUNG_CU, onXong: async g => { if (await chup(d, id)) d.batchQty[id] = Math.round(g * 100) / 100; ve(); } });
+      N.can({ prepId: d.prepId, ten: sach(d.prepName) + ' · lô ' + sach(b.batchCode), onXong: async g => { if (await chup(d, id)) d.batchQty[id] = Math.round(g * 100) / 100; ve(); } });
     }; });
     $('ca-cuon').querySelectorAll('[data-het]').forEach(n => { n.onclick = async () => {
       const id = n.dataset.het;
