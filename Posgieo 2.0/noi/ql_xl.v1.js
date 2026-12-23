@@ -103,7 +103,8 @@
     const dong = v => `<div class="dong">${esc(v.t)}<small>${esc(v.p)}</small><div class="nutr">${v.nut.map(([t, bam], j) => `<button class="nut nho ${j === v.nut.length - 1 ? '' : 'trang'}" onclick="${bam}">${t}</button>`).join('')}</div></div>`;
     const nhom = NHOM.map(([n, i, t, p]) => { const x = ds.filter(v => v.n === n); return x.length ? theGap('v_' + n, i, t, p, x.map(dong).join(''), x.length) : ''; }).join('');
     return (nhom ? `<div class="luoi2">${nhom}</div>` : '<div class="the"><div class="trong">Không có việc cần xử lý.</div></div>')
-      + '<button class="nut trang rong" style="margin-top:12px" onclick="ghi(()=>xlBuCauHinh())">Loại được bù khi hết</button>';
+      + '<button class="nut trang rong" style="margin-top:12px" onclick="ghi(()=>xlBuCauHinh())">Loại được bù khi hết</button>'
+      + '<button class="nut trang rong" style="margin-top:8px" onclick="ghi(()=>xlTinhDm(60))">Tính đề xuất định mức từ các lần đếm</button>';
   };
   root.xlDatHang = () => { poTab = 'don'; di('po'); };
   root.xlPhanCong = () => { caiTab = 'td'; di('cai'); };
@@ -356,6 +357,69 @@
     }));
   };
   root.xlDmBo = id => lamBu(async () => { await DX().doc(id).update({ trangThai: 'tu_choi', tuChoiLuc: vnDate().toISOString() }); toast('Đã bỏ qua đề xuất'); });
+
+  // Đề xuất định mức: cùng phép đối chiếu hai lần đếm của app cũ (thDoiChieu, ql_xuat_goc), lượng bán lấy thêm từ bill.
+  let DC = null, lanDc = 0;
+  root.xlTinhDm = async function (ngay) {
+    const lan = ++lanDc, tieu = 'Lệch so với định mức';
+    mo(tieu, '<div class="trong">Đang đọc sổ kho, phiếu kiểm và bill…</div>', 'rong');
+    try {
+      const tu = lui(ngay - 1), den = lui(0);
+      const du = await thLoadDuLieu(tu, den);
+      const co = new Set(du.txs.map(t => t.id));
+      du.txs = du.txs.concat((await N.U.sale.rows({ kind: 'nl', days: root._expDateList(tu, den) })).filter(t => !co.has(t.id)));
+      const kq = thDoiChieu({ items: du.items, txs: du.txs, counts: du.counts, tuKey: tu, denKey: den });
+      DC = { ngay, tu, den, rows: kq.rows, cho: du.counts.filter(c => c.status === 'pending_review').length };
+    } catch (e) { return loi(e); }
+    if (lan !== lanDc || $('pp-tieu').textContent !== tieu) return;
+    const co = DC.rows.filter(r => r.duLieuDu && r.heSoTrungVi != null);
+    mo(tieu, `<div class="chip">${[30, 60, 90].map(n => `<button class="${n === ngay ? 'on' : ''}" onclick="xlTinhDm(${n})">${n} ngày</button>`).join('')}</div>
+      <div class="goi">Cần ít nhất hai lần đếm đã duyệt của cùng một nguyên liệu.${DC.cho ? ` Đang có ${DC.cho} phiếu chờ duyệt, duyệt trước thì số mới đủ.` : ''}</div>
+      ${co.map(r => hang(esc(r.ten), esc(`thực tế bằng ${so(r.heSoTrungVi)} lần định mức · ${r.soKy} kỳ · ${r.tinCay.nhan}${r.tienLech ? ' · lệch ' + tien(Math.round(r.tienLech)) : ''}`), '<span class="sl">Chọn</span>', `xlDmChon(${q(r.itemId)})`)).join('')
+        || '<div class="trong">Chưa nguyên liệu nào đủ hai lần đếm trong khoảng này.</div>'}`, 'rong');
+  };
+  // Nguyên liệu nằm ở công thức nào (món, mẻ chế biến, mẻ topping).
+  async function noiDung(itemId) {
+    const [ct, tp] = await Promise.all([coll('recipes_gieogieo').get(), coll('topping_recipes_gieogieo').get()]);
+    const tenMon = k => { const id = k.replace(/^togo:/, ''), m = N.du.mon || {}; return (m.togo?.[id] || m.menu?.[id] || {}).name || id; };
+    const ra = [];
+    ct.forEach(d => Object.entries(d.data().sizes || {}).forEach(([size, rows]) => (rows || []).forEach((row, idx) => {
+      if (row && row.refType !== 'prep' && row.refType !== 'topping' && row.itemId === itemId) ra.push({ scope: 'recipe', targetKey: d.id, size, idx, qty: Number(row.qty) || 0, nhan: `Định mức món · ${tenMon(d.id)} · size ${size}` }); })));
+    root.PREP_ITEMS.forEach(p => (p.batchInputs || []).forEach((row, idx) => {
+      if (row && row.itemId === itemId) ra.push({ scope: 'prep', targetKey: p.id, size: null, idx, qty: Number(row.qty) || 0, nhan: 'Mẻ chế biến · ' + (p.name || p.code || p.id) }); }));
+    tp.forEach(d => (d.data().batchInputs || []).forEach((row, idx) => {
+      if (row && row.refType !== 'prep' && row.itemId === itemId) ra.push({ scope: 'topping', targetKey: d.id, size: null, idx, qty: Number(row.qty) || 0, nhan: 'Mẻ topping · ' + (N.du.mon?.top?.[d.id]?.name || d.id) }); }));
+    return ra;
+  }
+  let dmNoi = [];
+  root.xlDmChon = async function (itemId) {
+    const r = DC.rows.find(x => x.itemId === itemId);
+    let noi;
+    try { noi = await noiDung(itemId); } catch (e) { return loi(e); }
+    dmNoi = noi;
+    const dx = n => Math.round(n.qty * r.heSoTrungVi * 1000) / 1000;
+    mo('Tạo đề xuất · ' + r.ten, `${r.tinCay.muc !== 'du' ? `<div class="goi"><b>${esc(r.tinCay.nhan)}.</b> ${esc(r.tinCay.giaiThich)} Nên đợi thêm số trước khi áp dụng.</div>` : ''}
+      ${noi.length ? `<div class="goi">Đề xuất bằng định lượng đang khai nhân ${so(r.heSoTrungVi)}. Công thức chưa đổi cho tới khi bấm Áp dụng.</div>
+        <div class="chip" id="dm-noi" style="flex-wrap:wrap">${noi.map((n, i) => `<button type="button" data-i="${i}" class="on" aria-pressed="true" onclick="this.classList.toggle('on');this.setAttribute('aria-pressed',this.classList.contains('on'))">${esc(n.nhan)}: ${so(n.qty)} → ${so(dx(n))} ${esc(r.donVi)}</button>`).join('')}</div>`
+        : '<div class="trong">Nguyên liệu này không nằm trong công thức nào, lệch là hao hụt vận hành.</div>'}
+      <div class="nutr"><button class="nut trang" onclick="xlTinhDm(${DC.ngay})">Quay lại</button>${noi.length ? `<button class="nut" onclick="ghi(()=>xlDmTao(${q(itemId)}))">Ghi đề xuất</button>` : ''}</div>`, 'rong');
+  };
+  root.xlDmTao = function (itemId) {
+    const r = DC.rows.find(x => x.itemId === itemId), chon = [...$('dm-noi').querySelectorAll('[data-i].on')].map(b => dmNoi[Number(b.dataset.i)]);
+    if (!chon.length) return toast('Chưa chọn chỗ nào');
+    return lamBu(async () => {
+      // Đề xuất đang chờ cho đúng chỗ đó thì thay số, không chồng thêm dòng.
+      for (const n of chon) {
+        const cu = D.dm.find(x => x.scope === n.scope && x.targetKey === n.targetKey && (x.size || null) === n.size && x.idx === n.idx && x.itemId === itemId);
+        const data = { scope: n.scope, targetKey: n.targetKey, size: n.size, idx: n.idx, nhan: n.nhan, itemId, tenNguyenLieu: r.ten, donVi: r.donVi,
+          giaTriGoc: n.qty, giaTriDeXuat: Math.round(n.qty * r.heSoTrungVi * 1000) / 1000, heSo: r.heSoTrungVi, cv: r.cv, soKy: r.soKy, doTinCay: r.tinCay.muc,
+          kyTu: DC.tu, kyDen: DC.den, trangThai: 'de_xuat', taoLuc: vnDate().toISOString() };
+        if (cu) await DX().doc(cu.id).set(data); else await DX().add(data);
+      }
+      logAudit('create', 'recipe_suggestion', itemId, { so: chon.length, heSo: r.heSoTrungVi });
+      dong(); toast(`Đã ghi ${chon.length} đề xuất`);
+    });
+  };
 
   // ── Kết quả Engine 2: chỉ xem ────────────────────────────────────────────
   root.xlE2 = function (id) {

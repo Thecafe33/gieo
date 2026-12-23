@@ -1,4 +1,4 @@
-// Vỏ Quản lý ▸ các phần nối sau cùng: BTP âm, lệch lô, đề xuất định mức, Engine 2, bao bì theo đơn, gợi ý bán, mã tem — trên Firebase giả lập.
+// Vỏ Quản lý ▸ các phần nối sau cùng: BTP âm, lệch lô, đề xuất định mức, Engine 2, bao bì theo đơn / vật tư, gợi ý bán, Bill ↔ Tem — trên Firebase giả lập.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_ql/e2e_ql_noinot.js"
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -152,6 +152,7 @@ const web = http.createServer((q, r) => {
   await p.evaluate(() => dong());
 
   // ══ Gợi ý bán ══
+  const NoiQL_ghi = (ten, id, d) => p.evaluate(async ([ten, id, d]) => { await NoiQL.st.collection(ten).doc(id).set(d); }, [ten, id, d]);
   const cfg = () => p.evaluate(async () => (await NoiQL.db.ref('sales_assist_config_gieogieo').get()).val() || {});
   const km = async () => { await p.evaluate(() => { dong(); moTrang('mon'); monTab = 'km'; ve(); }); await ngu(300); };
   await p.evaluate(async () => {
@@ -190,6 +191,36 @@ const web = http.createServer((q, r) => {
   const bangTp = () => p.evaluate(async () => (await NoiQL.db.ref('sales_assist_stats_gieogieo').get()).val());
   kiem('dựng bảng từ đơn đã bán, bỏ đơn huỷ', await cho(async () => { const v = await bangTp(); return v && v.orders === 1 && v.items.ts.cups === 2 && v.items.ts.toppings.tc.cups === 2; }), await bangTp());
   await p.evaluate(() => dong()); await km(); await chup('khuyen_mai');
+
+  // ══ Bill ↔ Tem ══
+  await rest('PUT', 'orders_gieogieo/' + ngayVn + '/b3', { gui: 'b3', luc: Date.now(), tong: 60000, total: 60000, billCode: 'GG-0007',
+    itemsArray: [{ itemId: 'ts', name: 'Trà <sữa>', size: 'L', qty: 2, toppings: [{ name: 'Trân châu' }] }],
+    truKho: { nl: { tra: { C9: 20 } }, btp: { cot: { L9: 300 } } }, thieu: { nl: { duongcat: 5 } }, can: { nl: { ly: 2 } } });
+  await NoiQL_ghi('stock_containers_gieogieo', 'C9', { itemId: 'tra', itemName: 'Trà', code: 'ST900', status: 'finished', unit: 'g', baseQty: 500, finishedAt: new Date().toISOString() });
+  await p.evaluate(() => { dong(); moTrang('kho'); khoTab = 'tra'; traTab = 'bill'; ve(); });
+  await cho(async () => (await chu()).includes('GG-0007'));
+  kiem('bill trong ngày hiện theo mã', (await chu()).includes('GG-0007') && (await chu()).includes('2 ly'), await chu());
+  await p.fill('#bill-tim', '0007'); await ngu(200);
+  await p.evaluate(() => [...document.querySelectorAll('#bill-ds button')][0].click());
+  kiem('bill ra tem, lô và phần không gắn được', await cho(async () => { const x = await pp(); return x.includes('ST900 · 20') && x.includes('CT-09 · 300') && x.includes('không gắn được tem') && x.includes('tính khi cân cuối ca') && x.includes('Trà <sữa>'); }), await pp());
+  await chup('bill_tem');
+  await p.evaluate(() => [...$('pp-noi').querySelectorAll('.chip button')].find(b => b.textContent.startsWith('ST900')).click());
+  kiem('bấm mã mở chi tiết tem', await cho(async () => (await pp()).includes('Lịch sử')), await pp());
+  await p.evaluate(() => dong());
+
+  // ══ Tính đề xuất định mức từ hai lần đếm + lượng bán trên bill ══
+  const ng = n => new Date(Date.now() + 7 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
+  const dem = (id, n, sl) => NoiQL_ghi('stock_counts_gieogieo', id, { status: 'approved', businessDate: ng(n), createdAt: new Date(Date.now() - n * 86400e3).toISOString(), countedBy: 'Lan', items: [{ itemId: 'tra', countedBase: sl, expectedBase: sl, varianceBase: 0 }] });
+  await dem('D1', 3, 1000); await dem('D2', 0, 800);
+  await veXl();
+  await p.evaluate(() => [...document.querySelectorAll('#noi button')].find(b => b.textContent.includes('Tính đề xuất định mức')).click());
+  kiem('đối chiếu hai lần đếm, lượng bán lấy từ bill', await cho(async () => (await pp()).includes('10 lần định mức')), await pp());
+  await chup('tinh_dinh_muc');
+  await p.evaluate(() => [...$('pp-noi').querySelectorAll('.hang')].find(x => x.textContent.includes('Trà')).click()); await ngu(400);
+  await chup('chon_cong_thuc');
+  await bam('Ghi đề xuất');
+  kiem('ghi đề xuất đúng khuôn cho món và mẻ', await cho(async () => { const d = (await tat('recipe_suggestions_gieogieo')).filter(x => x.trangThai === 'de_xuat'); return d.length === 3 && d.some(x => x.scope === 'prep' && x.targetKey === 'cot' && x.giaTriGoc === 100 && x.giaTriDeXuat === 1000) && d.some(x => x.scope === 'recipe' && x.size === 'M'); }), await tat('recipe_suggestions_gieogieo'));
+  await p.evaluate(() => dong());
 
   console.log(`\n${dat} đạt, ${loi} hỏng`);
   await br.close(); web.close();

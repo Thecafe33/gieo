@@ -1,4 +1,4 @@
-# Điểm nối vỏ Quản lý Gieo mới (v7)
+# Điểm nối vỏ Quản lý Gieo mới (v8)
 
 Bản chạy thử `chay_thu/thu_quanlygieo_moi_v8.html` = vỏ v6 + lớp nối (`node tools/noi_ql/dung_ql_v7.js`) rồi bỏ mục Vị trí (`node tools/noi_ql/dung_ql_v8.js`).
 Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Firebase giả lập).
@@ -16,7 +16,7 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_cai.v1.js` | Cài đặt |
 | `ql_goc.v1.js` | sinh tự động (`tools/noi_ql/trich_ql.js`): đường ghi nguyên văn của `quanlygieo.html` |
 
-Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`, `e2e_ql_mon.js`, `e2e_ql_km.js`, `e2e_ql_cai.js`.
+Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`, `e2e_ql_mon.js`, `e2e_ql_km.js`, `e2e_ql_cai.js`, `e2e_ql_noinot.js` (các phần nối đợt cuối 23/12).
 
 ## Đặt hàng
 - Gợi ý đặt: chốt tồn theo bill (`sale.syncStock`), lượng dùng = sổ kho (nấu, hao) **cộng** dòng bán trong bill engine3.
@@ -46,20 +46,27 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Lô: sửa sản lượng mẻ (`prep.editYield`), sửa hạn, khôi phục lô báo hết nhầm, tỷ lệ bỏ 30 ngày.
 - Sổ: biến động NL / BTP (sổ kho + lượng bán theo bill 14 ngày), phiếu nhận, phiếu kiểm kho.
 - Xem «Tất cả»: chỉ đọc tem / lô của điểm đầu tiên, không có phần còn RT và lượng bán.
-- Chưa có: «Bill ↔ Tem», cấp lại mã (làm bên POS).
+- Bill ↔ Tem: chọn ngày, gõ mã bill. Đọc phần đã trừ ngay trên bill (`truKho` / `thieu` / `can` và lượt trừ bổ sung `boSungCua`), không dùng `order_stock_traces` của app cũ. Bấm mã để xem tem / lô. Chỉ xem, từng điểm.
+- Cấp lại mã làm bên POS (app cũ cũng không cấp lại ở quản lý).
 
 ## Kho ▸ Cần xử lý
 - Thiếu hàng (dưới ngưỡng / âm), lô và tem sắp / quá hạn.
 - Chờ duyệt: phiếu kiểm kho (đúng `approveStockCount` / `rejectStockCount` của app cũ), báo mất tem.
 - Lệch tem 7 ngày: mở sổ, tính lại tồn theo mã.
 - Vụ lệch 14 ngày (tranh chấp, bị phản đối): bằng chứng, giữ, phân lại, lỗi định mức, miễn.
-- Chưa nối: BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động. Chưa có: «đặt lại nền», xác nhận mọi máy đã cập nhật.
+- BTP âm 14 ngày: xác nhận bù, xử lý tay, đã xem, khai «loại được bù khi hết» (đúng `btpAm*` của app cũ).
+- Lệch theo lô: mẻ 7 ngày ra lệch công thức từ 5% trở lên, chỉ xem và mở lô. Ngưỡng 5% là `LO_LECH_PCT` trong `ql_xl.v1.js`.
+- Lệch định mức: đề xuất đang chờ, áp dụng (ghi đè công thức, nhớ giá trị cũ) hoặc từ chối. «Tính đề xuất định mức từ các lần đếm» (30 / 60 / 90 ngày) dùng `thDoiChieu` của app cũ, lượng bán lấy thêm từ bill; không tự chạy, quản lý bấm mới tính.
+- Kết quả cân tự động: vụ Engine 2 trong 7 ngày, xem căn cứ. Chỉ đọc.
+- Chưa có: «đặt lại nền», xác nhận mọi máy đã cập nhật.
 
 ## Món & ưu đãi
 - Món: sửa đúng nhánh quầy đang đọc (`menu_togo_gieogieo`, trống thì `menu_gieogieo`); giá M / L, nhóm, màu, khách tự chọn topping; công thức size M / L qua `saveRecipe` (có mốc lịch sử); xem lịch sử; xoá món. Không có nút «Đang bán» (dữ liệu cũ không có trường này).
 - Topping: tên, giá bán (`priceTogo`), công thức mẻ (`saveToppingRecipe`).
-- Bao bì: bộ theo size, ngoại lệ theo món. Chưa nối: quy tắc theo vật tư, túi & khay theo đơn, bảng số ly.
-- Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size). Chưa nối: luật mời thêm món, cặp món và topping, hiệu quả. Chiến dịch: chủ dự án bỏ (23/12).
+- Bao bì: bộ theo size, ngoại lệ theo món, quy tắc theo vật tư (kèm danh sách topping kích hoạt), túi & khay theo đơn (bảng số ly × đá chung / riêng), bảng thử số ly. Công thức túi ghép cặp đời cũ (`packaging_bagging_rules`) không nối: hệ mới bắt đầu bằng bảng.
+  Màn «Theo vật tư» không có trong vỏ đã duyệt — thêm theo kiểu thẻ sẵn có.
+- Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size), luật mời thêm, cặp món – topping, topping đẩy bán / loại trừ, hiệu quả 7 / 30 / 90 ngày, dựng lại bảng topping hay chọn (60 ngày). Chiến dịch: chủ dự án bỏ (23/12).
+  Chưa có trên bản mới: ngưỡng cảnh báo theo thói quen khách, số tem của gợi ý tem (quầy dùng mặc định của app cũ), dựng lại hồ sơ khách (hệ mới không dùng dữ liệu cũ).
 
 ## Cài đặt
 - Cửa hàng: sửa tên / địa chỉ, đổi mã đăng nhập, ngừng / mở lại, thêm quán (cùng các bước app cũ), tiếp tục thiết lập, kiểm và đồng bộ danh mục.
@@ -73,4 +80,4 @@ Cài đặt ▸ Nhật ký & xuất: Bản gọn / Bản đầy đủ / Bằng c
 **Lưu ý:** `ql_goc.v1.js` đã được sửa thẳng ở hai đợt review 4, 5 — chạy lại `trich_ql.js` sẽ **mất các sửa đó**. Cần chuyển các sửa vào chỗ khác trước khi sinh lại.
 
 ## Chưa nối
-quy tắc bao bì theo vật tư, túi & khay, bảng số ly · luật mời thêm món, cặp món–topping, hiệu quả gợi ý · BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động · cấp lại mã tem, «Bill ↔ Tem» · giá vốn / lãi lỗ ở manage từ bill của engine3.
+Phía `manage`: ghi tiền trả nhà cung cấp. Giá vốn / lãi lỗ ở `manage` đã đọc bill engine3 (`lai_lo.v8.js`), chưa chạy lại kiểm ở đợt này.

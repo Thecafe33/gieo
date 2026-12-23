@@ -142,7 +142,8 @@
 
   const luoi = ds => ds.length ? `<div class="ds">${ds.join('')}</div>` : '<div class="the"><div class="trong">Không có mục nào trong nhóm này.</div></div>';
   root.traCuu = function () {
-    const dau = `<div class="seg">${[['tem', 'Tem NL'], ['lo', 'Lô BTP'], ['so', 'Sổ kho']].map(([k, t]) => `<button class="${traTab === k ? 'on' : ''}" onclick="traTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
+    const dau = `<div class="seg">${[['tem', 'Tem NL'], ['lo', 'Lô BTP'], ['so', 'Sổ kho'], ['bill', 'Bill ↔ Tem']].map(([k, t]) => `<button class="${traTab === k ? 'on' : ''}" onclick="traTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
+    if (traTab === 'bill') return dau + manBill();
     napTra();
     if (napLoi) return dau + `<div class="the"><div class="trong">Chưa đọc được sổ kho: ${esc(napLoi)}</div><button class="nut trang rong" onclick="taiLaiTra()">Tải lại</button></div>`;
     const laSoBan = traTab === 'so' && (soLoai === 'nl' || soLoai === 'btp');
@@ -156,6 +157,73 @@
     return dau + (laSoBan ? baoBan() : '') + chips([['nl', 'Biến động NL'], ['pn', 'Phiếu nhận'], ['kk', 'Kiểm kho'], ['btp', 'Bán thành phẩm']], soLoai, 'soLoai') + chips([['all', 'Tất cả'], ['vao', 'Vào'], ['ra', 'Ra'], ['hao', 'Hao hụt'], ['dc', 'Điều chỉnh']], soLoc, 'soLoc')
       + luoi(rows.slice(0, 120).map(x => x.html)) + `<div class="ds-ghi">150 dòng sổ gần nhất${root.QL_ALL ? ' · chọn một điểm bán để xem lượng bán' : '; bán hàng gộp theo ngày từ bill, 14 ngày'}.</div>`;
   };
+
+  // ── Bill ↔ Tem: bill bán của bản mới tự mang phần đã trừ (truKho / thiếu / cân), đọc thẳng từ bill ──
+  let billNgay = '', billTim = '';
+  const billCache = {};                        // ngày → {khoá: bill} | 'dang' | {loi}
+  function docBill(ngay, lai) {
+    if (billCache[ngay] && !lai) return;
+    billCache[ngay] = 'dang';
+    root.db.ref('orders_gieogieo/' + ngay.replace(/-/g, '/')).once('value')
+      .then(s => { billCache[ngay] = s.val() || {}; N.veLai(); }, e => { billCache[ngay] = { loi: e.message || e.code }; N.veLai(); });
+  }
+  const dsBill = v => Object.entries(v).filter(([, b]) => b && b.gui && !b.boSungCua).sort((a, b) => (b[1].luc || 0) - (a[1].luc || 0));
+  const gioLuc = luc => { const d = vnDate(luc || 0); return luc ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : ''; };
+  const soLy = b => Object.values(b.itemsArray || {}).reduce((n, c) => n + (c && !c.isFood && !c._discountId ? Number(c.qty) || 0 : 0), 0);
+  const hangBill = ([k, b]) => hang(esc(b.billCode || k), [gioLuc(b.luc), soLy(b) + ' ly', b.trangThai === 'huy' || b.huy ? 'đã huỷ' : '', b.chuaTru ? 'chưa trừ kho' : ''].filter(Boolean).join(' · '), `<span class="sl">${tien(Number(b.total ?? b.tong) || 0)}</span>`, `moBill(${q(k)})`);
+  const locBill = v => { const c = billTim.trim().toUpperCase(); return dsBill(v).filter(([k, b]) => !c || String(b.billCode || k).toUpperCase().includes(c)); };
+  const oDsBill = v => { const ds = locBill(v); return ds.length ? ds.slice(0, 80).map(hangBill).join('') : '<div class="trong">Không thấy bill nào.</div>'; };
+  function manBill() {
+    if (root.QL_ALL) return '<div class="the"><div class="trong">Chọn một điểm bán để tra bill.</div></div>';
+    billNgay = billNgay || dkey(vnDate());
+    docBill(billNgay);
+    const v = billCache[billNgay];
+    const dau = `<div class="luoi-o">${truong('Ngày bán', `<input type="date" id="bill-ngay" value="${billNgay}" max="${dkey(vnDate())}" onchange="billChon(this.value)">`)}${truong('Mã bill', `<input id="bill-tim" value="${esc(billTim)}" placeholder="Gõ một phần mã" oninput="billLoc(this.value)">`)}</div>`;
+    if (v === 'dang') return dau + '<div class="the"><div class="trong">Đang đọc bill…</div></div>';
+    if (v.loi) return dau + `<div class="the"><div class="trong">Chưa đọc được bill: ${esc(v.loi)}</div><button class="nut trang rong" onclick="billTaiLai()">Tải lại</button></div>`;
+    return dau + `<div class="the" id="bill-ds">${oDsBill(v)}</div><button class="nut trang rong" style="margin-top:12px" onclick="billTaiLai()">Tải lại</button>`;
+  }
+  root.billChon = d => { if (d) { billNgay = d; delete billCache[d]; ve(true); } };
+  root.billLoc = c => { billTim = c; const v = billCache[billNgay]; if ($('bill-ds') && v && v !== 'dang') $('bill-ds').innerHTML = oDsBill(v); };
+  root.billTaiLai = () => { docBill(billNgay, true); ve(true); };
+  root.moBill = async function (khoa) {
+    const v = billCache[billNgay], b = v && v[khoa];
+    if (!b) return;
+    const phan = [b, ...Object.values(v).filter(x => x && x.boSungCua === khoa)];
+    const gom = (truong_, g) => { const ra = {}; phan.forEach(x => Object.entries(x[truong_]?.[g] || {}).forEach(([id, val]) => {
+      if (truong_ === 'truKho') { const o = ra[id] = ra[id] || {}; Object.entries(val || {}).forEach(([u, n]) => { o[u] = (o[u] || 0) + Number(n); }); }
+      else ra[id] = (ra[id] || 0) + Number(val || 0); })); return ra; };
+    mo('Bill ' + (b.billCode || khoa), '<div class="trong">Đang đọc tem…</div>', 'rong');
+    const tem = new Map(tatCaTem().map(c => [c.id, c])), lo = new Map(D.lo.map(x => [x.id, x]));
+    const nlTru = gom('truKho', 'nl'), btpTru = gom('truKho', 'btp');
+    try {
+      const thieuTem = [...new Set(Object.values(nlTru).flatMap(o => Object.keys(o)))].filter(id => !tem.has(id));
+      const thieuLo = [...new Set(Object.values(btpTru).flatMap(o => Object.keys(o)))].filter(id => !lo.has(id));
+      await Promise.all([...thieuTem.map(async id => { const d = await coll('stock_containers_gieogieo').doc(id).get(); if (d.exists) tem.set(id, { id, ...d.data() }); }),
+        ...thieuLo.map(async id => { const d = await coll('prep_batches_gieogieo').doc(id).get(); if (d.exists) lo.set(id, { id, ...d.data() }); })]);
+    } catch (e) { return loi(e); }
+    if ($('pp-tieu').textContent !== 'Bill ' + (b.billCode || khoa)) return;
+    const khoi = (g, dsTru, tra, ma, mo_) => {
+      const thieu = gom('thieu', g), can = gom('can', g);
+      return [...new Set([...Object.keys(dsTru), ...Object.keys(thieu), ...Object.keys(can)])].map(id => {
+        const x = tra(id) || {}, u = x.unit || '', tru = Object.entries(dsTru[id] || {});
+        const tong = tru.reduce((n, [, sl]) => n + sl, 0) + (thieu[id] || 0) + (can[id] || 0);
+        if (!tong) return '';
+        const chu = [thieu[id] ? `${so(thieu[id])} ${u} không gắn được ${g === 'nl' ? 'tem' : 'lô'}` : '', can[id] ? `${so(can[id])} ${u} tính khi cân cuối ca` : ''].filter(Boolean).join(' · ');
+        return `${hang(esc(x.name || id), esc(chu), `<b>${so(tong)} ${esc(u)}</b>`)}${tru.length ? `<div class="chip" style="flex-wrap:wrap">${tru.map(([uid, sl]) => `<button type="button" onclick="${mo_}(${q(uid)})">${esc(ma(uid))} · ${so(sl)}</button>`).join('')}</div>` : ''}`;
+      }).join('');
+    };
+    const mon = Object.values(b.itemsArray || {}).filter(Boolean);      // topping thêm sau đã gắn vào đúng dòng món
+    const nl = khoi('nl', nlTru, item, id => tem.get(id)?.code || id, 'billTem'), btp = khoi('btp', btpTru, prep, id => lo.get(id)?.batchCode || id, 'billLo');
+    mo('Bill ' + (b.billCode || khoa), `<div class="goi">${[gioLuc(b.luc), tien(Number(b.total ?? b.tong) || 0), b.trangThai === 'huy' || b.huy ? 'đã huỷ, kho đã hoàn lại' : '', b.chuaTru ? 'bill chưa trừ kho' : ''].filter(Boolean).join(' · ')}</div>
+      ${mon.map(c => hang(esc(c.name || ''), esc([c.size && c.size !== '-' ? 'Size ' + c.size : '', ...Object.values(c.toppings || {}).map(t => t.name)].filter(Boolean).join(' · ')), `<span class="sl">×${Number(c.qty) || 1}</span>`)).join('')}
+      ${nl ? `<div class="khoi"><div class="khoi-dau"><b>Nguyên liệu</b><small>bấm mã để xem tem</small></div>${nl}</div>` : ''}
+      ${btp ? `<div class="khoi"><div class="khoi-dau"><b>Bán thành phẩm</b><small>bấm mã để xem lô</small></div>${btp}</div>` : ''}
+      ${nl || btp ? '' : '<div class="trong">Bill này không trừ kho (món có thể chưa khai công thức).</div>'}`, 'rong');
+  };
+  // Tem / lô chưa nằm trong danh sách đang nghe thì đọc thêm rồi mở.
+  root.billTem = id => { napTra().then(() => root.moMa(id)); };
+  root.billLo = id => { napTra().then(() => root.moLo(id)); };
 
   // ── Chi tiết & sửa ──────────────────────────────────────────────────────
   const moc = (t, p, n) => (n ? hang(t, p, `<em>${gio(n).slice(0, 5)}</em>`) : '');
