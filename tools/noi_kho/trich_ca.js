@@ -12,12 +12,18 @@ const DE = [
   'computeOpeningChecklistPOS', 'computeClosingChecklistPOS', 'computeRefillChecklistPOS', 'computeBlockingRefillItemsPOS',
   'computePrepCountLinesPOS', 'closeStaleEmployeeShifts', 'autoCheckOutAllOnClose', 'refillRulesSnapPOS',
   'loadPrevHandoverCloseInfo', 'hasRefillOverrideTodayPOS',
+  // chuông: nên nấu / sắp hết hạn
+  '_prepSug', '_prepSugRefreshImpl', 'prepSugRefresh', 'prepSugLineText', 'prepSugOnUsage', 'EXP_SOON_MIN',
+  // bán thành phẩm bán lúc hết lô → hỏi «dùng bù»
+  'prepShortageCollect', 'prepShortageBuild', 'prepShortageAskIfNeeded', 'prepShortageSubmitAnswers', '_prepShortAsk',
+  'prepUntrackedAskOnCheckOut', 'prepUntrackedSubmit', '_prepUntrackedAsk',
   // hạn dùng
   'loadExpiryCheckLinesPOS', 'prepExtendLotPOS', 'prepDiscardExpiredLotPOS', 'nlExtendOpenUnitPOS'];
 // Lớp nối cấp: dữ liệu, thông báo, và những việc dính giao diện.
 const CAP = ['fstore', 'db', 'UnitEngine', 'vnDate', 'toast', 'toastAutoReport', 'orders', 'shiftState', 'firebase',
   'warmHandoverWeighPOS', 'loadEmployeeShiftsTodayCache', 'ensureKhoItemsPOS', 'KHO_ITEMS_CACHE', 'ensurePrepVesselsPOS',
-  'POSPrinter', 'POSTemPrinter', 'temEnsureConnected', 'renderFifoAlertBar'];
+  'POSPrinter', 'POSTemPrinter', 'temEnsureConnected', 'renderFifoAlertBar',
+  'renderPrepShortageAsk', 'renderPrepUntrackedAsk', 'resolveStaffPinWorkedToday', '_continueAfterShiftInventoryClosePOS', 'doCheckOut', 'renderPinInput'];
 
 const html = fs.readFileSync(path.join(R, 'posgieo.html'), 'utf8');
 const nguon = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['posgieo.html', m[1]]);
@@ -56,8 +62,12 @@ const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔN
   + '  KHO_ITEMS_CACHE = [], warmHandoverWeighPOS = async function () {}, loadEmployeeShiftsTodayCache = async function () {},\n'
   + '  ensureKhoItemsPOS = async function () { KHO_ITEMS_CACHE = ctx.getItems(); }, ensurePrepVesselsPOS = async function () {},\n'
   + '  POSTemPrinter = { printPrepBatchLabel: async function () { return false; }, printOpenLabel: async function () { return false; } };\n'
+  + 'var khong = function () {}, renderFifoAlertBar = ctx.veChuong || khong, renderPrepShortageAsk = ctx.veBuKet || khong,\n'
+  + '  renderPrepUntrackedAsk = ctx.veBuRa || khong, resolveStaffPinWorkedToday = ctx.nguoiKy || (async function () { return null; }),\n'
+  + '  _continueAfterShiftInventoryClosePOS = ctx.tiepKetCa || (async function () {}), doCheckOut = ctx.checkOut || (async function () {}),\n'
+  + '  renderPinInput = khong;\n'
   + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n')
-  + '\nreturn { ' + DE.join(', ') + ',\n  shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; } };\n};\n';
+  + '\nreturn { ' + DE.filter(t => !/^_prep(Sug|ShortAsk|UntrackedAsk)$/.test(t)).join(', ') + ',\n  shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; },\n  goiY: function () { return _prepSug; }, hoiKet: function () { return _prepShortAsk; }, hoiRa: function () { return _prepUntrackedAsk; },\n  boHoiRa: function () { _prepUntrackedAsk = null; } };\n};\n';
 new Function('window', out);
 fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_ca_goc.v1.js'), out);
 console.log(lay.size + ' tên, ' + out.split('\n').length + ' dòng');

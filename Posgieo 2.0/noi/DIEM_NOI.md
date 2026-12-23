@@ -12,6 +12,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_kho_man.v1.js` | Khung Kho: engine3 riêng, đè hàm ghi thật lên hàm giả |
 | `noi_menu.v1.js` | Menu, giá, size, topping, tặng topping thành viên, mua X tặng Y, giảm theo số ly (`menu_togo_gieogieo`, `toppings_gieogieo`, `togoSettings_gieogieo`) |
 | `noi_don.v1.js` | Lịch sử đơn, doanh thu, số bill (`orders_gieogieo`, `billCounters_gieogieo`, cùng dạng năm / tháng / ngày) |
+| `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
 | `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, châm quầy, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
@@ -69,7 +70,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 | Công việc Quản lý giao tại điểm bán, «Cần cân lại», «Trách nhiệm của tôi» | Đang để trống / ẩn khi nối |
 | Hỏi lý do thiếu bán thành phẩm, «hỏi topping dùng bù» | Phần thiếu vẫn ghi sổ, chỉ chưa hỏi |
 | Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
-| Đăng nhập mã cửa hàng, chuông thông báo, số % trên đầu màn | Vẫn dữ liệu giả |
+| Đăng nhập mã cửa hàng, số % trên đầu màn | Vẫn dữ liệu giả |
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
 | Đơn ship, «trợ lý bán hàng» (`sales_assist_config`) | Vỏ chưa có nút ship; gợi ý theo cấu hình Quản lý chưa nối |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
@@ -88,3 +89,5 @@ Máy in, máy quét, chuông thông báo, đăng nhập cửa hàng. Doanh thu �
 2. Xoá đơn: vỏ gỡ đơn khỏi danh sách ngay. App thật nên gọi `huyBill` trước, được nhận rồi mới gỡ (đang cân mẻ thì engine từ chối).
 3. Đường dẫn mới đang chỉ đúng cho `gg01` (mã chuyển khoản quán khác chưa chèn số quán).
 4. Ly đổi tem có trần = trung bình 6 tem + 3.000đ (luật POS đang chạy), thay số 35.000đ viết cứng trong vỏ. Menu giả của vỏ cao hơn trần nên bản thử có thể không đổi được ly nào.
+
+Ba bước của POS cũ ở màn đếm bán thành phẩm mà bản nối đầu còn thiếu, đã bổ sung: bắt cân lại một lần khi lệch lớn (cân mù), hỏi lại trước khi đổ bỏ lô còn hàng trên sổ, chụp khoản bán lúc hết lô trước khi số cân ghi đè.
