@@ -56,7 +56,7 @@ const web = http.createServer((q, r) => {
       substitutions: [{ kind: 'item', id: 'tra', prepId: 'tra', prepName: 'Trà <ô long>', unit: 'g', expectedQty: 45, coversQty: 350, costPerUnit: 400 }] });
     await ghi('prep_shortage_recons_gieogieo', 'S2', { businessDate: hom, prepId: 'cot', prepName: 'Cốt trà', unit: 'ml', sourceKind: 'prep', shortageQty: 200, newLotShortfall: 0, remainder: 200, costPerUnit: 40, status: 'unexplained' });
     await ghi('prep_transactions_gieogieo', 'T1', { prepId: 'duong', businessDate: hom, type: 'ADJUSTMENT', qty: -500, fromPrepCount: true, createdAt: gio(-1) });
-    await ghi('prep_batches_gieogieo', 'L9', { prepId: 'cot', prepName: 'Cốt trà', batchCode: 'CT-09', unit: 'ml', status: 'active', businessDate: hom, declaredYieldTotal: 1000, qtyInitial: 910, qtyRemaining: 500, yieldVariancePct: -9, totalInputCost: 40000,
+    await ghi('prep_batches_gieogieo', 'L9', { prepId: 'cot', prepName: 'Cốt trà', batchCode: 'CT-09', unit: 'ml', status: 'active', declaredYieldTotal: 1000, qtyInitial: 910, qtyRemaining: 500, yieldVariancePct: -9, totalInputCost: 40000,
       startedAt: gio(-3), finishedAt: gio(-2), expiresAt: gio(40) });
     await ghi('recipes_gieogieo', 'togo:ts', { sizes: { M: [{ itemId: 'tra', qty: 10 }], L: [{ itemId: 'tra', qty: 15 }] } });
     await ghi('recipe_suggestions_gieogieo', 'G1', { scope: 'recipe', targetKey: 'togo:ts', size: 'L', idx: 0, nhan: 'Trà sữa L', itemId: 'tra', tenNguyenLieu: 'Trà', donVi: 'g', giaTriGoc: 15, giaTriDeXuat: 16.5, soKy: 2, trangThai: 'de_xuat', taoLuc: gio(-5) });

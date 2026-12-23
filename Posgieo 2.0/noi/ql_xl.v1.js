@@ -34,7 +34,7 @@
       nghe(coll('alerts_gieogieo').where('type', '==', 'cup_count_variance').where('status', '==', 'new'), ds => { D.ly = ds; }),
       nghe(coll('prep_shortage_recons_gieogieo').where('businessDate', '>=', lui(14)), ds => { D.am = ds.filter(r => r.status === 'substitution_pending' || r.status === 'unexplained'); }),
       nghe(coll('recipe_suggestions_gieogieo').where('trangThai', '==', 'de_xuat'), ds => { D.dm = ds; }),
-      nghe(coll('prep_batches_gieogieo').where('businessDate', '>=', lui(7)), ds => { D.me = ds.filter(b => Math.abs(Number(b.yieldVariancePct) || 0) >= LO_LECH_PCT && b.status !== 'cooking' && b.status !== 'cancelled'); }),
+      nghe(coll('prep_batches_gieogieo').where('startedAt', '>=', new Date(Date.now() - 7 * 86400e3).toISOString()), ds => { D.me = ds.filter(b => Math.abs(Number(b.yieldVariancePct) || 0) >= LO_LECH_PCT && b.status !== 'cooking' && b.status !== 'cancelled'); }),
       nghe(coll('duty_digests_gieogieo').doc('_engine2').collection('cases').orderBy('updatedAt', 'desc').limit(20), ds => { D.e2 = ds.filter(c => c.status !== 'voided' && Number(c.quantity) && ms(c.updatedAt) > vnDate().getTime() - 7 * 86400e3); }),
       // Vụ lệch 14 ngày: nghe để thấy ngay khi máy quầy phản đối.
       nghe(coll('duty_cases_gieogieo').where('businessDate', '>=', lui(14)), ds => { D.vu = ds.filter(c => c.status === 'dispute' || c.status === 'contested'); }),
