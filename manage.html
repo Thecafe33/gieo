@@ -1017,6 +1017,13 @@ html[data-theme="dark"] .lg-thieu{background:color-mix(in srgb,#d99a1e 16%,var(-
 .lg-dong{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 .lg-dong:first-of-type{border-top:0}.lg-dong b{white-space:nowrap}
 .lg-note{font-size:13px;color:var(--sub);margin:8px 0 14px}
+.lg-dong.tong{font-size:17px;font-weight:800}
+.lg-back{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 18px;margin-bottom:14px;border:1px solid #f2d48a;background:color-mix(in srgb,#ffd46c 12%,var(--panel))}
+.lg-khoi{margin-bottom:14px}.lg-pad{padding:18px}.lg-h2{font-size:17px;margin:0 0 6px}
+.lg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}.lg-head h2{font-size:17px;margin:0}
+.lg-hai{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
+.lg-tabs{margin-bottom:14px}.lg-thanh{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0}.lg-thanh i{display:block;height:100%;background:var(--green)}
+.lg-chot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.lg-luong{width:130px;text-align:right}
 .schedule-page .content-toolbar,.schedule-page .schedule-counts{min-width:0;max-width:100%}.schedule-page .schedule-counts{flex-wrap:wrap}
 </style>
 <style id="manage-bao-mat">
@@ -2660,11 +2667,11 @@ async function readGieoInbox(){
 // ≤ giờ vào → sang ngày sau như _ccOutIso), thêm manualEditBy:'manage' như ca TC33/XOFA. Đã check-out ở nơi khác → báo, không ghi đè.
 // Giờ công đổi lương ngày cũ → dấu pl_dirty theo PL_DAU.employee_shifts_gieogieo (manage không bọc fstore).
 function ggShiftOutIso(inIso,date,hhmm){if(!/^\d{2}:\d{2}$/.test(String(hhmm||'')))throw new Error('Giờ ra không hợp lệ.');let t=Date.parse(date+'T'+hhmm+':00+07:00');const a=Date.parse(inIso||'');if(!Number.isFinite(a)||!Number.isFinite(t))throw new Error('Ca thiếu giờ vào — sửa ở Quản lý Gieo.');if(t<=a)t+=86400000;if(t-a>24*3600000)throw new Error('Ca dài quá 24 giờ — kiểm tra lại.');return new Date(t).toISOString()}
-async function closeGieoShift(storeId,id,hhmm){
+async function closeGieoShift(storeId,id,hhmm,reason){
  await ensureAuth();const recs=await gieoStores();if(!recs.some(r=>r.id===storeId))throw new Error('Không rõ quán Gieo.');
  const ref=fstore.collection(ggName('employee_shifts_gieogieo',storeId)).doc(String(id)),at=vnDate().toISOString();
  const old=await fstore.runTransaction(async t=>{const d=await t.get(ref);if(!d.exists)throw new Error('Ca không còn — tải lại.');const x=d.data();if(x.checkedOutAt)throw new Error('Ca đã có giờ ra (sửa ở nơi khác) — tải lại.');
-  t.update(ref,{checkedOutAt:ggShiftOutIso(x.checkedInAt,x.businessDate,hhmm),manualEdit:true,manualEditAt:at,manualEditBy:'manage'});return x});
+  t.update(ref,{checkedOutAt:ggShiftOutIso(x.checkedInAt,x.businessDate,hhmm),manualEdit:true,manualEditAt:at,manualEditBy:'manage',...(reason?{manualEditReason:String(reason).slice(0,200)}:{})});return x});
  if(old.businessDate&&old.businessDate<dkey(vnDate()))await fstore.collection('pl_dirty_gieogieo').doc(storeId).set({m:{[old.businessDate+'_'+old.businessDate]:at},at},{merge:true}).catch(e=>console.warn('[lãi/lỗ] không ghi được dấu ca Gieo',e));
 }
 // [1.4] Đóng hành chính ngày cũ — y forceCloseStaleDay quanlygieo: daily_closings {status closed, forceClosedByManagement, lý do}
@@ -2840,6 +2847,116 @@ async function closeMonthTcx(store, month){
   return sm;
 }
 async function reopenMonthTcx(store, month){ await ensureAuth(); validStore(store); validMonth(month); await closingRef(store, month).delete(); }
+// ==========================================================================
+// [TỔNG KẾT THÁNG GIEO] Kết tháng từng điểm ngay ở manage (mẫu mau_manage_gieo_lich_thangket_v1). Số tính bằng lai_lo (cùng bộ
+// tính với quanlygieo); ảnh chụp chốt CÙNG DẠNG, cùng chỗ: book_closings_gieogieo[__ggNN]/{YYYY-MM}. Mở lại giữ bản cũ ở
+// {YYYY-MM}_ls. Chốt chỉ khi tháng đã hết, không còn ca thiếu lịch / thiếu giờ ra / khoản chờ duyệt / số dự đoán.
+// ==========================================================================
+async function ggCheck(store){await ensureAuth();if(!(await gieoStores()).some(p=>p.id===store))throw new Error('Không rõ quán Gieo.')}
+function ggExpDays(e){const a=e.periodType==='period'&&e.startDate?e.startDate:(e.date||e.startDate);return[a,e.periodType==='period'&&e.endDate?e.endDate:a]}
+async function readGieoMonth(store,month){
+  await ggCheck(store);validMonth(month);
+  const today=dkey(vnDate()),from=month+'-01',end=monthEndOf(from),upto=end<today?end:today,ended=end<today,miss=[];
+  if(from>today)return{month,store,ended:false,future:true};
+  const col=c=>fstore.collection(ggName(c,store));
+  const soft=(ten,p,fb)=>p.catch(e=>{console.warn('[Tổng kết tháng Gieo] không đọc được '+ten,store,e);miss.push(ten);return fb});
+  const rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const range=(c,f)=>col(c).where(f,'>=',from).where(f,'<=',upto).get().then(rows);
+  const P=firebase.firestore.FieldPath.documentId();
+  const [emps,schedules,shifts,expenses,assets,finance,hist,closes,alerts,adjust,waste,prepWaste,items,rev]=await Promise.all([
+    soft('nhân viên',loadEmployees(true),[]),soft('lịch làm việc',range('work_schedules_gieogieo','date'),[]),
+    soft('chấm công',range('employee_shifts_gieogieo','businessDate'),[]),soft('chi phí',col('expenses_gieogieo').get().then(rows),[]),
+    soft('tài sản',col('assets_gieogieo').get().then(rows),[]),soft('vốn đầu tư',col('finance_gieogieo').doc('current').get().then(d=>d.exists?d.data():{}),{}),
+    soft('lịch sử chốt',col('book_closings_gieogieo').doc(month+'_ls').get().then(d=>d.exists?d.data().list||[]:[]),[]),
+    soft('kết ca',col('daily_closings_gieogieo').where(P,'>=',from).where(P,'<=',upto).get().then(rows),[]),
+    soft('cảnh báo',col('alerts_gieogieo').where('createdAt','>=',from).where('createdAt','<=',end+'T99').get().then(rows),[]),
+    soft('thưởng phạt',col('payroll_month_adjustments_gieogieo').where('monthKey','==',month).get().then(rows),[]),
+    soft('hao hụt',col('stock_transactions_gieogieo').where('businessDate','>=',from).where('businessDate','<=',upto).where('type','==','WASTE').get().then(rows),[]),
+    soft('hao hụt chế biến',col('prep_transactions_gieogieo').where('businessDate','>=',from).where('businessDate','<=',upto).where('type','==','WASTE').get().then(rows),[]),
+    soft('nguyên liệu',fstore.collection('inventory_items_gieogieo').get().then(rows),[]),
+    soft('doanh thu',revLoadRange(from,upto,null,['gg_'+store]).then(r=>r['gg_'+store]||{}),{})]);
+  const byId=new Map(emps.map(e=>[e.id,e])),ten=id=>String(byId.get(id)?.fullName||'Nhân viên');
+  // Việc chặn chốt
+  const lich=attachPaySchedules(shifts,schedules),thieuLich=[],tinhDuoc=[];
+  for(const s of lich){
+    const e=byId.get(s.employeeId),gio=e&&['hourly_full','hourly_part'].includes(empPayTermsOn(e,s.businessDate,s.payTerms).payType);
+    if(gio){try{shiftPaidHours(s)}catch(err){if(err.code!=='pay/schedule-missing')throw err;thieuLich.push({id:s.employeeId,name:ten(s.employeeId),date:s.businessDate,in:s.checkedInAt,out:s.checkedOutAt||null});continue}}
+    tinhDuoc.push(s);
+  }
+  const thieuRa=shifts.filter(s=>!s.checkedOutAt&&s.businessDate<today).map(s=>({id:s.id,employeeId:s.employeeId,name:ten(s.employeeId),date:s.businessDate,in:s.checkedInAt}));
+  const trongThang=expenses.filter(e=>{const[a,b]=ggExpDays(e);return e.status!=='rejected'&&a&&a<=end&&b>=from});
+  const gonChi=e=>({id:e.id,category:e.category||'Khác',amount:Number(e.amount)||0,date:ggExpDays(e)[0],staff:e.staff||'',pay:e.paymentMethodLabel||''});
+  const cho=trongThang.filter(e=>e.status==='pending_review').map(gonChi),duDoan=trongThang.filter(e=>e.status!=='pending_review'&&e.amountKind==='estimate').map(gonChi);
+  // Số từng ngày
+  let days=null,mix=[],plError='';
+  try{const r=await window.LaiLo.tinh({fstore,db,storeId:store,from,to:upto,fresh:true,lenient:true});days=r.days;mix=r.mix||[]}
+  catch(e){console.warn('[Tổng kết tháng Gieo] không tính được lãi lỗ',store,e);plError=e.message||String(e)}
+  const sum={};CLOSE_KEYS.forEach(k=>sum[k]=0);(days||[]).forEach(d=>CLOSE_KEYS.forEach(k=>{sum[k]+=Number(d[k])||0}));
+  sum.soNgay=(days||[]).length;sum.soNgayLo=(days||[]).filter(d=>d.lai<0).length;CLOSE_KEYS.forEach(k=>sum[k]=Math.round(sum[k]));
+  // Dòng tiền (tiền vào / ra trong tháng, không phải lãi)
+  const tienMat=closes.reduce((n,c)=>n+(Number(gieoReceiptState(c).receipt?.received)||0),0),chuyenKhoan=Object.values(rev).reduce((n,x)=>n+(Number(x.bank)||0)+(Number(x.foodBank)||0),0);
+  const daTra=expenses.filter(e=>{const d=e.paidDate===undefined?(e.date||e.startDate):e.paidDate;return e.status!=='rejected'&&e.status!=='pending_review'&&d>=from&&d<=upto});
+  const muaHang=daTra.filter(e=>e.accountingTreatment==='inventory_purchase').reduce((n,e)=>n+(Number(e.amount)||0),0),chiKhac=daTra.reduce((n,e)=>n+(Number(e.amount)||0),0)-muaHang;
+  // Thu hồi vốn: lãi trước khấu hao cộng dồn từ ngày bỏ vốn tới hết tháng (sổ gộp + số vừa tính của tháng này)
+  const active=assets.filter(a=>a.active!==false),tong=active.reduce((n,a)=>n+(Number(a.purchaseCost)||0),0),moc=finance.recoveryStartDate||active.map(a=>a.purchaseDate).filter(Boolean).sort()[0]||'';
+  let von={tong,thuHoi:null,thieu:0};
+  if(tong>0&&moc&&days){
+    const truoc=moc<from?await readPlBook(store,moc,dkey(addDays(parseDkey(from),-1))):{};
+    if(truoc){const co=Object.values(truoc),can=moc<from?daysBetween(moc,from):0;von={tong,thieu:Math.max(0,can-co.length),thuHoi:Math.round(co.concat(days.filter(d=>d.date>=moc)).reduce((n,d)=>n+(Number(d.lai)||0)+(Number(d.khauHao)||0),0))}}
+  }
+  // Nhân sự: giờ công + lương tính vào chi phí, thưởng / phạt, lương chủ duyệt (payroll_month_adjustments — cùng sổ quanlygieo)
+  const adj=new Map(adjust.map(a=>[a.employeeId,a])),staff=shiftPayRows(emps,tinhDuoc).map(r=>({id:r.id,name:r.name,hours:r.hours,cost:r.sum}));
+  const nDays=Number(end.slice(8));
+  emps.forEach(e=>{
+    if(!worksAt(e,'gieo')||(e.homeStore||'gg01')!==store||e.active===false)return;let luong=0;
+    for(let d=from;d<=upto;d=addDays(d,1)){const t=empPayTermsOn(e,d);if(t.payType&&!['hourly_full','hourly_part'].includes(t.payType))luong+=t.fixedMonthlySalary/nDays}
+    if(luong>0)staff.push({id:e.id,name:ten(e.id),hours:null,cost:Math.round(luong)});
+  });
+  adj.forEach((a,id)=>{if(!staff.some(x=>x.id===id))staff.push({id,name:ten(id),hours:0,cost:0})});
+  staff.forEach(x=>{const a=adj.get(x.id)||{},cong=l=>(l||[]).reduce((n,r)=>n+(Number(r.amount)||0),0);
+    x.bonus=cong(a.thuong);x.penalty=cong(a.phat);x.suggest=Math.round(x.cost+x.bonus-x.penalty);x.final=a.finalPay!=null?Number(a.finalPay):null;
+    x.missing=thieuLich.some(t=>t.id===x.id)||thieuRa.some(t=>t.employeeId===x.id)});
+  // Kho: hao hụt và lệch kiểm kê theo nguyên liệu
+  const nl=new Map(items.map(i=>[i.id,i]));
+  const gom=(list,tenCua,donVi)=>{const m=new Map();list.forEach(t=>{const n=tenCua(t);if(!n)return;const x=m.get(n)||{name:n,qty:0,unit:donVi(t)};x.qty+=Math.abs(Number(t.qty)||0);m.set(n,x)});return[...m.values()].sort((a,b)=>b.qty-a.qty).slice(0,8)};
+  const wasteRows=gom(waste.concat(prepWaste),t=>nl.get(t.itemId)?.name||t.itemName||t.prepName||t.name||t.itemId||t.prepId,t=>nl.get(t.itemId)?.unit||t.unit||'');
+  // Bán hàng
+  const mon=new Map();mix.forEach(m=>{const n=String(m.name||'').replace(/\s*\([^)]*\)\s*$/,'');mon.set(n,(mon.get(n)||0)+(Number(m.qty)||0))});
+  const ban=[...mon].sort((a,b)=>b[1]-a[1]);
+  const gonBao=a=>({id:a.id,title:a.title||'',message:a.message||'',at:a.createdAt||''});
+  return{month,store,ended,upto,miss,plError,hasPl:!!days,sum,soNgayThang:nDays,soNgayBan:(days||[]).filter(d=>d.doanhThu>0).length,
+    viec:{thieuLich,thieuRa,cho,duDoan},
+    biet:{ket:alerts.filter(a=>a.type==='handover_cash_variance').map(gonBao),kho:alerts.filter(a=>a.type==='duty_case'&&a.status!=='resolved').map(gonBao)},
+    cash:{tienMat,chuyenKhoan,muaHang,chiKhac},von,staff:staff.sort((a,b)=>b.cost-a.cost),waste:wasteRows,ban:ban.slice(0,3),cham:ban.slice(3).slice(-3).reverse(),hist};
+}
+function gieoMonthBlocks(d){return d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+d.miss.length+(d.hasPl?0:1)}
+async function closeGieoMonth(store,month){
+  const sm=await readGieoMonth(store,month);
+  if(!sm.ended)throw new Error('Tháng chưa kết thúc, chưa chốt được.');
+  const n=gieoMonthBlocks(sm);if(n)throw new Error('Còn '+n+' việc chặn chốt — xử lý xong rồi chốt.');
+  const ref=fstore.collection(ggName('book_closings_gieogieo',store)).doc(month),at=vnDate().toISOString(),doc={monthKey:month,closedAt:at,closedBy:'manage',ver:sm.hist.length+1};
+  CLOSE_KEYS.forEach(k=>doc[k]=sm.sum[k]);
+  await fstore.runTransaction(async t=>{if((await t.get(ref)).exists)throw new Error('Tháng này đã chốt rồi.');t.set(ref,doc)});
+  return doc;
+}
+async function reopenGieoMonth(store,month,reason){
+  await ggCheck(store);validMonth(month);reason=String(reason||'').trim().slice(0,200);if(!reason)throw new Error('Nhập lý do mở lại.');
+  const coll=fstore.collection(ggName('book_closings_gieogieo',store)),ref=coll.doc(month),hist=coll.doc(month+'_ls'),at=vnDate().toISOString();
+  await fstore.runTransaction(async t=>{const d=await t.get(ref),h=await t.get(hist);if(!d.exists)throw new Error('Tháng này chưa chốt — tải lại.');const x=d.data(),list=h.exists?h.data().list||[]:[];
+    t.set(hist,{list:list.concat({ver:x.ver||list.length+1,lai:Number(x.lai)||0,closedAt:x.closedAt||'',closedBy:x.closedBy||'',lyDo:reason,reopenedAt:at})});t.delete(ref)});
+}
+async function writeGieoFinalPay(store,month,empId,amount){
+  await ggCheck(store);validMonth(month);const n=Math.round(Number(amount));if(!Number.isSafeInteger(n)||n<0||n>1000000000)throw new Error('Nhập lương duyệt hợp lệ.');
+  await fstore.collection(ggName('payroll_month_adjustments_gieogieo',store)).doc(empId+'_'+month).set({employeeId:empId,monthKey:month,finalPay:n,updatedAt:vnDate().toISOString()},{merge:true});
+}
+// Số dự đoán → số thật cho khoản chi quán Gieo (như setExpenseActual của quanlygieo) + dấu lãi/lỗ các ngày bị đổi.
+async function setGieoExpenseActual(store,id,amount){
+  await ggCheck(store);const n=Math.round(Number(amount));if(!Number.isSafeInteger(n)||n<=0)throw new Error('Nhập số tiền thật.');
+  const ref=fstore.collection(ggName('expenses_gieogieo',store)).doc(String(id)),at=vnDate().toISOString();
+  const old=await fstore.runTransaction(async t=>{const d=await t.get(ref);if(!d.exists)throw new Error('Khoản chi không còn — tải lại.');const x=d.data();if(x.amountKind!=='estimate')throw new Error('Khoản này đã có số thật — tải lại.');t.update(ref,{amount:n,amountKind:'actual',estimatedAmount:Number(x.amount)||0,actualAt:at});return x});
+  const key=ggExpenseDirtyKey(old,dkey(vnDate()));
+  if(key)await fstore.collection('pl_dirty_gieogieo').doc(store).set({m:{[key]:at},at},{merge:true}).catch(e=>console.warn('[lãi/lỗ] không ghi được dấu chi phí Gieo',e));
+}
 async function writeMonthInput(store, month, luongTay){
   await ensureAuth(); validStore(store); validMonth(month);
   const v = Math.round(Number(luongTay)); if(!Number.isSafeInteger(v) || v < 0 || v > 100000000000) throw new Error('Nhập lương là số tiền hợp lệ.');
@@ -2921,7 +3038,7 @@ async function billLivePL(id,day){
     return result;
   }finally{PL_FILL_BUSY.delete(id)}
 }
-return{readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
+return{readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
 
 })();
 
@@ -2964,14 +3081,15 @@ function normaliseScope(){
  else if(state.view==='nv'||state.view==='chiphi'){if(state.store==='brand:gieo'||stores.find(st=>st.id===state.store)?.brand==='gieo')state.store='gieo';if(!['all','tc33','xofa','gieo'].includes(state.store))state.store='all'}
  else if(state.view==='lich'){if(laDiemGieo(state.store))state.lichGG=state.store;else if(state.store==='gieo'||state.store==='brand:gieo')state.store=state.lichGG||'gg01';else if(!HR_STORE_IDS.includes(state.store))state.store='tc33'}
  else if(['cc','luong'].includes(state.view)&&!['all',...HR_STORE_IDS].includes(state.store))state.store='all';
+ else if(state.view==='thangket'){if(laDiemGieo(state.store))state.lichGG=state.store;else if(state.store==='gieo'||state.store==='brand:gieo')state.store=state.lichGG||'gg01';else if(!['all',...HR_STORE_IDS].includes(state.store))state.store='all'}
 }
 function scopeLabel(){if(state.store==='all')return 'Toàn hệ thống';if(state.store==='brand:gieo'||state.store==='gieo')return 'Gieo Gieo';return storeLabel(state.store)}
 
 function renderStorePicker(){
  const gieoCount=revenueStores().filter(st=>st.brand==='gieo').length;
- const showGieo=['rev','nv','chiphi','lich'].includes(state.view),opts=[...(state.view==='lich'?[]:[{id:'all',name:'Tất cả',short:'Tất cả',mono:'',c:'var(--green)'}]),BRAND_META.tc33,BRAND_META.xofa,...(showGieo?[{...BRAND_META.gieo,id:['nv','chiphi','lich'].includes(state.view)?'gieo':'brand:gieo',name:'Gieo Gieo',count:state.view==='rev'?gieoCount:0}]:[])];
- $('#storeSwitcher').hidden=['target','hoavon','cogs','taisan','tienmat','duyet','thangket','diemkh','baomat'].includes(state.view)||state.view==='gaunoel';$('#outletButton').hidden=['target','hoavon','cogs','taisan','tienmat','duyet','thangket','diemkh','baomat'].includes(state.view)||state.view==='gaunoel';$('#storeSwitcher').dataset.storeTabs=opts.length;
- $('#storeSwitcher').innerHTML=opts.map(st=>{const active=state.store===st.id||(st.id==='brand:gieo'&&stores.find(point=>point.id===state.store)?.brand==='gieo')||(state.view==='lich'&&st.id==='gieo'&&laDiemGieo(state.store)),hold=state.view==='rev'&&st.id==='brand:gieo';return `<button class="brand-tab ${active?'active':''}" style="--c:${st.c}" onclick="setStore('${st.id}')" ${hold?'data-gieo-hold aria-haspopup="dialog" aria-keyshortcuts="ArrowDown Shift+Enter" aria-description="Bấm xem tổng Gieo Gieo. Nhấn giữ để chọn một điểm riêng." title="Bấm xem tổng · Nhấn giữ chọn điểm"':''} aria-label="${st.id==='all'?'Tất cả cửa hàng':st.name}" aria-pressed="${active}"><span class="brand-tab-mark">${st.id==='all'?icon('overview'):esc(st.mono)}</span><span class="brand-tab-label"><span class="desktop-brand-label">${esc(st.name)}</span><span class="mobile-brand-label">${esc(st.short||st.name)}</span>${st.count?`<span class="brand-point-count">${st.count}</span>`:''}</span></button>`}).join('');
+ const showGieo=['rev','nv','chiphi','lich','thangket'].includes(state.view),opts=[...(state.view==='lich'?[]:[{id:'all',name:'Tất cả',short:'Tất cả',mono:'',c:'var(--green)'}]),BRAND_META.tc33,BRAND_META.xofa,...(showGieo?[{...BRAND_META.gieo,id:['nv','chiphi','lich','thangket'].includes(state.view)?'gieo':'brand:gieo',name:'Gieo Gieo',count:state.view==='rev'?gieoCount:0}]:[])];
+ $('#storeSwitcher').hidden=['target','hoavon','cogs','taisan','tienmat','duyet','diemkh','baomat'].includes(state.view)||state.view==='gaunoel';$('#outletButton').hidden=['target','hoavon','cogs','taisan','tienmat','duyet','diemkh','baomat'].includes(state.view)||state.view==='gaunoel';$('#storeSwitcher').dataset.storeTabs=opts.length;
+ $('#storeSwitcher').innerHTML=opts.map(st=>{const active=state.store===st.id||(st.id==='brand:gieo'&&stores.find(point=>point.id===state.store)?.brand==='gieo')||(['lich','thangket'].includes(state.view)&&st.id==='gieo'&&laDiemGieo(state.store)),hold=state.view==='rev'&&st.id==='brand:gieo';return `<button class="brand-tab ${active?'active':''}" style="--c:${st.c}" onclick="setStore('${st.id}')" ${hold?'data-gieo-hold aria-haspopup="dialog" aria-keyshortcuts="ArrowDown Shift+Enter" aria-description="Bấm xem tổng Gieo Gieo. Nhấn giữ để chọn một điểm riêng." title="Bấm xem tổng · Nhấn giữ chọn điểm"':''} aria-label="${st.id==='all'?'Tất cả cửa hàng':st.name}" aria-pressed="${active}"><span class="brand-tab-mark">${st.id==='all'?icon('overview'):esc(st.mono)}</span><span class="brand-tab-label"><span class="desktop-brand-label">${esc(st.name)}</span><span class="mobile-brand-label">${esc(st.short||st.name)}</span>${st.count?`<span class="brand-point-count">${st.count}</span>`:''}</span></button>`}).join('');
  const count=state.view==='rev'?selectedStores().length:['lich','cc','luong'].includes(state.view)?HR_STORE_IDS.length:workplaceOptions().length;
  const selected=stores.find(st=>st.id===state.store),label=selected?.brand==='gieo'?selected.code:state.store==='all'?'Chọn điểm':scopeLabel();
  $('#outletButton').innerHTML=icon('store')+`<span>${esc(label)}</span>`+icon('down');$('#outletButton').setAttribute('aria-label','Chọn cửa hàng · '+scopeLabel());$('#outletButton').title=scopeLabel();
@@ -2981,7 +3099,7 @@ function setStore(id){closeStoreChooser();if($('#dialog').open)closeDialog();sta
 
 function searchFold(text){return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase()}
 let chooserBrand=null;
-function chooserStores(){if(state.view==='rev')return revenueStores().filter(st=>!chooserBrand||st.brand===chooserBrand);if(state.view==='nv')return workplaceOptions().map(st=>({...st,code:st.id==='gieo'?'GIEO':st.id.toUpperCase(),active:true}));if(state.view==='lich')return hrStores().concat(stores.filter(st=>st.brand==='gieo'&&st.active!==false));return hrStores()}
+function chooserStores(){if(state.view==='rev')return revenueStores().filter(st=>!chooserBrand||st.brand===chooserBrand);if(state.view==='nv')return workplaceOptions().map(st=>({...st,code:st.id==='gieo'?'GIEO':st.id.toUpperCase(),active:true}));if(['lich','thangket'].includes(state.view))return hrStores().concat(stores.filter(st=>st.brand==='gieo'&&st.active!==false));return hrStores()}
 let storeDropdownAnchor=null;
 function closeStoreChooser(restore=false){
  const menu=$('#storeDropdown');if(!menu)return;
@@ -3506,7 +3624,8 @@ function scheduleView(){
  let work=0,off=0;staff.forEach(e=>ds.forEach(d=>scheduleOf(e,d,store).off?off++:scheduleOf(e,d,store).assigned?work++:0));
  const WD=['T2','T3','T4','T5','T6','T7','CN'];
  let trung=0,thieu=0;if(gg)staff.forEach(e=>ds.forEach(d=>{const sh=scheduleOf(e,d,store);if(sh.assigned&&!sh.off&&lgTrung(e.id,d,sh.start,sh.end))trung++;if(lgThieu(e,d,sh))thieu++}));
- return '<div class="schedule-page">'+pageHead('Lịch làm việc',esc(diem.name)+' · Xếp ca theo tuần.',(gg?'<button class="btn secondary" onclick="chepTuanGieo()">Chép tuần trước</button>':'')+`<button class="btn" onclick="bulkSchedule()">${icon('plus')}Xếp lịch nhanh</button>`)+`
+ const ve=gg&&state.backMonth?.store===store?`<div class="panel lg-back"><span>Đang sửa ca cho Tổng kết tháng ${Number(state.backMonth.month.slice(5))}/${state.backMonth.month.slice(0,4)}.</span><button class="btn secondary" onclick="tgVeThang()">Quay lại Tổng kết tháng</button></div>`:'';
+ return '<div class="schedule-page">'+ve+pageHead('Lịch làm việc',esc(diem.name)+' · Xếp ca theo tuần.',(gg?'<button class="btn secondary" onclick="chepTuanGieo()">Chép tuần trước</button>':'')+`<button class="btn" onclick="bulkSchedule()">${icon('plus')}Xếp lịch nhanh</button>`)+`
  <div class="content-toolbar schedule-toolbar"><div class="schedule-counts"><span class="count-pill count-people">${icon('users')}<b>${staff.length}</b> nhân viên</span><span class="count-pill count-work"><b>${work}</b> ca đã xếp</span><span class="count-pill count-off"><b>${off}</b> ngày nghỉ</span>${trung?`<span class="count-pill count-off"><b>${trung}</b> ca trùng</span>`:''}${thieu?`<span class="count-pill count-off"><b>${thieu}</b> ca thiếu lịch</span>`:''}</div><div class="week-nav"><button class="icon-btn" onclick="changeWeek(-1)" aria-label="Tuần trước">${icon('left')}</button><strong>${lgNgay(ds[0])} – ${dateVN(ds[6])}</strong><button class="icon-btn" onclick="changeWeek(1)" aria-label="Tuần sau">${icon('chevron')}</button></div></div>
  <div class="schedule-legend"><span class="morning-key"><i class="dot"></i>Ca sáng</span><span class="afternoon-key"><i class="dot"></i>Ca chiều</span><span class="evening-key"><i class="dot"></i>Ca tối</span><span class="schedule-today-key">${icon('calendar')}Hôm nay · ${dateVN(TODAY)}</span></div>
  <div class="panel table-panel desktop-schedule"><div class="table-scroll"><table class="table schedule"><thead><tr><th>Nhân viên</th>${ds.map((d,i)=>`<th class="${d===TODAY?'today':''}"><span class="weekday-name">${WD[i]}</span><span class="date-circle">${Number(d.slice(8))}</span>${d===TODAY?'<small>Hôm nay</small>':''}</th>`).join('')}</tr></thead><tbody>${staff.map(e=>`<tr><td><div class="schedule-person"><span class="avatar" style="--person-c:${diem.c}">${esc(e.name.split(' ').slice(-2).map(n=>n[0]).join(''))}</span><div><b>${esc(e.name)}</b><small>${employeeType(e)}</small></div></div></td>${ds.map(d=>`<td class="${d===TODAY?'current-day-cell':''}">${shiftButton(e,d,store)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="8" class="empty">Chưa có nhân viên tại cửa hàng này.</td></tr>'}</tbody></table></div></div>
@@ -3643,7 +3762,7 @@ async function loadCurrent(force=false){
 }
 function friendlyError(error){const code=String(error?.code||'');if(/permission-denied|unauthorized/.test(code))return'Không có quyền đọc hoặc ghi dữ liệu. Hãy kiểm tra tài khoản và quyền truy cập.';if(/network|unavailable|offline/.test(code))return'Không kết nối được dữ liệu. Kiểm tra mạng rồi bấm Tải lại.';if(/auth\//.test(code))return'Không đăng nhập được hệ thống ('+code+').';return String(error?.message||'Không tải được dữ liệu. Hãy thử lại.')}
 async function commitAction(key,action,after){if(pendingWrites.has(key))return;pendingWrites.add(key);try{await action();await after?.();return true}catch(error){toast(friendlyError(error));return false}finally{pendingWrites.delete(key)}}
-function invalidateViews(...views){for(const v of views)delete live.ready[v];if(views.some(v=>['chiphi','taisan','cc','luong','hoavon'].includes(v))){tkPreviewCache.clear();delete live.ready.thangket}}
+function invalidateViews(...views){tgCache.clear();for(const v of views)delete live.ready[v];if(views.some(v=>['chiphi','taisan','cc','luong','hoavon'].includes(v))){tkPreviewCache.clear();delete live.ready.thangket}}
 function render(){
  mcCaptureEditor();
  bedSync();normaliseScope();if((state.view!=='rev'||!bfShown())&&Object.keys(BF.watch).length){bfSync();delete live.ready.rev}if(state.view!=='thangket'&&backend.CLOSE_W.month){backend.unwatchClosings();delete live.ready.thangket}live.updatedAt=live.updates[state.view]||null;document.body.dataset.view=state.view;const label=navList().find(n=>n[0]===state.view)?.[2]||'';$('#breadcrumb').textContent=label;document.title=label+' · The cafe 33 & XOFA';renderStorePicker();nav();setTheme();
@@ -3655,7 +3774,7 @@ function render(){
 }
 // [16/11] Vẽ lại TẠI CHỖ: giữ vị trí cuộn, không hiệu ứng vào trang (dùng khi chỉ đổi vài dòng — duyệt chi phí).
 function renderKeep(){const y=window.scrollY;live.noEnter=true;try{render()}finally{live.noEnter=false}if(window.scrollY!==y)window.scrollTo(0,y)}
-async function refreshLive(button,clearOld=false){if(state.view==='cogs'){await mcOpenEditor(state.cogsStore,true);return}if(state.view==='thangket')tkPreviewCache.clear();button?.animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:450});if(state.view==='rev')backend.invalidateRevenue(clearOld);backend.invalidateEmployees();delete live.ready[state.view];await loadCurrent(true)}
+async function refreshLive(button,clearOld=false){if(state.view==='thangket')tgCache.clear();if(state.view==='cogs'){await mcOpenEditor(state.cogsStore,true);return}if(state.view==='thangket')tkPreviewCache.clear();button?.animate([{transform:'rotate(0)'},{transform:'rotate(360deg)'}],{duration:450});if(state.view==='rev')backend.invalidateRevenue(clearOld);backend.invalidateEmployees();delete live.ready[state.view];await loadCurrent(true)}
 function networkPreviewLabel(){return scopeLabel()+' · '+revenueStores().length+' cửa hàng'}
 function footer(extra=''){return `<footer class="view-footer ${extra}"><span>${live.updatedAt?'Cập nhật '+clockVN(vnDate(live.updatedAt).toISOString()):''}</span><button onclick="showAbout()">Thông tin ${'↗'}</button></footer>`}
 function showAbout(){openDialog('Quản lý cửa hàng',`<p class="inline-note">Doanh thu đọc từ POS của The cafe 33, XOFA và từng cửa hàng Gieo Gieo. Hồ sơ nhân viên dùng chung; lịch và chấm công ở đây quản lý riêng The cafe 33 / XOFA.</p><div class="detail-section"><div class="detail-row"><span>Ngày cũ hơn 8 ngày</span><b>Dùng bản tổng hợp đã lưu</b></div><div class="detail-row"><span>Giờ của ca đang mở hôm nay</span><b>Tạm tính đến hiện tại</b></div></div><button class="btn secondary" onclick="closeDialog();refreshLive(null,true)">${icon('refresh')}Đọc lại toàn bộ kỳ đang xem</button>`)}
@@ -4424,11 +4543,12 @@ const tkMonthLabel=m=>'Tháng '+Number(m.slice(5))+'/'+m.slice(0,4),tkMonthEnd=m
 const tkSigned=v=>(v<0?'−':'')+money(Math.abs(v));
 function tkStores(M){const gg=(M.records||[]).filter(r=>r.active!==false||M.closings?.[r.id]).map(r=>stores.find(s=>s.id===r.id)).filter(Boolean);return HR_STORE_IDS.map(id=>stores.find(s=>s.id===id)).filter(Boolean).concat(gg)}
 function monthView(){
- const M=live.month||{},month=state.closeMonth,list=tkStores(M),closed=list.filter(st=>M.closings?.[st.id]),sum=k=>closed.reduce((n,st)=>n+(Number(M.closings[st.id][k])||0),0),lai=sum('lai'),future=month>currentDate().slice(0,7);
+ if(laDiemGieo(state.store))return tgView();
+ const M=live.month||{},month=state.closeMonth,all=tkStores(M),list=state.store==='all'?all:all.filter(st=>st.id===state.store),closed=list.filter(st=>M.closings?.[st.id]),sum=k=>closed.reduce((n,st)=>n+(Number(M.closings[st.id][k])||0),0),lai=sum('lai'),future=month>currentDate().slice(0,7);
  const tools=dateControl('month',month,'state.closeMonth=this.value;render()','Tháng tổng kết');
  const strip=`<div class="stats-strip tk-stats"><div class="panel strip-stat"><span>Đã chốt</span><b class="num">${closed.length}/${list.length} quán</b></div><div class="panel strip-stat"><span>Doanh thu các quán đã chốt</span><b class="num">${closed.length?money(sum('doanhThu'))+'đ':'—'}</b></div><div class="panel strip-stat ${closed.length?(lai<0?'tk-loss':'tk-gain'):''}"><span>Lãi/lỗ kế toán các quán đã chốt</span><b class="num">${closed.length?tkSigned(lai)+'đ':'—'}</b></div></div>`;
  const body=future?`<section class="panel tk-empty">${tkMonthLabel(month)} chưa tới — chưa có gì để tổng kết.</section>`:strip+`<section class="outlet-widgets tk-grid">${list.map(st=>tkCard(st,M,month)).join('')}</section>`;
- return '<div class="month-page">'+pageHead('Tổng kết tháng',tkMonthLabel(month)+' · The cafe 33 / XOFA chốt tại đây · Gieo Gieo theo sổ đã chốt ở quanlygieo',tools)+body+footer()+'</div>';
+ return '<div class="month-page">'+pageHead('Tổng kết tháng',tkMonthLabel(month)+(state.store==='all'?' · tất cả điểm':' · '+storeLabel(state.store)),tools)+body+footer()+'</div>';
 }
 function tkNumbers(d,kind,gieo){
  const management=(Number(d.lai)||0)+(Number(d.khauHao)||0);
@@ -4443,8 +4563,8 @@ function tkCard(st,M,month){
  const mark=gieo?st.code.slice(2):st.mono,heading=gieo?'Gieo Gieo':st.name,subline=gieo?st.code+' · '+st.location:(st.id==='tc33'?'Đồ uống + Khác':'Không gồm Food');
  const head=`<div class="widget-head"><span class="widget-brandmark" aria-hidden="true">${esc(mark)}</span><div class="widget-heading"><h3>${esc(heading)}</h3><p>${esc(subline)}</p></div><span class="tk-pill is-${tone}">${text}</span></div>`;
  let body;
- if(c)body=tkNumbers(c,'chot',gieo)+(gieo?'':tkClosedExtra(st,c));
- else if(gieo)body=`<p class="tk-note">${ended?'quanlygieo chưa chốt sổ tháng này. Khi tháng đủ số thật, chốt ở quanlygieo (Sức khoẻ tài chính / Tổng kết tháng) — số sẽ tự hiện ở đây.':'Tháng đang chạy — quanlygieo chốt sổ khi tháng kết thúc và đủ số thật.'}</p>`;
+ if(c)body=tkNumbers(c,'chot',gieo)+(gieo?`<div class="tk-actions"><button class="btn secondary" onclick="setStore('${st.id}')">Xem lại</button></div>`:tkClosedExtra(st,c));
+ else if(gieo)return tgCard(st,month,head.slice(0,head.indexOf('<span class="tk-pill')));
  else body=sm?tkNumbers(sm,'tam',false)+`<button class="btn secondary" onclick="tkLoadPreview('${st.id}',true)">Tính lại quán này</button>`+tkOpenExtra(st,sm):`<p class="tk-note">${preview?.error?esc(preview.error):'Chỉ tải bill, chi phí và chấm công của quán này khi bạn yêu cầu tạm tính.'}</p><button class="btn secondary" onclick="tkLoadPreview('${st.id}')" ${preview?.loading?'disabled':''}>${preview?.loading?'Đang tính…':preview?.error?'Thử lại quán này':'Xem tạm tính'}</button>`;
  return `<article class="outlet-widget tk-card${c?' is-closed-month':''}" style="--c:${st.c}" aria-label="${esc(st.name+' · '+text)}">${head}${body}</article>`;
 }
@@ -4468,6 +4588,127 @@ async function tkRefreshAfterWrite(id,month){
 async function tkSaveLuong(id){const month=state.closeMonth,el=$('#tk-luong-'+id);if(!el)return;const v=goalNumber(el.value||'0');await commitAction('tkluong'+id,()=>backend.writeMonthInput(id,month,v),async()=>{toast('Đã lưu lương nhập tay');await tkRefreshAfterWrite(id,month)})}
 async function tkClose(id){const month=state.closeMonth,name=storeLabel(id);if(!confirm('Chốt '+tkMonthLabel(state.closeMonth).toLowerCase()+' của '+name+'?\n\nSố lãi / lỗ sẽ được đóng băng; dữ liệu đổi sau này không tự sửa (muốn tính lại thì bấm Mở lại).'))return;await commitAction('tkclose'+id,()=>backend.closeMonthTcx(id,month),async()=>{toast('Đã chốt '+tkMonthLabel(state.closeMonth).toLowerCase()+' · '+name);await tkRefreshAfterWrite(id,month)})}
 async function tkReopen(id){const month=state.closeMonth,name=storeLabel(id);if(!confirm('Mở lại '+tkMonthLabel(state.closeMonth).toLowerCase()+' của '+name+'?\n\nSố đã chốt bị xoá, lãi / lỗ tính lại theo dữ liệu mới nhất và có thể khác số cũ.'))return;await commitAction('tkreopen'+id,()=>backend.reopenMonthTcx(id,month),async()=>{toast('Đã mở lại · '+name);await tkRefreshAfterWrite(id,month)})}
+// [TỔNG KẾT THÁNG GIEO] màn một điểm: số tạm, việc phải xử lý, đối chiếu, chốt / mở lại.
+const tgCache=new Map();
+const tgKey=(store,month=state.closeMonth)=>month+'|'+store;
+const tgNgay=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'';
+async function tgLoad(store){
+ const month=state.closeMonth,key=tgKey(store,month);if(tgCache.has(key))return;
+ const slot={loading:true};tgCache.set(key,slot);
+ try{slot.value=await backend.readGieoMonth(store,month)}catch(e){slot.error=friendlyError(e)}
+ slot.loading=false;if(state.view==='thangket'&&state.closeMonth===month&&tgCache.get(key)===slot)render();
+}
+function tgReload(store){tgCache.delete(tgKey(store));render()}
+const tgBlocks=d=>d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+d.miss.length+(d.hasPl?0:1);
+function tgCard(st,month,head){
+ const d=tgCache.get(tgKey(st.id,month))?.value,ended=tkMonthEnd(month)<currentDate(),n=d&&!d.future?tgBlocks(d):0;
+ const[tone,text]=d&&!d.future?(n?['warn',n+' việc cần xử lý']:ended?['ready','Đủ số · chưa chốt']:['run','Đang chạy']):ended?['wait','Chưa chốt']:['run','Đang chạy'];
+ const du=d&&!d.future&&!n;
+ const body=d&&!d.future?`<div class="widget-main tk-main"><span class="widget-revenue-label">Trước khấu hao tạm tính</span><strong class="widget-revenue-value num tk-lai ${du&&d.sum.laiTruocKhauHao<0?'is-loss':'is-gain'}">${du?tkSigned(d.sum.laiTruocKhauHao)+'<span>đ</span>':'—'}</strong></div><div class="tk-rows"><div class="tk-row tk-rev"><span>Doanh thu</span><b class="num">${money(d.sum.doanhThu)}</b></div><div class="tk-row"><span>Lương</span><b class="num">${du?'−'+money(d.sum.luong):'chưa đủ'}</b></div></div>`:`<p class="tk-note">Bấm «Kết tháng» để tính số và xem việc cần xử lý.</p>`;
+ return `<article class="outlet-widget tk-card" style="--c:${st.c}" aria-label="${esc(st.name+' · '+text)}">${head}<span class="tk-pill is-${tone}">${text}</span></div>${body}<div class="tk-actions"><button class="btn" onclick="setStore('${st.id}')">Kết tháng</button></div></article>`;
+}
+function tgView(){
+ const store=state.store,month=state.closeMonth,M=live.month||{},st=stores.find(x=>x.id===store),slot=tgCache.get(tgKey(store,month));
+ const tools=dateControl('month',month,'state.closeMonth=this.value;render()','Tháng tổng kết');
+ const head=pageHead('Tổng kết tháng',tkMonthLabel(month)+' · '+esc(st?.name||store.toUpperCase()),tools);
+ const wrap=body=>'<div class="month-page">'+head+body+footer()+'</div>';
+ if(month>currentDate().slice(0,7))return wrap(`<section class="panel tk-empty">${tkMonthLabel(month)} chưa tới — chưa có gì để tổng kết.</section>`);
+ if(!slot){queueMicrotask(()=>{if(state.view==='thangket'&&state.store===store)tgLoad(store).then(()=>{})});}
+ if(!slot||slot.loading)return wrap(`<section class="panel tk-empty">Đang tính ${tkMonthLabel(month).toLowerCase()} của quán…</section>`);
+ if(slot.error||M.closings?.[store]===undefined&&Object.prototype.hasOwnProperty.call(M.closings||{},store))return wrap(`<section class="panel tk-empty">${esc(slot.error||'Không đọc được sổ tháng.')} <button class="btn secondary" onclick="tgReload('${store}')">Thử lại</button></section>`);
+ const d=slot.value,c=M.closings?.[store]||null,n=tgBlocks(d),du=d.hasPl&&!n,lai=c?Number(c.lai)||0:d.sum.lai,dt=c?Number(c.doanhThu)||0:d.sum.doanhThu;
+ const strip=`<div class="stats-strip tk-stats"><div class="panel strip-stat"><span>Trạng thái</span><b>${c?'Đã chốt':!d.ended?'Đang chạy':n?'Tạm tính · thiếu '+n:'Đủ số · chưa chốt'}</b></div><div class="panel strip-stat"><span>Doanh thu (${d.soNgayBan}/${d.soNgayThang} ngày có bán)</span><b class="num">${money(dt)}đ</b></div><div class="panel strip-stat ${c||du?(lai<0?'tk-loss':'tk-gain'):''}"><span>Lãi sau khấu hao</span><b class="num">${c||du?tkSigned(lai)+'đ':'chưa đủ'}</b></div></div>`;
+ return wrap(strip+(c?'':tgViec(d,store,n))+tgDoiChieu(d,c,du)+tgChot(d,c,n,store));
+}
+function tgViec(d,store,n){
+ const row=(t,p,nut,them='')=>`<div class="cost-pend-row"><div><b>${t}</b><small>${p}</small></div><div class="cost-actions"><button class="btn${them}" onclick="${nut[1]}">${nut[0]}</button></div></div>`;
+ const v=d.viec,q=x=>esc(JSON.stringify(x)),gio=s=>s?clockVN(s):'—';
+ const rows=[
+  ...d.miss.map(t=>row('Chưa đọc được '+esc(t),'Chưa có đủ số để chốt',['Tải lại',`tgReload('${store}')`])),
+  ...(d.hasPl?[]:[row('Chưa tính được lãi lỗ',esc(d.plError),['Tính lại',`tgReload('${store}')`])]),
+  ...v.thieuLich.map(x=>row(esc(x.name)+' · ca chưa xếp lịch',`${tgNgay(x.date)} có chấm công ${gio(x.in)}${x.out?'–'+gio(x.out):''}, chưa trả lương được`,['Sửa lịch',`tgSuaLich('${x.date}')`])),
+  ...v.thieuRa.map(x=>row(esc(x.name)+' · thiếu giờ ra',`${tgNgay(x.date)} vào ${gio(x.in)}, chưa có giờ ra`,['Điền giờ ra',`tgGioRa(${q(x.id)})`])),
+  ...v.cho.map(x=>row(esc(x.category)+' · chờ duyệt',`${esc(x.staff||'Nhân viên')} ghi ngày ${tgNgay(x.date)} · ${money(x.amount)}đ`,['Xem khoản',`tgKhoan(${q(x.id)})`])),
+  ...v.duDoan.map(x=>row(esc(x.category)+' · đang là số dự đoán',`${money(x.amount)}đ, cần số thật trước khi chốt`,['Nhập số thật',`tgSoThat(${q(x.id)})`]))];
+ const biet=[...d.biet.ket.map((x,i)=>row('Lệch tiền giao ca '+tgNgay(x.at),esc(x.message||x.title||'Chưa xác minh'),['Xem ca',`tgKet(${i})`],' secondary')),
+  ...d.biet.kho.map(x=>row('Vụ kho chưa rõ · '+esc(x.title||'Cần xem'),esc(x.message||'')||'Phát hiện '+tgNgay(x.at),['Mở ở Quản lý Gieo',"window.open('quanlygieo.html','_blank')"],' secondary'))];
+ return `<section class="panel cost-pending lg-khoi"><div class="lg-head"><h2>${n?n+' việc cần xử lý trước khi chốt':d.ended?'Đã đủ số để chốt':'Đã đủ số tới hôm nay'}</h2><span class="small muted">Sửa xong quay lại đúng tháng này</span></div>${rows.join('')}</section>`+
+  (biet.length?`<section class="panel lg-pad lg-khoi"><div class="lg-head"><h2>Cần biết · không chặn chốt</h2><span class="small muted">Không tự trừ vào lương</span></div>${biet.join('')}</section>`:'');
+}
+const tgData=()=>tgCache.get(tgKey(state.store))?.value;
+const tgDong=(l,v,c='')=>`<div class="lg-dong ${c}"><span>${l}</span><b class="num">${v}</b></div>`;
+function tgDoiChieu(d,c,du){
+ const tab=state.thangTab||'ketoan',s=c?{...d.sum,...c}:d.sum,m=v=>(v>0?'−':'')+money(v),co=v=>c||du?v:'<span class="muted">chưa đủ</span>',pl=v=>c||d.hasPl?v:'<span class="muted">chưa đủ</span>';
+ let body='';
+ if(tab==='ketoan'){const v=d.von;
+  body=`<div class="lg-hai"><section class="panel lg-pad"><h2 class="lg-h2">Lãi lỗ</h2>${tgDong('Doanh thu',money(s.doanhThu))}${tgDong('Giá vốn món bán / tặng',pl(m(s.giaVon)))}${tgDong('Hao hụt & huỷ',pl(m(s.haoHut)))}${tgDong('Chi phí biến đổi',pl(m(s.bienPhiKhac)))}${tgDong('Lương',co(m(s.luong)))}${tgDong('Chi phí cố định',co(m(s.chiPhiCoDinh)))}${tgDong('Trước khấu hao',co(tkSigned(s.laiTruocKhauHao)),'tong')}${tgDong('Khấu hao',pl(m(s.khauHao)))}${tgDong('Lãi sau khấu hao',co(tkSigned(s.lai)),'tong')}</section><div><section class="panel lg-pad lg-khoi"><h2 class="lg-h2">Dòng tiền</h2>${tgDong('Tiền mặt đã nhận',money(d.cash.tienMat))}${tgDong('Chuyển khoản',money(d.cash.chuyenKhoan))}${tgDong('Đã trả mua hàng',m(d.cash.muaHang))}${tgDong('Đã trả chi phí khác',m(d.cash.chiKhac))}<p class="lg-note">Dòng tiền không phải là lãi.</p></section><section class="panel lg-pad"><h2 class="lg-h2">Thu hồi vốn</h2>${v.tong>0&&v.thuHoi!=null?`<div class="lg-thanh"><i style="width:${Math.max(0,Math.min(100,v.thuHoi/v.tong*100))}%"></i></div>${tgDong('Đã thu hồi',tkSigned(v.thuHoi)+' / '+money(v.tong))}${v.thieu?`<p class="lg-note">Còn ${v.thieu} ngày chưa có số, chưa cộng vào.</p>`:''}`:`<p class="lg-note">${v.tong>0?'Chưa tính được.':'Chưa khai tài sản của quán.'}</p>`}</section></div></div>`;
+ }
+ if(tab==='nhansu'){
+  const chua='<span class="muted">chưa đủ</span>',khoa=!!c,o=x=>x.missing?chua:`<input class="input num lg-luong" inputmode="numeric" value="${money(x.final??x.suggest)}" aria-label="Lương duyệt ${esc(x.name)}" ${khoa?'disabled':''} oninput="this.value=groupMoneyInput(this.value)" onchange="tgLuong('${esc(x.id)}',this.value)">`;
+  const gio=x=>x.hours==null?'Lương tháng':String(x.hours).replace('.',','),so=(x,v)=>x.missing?chua:money(v),phieu=x=>x.missing?'':`<button class="record-edit" onclick="tgPhieu('${esc(x.id)}')">Phiếu</button>`;
+  body=!d.staff.length?`<section class="panel lg-pad"><p class="lg-note">Tháng này chưa có công của ai.</p></section>`:`<div class="panel table-panel desktop-records"><div class="table-scroll"><table class="table"><thead><tr><th>Nhân viên</th><th class="right">Giờ công</th><th class="right">Tính vào chi phí</th><th class="right">Đề xuất</th><th class="right">Duyệt</th><th></th></tr></thead><tbody>${d.staff.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="right num">${gio(x)}</td><td class="right num">${so(x,x.cost)}</td><td class="right num">${so(x,x.suggest)}</td><td class="right">${o(x)}</td><td>${phieu(x)}</td></tr>`).join('')}</tbody></table></div></div><div class="mobile-records">${d.staff.map(x=>`<article class="panel lg-pad lg-khoi"><div class="lg-head"><b>${esc(x.name)}</b>${phieu(x)}</div>${tgDong('Giờ công',gio(x))}${tgDong('Tính vào chi phí',so(x,x.cost))}${tgDong('Đề xuất',so(x,x.suggest))}${tgDong('Duyệt',o(x))}</article>`).join('')}</div><div class="form-actions"><button class="btn secondary" onclick="tgPhieu()">Xuất phiếu cả nhóm</button><button class="btn" onclick="navigate('luong')">Mở Bảng lương</button></div>`;
+ }
+ if(tab==='kho'){const list=(l,trong)=>l.length?l.map(x=>tgDong(esc(x.name),(Math.round(x.qty*100)/100).toLocaleString('vi-VN')+' '+esc(x.unit))).join(''):`<p class="lg-note">${trong}</p>`;
+  body=`<div class="lg-hai"><section class="panel lg-pad"><h2 class="lg-h2">Hao hụt & huỷ</h2>${list(d.waste,'Không ghi nhận hao hụt trong tháng.')}${tgDong('Tổng giá trị',pl(money(s.haoHut)+'đ'),'tong')}</section><section class="panel lg-pad"><h2 class="lg-h2">Sổ gốc và thao tác</h2><p class="lg-note">Lệch theo lô, kiểm kê và xử lý vụ việc nằm ở Quản lý Gieo.</p><button class="btn secondary" onclick="window.open('quanlygieo.html','_blank')">Mở Quản lý Gieo</button></section></div>`;
+ }
+ if(tab==='ban'){const list=(l,trong)=>l.length?l.map(([t,q])=>tgDong(esc(t),money(q)+' ly')).join(''):`<p class="lg-note">${trong}</p>`;
+  body=`<div class="lg-hai"><section class="panel lg-pad"><h2 class="lg-h2">Bán chạy</h2>${list(d.ban,'Chưa có đơn.')}</section><section class="panel lg-pad"><h2 class="lg-h2">Bán chậm</h2>${list(d.cham,'Chưa đủ món để so.')}</section></div>`;
+ }
+ return `<div class="lg-head"><h2>Đối chiếu</h2><button class="btn secondary" onclick="tgXuat()">Xuất báo cáo</button></div><div class="segment lg-tabs">${[['ketoan','Kế toán'],['nhansu','Nhân sự'],['kho','Kho'],['ban','Bán hàng']].map(([k,t])=>`<button class="${tab===k?'active':''}" onclick="state.thangTab='${k}';render()">${t}</button>`).join('')}</div>${body}`;
+}
+function tgChot(d,c,n,store){
+ const nhan=tkMonthLabel(state.closeMonth).toLowerCase(),code=store.toUpperCase();
+ const cu=d.hist.length?`<details class="tk-det"><summary>Các bản đã chốt</summary>${d.hist.map(h=>`<div class="tk-sub"><span>Bản ${esc(h.ver)} · mở lại: ${esc(h.lyDo)}</span><b class="num">${tkSigned(h.lai)}</b></div>`).join('')}</details>`:'';
+ if(!c)return `<section class="panel lg-pad lg-khoi" style="margin-top:16px"><div class="lg-chot"><div><h2 class="lg-h2">Chốt ${nhan} · ${code}</h2><p class="lg-note">${!d.ended?'Hết tháng mới chốt được.':n?'Còn '+n+' việc chặn chốt.':'Đủ số thật — chốt để lưu con số.'}</p></div><button class="btn" ${n||!d.ended?'disabled':''} onclick="tgHoiChot()">${icon('check')}Chốt tháng</button></div>${cu}</section>`;
+ const doi=d.hasPl&&Math.abs(d.sum.lai-(Number(c.lai)||0))>=1;
+ return `<section class="panel lg-pad lg-khoi" style="margin-top:16px"><div class="lg-chot"><div><h2 class="lg-h2">Đã chốt${c.ver?' · bản '+esc(c.ver):''}</h2><p class="lg-note">${dateVN(String(c.closedAt||'').slice(0,10))} ${c.closedAt?clockVN(c.closedAt):''} · lãi sau khấu hao ${tkSigned(Number(c.lai)||0)}đ</p></div><button class="btn secondary" onclick="tgMoLai()">Mở lại</button></div>${doi?`<div class="tk-warn"><b>Có thay đổi sau khi chốt</b><div class="tk-sub"><span>Bản đã chốt</span><b class="num">${tkSigned(Number(c.lai)||0)}</b></div><div class="tk-sub"><span>Tính lại</span><b class="num">${tkSigned(d.sum.lai)}</b></div></div>`:''}${cu}</section>`;
+}
+const tgForm=(title,sub,html,nut,ham,them='')=>openDialog(title,`<form onsubmit="event.preventDefault();${ham}">${html}<div class="form-actions">${them}<button type="submit" class="btn">${nut}</button></div></form>`,false,esc(sub));
+async function tgLuu(key,viec,xong){
+ const b=$('#dialog [type="submit"]');if(b)b.disabled=true;
+ const ok=await commitAction(key,viec,async()=>{closeDialog();invalidateViews('cc','luong','chiphi','rev','hoavon','duyet');render();toast(xong)});
+ if(!ok&&b?.isConnected)b.disabled=false;
+}
+function tgSuaLich(date){
+ const store=state.store,thu2=s=>addDays(s,1-(parseDate(s).getDay()||7));
+ state.backMonth={month:state.closeMonth,store};state.week=Math.round((parseDate(thu2(date))-parseDate(thu2(currentDate())))/604800000);state.scheduleDate=date;state.quanTruoc='';navigate('lich');
+}
+function tgVeThang(){const b=state.backMonth;state.backMonth=null;if(!b)return;state.closeMonth=b.month;navigate('thangket');setStore(b.store)}
+function tgGioRa(id){const x=tgData()?.viec.thieuRa.find(x=>x.id===id);if(!x)return;
+ tgForm('Điền giờ ra',x.name+' · '+dateVN(x.date),`<div class="form-grid"><label class="field"><span>Giờ vào</span><input class="input" type="time" value="${x.in?clockVN(x.in):''}" disabled></label><label class="field"><span>Giờ ra</span><input class="input" type="time" name="ra" required onclick="openNativePicker(this)"></label></div><label class="field"><span>Lý do sửa</span><input class="input" name="lydo" required maxlength="200" placeholder="Ví dụ: quên check-out"></label>`,'Lưu giờ ra',`tgLuuGioRa(this,'${esc(id)}')`);
+}
+function tgLuuGioRa(form,id){const f=new FormData(form),store=state.store,ra=f.get('ra'),lydo=String(f.get('lydo')).trim();if(!ra||!lydo){toast('Nhập giờ ra và lý do.');return}tgLuu('tg-ra',()=>backend.closeGieoShift(store,id,ra,lydo),'Đã sửa ca · tính lại công ngày đó')}
+function tgKhoan(id){const x=tgData()?.viec.cho.find(x=>x.id===id);if(!x)return;
+ tgForm('Khoản chờ duyệt',dateVN(x.date)+' · '+state.store.toUpperCase(),tgDong(esc([x.category,x.staff,x.pay].filter(Boolean).join(' · ')),money(x.amount)+'đ'),'Duyệt',`tgDuyet('${esc(id)}',true)`,`<button type="button" class="btn secondary" onclick="tgDuyet('${esc(id)}',false)">Từ chối</button>`);
+}
+function tgDuyet(id,duyet){const store=state.store;let note='';if(!duyet){note=prompt('Lý do từ chối (không bắt buộc):','');if(note===null)return}tgLuu('tg-chi',()=>backend.reviewGieoExpense(store,id,duyet,note),duyet?'Đã duyệt khoản chi':'Đã từ chối khoản chi')}
+function tgSoThat(id){const x=tgData()?.viec.duDoan.find(x=>x.id===id);if(!x)return;
+ tgForm('Nhập số thật',x.category+' · '+tkMonthLabel(state.closeMonth).toLowerCase(),tgDong('Số dự đoán',money(x.amount)+'đ')+`<label class="field"><span>Số theo hoá đơn</span><input class="input num" name="so" inputmode="numeric" value="${money(x.amount)}" required oninput="this.value=groupMoneyInput(this.value)"></label>`,'Lưu số thật',`tgLuuSoThat(this,'${esc(id)}')`);
+}
+function tgLuuSoThat(form,id){const v=goalNumber(new FormData(form).get('so')),store=state.store;if(!(v>0)){toast('Nhập số tiền');return}tgLuu('tg-that',()=>backend.setGieoExpenseActual(store,id,v),'Đã lưu số thật')}
+function tgKet(i){const x=tgData()?.biet.ket[i];if(!x)return;openDialog(x.title||'Lệch tiền giao ca',`<p class="lg-note">${esc(x.message||'Không có mô tả.')}</p><p class="lg-note">Chưa xác minh người gây lệch. Không tự trừ vào lương.</p><div class="form-actions"><button class="btn" onclick="closeDialog()">Đóng</button></div>`,false,dateVN(String(x.at).slice(0,10))+' '+(x.at?clockVN(x.at):''))}
+async function tgLuong(id,raw){const store=state.store,month=state.closeMonth,v=goalNumber(raw||'0');
+ await commitAction('tg-luong'+id,()=>backend.writeGieoFinalPay(store,month,id,v),async()=>{const x=tgData()?.staff.find(x=>x.id===id);if(x)x.final=v;toast('Đã lưu lương duyệt')});
+}
+function tgHoiChot(){const d=tgData(),st=stores.find(x=>x.id===state.store);if(!d)return;
+ tgForm('Chốt '+tkMonthLabel(state.closeMonth).toLowerCase(),st?.name||state.store,tgDong('Doanh thu',money(d.sum.doanhThu)+'đ')+tgDong('Lãi sau khấu hao',tkSigned(d.sum.lai)+'đ','tong')+'<p class="lg-note">Con số được lưu tại lúc chốt. Lệch két và vụ kho chưa rõ không bị tự trừ.</p>','Chốt tháng','tgGhiChot()');
+}
+function tgGhiChot(){const store=state.store,month=state.closeMonth;tgLuu('tg-chot',()=>backend.closeGieoMonth(store,month),'Đã chốt '+tkMonthLabel(month).toLowerCase()+' · '+store.toUpperCase())}
+function tgMoLai(){tgForm('Mở lại '+tkMonthLabel(state.closeMonth).toLowerCase(),stores.find(x=>x.id===state.store)?.name||state.store,'<label class="field"><span>Lý do mở lại</span><input class="input" name="lydo" required maxlength="200" placeholder="Ví dụ: bill bổ sung ngày 30/11"></label><p class="lg-note">Bản đã chốt vẫn được giữ để đối chiếu.</p>','Mở lại','tgGhiMoLai(this)')}
+function tgGhiMoLai(form){const store=state.store,month=state.closeMonth,ly=String(new FormData(form).get('lydo')).trim();if(!ly){toast('Nhập lý do mở lại');return}tgLuu('tg-mo',()=>backend.reopenGieoMonth(store,month,ly),'Đã mở lại '+tkMonthLabel(month).toLowerCase())}
+function tgTai(ten,url){const a=document.createElement('a');a.href=url;a.download=ten;a.click()}
+function tgXuat(){const d=tgData(),c=live.month?.closings?.[state.store];if(!d)return;const s=c?{...d.sum,...c}:d.sum,du=c||!tgBlocks(d),o=v=>du?v:'chưa đủ';
+ const rows=[['Tổng kết',tkMonthLabel(state.closeMonth),state.store.toUpperCase(),c?'Đã chốt':'Tạm tính'],[],['Doanh thu',s.doanhThu],['Giá vốn',s.giaVon],['Hao hụt & huỷ',s.haoHut],['Chi phí biến đổi',s.bienPhiKhac],['Lương',o(s.luong)],['Chi phí cố định',o(s.chiPhiCoDinh)],['Khấu hao',s.khauHao],['Lãi sau khấu hao',o(s.lai)],[],['Tiền mặt đã nhận',d.cash.tienMat],['Chuyển khoản',d.cash.chuyenKhoan],['Đã trả mua hàng',d.cash.muaHang],['Đã trả chi phí khác',d.cash.chiKhac],[],['Nhân viên','Giờ công','Tính vào chi phí','Đề xuất','Duyệt'],...d.staff.map(x=>[x.name,x.hours??'',x.missing?'chưa đủ':x.cost,x.missing?'chưa đủ':x.suggest,x.final??''])];
+ const o2=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t)&&typeof v!=='number')t="'"+t;return'"'+t.replace(/"/g,'""')+'"'};
+ tgTai(`tong-ket-${state.store}-${state.closeMonth}.csv`,'data:text/csv;charset=utf-8,'+encodeURIComponent('\ufeff'+rows.map(r=>r.map(o2).join(',')).join('\n')));
+}
+// Phiếu lương dạng ảnh (một người hoặc cả nhóm — mỗi người một tệp).
+function tgPhieu(id){const d=tgData();if(!d)return;const list=d.staff.filter(x=>!x.missing&&(!id||x.id===id));if(!list.length){toast('Chưa có phiếu nào đủ số.');return}
+ for(const x of list){const cv=document.createElement('canvas'),g=cv.getContext('2d');cv.width=720;cv.height=560;g.fillStyle='#fff';g.fillRect(0,0,720,560);g.fillStyle='#14231d';
+  g.font='700 34px system-ui,sans-serif';g.fillText('Phiếu lương '+tkMonthLabel(state.closeMonth).toLowerCase(),40,70);g.font='400 24px system-ui,sans-serif';g.fillText('Gieo Gieo · '+state.store.toUpperCase(),40,108);g.font='700 30px system-ui,sans-serif';g.fillText(x.name,40,165);g.font='400 26px system-ui,sans-serif';
+  [['Giờ công',x.hours==null?'Lương tháng':String(x.hours).replace('.',',')],['Lương theo công',money(x.cost)+'đ'],['Thưởng',money(x.bonus)+'đ'],['Phạt',money(x.penalty)+'đ'],['Đề xuất',money(x.suggest)+'đ'],['Duyệt trả',money(x.final??x.suggest)+'đ']].forEach(([l,v],i)=>{const y=230+i*52;g.fillText(l,40,y);g.textAlign='right';g.fillText(v,680,y);g.textAlign='left';g.fillRect(40,y+16,640,1)});
+  tgTai(`phieu-${state.closeMonth}-${searchFold(x.name).replace(/[^a-z0-9]+/g,'-')}.png`,cv.toDataURL('image/png'))}
+}
 function cashView(){
  const c=live.cash;if(!c)return'';
  const list=stores.filter(st=>HR_STORE_IDS.includes(st.id)||(st.brand==='gieo'&&st.active!==false));
@@ -4600,7 +4841,10 @@ function attendanceSettings(){return `<section class="panel attendance-settings"
 function persist(key,value){if(key==='theme')try{localStorage.setItem('manage_sol_theme',JSON.stringify(value))}catch{}}
 function dailyRevenueTable(){const[from,to]=rangeDates();if(from===to)return'';const points=selectedStores().map(storeRange),groups=chartSeries(points),dates=[];for(let d=from;d<=to&&d<=currentDate();d=addDays(d,1))dates.push(d);dates.reverse();const value=(s,date)=>{const d=live.rev?.data[s.brand==='gieo'?'gg_'+s.id:s.id]?.[date];return d?(s.id==='tc33'?d.drink+d.khac:s.brand==='gieo'?d.revenue:d.total):0};const rows=dates.map(date=>{const values=groups.map(g=>g.members.reduce((n,s)=>n+value(s,date),0));return{date,values,total:values.reduce((n,v)=>n+v,0)}});return `<details class="panel daily-revenue"><summary>Doanh thu từng ngày <span>${dates.length} ngày</span></summary><div class="desktop-daily"><table class="table"><thead><tr><th>Ngày</th>${groups.map(g=>`<th class="right">${esc(g.name)}</th>`).join('')}<th class="right">Tổng</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${dateVN(r.date)}</td>${r.values.map(n=>`<td class="right num">${money(n)}đ</td>`).join('')}<td class="right num"><b>${money(r.total)}đ</b></td></tr>`).join('')}</tbody></table></div><div class="mobile-daily">${rows.map(r=>`<div class="daily-item"><div><b>${dateVN(r.date)}</b><strong>${money(r.total)}đ</strong></div><dl>${groups.map((g,i)=>`<div><dt>${esc(g.name)}</dt><dd>${money(r.values[i])}đ</dd></div>`).join('')}</dl></div>`).join('')}</div></details>`}
 
-function navigate(view){closeStoreChooser();if(state.view!==view){live.request++;live.loadingKey=null;}state.view=view;state.query='';normaliseScope();toggleSidebar(false);render();window.scrollTo(0,0)}
+function navigate(view){closeStoreChooser();if(state.view!==view){live.request++;live.loadingKey=null;}
+// Tổng kết tháng luôn mở ở lưới đủ quán, không ăn theo quán đang chọn ở màn khác; rời màn thì trả lại lựa chọn cũ.
+if(view==='thangket'&&state.view!=='thangket'){state.quanTruoc=state.store;state.store='all'}else if(view!=='thangket'&&state.view==='thangket'&&state.quanTruoc){state.store=state.quanTruoc;state.quanTruoc=''}
+state.view=view;state.query='';normaliseScope();toggleSidebar(false);render();window.scrollTo(0,0)}
 
 let reloadTimer=null,reloadHeld=false;
 function reloadClick(event){if(reloadHeld){reloadHeld=false;event.preventDefault();return}refreshLive(event.currentTarget)}

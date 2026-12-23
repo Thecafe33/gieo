@@ -1226,7 +1226,7 @@ function plTomTatNgay(d, be){
   o.uocTinh = !!(be && be.uocTinh);
   return o;
 }
-async function computeDailyPLRange(startDate, endDate){
+async function computeDailyPLRange(startDate, endDate, opts){
   const startKey = dkey(startDate), endKey = dkey(endDate);
   const [salesRes, expAll, assets, cats, employees, schedules, ledgerRes, laborActual] = await Promise.all([
     fetchSalesRange(startDate, endDate),
@@ -1249,7 +1249,7 @@ async function computeDailyPLRange(startDate, endDate){
     HR_SETTINGS.useActualLaborCost
       // Lỗi đọc không phải là lương 0 hay ngân sách: không ghi đè sổ cũ bằng
       // một kết quả thiếu nguồn rồi âm thầm làm tụt luỹ kế.
-      ? computeActualLaborCostByDate(startKey, endKey)
+      ? computeActualLaborCostByDate(startKey, endKey, opts)
       : Promise.resolve(null)
   ]);
   const ledger = ledgerRes.data;
@@ -1371,6 +1371,7 @@ function tinh(opts){
     _fs = opts.fstore; _rt = opts.db; _quan = opts.storeId; QL_VIEW = opts.storeId; _khoang = [opts.from, opts.to];
     if(Date.now() - _napChungLuc > 600000){ _qlAllChungDaNap = false; _napChungLuc = Date.now(); }
     await qlAllNapChung();
+    if(opts.fresh){ memoDropAll(); _costMemo = {}; }   // vừa sửa số xong phải đọc lại, không lấy đệm 20 giây
     if(_quanTruoc !== _quan){ memoDropAll(); _costMemo = {}; _quanTruoc = _quan; }
     const dm = _dmQuan[_quan];
     if(dm && Date.now() - dm.at < 600000){ INVENTORY_ITEMS = dm.items; PREP_ITEMS = dm.preps; COGS_TOGO = dm.cogs; }
@@ -1380,10 +1381,11 @@ function tinh(opts){
       INVENTORY_ITEMS = items; PREP_ITEMS = preps;
       _dmQuan[_quan] = { at: Date.now(), items, preps, cogs: COGS_TOGO };
     }
-    const r = await computeDailyPLRange(new Date(opts.from + 'T00:00:00'), new Date(opts.to + 'T00:00:00'));
-    _liveCtx[_quan]={inputs:r.realtime,salesRes:r.salesRes};
+    // lenient: ca thiếu lịch tính 0 đồng thay vì dừng cả kỳ — nơi gọi phải tự báo «chưa đủ» (Tổng kết tháng của manage).
+    const r = await computeDailyPLRange(new Date(opts.from + 'T00:00:00'), new Date(opts.to + 'T00:00:00'), opts.lenient ? {lenient:true} : undefined);
+    if(!opts.lenient) _liveCtx[_quan]={inputs:r.realtime,salesRes:r.salesRes};   // số tạm không đè ngữ cảnh cập nhật trực tiếp
     const tomTat = r.days.map(d => plTomTatNgay(d, plBreakEven(d, 1 - ((configForDate(d.date).targets.cogsPct) || 0) / 100)));
-    return { days: r.days, tomTat };
+    return { days: r.days, tomTat, mix: r.salesRes.perDay.flatMap(d => d.mix || []) };
   });
   _khoa = p.catch(() => {});
   return p;
