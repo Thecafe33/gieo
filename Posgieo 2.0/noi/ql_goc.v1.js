@@ -434,19 +434,11 @@ async function fixRecWizApply(){
       voidedCodes: huy.map(x=>x.code||''),
       keptCodes: theoLo ? [] : c.giu.map(x=>x.code||'')
     };
-    // Engine sửa tem, dòng sổ nhập, tồn VÀ phiếu (`corrections` chỉ thêm) trong MỘT giao dịch.
+    // Engine sửa tem, dòng sổ nhập, tồn, phiếu VÀ đơn đặt hàng (`corrections` chỉ thêm) trong MỘT giao dịch.
     const fx = await UnitEngine.lifecycle.fixReceipt(recId, { l, huy, theoLo, tem, thua, baseDung,
       daGhi: c.daGhi, soDung: c.soDung, donVi: c.donVi, lyDoNguoiDung, daGhiBase, op, lanSua: (rec.corrections||[]).length, buoc });
     const dongLedger = fx.ledgerIds.map(id => ({ id }));
     Object.assign(buoc, { at: fx.nowISO, op, ledgerTxIds: fx.ledgerIds });
-
-    // 4) Đơn đặt hàng cũng phải hạ số "đã nhận" xuống, nếu không đơn vẫn khoe đã nhận đủ 30
-    //    và trạng thái vẫn là 'received' — đối chiếu đặt/nhận sai từ gốc.
-    if(rec.poId){
-      try{ await poTruSoDaNhan(rec.poId, l.itemId, thua, buoc); }
-      catch(err){ console.error('[sửa phiếu nhận] cập nhật đơn đặt hàng lỗi', err);
-        throw new Error('Đã sửa phiếu nhưng chưa cập nhật được đơn đặt hàng — bấm «Thử lại»'); }
-    }
 
     logAudit('adjust','receiving_record',recId,{itemId:l.itemId, tu:daGhiBase, den:baseDung, lyDo:lyDoNguoiDung, temHuy:huy.length, soDongLedger:dongLedger.length});
     toast(thua>0
@@ -459,28 +451,8 @@ async function fixRecWizApply(){
     if(FIXREC_WIZ) FIXREC_WIZ.dangLuu = false;
     if(nut){ nut.disabled = false; nut.textContent = 'Xác nhận sửa'; }
     // Giữ nguyên lần sửa này để bấm lại: đã ghi được phần nào thì chạy tiếp cùng mã, không trừ lần hai.
-    fixRecWizLoi('Không sửa được: '+(err.code||err.message||err));
+    fixRecWizLoi('Không sửa được: '+(err.code||err.message||err), err.temDoi ? recId : null);
   }
-}
-
-async function poTruSoDaNhan(poId, itemId, thua, buoc){
-  const ref = fstore.collection('purchase_orders_gieogieo').doc(poId);
-  await fstore.runTransaction(async t=>{
-    const doc = await t.get(ref);
-    if(!doc.exists) return;
-    const data = doc.data();
-    if(buoc.op && (data.corrections||[]).some(b=>b.op === buoc.op)) return;   // đã hạ ở lần bấm trước
-    const lines = (data.lines||[]).map(l=> l.itemId!==itemId ? l
-      : {...l, receivedGoodBase: Math.max(0, (Number(l.receivedGoodBase)||0) - thua)});
-    const duNhan  = lines.every(l => (Number(l.receivedGoodBase)||0) >= (Number(l.qtyExpectedBase)||0));
-    const coNhan  = lines.some(l => (Number(l.receivedGoodBase)||0) > 0);
-    // Đơn đã huỷ thì để yên trạng thái — sửa số không được hồi sinh một đơn đã đóng.
-    const status = data.status === 'cancelled' ? data.status
-      : (duNhan ? 'received' : (coNhan ? 'partial' : 'pending'));
-    t.update(ref, { lines, status,
-      corrections: (data.corrections||[]).concat([buoc]),
-      updatedAt: vnDate().toISOString() });
-  });
 }
 
 function itemStockManaged(it){ return !it || it.stockManaged !== false; }
@@ -548,12 +520,23 @@ async function approveStockCount(countId, reviewerNote){
   const results = await Promise.allSettled(jobs);
   const failed = results.filter(r=>r.status==='rejected');
   if(failed.length){
-    // Chưa dòng nào ghi được thì nhả quyền (còn từ chối được); đã ghi một phần thì chỉ còn đường duyệt nốt.
-    if(failed.length === results.length && !data.xuLy) await ref.update({xuLy:null}).catch(()=>{});
+    // Chỉ nhả quyền (còn từ chối được) khi CHẮC CHẮN chưa tem nào, dòng nào đổi; đã đổi một phần thì chỉ còn đường duyệt nốt.
+    if(failed.length === results.length && !data.xuLy && await chuaDoiGi(countId, items, results, lostJobs.length))
+      await ref.update({xuLy:null}).catch(()=>{});
     throw new Error('Còn '+failed.length+' NL chưa điều chỉnh được (có thể đang chờ cân mẻ). Kiểm tra rồi duyệt lại; các dòng đã ghi sẽ không bị cộng/trừ lần hai.');
   }
   await ref.update({status:'approved', reviewedAt:vnDate().toISOString(), reviewNote: reviewerNote||''});
   return {failedCount: failed.length};
+}
+
+// Đọc không được thì coi như đã đổi.
+async function chuaDoiGi(countId, items, results, soViecMat){
+  if(results.slice(0, soViecMat).some(r=>!r.reason || r.reason.daDoi > 0)) return false;   // lỗi trước vòng duyệt không mang daDoi
+  const ids = items.filter(it => it.countMode !== 'unit' && Number(it.varianceBase) !== 0).map(it=>'stock_count_'+countId+'_'+it.itemId);
+  try{
+    const docs = await Promise.all(ids.map(id=>fstore.collection('stock_transactions_gieogieo').doc(id).get()));
+    return docs.every(d=>!d.exists);
+  }catch(e){ return false; }
 }
 
 async function rejectStockCount(countId, reviewerNote){
@@ -563,8 +546,13 @@ async function rejectStockCount(countId, reviewerNote){
   // trạng thái). Không thì chúng nằm chờ và bị duyệt nhầm theo phiếu kiểm kê kế tiếp.
   if(Array.isArray(codes) && codes.length){
     const snap = await fstore.collection('stock_lost_reports_gieogieo').where('status','==','pending_review').get();
+    // Phiếu báo mất đang được duyệt riêng (đã giành) thì để nguyên cho lượt duyệt đó làm nốt.
     await Promise.all(snap.docs.filter(d=>codes.includes(d.data().code))
-      .map(d=>d.ref.update({status:'rejected', reviewedAt:vnDate().toISOString(), reviewNote:'Phiếu kiểm kê bị từ chối'})));
+      .map(d=>fstore.runTransaction(async t=>{
+        const x = await t.get(d.ref);
+        if(!x.exists || x.data().status !== 'pending_review' || x.data().xuLy) return;
+        t.update(d.ref, {status:'rejected', reviewedAt:vnDate().toISOString(), reviewNote:'Phiếu kiểm kê bị từ chối'});
+      })));
   }
   return ref.update({
     status:'rejected', reviewedAt:vnDate().toISOString(), reviewNote: reviewerNote||''

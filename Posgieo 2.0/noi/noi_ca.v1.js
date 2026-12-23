@@ -72,7 +72,7 @@
       .forEach(e => CHI.push({ dm: sach(e.category), tien: Number(e.amount) || 0, ht: P.isExpenseIncludedInCash(e) ? 'Tiền mặt' : 'Khác', gc: e.note || '', nv: sach(e.staff), ts: Date.parse(e.createdAt) || Date.now() }));
   }
   async function napDon() {
-    await U.sale.flush().catch(() => {});
+    await N.guiCho().catch(() => {});
     const [y, m, d] = ngay().split('-');
     const v = (await N.db.ref('orders_gieogieo/' + y + '/' + m + '/' + d).once('value')).val() || {};
     P.datDon(Object.values(v).filter(b => b && b.trangThai !== 'huy' && !b.boSungCua));

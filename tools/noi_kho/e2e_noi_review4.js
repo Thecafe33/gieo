@@ -134,14 +134,14 @@ const DU_LIEU = () => {
   await p.evaluate(() => traLai());
   kiem('03 · ghi việc lỗi rồi «Thử lại»: đúng một bill, kho trừ một lần', r1.x === true && await soBill() === b0 + 1 && t0 - await tonTra() === 10, [r1, await soBill() - b0, t0 - await tonTra()]);
 
-  // b) engine đã nhận bill nhưng báo lỗi về → thử lại dùng lại đúng mã cũ
+  // b) engine đã nhận bill nhưng báo lỗi về → lớp nối hỏi lại lõi, coi như thu xong (REVIEW lần 5)
   await p.evaluate(() => { const s = UnitEngine.sale, g = s.sell; window.maGoi = [];
     s.sell = async a => { maGoi.push(a.id); const r = await g(a); if (maGoi.length === 1) { s.sell = async x => { maGoi.push(x.id); return g(x); }; throw new Error('đứt giữa chừng'); } return r; }; });
   b0 = await soBill(); t0 = await tonTra();
   await bs(); const r2 = await banBs();
   await cho(async () => await soBill() === b0 + 1); await ngu(800);
   const ma = await p.evaluate(() => maGoi);
-  kiem('03 · lỗi sau khi bán rồi «Thử lại»: cùng mã, một bill, kho trừ một lần', r2.x === true && ma.length === 2 && ma[0] === ma[1] && await soBill() === b0 + 1 && t0 - await tonTra() === 10, [ma, await soBill() - b0, t0 - await tonTra()]);
+  kiem('03 · lỗi sau khi bán: không gọi bán lần hai, một bill, kho trừ một lần', r2.x === true && ma.length === 1 && await soBill() === b0 + 1 && t0 - await tonTra() === 10, [ma, await soBill() - b0, t0 - await tonTra()]);
   await cho(async () => Object.keys(((await doc('daily_closings_gieogieo', HOM_QUA)) || {}).postCloseBills || {}).length === 2);
   const cl = (await doc('daily_closings_gieogieo', HOM_QUA)) || {};
   kiem('03 · hai bill bổ sung → hai khoản tiền, việc trên máy đã xong', Object.keys(cl.postCloseBills || {}).length === 2 && await cho(async () => await p.evaluate(() => localStorage.getItem('gg_bo_sung_gg01') === '{}')), [cl.postCloseBills, await p.evaluate(() => localStorage.getItem('gg_bo_sung_gg01'))]);

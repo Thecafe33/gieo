@@ -48,7 +48,7 @@
       ds.push(viec('kk', `Kiểm kho ${gio(c.createdAt)}`, `${c.countedBy || ''} gửi · ${it.length} món, lệch ${lech}`, [['Xem & duyệt', `ghi(()=>xlKiemKho(${q(c.id)}))`]]));
     });
     D.mat.filter(r => !trongPhieu.has(r.code)).forEach(r => ds.push(viec('kk', `Báo mất tem ${r.code || ''}`, `${r.reportedBy || ''} báo ${gio(r.createdAt)} · ${r.itemName || item(r.itemId)?.name || ''}`,
-      [['Từ chối', `ghi(()=>xlMat(${q(r.id)},false))`], ['Duyệt', `ghi(()=>xlMat(${q(r.id)},true))`]])));
+      [...(r.xuLy ? [] : [['Từ chối', `ghi(()=>xlMat(${q(r.id)},false))`]]), ['Duyệt', `ghi(()=>xlMat(${q(r.id)},true))`]])));
     const theoMon = {};
     D.lech.filter(r => !String(r.status || '').startsWith('explained') && r.itemId).forEach(r => { (theoMon[r.itemId] = theoMon[r.itemId] || []).push(r); });
     Object.entries(theoMon).forEach(([id, rs]) => {
@@ -100,11 +100,14 @@
     const r = D.mat.find(x => x.id === id);
     hoi(duyet ? 'Duyệt báo mất?' : 'Từ chối báo mất?', `${esc(r.code || '')} · ${esc(r.itemName || item(r.itemId)?.name || '')}. ${duyet ? 'Mã chuyển sang «báo mất», tồn giảm đúng phần còn của mã.' : 'Mã giữ nguyên, tồn không đổi.'}`, duyet ? 'Duyệt' : 'Từ chối', async () => {
       try {
-        if (duyet) await N.U.lifecycle.approveLostReports(r.itemId, '', [r.code]);
-        else {
+        if (duyet) {
+          const kq = await N.U.lifecycle.approveLostReports(r.itemId, '', [r.code]);
+          if (!kq.duyet) throw new Error('Phiếu này đã được xử lý ở máy khác.');
+        } else {
           const ref = root.fstore.collection('stock_lost_reports_gieogieo').doc(id);
           await root.fstore.runTransaction(async t => { const d = await t.get(ref);
             if (!d.exists || d.data().status !== 'pending_review') throw new Error('Phiếu này đã được xử lý ở máy khác.');
+            if (d.data().xuLy) throw new Error('Phiếu đang được duyệt — chỉ bấm Duyệt để làm nốt được.');
             t.update(ref, { status: 'rejected', reviewedAt: vnDate().toISOString(), reviewNote: 'Quản lý từ chối' }); });
         }
         logAudit(duyet ? 'approve' : 'reject', 'lost_report', id, { code: r.code });

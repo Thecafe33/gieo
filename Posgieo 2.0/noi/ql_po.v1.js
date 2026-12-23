@@ -22,7 +22,7 @@
   N.batPhan.push(async () => {
     const moiNhat = ds => ds.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     await N.ngheDiem('purchase_orders_gieogieo', c => c.orderBy('createdAt', 'desc').limit(50), ds => { N.du.don = moiNhat(ds); cuGoiY(); });
-    await N.ngheDiem('receiving_records_gieogieo', c => c.orderBy('createdAt', 'desc').limit(20), ds => { N.du.phieu = moiNhat(ds); docTem(); });
+    await N.ngheDiem('receiving_records_gieogieo', c => c.orderBy('createdAt', 'desc').limit(20), ds => { N.du.phieu = moiNhat(ds); lamNotSua(); docTem(); });
     await N.ngheDiem('expenses_gieogieo', c => c.where('source', '==', 'po_payment'), ds => { N.du.tra = ds.filter(e => e.status !== 'rejected'); });
   });
   // Số tem của từng phiếu (đọc lại khi danh sách phiếu đổi).
@@ -238,6 +238,15 @@
 
   // ── Sửa phiếu nhận: 3 bước, số liệu và lệnh ghi theo fixRecWiz* của app cũ ──
   root.FIXREC_WIZ = null;
+  // Lần sửa phiếu còn dở phần lô đang mở (`choRT`, vd tắt app giữa chừng): thấy phiếu là làm nốt.
+  const dangNot = new Set();
+  function lamNotSua() {
+    N.du.phieu.filter(p => p.choRT && !dangNot.has(p.id)).forEach(p => {
+      dangNot.add(p.id);
+      N.U.lifecycle.fixReceiptResume(p.id).catch(e => N.nhatKy.push('sửa phiếu dở ' + p.id + ': ' + e.message))
+        .finally(() => dangNot.delete(p.id));
+    });
+  }
   root.closeFixRecWizard = () => { root.FIXREC_WIZ = null; dong(); docTem(); };
   root.fixRecWizGo = b => { if (!root.FIXREC_WIZ) return; root.FIXREC_WIZ.step = b; veSua(); };
   root.suaPhieu = async function (id) {
@@ -245,6 +254,7 @@
     if (!rec) return toast('Danh sách đã cũ, mở lại màn này');
     const w = root.FIXREC_WIZ = { step: 1, recId: id, rec, lineIdx: null, soDung: '', lyDo: '', dangLuu: false, tem: [] };
     try {
+      if (rec.choRT) await N.U.lifecycle.fixReceiptResume(id);
       w.tem = (await fstore.collection('stock_containers_gieogieo').where('receiveRefId', '==', id).get()).docs.map(d => ({ id: d.id, ...d.data() }));
     } catch (e) { return loi(e); }
     if (root.FIXREC_WIZ !== w) return;
@@ -253,7 +263,7 @@
     if (dongs.length === 1) { w.lineIdx = 0; w.step = 2; }
     veSua();
   };
-  root.fixRecWizLoi = m => mo('Chưa sửa xong', `<p class="goi" style="font-size:15px">${esc(m)}</p><div class="nutr"><button class="nut trang" onclick="closeFixRecWizard()">Đóng</button><button class="nut" id="sp-lai" onclick="fixRecWizGo(3)">Thử lại</button></div>`);
+  root.fixRecWizLoi = (m, moLai) => mo('Chưa sửa xong', `<p class="goi" style="font-size:15px">${esc(m)}</p><div class="nutr"><button class="nut trang" onclick="closeFixRecWizard()">Đóng</button><button class="nut" id="sp-lai" onclick="${moLai ? `suaPhieu('${esc(moLai)}')` : 'fixRecWizGo(3)'}">${moLai ? 'Mở lại phiếu' : 'Thử lại'}</button></div>`);
   root.chonDongSua = i => { const w = root.FIXREC_WIZ; Object.assign(w, { lineIdx: i, step: 2, donViFactor: null, donViName: null, soDung: '' }); veSua(); };
   root.chonDonViSua = k => { const c = fixRecWizTinh(), o = c.freeUnitOpts[k], w = root.FIXREC_WIZ; Object.assign(w, { donViFactor: o.baseQty, donViName: o.label, soDung: '' }); veSua(); };
   root.hauQua = function () {

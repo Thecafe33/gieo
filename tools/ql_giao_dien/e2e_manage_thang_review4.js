@@ -63,9 +63,16 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   check(!d.hasPl&&/Không đọc được bill ngày/.test(d.plError),'02: đọc bill lỗi thì không ra số, báo đúng ngày — '+d.plError);
   check(await p.getByRole('button',{name:'Chốt tháng'}).isDisabled()&&/Chưa tính được lãi lỗ/.test(t),'02: không cho chốt');
   check(await p.evaluate(()=>!Object.keys(__FS.daily_sales_cache_gieogieo||{}).length),'02: không lưu đệm doanh thu 0');
+  // REVIEW lần 5 · 07: thiếu số thì tệp CSV và màn hình ghi «chưa đủ», không ghi 0
+  const xuat=()=>p.evaluate(()=>{let u='';const g=window.tgTai;window.tgTai=(t,x)=>{u=x};tgXuat();window.tgTai=g;return Object.fromEntries(decodeURIComponent(u.split(',').slice(1).join(',')).split('\n').map(r=>{const c=r.split(',').map(x=>x.replace(/^"|"$/g,''));return[c[0],c[1]]}))});
+  let csv=await xuat();
+  check(['Doanh thu','Giá vốn','Hao hụt & huỷ','Chi phí biến đổi','Khấu hao','Chuyển khoản'].every(k=>csv[k]==='chưa đủ'),'07: CSV ghi «chưa đủ» '+JSON.stringify(csv));
+  check(!/Doanh thu 0|Chuyển khoản 0/.test(t)&&/Doanh thu chưa đủ/.test(t),'07: màn hình không ghi doanh thu 0 — '+t.slice(0,300));
   await p.evaluate(()=>{window.__loiBill=false;tgReload('gg01')});await tinh();
   d=await p.evaluate(()=>tgData());
   check(d.hasPl&&!d.plError&&d.sum.doanhThu===85000&&d.cash.chuyenKhoan===85000,'02: có mạng lại thì đủ số '+JSON.stringify([d.sum.doanhThu,d.cash.chuyenKhoan,d.plError]));
+  csv=await xuat();
+  check(csv['Doanh thu']==='85000'&&csv['Chuyển khoản']==='85000','07: đọc đủ thì CSV ra số '+JSON.stringify(csv));
   const hoa=d.staff.find(x=>x.id==='hoa');
   check(hoa&&hoa.cost===6000000&&hoa.hours===null,'01: lương cố định đủ cả tháng = 6.000.000 ('+(hoa&&hoa.cost)+')');
   // 05: bill muộn của ngày đã đệm, POS chỉ ghi dấu thay đổi

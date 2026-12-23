@@ -17,11 +17,13 @@
   const coll = ten => root.GieoData.collFor(ten, xem());
 
   // Chỉ đọc khi người dùng mở tab (tem, lô, sổ có thể dài).
-  let cho = null;
+  // Đọc lỗi KHÔNG tự thử lại theo lượt vẽ: vẽ → đọc → lỗi → vẽ sẽ thành vòng đọc không dừng.
+  let cho = null, napLoi = '';
+  const huy = [];
+  const goNghe = () => { huy.splice(0).forEach(f => f()); };
   function napTra() {
-    if (cho) return cho;
-    const nghe = (query, nhan) => new Promise((ok, hong) => query.onSnapshot(s => { nhan(s.docs.map(d => ({ id: d.id, ...d.data() }))); ok(); N.veLai(); }, hong));
-    const tu = vnDate(); tu.setDate(tu.getDate() - 30);
+    if (cho || napLoi) return cho || Promise.resolve();
+    const nghe = (query, nhan) => new Promise((ok, hong) => { huy.push(query.onSnapshot(s => { nhan(s.docs.map(d => ({ id: d.id, ...d.data() }))); ok(); N.veLai(); }, hong)); });
     const viec = [
       nghe(coll('stock_containers_gieogieo').where('status', 'in', ['sealed', 'open']), ds => { D.mo = ds; }),
       nghe(coll('stock_containers_gieogieo').where('needsReview', '==', true), ds => { D.xem = ds; }),
@@ -33,30 +35,55 @@
       nghe(coll('stock_counts_gieogieo').orderBy('createdAt', 'desc').limit(30), ds => { D.kk = ds; }),
     ];
     if (!root.QL_ALL) {
-      viec.push(new Promise(ok => root.db.ref('active_units_gieogieo').on('value', s => { D.rt = s.val() || {}; ok(); N.veLai(); }, () => ok())));
+      const ref = root.db.ref('active_units_gieogieo');
+      viec.push(new Promise(ok => { const cb = ref.on('value', s => { D.rt = s.val() || {}; ok(); N.veLai(); }, () => ok()); huy.push(() => ref.off('value', cb)); }));
       viec.push(docBan());
     }
-    cho = Promise.all(viec).then(() => { D.xong = true; N.veLai(); }).catch(e => { cho = null; N.nhatKy.push('tra cứu: ' + e.message); loi(e); });
+    cho = Promise.all(viec).then(() => { D.xong = true; N.veLai(); })
+      .catch(e => { goNghe(); cho = null; napLoi = (e && (e.message || e.code)) || String(e); N.nhatKy.push('tra cứu: ' + napLoi); N.veLai(); });
     return cho;
   }
-  let banLuc = 0, banDang = false;
-  // Quay lại Sổ kho thì đọc lại lượng bán (bill mới trong ngày), tối đa mỗi 15 giây một lần.
-  const lamMoiBan = () => { if (root.QL_ALL || !D.xong || banDang || Date.now() - banLuc < 15000) return; banDang = true; docBan().then(() => { banDang = false; N.veLai(); }, () => { banDang = false; }); };
-  async function docBan() {
-    const days = [];
+  root.taiLaiTra = () => { napLoi = ''; ve(true); };
+
+  // Lượng bán lấy từ bill: lần đầu đọc 14 ngày, quay lại Sổ chỉ đọc hôm nay và ngày có dấu thay đổi (bill bù, huỷ).
+  // Đọc lỗi thì giữ số cũ, giãn dần khoảng chờ (30s → 10 phút); người dùng bấm «Tải lại» để đọc ngay.
+  const CHO_BAN = 15000, CHO_TOI_DA = 600000, banNgay = {}, banCu = new Set();   // banCu: ngày đọc lại hỏng, số đang giữ là số cũ
+  let banLuc = 0, banDang = null, banHong = 0, banMoc = '';
+  const gop = rows => {
+    const t = {};
+    rows.forEach(r => { const k = r.businessDate + '|' + (r.itemId || r.prepId); t[k] = t[k] || { itemId: r.itemId, prepId: r.prepId, createdAt: r.businessDate + 'T23:59:00+07:00', qty: 0, type: 'SALE', note: 'cả ngày, theo bill' };
+      t[k].qty += r.reversal ? Math.abs(r.qty) : -Math.abs(r.qty); });
+    return Object.values(t).filter(x => Math.abs(x.qty) > 1e-9);
+  };
+  function docBan() {
+    if (banDang) return banDang;
+    const days = [], batDau = new Date().toISOString();
     for (let i = 0; i < 14; i++) { const d = vnDate(); d.setDate(d.getDate() - i); days.push(dkey(d)); }
-    const gop = rows => {
-      const t = {};
-      rows.forEach(r => { const k = r.businessDate + '|' + (r.itemId || r.prepId); t[k] = t[k] || { itemId: r.itemId, prepId: r.prepId, createdAt: r.businessDate + 'T23:59:00+07:00', qty: 0, type: 'SALE', note: 'cả ngày, theo bill' };
-        t[k].qty += r.reversal ? Math.abs(r.qty) : -Math.abs(r.qty); });
-      return Object.values(t).filter(x => Math.abs(x.qty) > 1e-9);
-    };
-    try {
-      // Hỏi riêng nguyên liệu và bán thành phẩm (cùng một lượt đọc bill — engine nhớ 15 giây).
-      const [nl, btp] = await Promise.all([N.U.sale.rows({ days }), N.U.sale.rows({ days, kind: 'prep' })]);
-      D.ban = gop(nl); D.banBtp = gop(btp); banLuc = Date.now();
-    } catch (e) { N.nhatKy.push('lượng bán: ' + e.message); }
+    return (banDang = (async () => {
+      try {
+        const G = root.GieoData, dau = banMoc ? await G.plDocDau(root.fstore, xem()) : {};
+        const can = days.filter((d, i) => i === 0 || !banNgay[d] || banCu.has(d) || (banMoc && G.plCoDau(dau, d, banMoc)));
+        // Nguyên liệu và bán thành phẩm cùng một lượt đọc bill (engine nhớ 15 giây).
+        const kq = await Promise.allSettled(can.map(async d => {
+          const [nl, btp] = await Promise.all([N.U.sale.rows({ day: d }), N.U.sale.rows({ day: d, kind: 'prep' })]);
+          banNgay[d] = { nl: gop(nl), btp: gop(btp) };
+        }));
+        const loiNgay = kq.filter(r => r.status === 'rejected');
+        // Ngày đọc hỏng giữ số cũ (nếu có), lần sau đọc lại đúng ngày đó, không đọc lại cả 14 ngày.
+        can.forEach((d, i) => { if (kq[i].status === 'rejected') banCu.add(d); else banCu.delete(d); });
+        if (loiNgay.length) throw loiNgay[0].reason;
+        banHong = 0; banMoc = batDau;
+      } catch (e) { banHong++; N.nhatKy.push('lượng bán: ' + e.message); }
+      D.ban = days.flatMap(d => banNgay[d]?.nl || []); D.banBtp = days.flatMap(d => banNgay[d]?.btp || []);
+      banLuc = Date.now();   // tính từ lúc đọc XONG: mạng chậm cũng không thành đọc nối đuôi
+    })().finally(() => { banDang = null; }));
   }
+  const lamMoiBan = () => {
+    if (root.QL_ALL || !D.xong || banDang || Date.now() - banLuc < Math.min(CHO_BAN * 2 ** banHong, CHO_TOI_DA)) return;
+    docBan().then(() => N.veLai());
+  };
+  root.taiLaiBan = () => { docBan().then(() => ve(true)); };
+  const baoBan = () => (banHong ? '<div class="the"><div class="trong">Chưa đọc được lượng bán từ bill — số bán đang hiện có thể thiếu.</div><button class="nut trang rong" onclick="taiLaiBan()">Tải lại</button></div>' : '');
 
   // ── Tem ─────────────────────────────────────────────────────────────────
   const conLai = c => { if (c.status !== 'open') return Number(c.status === 'finished' ? 0 : c.unitBase ?? c.baseQty) || 0; const u = (D.rt[c.itemId] || {})[c.id]; return Number(u ? u.unitBase : c.unitBase ?? c.baseQty) || 0; };
@@ -117,14 +144,16 @@
   root.traCuu = function () {
     const dau = `<div class="seg">${[['tem', 'Tem NL'], ['lo', 'Lô BTP'], ['so', 'Sổ kho']].map(([k, t]) => `<button class="${traTab === k ? 'on' : ''}" onclick="traTab='${k}';ve(true)">${t}</button>`).join('')}</div>`;
     napTra();
-    if (traTab === 'so') lamMoiBan();
+    if (napLoi) return dau + `<div class="the"><div class="trong">Chưa đọc được sổ kho: ${esc(napLoi)}</div><button class="nut trang rong" onclick="taiLaiTra()">Tải lại</button></div>`;
+    const laSoBan = traTab === 'so' && (soLoai === 'nl' || soLoai === 'btp');
+    if (laSoBan) lamMoiBan();
     if (!D.xong) return dau + '<div class="the"><div class="trong">Đang đọc sổ kho…</div></div>';
     if (traTab === 'tem') { const nhom = NHOM_TEM.find(x => x[0] === temLoc) || NHOM_TEM[0];
       return dau + chips(NHOM_TEM.map(([k, t, ds]) => [k, `${t} ${ds().length}`]), temLoc, 'temLoc') + luoi(nhom[2]().slice().sort((a, b) => String(a.code).localeCompare(String(b.code))).slice(0, 80).map(theTem)); }
     if (traTab === 'lo') return dau + chips([['nay', 'Hôm nay + đang dùng'], ['dang', 'Chỉ đang dùng'], ['het', 'Hết hạn, báo hết'], ['bo', 'Tỷ lệ bỏ & lô huỷ']], loLoc, 'loLoc')
       + luoi(loLoc === 'bo' ? tyLeBo() : D.lo.filter(NHOM_LO[loLoc] || homNay).slice(0, 60).map(theLo));
     const rows = dongSo().filter(x => soLoc === 'all' || x.loai === soLoc);
-    return dau + chips([['nl', 'Biến động NL'], ['pn', 'Phiếu nhận'], ['kk', 'Kiểm kho'], ['btp', 'Bán thành phẩm']], soLoai, 'soLoai') + chips([['all', 'Tất cả'], ['vao', 'Vào'], ['ra', 'Ra'], ['hao', 'Hao hụt'], ['dc', 'Điều chỉnh']], soLoc, 'soLoc')
+    return dau + (laSoBan ? baoBan() : '') + chips([['nl', 'Biến động NL'], ['pn', 'Phiếu nhận'], ['kk', 'Kiểm kho'], ['btp', 'Bán thành phẩm']], soLoai, 'soLoai') + chips([['all', 'Tất cả'], ['vao', 'Vào'], ['ra', 'Ra'], ['hao', 'Hao hụt'], ['dc', 'Điều chỉnh']], soLoc, 'soLoc')
       + luoi(rows.slice(0, 120).map(x => x.html)) + `<div class="ds-ghi">150 dòng sổ gần nhất${root.QL_ALL ? ' · chọn một điểm bán để xem lượng bán' : '; bán hàng gộp theo ngày từ bill, 14 ngày'}.</div>`;
   };
 

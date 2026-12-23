@@ -3837,6 +3837,7 @@ function makeInventory(root,route) {
     // thì duyệt mọi phiếu báo mất đang chờ của món như trước.
     const docs = Array.isArray(codes) ? snap.docs.filter(d=>codes.includes(d.data().code)) : snap.docs;
     let loi = 0, khoa = 0;
+    let daDoi = 0, duyet = 0;            // daDoi: số tem / phiếu ĐÃ đổi (kể cả mới giành) — nơi gọi dựa vào đó để biết còn từ chối được không
     // [v18] NL đang chờ cân của mẻ chế biến: KHÔNG gỡ mã đang mở khỏi RT (mẻ sẽ kẹt vì "mã mất khỏi danh sách
     // đang mở"). Giống mọi thao tác kho khác của Quản lý — để phiếu chờ, chốt mẻ xong duyệt lại. Mã chưa mở vẫn duyệt.
     let prepLocked = false;
@@ -3845,20 +3846,35 @@ function makeInventory(root,route) {
         C.fstore.collection(PREP_RECON_LOCK_COLL).doc(itemId).get()]);
       prepLocked = !!(lkRt.val() || lkFs.exists);
     }
+    try{
     for(const rep of docs){
       const r = rep.data();
       const cRef = C.fstore.collection(CTN_COLL).doc(r.containerId);
       let lostQty = 0, meta = null;
+      // Giành phiếu TRƯỚC khi đụng tem: máy khác đang bấm «Từ chối» thì hoặc nó xong trước (mình dừng ở đây),
+      // hoặc nó thấy phiếu đã có người duyệt và dừng. Không thể vừa gỡ tem vừa bị từ chối.
+      let gianh = null;
+      await C.fstore.runTransaction(async t=>{
+        const repDoc = await t.get(rep.ref), cDoc = await t.get(cRef);
+        if(!repDoc.exists || repDoc.data().status !== 'pending_review'){ gianh = null; return; }
+        if(cDoc.exists && cDoc.data().status === 'open' && prepLocked){ gianh = { khoa: true }; return; }
+        const cu = repDoc.data().xuLy;
+        gianh = { conLai: cu && cu.conLai };
+        if(!cu) t.update(rep.ref, { xuLy: { kieu:'duyet', at: nowISO } });
+      });
+      if(!gianh) continue;
+      if(gianh.khoa){ khoa++; continue; }
+      daDoi++;
       // Tem ĐANG MỞ: gỡ khỏi RT (nguồn thật của phần đang mở) TRƯỚC khi đổi trạng thái. Gỡ lỗi thì
       // để phiếu nguyên 'pending_review' — duyệt lại sẽ thử tiếp. Làm ngược lại (duyệt trước, gỡ
       // sau) thì gỡ lỗi là tem đã 'lost' nhưng vẫn nằm trong RT, tồn tính lại vẫn cộng nó.
       let liveUB = null;
       const pre = await cRef.get();
-      if(pre.exists && pre.data().status === 'open' && prepLocked){ khoa++; continue; }
       if(pre.exists && pre.data().status === 'open'){
         try{
           const live = (await _ueActiveUnitsRef(itemId).child(r.containerId).once('value')).val();
-          if(live) liveUB = Number(live.unitBase)||0;
+          if(live){ liveUB = Number(live.unitBase)||0; await rep.ref.update({ 'xuLy.conLai': liveUB }); }
+          else if(gianh.conLai !== undefined && gianh.conLai !== null) liveUB = Number(gianh.conLai)||0;   // lượt trước đã gỡ
           let ok = false;
           for(let i=0;i<3 && !ok;i++){
             try{ await _ueActiveUnitsRef(itemId).child(r.containerId).remove(); ok = true; }
@@ -3876,6 +3892,8 @@ function makeInventory(root,route) {
           return;
         }
         const c = cDoc.data();
+        // Tem vừa được mở giữa chừng: chưa gỡ khỏi RT thì chưa được đánh «mất» — duyệt lại.
+        if(c.status === 'open' && !(pre.exists && pre.data().status === 'open')) throw new Error('Mã ' + (c.code||'') + ' vừa được mở ở quầy — bấm Duyệt lại');
         meta = { status: c.status, code: c.code||'', itemName: c.itemName||'', unit: c.unit||'' };
         lostQty = c.status === 'sealed' ? (Number(c.baseQty)||0) : (Number(c.unitBase)||0);
         t.update(cRef, {status:'lost', lostFromStatus:c.status, lostAt:nowISO, lostBy:'management',
@@ -3883,6 +3901,7 @@ function makeInventory(root,route) {
         t.update(rep.ref, {status:'approved', reviewedAt:nowISO, approvedVia:'stock_count', countId: countId||''});
       });
       if(!meta) continue;
+      duyet++;
       if(meta.status === 'open' && liveUB !== null) lostQty = liveUB;
       await C.fstore.collection('stock_transactions_gieogieo').doc('lost_'+rep.id).set(_st({
         itemId, type:'WASTE', qty:-lostQty, reason:'lost_item', containerId:r.containerId,
@@ -3892,9 +3911,11 @@ function makeInventory(root,route) {
       await logStockAnomaly('lost_'+rep.id, {itemId, itemName: meta.itemName, unit: meta.unit, qty: -lostQty,
         kind:'lost', txType:'WASTE', note:`Mất mã ${meta.code} — không tìm thấy khi kiểm kê`, referenceId: rep.id, staff: r.reportedBy||''});
     }
-    await recomputeTemStock(itemId);
-    if(khoa) throw new Error(khoa + ' mã đang mở thuộc NL đang chờ cân của mẻ chế biến — chốt mẻ trên POS rồi duyệt lại');
-    if(loi) throw new Error(loi + ' mã đang mở chưa gỡ được khỏi realtime — duyệt lại để thử tiếp');
+    }catch(err){ if(err && typeof err === 'object') err.daDoi = daDoi; throw err; }
+    await recomputeTemStock(itemId).catch(err=>{ throw Object.assign(err, { daDoi }); });
+    if(khoa) throw Object.assign(new Error(khoa + ' mã đang mở thuộc NL đang chờ cân của mẻ chế biến — chốt mẻ trên POS rồi duyệt lại'), { daDoi });
+    if(loi) throw Object.assign(new Error(loi + ' mã đang mở chưa gỡ được khỏi realtime — duyệt lại để thử tiếp'), { daDoi });
+    return { duyet, daDoi };
   }
 
   async function ctnAdjustCore(c, qty, expected, opId, note){
@@ -4038,12 +4059,13 @@ function makeInventory(root,route) {
   async function lifecycleOpenSealed(id, c, o) {
     const ref = C.fstore.collection(STOCK_CONTAINERS_COLL).doc(id);
     const nowISO = o.nowISO || new Date(C.now()).toISOString(), staffEmp = o.staffEmp;
-    let claimed = true;
+    let claimed = true, moi = null;
     try {
       await C.fstore.runTransaction(async t => {
         const freshDoc = await t.get(ref);
         if (!freshDoc.exists) throw new Error('NOT_FOUND');
         if (freshDoc.data().status !== 'sealed') { claimed = false; return; }
+        moi = freshDoc.data();
         t.update(ref, {
           status: 'open', openedAt: nowISO, openedBy: staffEmp.fullName,
           openedByEmployeeId: staffEmp.id,
@@ -4059,7 +4081,7 @@ function makeInventory(root,route) {
       throw err;
     }
     if (!claimed) return 'taken';
-    await unitEngineOnOpen(id, c).catch(err => console.warn('[UnitEngine] onOpen lỗi (không chặn mở tem)', err));
+    await unitEngineOnOpen(id, Object.assign({}, c, moi)).catch(err => console.warn('[UnitEngine] onOpen lỗi (không chặn mở tem)', err));
     // [TEM = SỰ THẬT] Chốt tồn theo mã ngay khi mở (hấp thụ nợ FIFO cũng đổi số ở đây).
     await _ueRecomputeCurrentStock(c.itemId, STOCK_CONTAINERS_COLL).catch(() => {});
     return 'ok';
@@ -5188,6 +5210,33 @@ function makeInventory(root,route) {
     return { line: lines[0], jobs };
   }
 
+  // Phần RT của «sửa phiếu» (lô đang mở) không nằm được trong giao dịch Firestore: việc còn dở ghi trên phiếu (`choRT`),
+  // đóng app giữa chừng thì lần mở sau làm nốt. Trừ có đánh dấu mã lần sửa nên chạy bao nhiêu lần cũng chỉ trừ một.
+  async function lifecycleFixReceiptResume(recId) {
+    const recRef = C.fstore.collection('receiving_records_gieogieo').doc(recId);
+    const d = await recRef.get();
+    const v = d.exists && d.data().choRT;
+    if(!v) return false;
+    const dau = String(v.op).replace(/[.#$\[\]\/]/g,'_');
+    const kq = await _ueActiveUnitsRef(v.itemId).child(v.containerId).transaction(cur=>{
+      if(cur===null) return null;
+      if(cur.fixOps && cur.fixOps[dau]) return cur;
+      cur.unitBase = Math.round(((Number(cur.unitBase)||0) - v.thua)*100)/100;
+      cur.capacity = v.baseDung;
+      cur.fixOps = { ...(cur.fixOps||{}), [dau]: true };
+      return cur;
+    });
+    const moi = kq && kq.snapshot && kq.snapshot.val();
+    if(moi) await C.fstore.collection(CTN_COLL).doc(v.containerId).update({ unitBase: Number(moi.unitBase)||0 });
+    // [TEM = SỰ THẬT] chốt tồn theo tổng mã trước khi gỡ việc dở.
+    const itFix = (C.getItems()||[]).find(x=>x.id===v.itemId);
+    if(isTemTrackedNL(itFix)) await recomputeTemStock(v.itemId);
+    await C.fstore.runTransaction(async t=>{
+      const x = await t.get(recRef);
+      if(x.exists && x.data().choRT && x.data().choRT.op === v.op) t.update(recRef, { choRT: C.FieldValue.delete() });
+    });
+    return true;
+  }
   async function lifecycleFixReceipt(recId, o) {
     const { l, huy, theoLo, tem, thua, baseDung, lyDoNguoiDung } = o;
     // [NL-RECON] Sửa phiếu nhận có thể đổi tem trước khi sửa currentStock.
@@ -5208,6 +5257,7 @@ function makeInventory(root,route) {
     const dongLedger = trung.length ? [trung[0]] : dongNhap;
     const recRef = C.fstore.collection('receiving_records_gieogieo').doc(recId);
     let daLam = false;
+    await lifecycleFixReceiptResume(recId);   // lần sửa trước còn dở thì làm nốt đã
     C.af.memoDropItems();
     const itemRef = C.fstore.collection('inventory_items_gieogieo').doc(l.itemId);
     await C.fstore.runTransaction(async t=>{
@@ -5223,7 +5273,21 @@ function makeInventory(root,route) {
         throw new Error('Phiếu vừa được sửa ở nơi khác — đóng rồi mở lại để xem số mới.');
       const doc = await t.get(itemRef);
       if(!doc.exists) throw new Error('Nguyên liệu không tồn tại');
+      // Danh sách tem được chụp lúc mở màn; quầy có thể đã mở / dùng / huỷ sau đó. Đọc lại trong chính giao dịch,
+      // TRƯỚC mọi lệnh ghi: tem sắp huỷ phải còn nguyên, lô sắp sửa phải y như đã thấy, số tem còn sống không đổi.
+      const conSong = s => s==='sealed' || s==='open';
+      const temMoi = await Promise.all(tem.map(x=>t.get(C.fstore.collection(CTN_COLL).doc(x.id))));
+      const doiTem = tem.some((x,i)=>{
+        const m = temMoi[i].exists ? temMoi[i].data() : null;
+        if(!m || conSong(m.status)!==conSong(x.status) || m.receiveRefId!==x.receiveRefId) return true;
+        if(huy.some(h=>h.id===x.id)) return m.status!=='sealed' || !!m.openedAt;
+        return !!theoLo && i===0 && (m.status!==x.status || Number(m.baseQty)!==Number(x.baseQty));
+      });
+      if(doiTem) throw Object.assign(new Error('Tem của phiếu này vừa đổi ở quầy (đã mở, dùng hoặc huỷ) — mở lại phiếu để xem số mới rồi xác nhận lại.'), { temDoi: true });
       const cur = Number(doc.data().currentStock)||0;
+      // Đơn đặt hàng hạ số «đã nhận» trong CÙNG giao dịch: tắt app giữa chừng không để đơn lệch với phiếu.
+      const poRef = rec.poId ? C.fstore.collection('purchase_orders_gieogieo').doc(rec.poId) : null;
+      const poDoc = poRef ? await t.get(poRef) : null;
       let daDoiDong = false;
       const lines = (rec.lines||[]).map(x=>{
         if(daDoiDong || x.itemId!==l.itemId || Number(x.qtyGoodBase)!==o.daGhiBase) return x;
@@ -5231,10 +5295,21 @@ function makeInventory(root,route) {
         // Giữ con số GỐC của lần nhận đầu tiên, không để lần sửa thứ hai đè mất nó.
         return {...x, qtyGoodBase: baseDung, qtyGoodBaseOriginal: x.qtyGoodBaseOriginal != null ? x.qtyGoodBaseOriginal : o.daGhiBase, correctNote: lyDo};
       });
+      const buocMoi = { ...o.buoc, op: o.op, at: nowISO, ledgerTxIds: dongLedger.map(d=>d.id) };
       t.update(recRef, {
         lines, correctedAt: nowISO, correctedBy:'management', correctReason: lyDo,
-        corrections: lanSua.concat([{ ...o.buoc, op: o.op, at: nowISO, ledgerTxIds: dongLedger.map(d=>d.id) }])
+        corrections: lanSua.concat([buocMoi]),
+        ...(theoLo && tem.length && tem[0].status==='open' && thua ? { choRT: { op: o.op, containerId: tem[0].id, itemId: l.itemId, thua, baseDung } } : {})
       });
+      if(poDoc && poDoc.exists){
+        const po = poDoc.data();
+        const dongPo = (po.lines||[]).map(x=> x.itemId!==l.itemId ? x : {...x, receivedGoodBase: Math.max(0, (Number(x.receivedGoodBase)||0) - thua)});
+        const duNhan = dongPo.every(x => (Number(x.receivedGoodBase)||0) >= (Number(x.qtyExpectedBase)||0));
+        const coNhan = dongPo.some(x => (Number(x.receivedGoodBase)||0) > 0);
+        // Đơn đã huỷ thì để yên trạng thái — sửa số không được hồi sinh một đơn đã đóng.
+        t.update(poRef, { lines: dongPo, status: po.status === 'cancelled' ? po.status : (duNhan ? 'received' : (coNhan ? 'partial' : 'pending')),
+          corrections: (po.corrections||[]).concat([buocMoi]), updatedAt: nowISO });
+      }
       if(huy.length)huy.forEach(x=>t.update(C.fstore.collection(CTN_COLL).doc(x.id), {
         status:'voided',voidedAt:nowISO,voidedBy:'management',voidReason:lyDo,needsReview:false
       }));
@@ -5260,23 +5335,8 @@ function makeInventory(root,route) {
       });
     });
 
-    // Hàng theo LÔ mà lô đó đang MỞ: RT (nguồn thật của phần đang mở) vẫn giữ số cũ — trừ
-    // đúng phần ghi thừa vào lô trong RT, không thì tồn tính lại theo tem không giảm gì.
-    // Lô đang mở nằm ở RT, ngoài giao dịch trên: trừ có đánh dấu mã lần sửa nên chạy lại bao nhiêu lần cũng chỉ trừ một.
-    // Lỗi thì ném ra để người dùng bấm lại.
-    if(theoLo && tem.length && tem[0].status==='open' && thua){
-      const dau = String(o.op).replace(/[.#$\[\]\/]/g,'_');
-      const kq = await _ueActiveUnitsRef(l.itemId).child(tem[0].id).transaction(cur=>{
-        if(cur===null) return null;
-        if(cur.fixOps && cur.fixOps[dau]) return cur;
-        cur.unitBase = Math.round(((Number(cur.unitBase)||0) - thua)*100)/100;
-        cur.capacity = baseDung;
-        cur.fixOps = { ...(cur.fixOps||{}), [dau]: true };
-        return cur;
-      });
-      const moi = kq && kq.snapshot && kq.snapshot.val();
-      if(moi) await C.fstore.collection(CTN_COLL).doc(tem[0].id).update({ unitBase: Number(moi.unitBase)||0 });
-    }
+    // Hàng theo LÔ mà lô đó đang MỞ: RT vẫn giữ số cũ — trừ đúng phần ghi thừa (việc dở ghi trên phiếu ở trên).
+    await lifecycleFixReceiptResume(recId);
     // [TEM = SỰ THẬT] Tem vừa huỷ/sửa dung tích → chốt tồn theo tổng mã.
     const itFix = (C.getItems()||[]).find(x=>x.id===l.itemId);
     if(isTemTrackedNL(itFix)) await recomputeTemStock(l.itemId).catch(err=>console.warn('[Tem] chốt tồn theo mã lỗi', err));
@@ -6776,6 +6836,14 @@ function makeInventory(root,route) {
     S.sold[entry]=work;work.catch(()=>{delete S.sold[entry];});
     return work;
   }
+  // Lõi đã nhận bill mang mã này chưa (trong phiên này hoặc còn trong hộp chờ)? Trả đúng như sell(), chưa nhận → null.
+  // Nơi gọi hỏi khi sell() báo lỗi: đã nhận thì không được coi là «chưa bán» rồi thu lại thành bill thứ hai.
+  async function saleFind(bill){
+    const S=_saleState(),id=String((bill&&bill.id)||''),day=(bill&&bill.businessDate)||C.businessDate(),entry='ban|'+day+'|'+id;
+    if(S.sold[entry])return S.sold[entry];
+    const e=(await _saleBox(S).all()).find(x=>x.id===entry);
+    return e?{path:e.path,gui:e.gui,done:_saleQueue(S,e)}:null;
+  }
   // { path, gui } lấy từ kết quả sell(), hoặc { businessDate, id }.
   async function saleCancel(o){
     const S=_saleState(),box=_saleBox(S);
@@ -6893,11 +6961,11 @@ function makeInventory(root,route) {
     VERSION, init, P, fn, get storeId(){return C?.storeId;},
     isReady: () => !!C,
     // [E3-BÁN] lõi ghi một lượt khi bán
-    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, syncStock: saleSyncStock },
+    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, syncStock: saleSyncStock },
     consts: { STOCK_CONTAINERS_COLL, STOCK_ANOMALY_COLL, PREP_RECON_LOCK_COLL, REVERSAL_CLAIM_STALE_MS },
     consume: { progress:fifoProgress, markOrderCancelled: consumeMarkOrderCancelled, compensateDuplicate: consumeCompensateDuplicate, recoverDuplicates: consumeRecoverDuplicates, reverseIngredient: _reverseIngredientConsumptionPOS, reversePrep: _reversePrepConsumptionPOS, allocate: unitEngineAllocateConsumption, reverse: unitEngineReverseAllocations, reverseClaimed: _ueClaimedReverseAllocations, prepSale: applyPrepConsumptionPOS,
       reverseOrder, reverseSales: reverseSalesConsumptionPOS, voidBackfill: _voidBackfillConsumptionPOS, backfillNoStock: consumeBackfillNoStock, writeTrace: consumeWriteTrace },
-    lifecycle: { finishAtomic: writeAtomicContainerFinish, reverseAtomicFinish: _reverseAtomicContainerFinish, approveLostReports: approvePendingLostReportsForItem, fixReceipt: lifecycleFixReceipt, restoreAtomic: lifecycleRestoreAtomic, openSealed: lifecycleOpenSealed, requestDiscard: lifecycleRequestDiscard, markFound: lifecycleMarkFound, open: unitEngineOnOpen, finish: unitEngineFinishOpenUnit, createFromReceipt: createContainersForReceipt },
+    lifecycle: { finishAtomic: writeAtomicContainerFinish, reverseAtomicFinish: _reverseAtomicContainerFinish, approveLostReports: approvePendingLostReportsForItem, fixReceiptResume: lifecycleFixReceiptResume, fixReceipt: lifecycleFixReceipt, restoreAtomic: lifecycleRestoreAtomic, openSealed: lifecycleOpenSealed, requestDiscard: lifecycleRequestDiscard, markFound: lifecycleMarkFound, open: unitEngineOnOpen, finish: unitEngineFinishOpenUnit, createFromReceipt: createContainersForReceipt },
     stock: { recompute: _ueRecomputeCurrentStock, invalidate:id=>{fifoEpoch++;forgetFifo(id);} },
     units: { fifoNotEmpty: _applyFifoNotEmpty, ref: _ueActiveUnitsRef, listOpen: loadOpenContainers, computeAllocation: _ueComputeAllocation, missingWarning: missingUnitsWarning, fifoPendingFromRt },
     codes: { reprint: codesReprint, find: findContainerByCode, generate: capMaKhoDuyNhat, containerCode: genStockContainerCode, batchCode: genPrepBatchCode },

@@ -68,8 +68,8 @@
       });
       await ngheDuLieu();
       N.bat = true;
-      root.addEventListener('online', () => { U.sale.flush().then(() => N.lamViecCon()).catch(() => {}); });
-      U.sale.flush().then(() => N.lamViecCon()).catch(e => ghiNhat('flush', e.message));
+      root.addEventListener('online', () => { guiCho().then(() => N.lamViecCon()).then(xaDau).catch(() => {}); });
+      guiCho().then(() => N.lamViecCon()).then(xaDau).catch(e => ghiNhat('flush', e.message));
       xong(N);
       return N;
     } catch (e) { loiSanSang(e); throw e; }
@@ -156,18 +156,24 @@
     const day = bs ? ngayKey(ngay) : '';
     // Bill bổ sung: ghi việc còn lại (tiền, giá vốn) xuống máy TRƯỚC khi bán — không ghi được thì chưa bán gì.
     if (bs) themBoSung(ma, don, data, t, day, khongTru, nv || '', U.sale.pathOf(day, ma));
+    const lenh = {
+      id: ma, total: don.total,
+      ...(bs ? { businessDate: day } : {}),
+      need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
+    };
     let r;
     try {
-      r = await U.sale.sell({
-        id: ma, total: don.total,
-        ...(bs ? { businessDate: day } : {}),
-        need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
-      });
-    } catch (e) { if (bs) boViec(ma); throw e; }
+      r = await U.sale.sell(lenh);
+    } catch (e) {
+      // Lõi có thể đã nhận bill rồi mới báo lỗi: hỏi lại theo mã. Đã nhận thì đi tiếp như thu thành công —
+      // không để giỏ lại cho thu lần hai. Hỏi không được thì giữ việc bổ sung (chưa thấy bill nó không ghi gì).
+      r = await U.sale.find(lenh).catch(() => undefined);
+      if (!r) { if (bs && r === null) boViec(ma); throw e; }
+    }
     // Từ đây bill đã được nhận: không bước nào được ném lỗi ra ngoài.
     bills.set(don.id, { path: r.path, gui: r.gui });
+    r.done.then(x => noDau((x && x.path) || r.path), () => {});
     if (bs) {
-      danhDauLaiLo(r.path);
       // Ghi tiền / giá vốn khi bill đã tới máy chủ; mất mạng thì vòng 30 giây làm từ bản trên máy.
       r.done.catch(() => {}).then(() => (dangViec.get(ma) || Promise.resolve()).catch(() => {})).then(() => lamViec(ma))
         .catch(baoBoSung({ bill: don.bill }, 'khoản bổ sung, sẽ tự ghi lại'));
@@ -223,7 +229,7 @@
     return chay;
   }
   N.lamViecCon = () => Promise.all(Object.keys(dsViec()).map(id => lamViec(id).catch(e => ghiNhat('bo_sung_bill', id + ': ' + e.message))));
-  root.setInterval(() => { if (N.bat && Object.keys(dsViec()).length) N.lamViecCon(); }, 30000);
+  root.setInterval(() => { if (!N.bat) return; if (Object.keys(dsViec()).length) N.lamViecCon(); if (Object.keys(dsDau()).length) xaDau(); }, 30000);
   const themViec = (id, j) => { luuViec(id, j); lamViec(id).catch(baoBoSung({ bill: j.bill }, 'khoản bổ sung, sẽ tự ghi lại')); };
   function themBoSung(id, don, data, t, day, khongTru, nv, path) {
     const cash = tienTheo(data, 'TIỀN MẶT'), bank = tienTheo(data, 'CHUYỂN KHOẢN'), timing = data.backfillCashTiming;
@@ -243,15 +249,41 @@
     const ref = hoSoNgay(ngayKey(new Date(don.bs.ngay))), cl = await ref.get();
     if (cl.exists && ((cl.data() || {}).postCloseBills || {})[id]) await ref.update({ ['postCloseBills.' + id]: root.firebase.firestore.FieldValue.delete() });
   }
-  // manage / Quản lý chỉ tính lại lãi một ngày đã qua khi có dấu pl_dirty. Lõi ghi một lượt từ gốc RT nên
-  // data_access không tự thấy — bán bù, xoá hay thêm topping vào bill ngày cũ phải ghi dấu ở đây.
-  function danhDauLaiLo(path) {
-    const day = String(path).split('/').slice(1, 4).join('-'), at = new Date().toISOString();
+  // manage / Quản lý chỉ tính lại một ngày đã qua khi có dấu pl_dirty. Lõi ghi một lượt từ gốc RT nên data_access
+  // không tự thấy — bán bù, gửi muộn, xoá hay thêm topping vào bill ngày cũ phải ghi dấu ở đây.
+  // CHỈ gọi sau khi MÁY CHỦ đã nhận: ghi sớm thì báo cáo đọc lại lúc bill chưa tới rồi giữ luôn số thiếu.
+  // Việc ghi dấu nằm lại trên máy tới khi ghi xong (mất mạng, tắt app thì làm tiếp).
+  const khoaDau = () => 'gg_dau_lai_' + N.quan.storeId;
+  const dsDau = () => { try { return JSON.parse(root.localStorage.getItem(khoaDau())) || {}; } catch (e) { return {}; } };
+  const luuDau = d => { try { root.localStorage.setItem(khoaDau(), JSON.stringify(d)); } catch (e) { ghiNhat('dau_lai_lo', 'không nhớ được: ' + e.message); } };
+  let dangXaDau = null;
+  function noDau(path) {
+    const day = String(path || '').split('/').slice(1, 4).join('-');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= ngayKey(new Date())) return;
-    st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: at }, at }, { merge: true })
-      .catch(e => ghiNhat('dau_lai_lo', e.message));
-    st.collection('daily_sales_cache_gieogieo').doc(day).delete().catch(e => ghiNhat('dau_lai_lo', 'đệm doanh thu: ' + e.message));
+    const d = dsDau(); d[day] = Date.now() + '_' + Math.random().toString(36).slice(2, 6); luuDau(d);
+    xaDau();
   }
+  function xaDau() {
+    if (dangXaDau) return dangXaDau;
+    return (dangXaDau = (async () => {
+      const loi = new Set();
+      for (;;) {
+        const viec = Object.entries(dsDau()).find(([day]) => !loi.has(day));
+        if (!viec) return;
+        const [day, v] = viec;
+        try {
+          await han(Promise.all([
+            st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: new Date().toISOString() }, at: new Date().toISOString() }, { merge: true }),
+            st.collection('daily_sales_cache_gieogieo').doc(day).delete()
+          ]));
+          const d = dsDau(); if (d[day] === v) { delete d[day]; luuDau(d); }        // có bill mới cùng ngày thì ghi lại lần nữa
+        } catch (e) { loi.add(day); ghiNhat('dau_lai_lo', day + ': ' + e.message); }
+      }
+    })().finally(() => { dangXaDau = null; }));
+  }
+  // Gửi hộp chờ của lõi; bill nào vừa tới máy chủ mà thuộc ngày đã qua thì ghi dấu.
+  const guiCho = () => U.sale.flush().then(kq => { kq.forEach(x => { if (x && !x.error) noDau(x.path); }); return kq; });
+  N.guiCho = guiCho;
   N.billCua = id => bills.get(id) || null;
   N.nhoBill = (id, path, gui) => { bills.set(id, { path, gui }); };     // đơn đọc từ máy chủ cũng xoá được
   N.huyBill = async function (don, nv) {
@@ -259,6 +291,7 @@
     const b = bills.get(don.id);
     if (!b) throw new Error('Đơn này chưa ghi vào kho');
     const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
+    r.done.then(x => { if (!(x && x.pending)) noDau(b.path); }, () => {});
     // Đơn chính huỷ được THẬT rồi mới hoàn phần bổ sung — bị từ chối (đang cân mẻ…) thì giữ nguyên cả hai.
     let kq;
     try { kq = await r.done; }
@@ -270,14 +303,14 @@
     if (!kq || !kq.pending) try { await N.khopBoSung(b.path); }
     catch (e) { ghiNhat('bo_sung_kho_loi', e.message); kq = { ...kq, choHoan: 'topping' }; }
     if (kq && kq.choHoan) theoDoiHoan(b.path, don.bill);
-    danhDauLaiLo(b.path);
+    if (kq && kq.choHoan) noDau(b.path);
     if (don.bs) goBoSung(b.path.split('/').pop(), don).catch(baoBoSung(don, 'việc gỡ khoản bổ sung'));
     return kq;
   };
 
   function theoDoiHoan(path, bill) {                        // làm tới khi kho về đủ; tắt app thì lúc đọc lại đơn làm tiếp
     root.setTimeout(async () => {
-      try { await U.sale.flush(); if (await U.sale.pending()) throw new Error('còn việc chờ'); await N.khopBoSung(path); N.thongBao('Đã hoàn kho đủ cho đơn ' + bill); }
+      try { await guiCho(); if (await U.sale.pending()) throw new Error('còn việc chờ'); await N.khopBoSung(path); N.thongBao('Đã hoàn kho đủ cho đơn ' + bill); }
       catch (e) { theoDoiHoan(path, bill); }
     }, 15000);
   }
@@ -317,7 +350,7 @@
     let o = await doc(path);
     if (!o || !o.addons) return;
     // Trạng thái «đã huỷ» đang thấy có thể mới ở máy, máy chủ chưa nhận — đợi gửi xong rồi đọc lại.
-    if (o.trangThai === 'huy') { await U.sale.flush(); o = await doc(path); if (!o) return; }
+    if (o.trangThai === 'huy') { await guiCho(); o = await doc(path); if (!o) return; }
     const goc = path.slice(0, path.lastIndexOf('/') + 1), ngayDon = path.split('/').slice(1, 4).join('-');
     for (const x of Object.values(o.addons)) {
       if (!x.kho) continue;
@@ -331,7 +364,7 @@
         const r = await U.sale.sell({ id: x.kho.id, businessDate: ngayDon, total: 0, need: x.kho.need || {}, needPrep: x.kho.needPrep || {}, staff: x.staff || '',
           data: { boSungCua: path.split('/').pop(), itemsArray: [], total: 0, method: '', billCode: o.billCode || '', createdAt: x.at, isToGo: true,
             time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()), date: o.date || '' } });
-        r.done.catch(e => ghiNhat('bo_sung_kho_loi', e.message));
+        r.done.then(() => noDau(duong), e => ghiNhat('bo_sung_kho_loi', e.message));
       }
     }
   }
@@ -362,9 +395,10 @@
       const need = them(a.need, z.need), needPrep = them(a.needPrep, z.needPrep);
       const coKho = Object.keys(need).length || Object.keys(needPrep).length;
       try {
-        await han(ref.update({ itemsArray: sau, items: sau.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), total: (Number(cur.total) || 0) + bs.amount,
-          addons: daCo.concat([{ ...bs, ma, may: MAY, ...(coKho ? { kho: { id: don.id + '_' + ma, need, needPrep } } : {}) }]), bsKhoa: null }));
-        danhDauLaiLo(b.path);
+        const gui = ref.update({ itemsArray: sau, items: sau.map(c => c.name + '(' + c.size + ')x' + c.qty).join(', '), total: (Number(cur.total) || 0) + bs.amount,
+          addons: daCo.concat([{ ...bs, ma, may: MAY, ...(coKho ? { kho: { id: don.id + '_' + ma, need, needPrep } } : {}) }]), bsKhoa: null });
+        gui.then(() => noDau(b.path), () => {});             // máy chủ nhận muộn (quá giờ chờ) vẫn ghi dấu
+        await han(gui);
       } catch (e) {
         if (/mạng|máy chủ chậm/.test(e.message)) throw Object.assign(new Error('Chưa rõ đã lưu chưa — mở lại đơn kiểm tra trước khi thu tiền'), { chuaRo: true });
         throw e;
@@ -447,7 +481,7 @@
   N.guiHet = async function () {
     canBat();
     await han(Promise.all([...dangKhop.values()]));         // lượt trừ / hoàn topping đang dở phải vào hộp chờ trước
-    const kq = await han(U.sale.flush());
+    const kq = await han(guiCho());
     const loi = kq.filter(r => r && r.error);
     if (loi.length) throw new Error(loi.length + ' đơn gửi bị lỗi (' + loi[0].error + ')');
     const con = await U.sale.pending();
@@ -461,7 +495,7 @@
   N.tonMoi = function () {
     if (!N.bat || Date.now() - tonLuc < 60000) return Promise.resolve();
     tonLuc = Date.now();
-    return N.choGui().then(n => n ? U.sale.flush() : 0).then(() => U.sale.syncStock()).catch(e => { tonLuc = 0; ghiNhat('chot_ton', e.message); });
+    return N.choGui().then(n => n ? guiCho() : 0).then(() => U.sale.syncStock()).catch(e => { tonLuc = 0; ghiNhat('chot_ton', e.message); });
   };
 
   // ── Điểm chưa nối ────────────────────────────────────────────────────────
