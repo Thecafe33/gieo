@@ -9,7 +9,7 @@ Hạn của chủ dự án: **08:00 ngày 24/12** có bản hoàn chỉnh, trừ
 | Đợt | Giờ | Mục | Việc |
 |---|---|---|---|
 | 0 | xong 23/12 | A1, A2 | Màn cân có ảnh, chỉ hiện dụng cụ đúng món |
-| 1 | 23/12 23:20 | B1, B2 | Form nguyên liệu lồng quy cách; ảnh dụng cụ, bì; tải và đổi ảnh |
+| 1 | xong 23/12 | B1, B2 | Form nguyên liệu lồng quy cách; ảnh dụng cụ, bì; tải và đổi ảnh |
 | 2 | 24/12 00:30 | A3–A6 | Quầy: nhật ký mở két, chỉ tiêu ngày, lịch sử theo ngày, phí bán qua app |
 | 3 | 01:40 | B3 | Quản lý: xem nhật ký mở két, in lại tem; kiểm thử toàn bộ |
 | 4 | 02:45 | C1, C2 | `manage`: chi phí Gieo, trả tiền nhà cung cấp |

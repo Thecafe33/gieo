@@ -67,7 +67,7 @@ const web = http.createServer((q, r) => {
   await p.evaluate(() => moNl()); await ngu(300);
   await p.fill('#nl-name', 'Đường cát');
   await p.evaluate(() => datNl('trackingMode', 'none'));
-  await p.fill('#nl-qcTen', 'gói'); await p.fill('#nl-qcHe', '500'); await p.fill('#nl-gia', '10000'); await p.fill('#nl-min', '100');
+  await p.fill('#cap-ten-0', 'gói'); await p.fill('#cap-n-0', '500'); await p.fill('#nl-gia', '10000'); await p.fill('#nl-min', '0.2');
   await p.click('#nl-luu');
   kiem('tạo nguyên liệu', await cho(async () => (await moi('inventory_items_gieogieo')).some(x => x.name === 'Đường cát')), await moi('inventory_items_gieogieo'));
   const d = (await moi('inventory_items_gieogieo')).find(x => x.name === 'Đường cát');
@@ -130,19 +130,27 @@ const web = http.createServer((q, r) => {
   const theoTen = async ten => (await moi('inventory_items_gieogieo')).find(x => x.name === ten);
 
   await p.evaluate(() => moNl()); await ngu(300);
-  await p.fill('#nl-name', 'Siro đào'); await chon('nl-unit', 'ml');
-  kiem('ml chưa có tỉ trọng thì chưa cân được', await p.evaluate(() => !$('nl-biGoi') && !$('pp-noi').innerText.includes('Dụng cụ cân')), await pp());
+  const dv = async v => { await p.click(`#pp-noi button[data-dv="${v}"]`); await ngu(200); };
+  const theoTem = () => p.evaluate(() => (document.querySelector('#pp-noi button[data-theo].on') || {}).dataset?.theo);
+  await p.fill('#nl-name', 'Siro đào'); await dv('ml');
+  kiem('ml chưa có tỉ trọng thì chưa cân được', await p.evaluate(() => !$('nl-bi') && !$('nl-dc')), await pp());
   await p.fill('#nl-tiTrong', '1.3'); await ngu(200);
-  await p.fill('#nl-qcTen', 'chai'); await p.fill('#nl-qcHe', '750'); await p.fill('#nl-gia', '75000');
-  await bamChu('Thêm quy cách'); await p.fill('#qc-ten-0', 'thùng'); await p.fill('#qc-he-0', '9000');
-  await chon('nl-dem', 'k0'); await chon('nl-biGoi', 'bi2');
-  await p.fill('#qc-ten-0', 'thùng');
-  kiem('gõ tên quy cách thì ô đếm theo đổi chữ ngay', await p.evaluate(() => $('nl-dem').nextElementSibling.innerText.trim() === 'thùng'), await p.evaluate(() => $('nl-dem').nextElementSibling.innerText));
-  for (const t of ['Ca 3', 'Ca 2', 'Ca 4', 'Ca 5', 'Ca 6', 'Hộp 2 lít']) await bamChu(t);
-  const cuon = await p.evaluate(async () => { const h = $('o-pp').firstElementChild; h.scrollTop = 200; const truoc = h.scrollTop; themQc(); boQc(1); return [truoc, h.scrollTop]; });
+  await p.fill('#cap-ten-0', 'chai'); await p.fill('#cap-n-0', '750'); await p.fill('#nl-gia', '75000');
+  await bamChu('vào quy cách to hơn'); await p.fill('#cap-ten-1', 'thùng'); await p.fill('#cap-n-1', '12');
+  kiem('quy cách to bọc quy cách nhỏ, có chuỗi quy đổi', await p.evaluate(() => !!document.querySelector('#pp-noi .boc .boc #cap-ten-0') && !document.querySelector('#pp-noi .boc .boc #cap-ten-1') && $('nl-chuoi').innerText === '1 thùng = 12 chai\n1 chai = 750 ml'), await p.evaluate(() => $('nl-chuoi').innerText));
+  await p.fill('#cap-ten-0', 'chai nhựa');
+  kiem('gõ tên quy cách thì mọi chỗ đổi theo ngay', await p.evaluate(() => $('nl-chuoi').innerText.includes('1 thùng = 12 chai nhựa') && $('pp-noi').innerText.includes('Mỗi chai nhựa một tem')) , await p.evaluate(() => $('nl-chuoi').innerText));
+  await p.fill('#cap-ten-0', 'chai');
+  await p.evaluate(() => nlDem(1)); await ngu(200);
+  await p.evaluate(() => datNl('bi', 'bi2')); await ngu(200);
+  kiem('vỏ gốc nằm trong hộp nhỏ nhất, có ví dụ cân', await p.evaluate(() => !!document.querySelector('#pp-noi .boc .boc .vo') && $('nl-vidu').innerText.includes('750 ml')), await pp());
+  for (const t of ['Ca 3', 'Ca 2', 'Ca 4', 'Ca 5', 'Ca 6', 'Hộp 2 lít']) await p.evaluate(t => [...document.querySelectorAll('#nl-dc .the-anh button')].find(b => b.querySelector('b').textContent === t).click(), t);
+  const cuon = await p.evaluate(async () => { const h = $('o-pp').firstElementChild; h.scrollTop = 200; const truoc = h.scrollTop; nlBoc(); nlBo(2); return [truoc, h.scrollTop]; });
   kiem('vẽ lại form không nhảy về đầu', cuon[0] > 0 && cuon[0] === cuon[1], cuon);
-  await p.evaluate(() => { const h = $('o-pp').firstElementChild; h.scrollTop = h.scrollHeight; }); await ngu(2500);
+  await p.evaluate(() => { const h = $('o-pp').firstElementChild; h.scrollTop = 0; }); await ngu(2500);
+  await p.setViewportSize({ width: 420, height: 2300 }); await ngu(200);   // chụp trọn form
   await p.screenshot({ path: (process.env.ANH2 || '/tmp/ql_kho_form.png').replace('.png', '_moi.png') });
+  await p.setViewportSize({ width: 420, height: 860 });
   await p.click('#nl-luu');
   kiem('tạo nguyên liệu với các ô mới', await cho(async () => !!(await theoTen('Siro đào'))), await moi('inventory_items_gieogieo'));
   const sr = await theoTen('Siro đào');
@@ -150,14 +158,20 @@ const web = http.createServer((q, r) => {
   kiem('tối đa 5 dụng cụ, giữ thứ tự chọn', sr.vesselIds.join() === 'v3,v2,v4,v5,v6', sr.vesselIds);
   await ngu(500);
   await p.evaluate(id => moNl(id), sr.id); await ngu(300);
-  kiem('mở lại: đúng quy cách chính và đơn vị đếm', await p.evaluate(() => $('nl-qcTen').value === 'chai' && $('qc-ten-0').value === 'thùng' && $('nl-dem').value === 'k0' && $('nl-gia').value === '75000'), await p.evaluate(() => [$('nl-qcTen').value, $('nl-dem').value, $('nl-gia').value]));
-  await chon('nl-dem', 'goc'); await p.click('#nl-luu');
-  kiem('đếm theo đơn vị pha chế', await cho(async () => (await doc('inventory_items_gieogieo', sr.id)).countUnitName === ''), await doc('inventory_items_gieogieo', sr.id));
+  kiem('mở lại: đúng lớp bọc, đơn vị đếm, chỗ nhập giá', await p.evaluate(() => $('cap-ten-0').value === 'chai' && $('cap-n-1').value === '12' && $('cap-ten-1').value === 'thùng' && $('nl-gia').value === '75000' && document.querySelectorAll('#pp-noi .vai button.on').length === 2), await p.evaluate(() => [$('cap-ten-0').value, $('cap-n-1').value, $('nl-gia').value]));
+  await p.evaluate(() => nlMua(1)); await ngu(200);
+  kiem('chuyển nhập giá lên thùng: giá quy đổi theo, không đổi giá vốn', await p.evaluate(() => $('nl-gia').value === '900000'), await p.evaluate(() => $('nl-gia').value));
+  await p.evaluate(() => nlDem(-1)); await ngu(200); await p.click('#nl-luu');
+  kiem('đếm theo đơn vị pha chế, giá vốn giữ nguyên', await cho(async () => { const x = await doc('inventory_items_gieogieo', sr.id); return x.countUnitName === '' && x.costPerUnit === 100 && x.packagingUnits[0].name === 'thùng'; }), await doc('inventory_items_gieogieo', sr.id));
+  await ngu(500); await p.evaluate(id => moNl(id), sr.id); await ngu(300);
+  await p.evaluate(() => nlBo(0)); await ngu(200);
+  kiem('bỏ lớp trong: thùng chứa thẳng đơn vị pha chế, tổng không đổi', await p.evaluate(() => $('cap-ten-0').value === 'thùng' && $('cap-n-0').value === '9000' && $('nl-gia').value === '900000'), await p.evaluate(() => $('nl-chuoi').innerText));
+  await p.evaluate(() => dong());
 
   await ngu(500); await p.evaluate(() => moNl()); await ngu(300);
-  await p.fill('#nl-name', 'Túi đôi'); await chon('nl-unit', 'cái'); await p.fill('#nl-qcTen', 'xấp'); await p.fill('#nl-qcHe', '100');
+  await p.fill('#nl-name', 'Túi đôi'); await dv('cái'); await p.fill('#cap-ten-0', 'xấp'); await p.fill('#cap-n-0', '100');
   await bat('Vật tư bao bì');
-  kiem('bao bì không chọn được tem từng gói', await p.evaluate(() => $('nl-trackingMode').value === 'batch' && ![...$('nl-trackingMode').options].some(o => o.value === 'unit')), await pp());
+  kiem('bao bì không chọn được tem từng gói', (await theoTem()) === 'batch' && await p.evaluate(() => document.querySelector('#pp-noi button[data-theo="unit"]').disabled), await pp());
   await p.click('#nl-luu');
   kiem('tạo vật tư bao bì', await cho(async () => { const x = await theoTen('Túi đôi'); return x && x.isPackagingMaterial === true && x.trackingMode === 'batch' && x.stockManaged === true; }), await theoTen('Túi đôi'));
   await ngu(500); await p.evaluate(() => moNl()); await ngu(300);
@@ -180,6 +194,18 @@ const web = http.createServer((q, r) => {
   await bamChu('Xoá hẳn');
   kiem('xoá được món tạo nhầm', await cho(async () => !(await doc('inventory_items_gieogieo', tui.id))), await doc('inventory_items_gieogieo', tui.id));
 
+  // ── ảnh dụng cụ / bì ──
+  await ngu(400); await p.evaluate(() => { dong(); dmTab = 'bi'; biTab = 'dc'; ve(); }); await ngu(300);
+  const png = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 700; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 700); g.fillStyle = '#0c3f79'; g.fillRect(250, 150, 400, 450); return c.toDataURL('image/png').split(',')[1]; }), 'base64');
+  await p.evaluate(() => moBi('DC', 'v2')); await ngu(300);
+  await p.setInputFiles('#pp-noi .anh-o.to input', { name: 'a.png', mimeType: 'image/png', buffer: png }); await ngu(600);
+  await p.setInputFiles('#pp-noi .bi-dong .anh-o input', { name: 'b.png', mimeType: 'image/png', buffer: png }); await ngu(600);
+  await p.click('#bi-luu');
+  kiem('lưu ảnh dụng cụ và ảnh phân loại (thu nhỏ, ≤ 140 KB)', await cho(async () => { const v = await doc('prep_vessels_gieogieo', 'v2'); return String(v.imageUrl).startsWith('data:image/jpeg') && v.imageUrl.length < 140 * 1024 && String(v.variants[0].imageUrl).startsWith('data:image/jpeg'); }), await doc('prep_vessels_gieogieo', 'v2'));
+  await ngu(500);
+  kiem('thẻ dụng cụ hiện ảnh', await p.evaluate(() => !!document.querySelector('#noi .oc.bi .oc-anh img') && !!document.querySelector('#noi .anh-nho')), await chu());
+  await p.screenshot({ path: (process.env.ANH || '/tmp/ql_kho.png').replace('.png', '_bi.png') });
+  await p.evaluate(() => { dmTab = 'nl'; ve(); });
   await ngu(500);
   await p.screenshot({ path: process.env.ANH || '/tmp/ql_kho.png' });
   await p.evaluate(() => { moNl('milk'); }); await ngu(400);

@@ -16,8 +16,8 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 
 ## B. Quản lý mới
 
-- [ ] **B1. Form nguyên liệu**: quy cách to phải bọc quy cách nhỏ (mẫu `docs/mau/mau_quanlygieo_form_nguyen_lieu_v2.html`).
-- [ ] **B2. Ảnh dụng cụ / bì**: chưa hiện trên thẻ, chưa tải hay đổi được ảnh.
+- [x] **B1. Form nguyên liệu**: quy cách to phải bọc quy cách nhỏ (mẫu `docs/mau/mau_quanlygieo_form_nguyen_lieu_v2.html`).
+- [x] **B2. Ảnh dụng cụ / bì**: chưa hiện trên thẻ, chưa tải hay đổi được ảnh.
 - [ ] **B3. Nhật ký mở két** và **in lại tem**: quầy ghi nhưng Quản lý chưa có chỗ xem.
 
 ## C. `manage` — phần đã chốt chuyển sang (QUYET_DINH_QUANLY.md) nhưng chưa làm
