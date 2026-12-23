@@ -8,9 +8,10 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_noi.v1.js` | khởi động, chọn điểm bán (đổi điểm thì nạp lại trang), danh mục nguyên liệu |
 | `ql_po.v1.js` | Đặt hàng: đơn, phiếu nhận, sửa phiếu 3 bước, gợi ý đặt |
 | `ql_kho.v1.js` | Kho ▸ Danh mục: nguyên liệu, bán thành phẩm |
+| `ql_vt.v1.js` | Kho ▸ Danh mục: Bì cân, Vị trí, Đếm |
 | `ql_goc.v1.js` | sinh tự động (`tools/noi_ql/trich_ql.js`): đường ghi nguyên văn của `quanlygieo.html` |
 
-Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`.
+Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`.
 
 ## Đặt hàng
 - Gợi ý đặt: chốt tồn theo bill (`sale.syncStock`), lượng dùng = sổ kho (nấu, hao) **cộng** dòng bán trong bill engine3.
@@ -23,5 +24,13 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`.
 - Lịch sử = sổ kho + lượng bán 14 ngày đọc từ bill.
 - Chưa có trên form vỏ: nguyên liệu «vật tư bao bì», chọn đơn vị kiểm kê khác quy cách, tỉ trọng, mẫu bì nguyên gói, nhiều dụng cụ cân, in tem, xoá hẳn.
 
+## Kho ▸ Bì cân, Vị trí, Đếm
+- Dụng cụ đựng, bì bao gói: thêm, sửa, xoá (dụng cụ đang dùng thì gỡ khỏi BTP / nguyên liệu trước). Ảnh: giữ ảnh cũ khi sửa; chưa chọn ảnh mới, xoá mẫu không xoá file ảnh.
+- Quy tắc refill: thêm, sửa, xoá; số nhập theo quy cách đếm. Đổi số hoặc vị trí = tạo quy tắc mới rồi bỏ quy tắc cũ. Chặn hai quy tắc cùng nguyên liệu + vị trí đến.
+- Tồn theo vị trí (đặt số đúng, ghi người đếm), vị trí kho (thêm, sửa, ngừng dùng).
+- Đếm đầu ca / cuối ca theo từng nguyên liệu.
+- Không bày «ngưỡng lệch khi đếm» của vỏ: POS mới không đọc số đó.
+- Chưa có: đối chiếu «đã dùng so với bill» (`varianceCheck`) — giữ giá trị cũ khi sửa.
+
 ## Chưa nối
-Kho (Bì cân, Vị trí, Đếm, Cần xử lý, Tra cứu & sổ) · Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
+Kho (Cần xử lý, Tra cứu & sổ) · Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.

@@ -10,6 +10,7 @@ var CACHE_BUFFER_DAYS = 3;
 var STOCK_UNITS = ['g','ml','cái','kg','l','miếng'];
 var MEMO_TTL = 20000;
 var _memo = { items:null, itemsAt:0, preps:null, prepsAt:0 };
+var LOCATION_TYPE_SUGGESTIONS = ['Kho tổng','Kệ','Tủ mát','Quầy','Kho nguyên liệu sơ chế','Khác'];
 var PREP_YIELD_MIN_SAMPLES_MGR = 3;
 var PO_STATUS_LABEL = {
   pending:   {label:'Chờ nhận hàng',   color:'amber'},
@@ -30,7 +31,9 @@ var _rowsOf = snap => snap.docs.map(d=>({id:d.id, ...d.data()}));
 var _ledgerRangeInflight = new Map();
 var LEDGER_SUM_COLL = 'ledger_day_summaries_gieogieo';
 var PREP_MAX_VESSELS = 5;
+var VESSEL_COLL = 'prep_vessels_gieogieo';
 var VESSEL_UNIT_FACTOR = { g: 1, kg: 1000 };
+var ORIGINAL_PACK_COLL = 'ingredient_original_packs_gieogieo';
 var poDraftLines = [];
 var poDraftMeta = { supplier:'', note:'', priceFrom: dkey(vnDate()) };
 var GYD = { soNgay: 28, z90: 1.2816, thuDat: 1, songMs: 5 * 60 * 1000 };
@@ -438,6 +441,13 @@ function itemCountUnit(it){
   return { name: p.name, baseQty: Number(p.baseQty), isBase: false };
 }
 
+function setItemShiftCountTiming(id, timing){
+  if(!['none','open','close','both'].includes(timing)) throw new Error('Thời điểm kiểm kê không hợp lệ');
+  memoDropItems();
+  return fstore.collection('inventory_items_gieogieo').doc(id)
+    .update({ shiftCountTiming: timing, updatedAt: vnDate().toISOString() });
+}
+
 function updateInventoryItemMeta(id, data){
   memoDropItems();
   return fstore.collection('inventory_items_gieogieo').doc(id).update({...data, updatedAt: vnDate().toISOString()});
@@ -468,6 +478,57 @@ async function loadPrepBatches(limitN){
   }
   const all = await fstore.collection('prep_batches_gieogieo').get();
   return sapXep(all.docs.map(d=>({id:d.id, ...d.data()})));
+}
+
+function addStorageLocation(data){
+  return fstore.collection('storage_locations_gieogieo').add({
+    name: data.name, type: data.type||'Khác', note: data.note||'', active: true,
+    createdAt: vnDate().toISOString()
+  });
+}
+
+function updateStorageLocation(id, data){
+  return fstore.collection('storage_locations_gieogieo').doc(id).update({...data, updatedAt: vnDate().toISOString()});
+}
+
+function toggleStorageLocation(id, active){
+  return fstore.collection('storage_locations_gieogieo').doc(id).update({active, updatedAt: vnDate().toISOString()});
+}
+
+function addRefillRule(data){
+  _qlRefillActive = null;   // [F6] quy tắc đổi → engine nạp lại ở lần ghi sau
+  return fstore.collection('refill_rules_gieogieo').add({
+    itemId: data.itemId, itemName: data.itemName, unit: data.unit,
+    sourceLocationId: data.sourceLocationId, sourceLocationName: data.sourceLocationName,
+    destLocationId: data.destLocationId, destLocationName: data.destLocationName,
+    targetBase: Number(data.targetBase)||0, minBase: Number(data.minBase)||0, maxBase: Number(data.maxBase)||0,
+    refillTiming: data.refillTiming || 'open',
+    mustCount: !!data.mustCount,
+    countTiming: data.mustCount ? (data.countTiming || 'both') : null,
+    blockingClose: !!data.blockingClose,
+    varianceCheck: !!data.varianceCheck,
+    varianceTolerance: Number(data.varianceTolerance) || 0,
+    active: true, createdAt: vnDate().toISOString()
+  });
+}
+
+function updateRefillRuleConfig(id, data){
+  _qlRefillActive = null;
+  return fstore.collection('refill_rules_gieogieo').doc(id).update({
+    refillTiming: data.refillTiming || 'open',
+    mustCount: !!data.mustCount,
+    countTiming: data.mustCount ? (data.countTiming || 'both') : null,
+    blockingClose: !!data.blockingClose,
+    varianceCheck: !!data.varianceCheck,
+    varianceTolerance: Number(data.varianceTolerance) || 0,
+    minDurationSec: Math.max(0, Number(data.minDurationSec) || 0),
+    updatedAt: vnDate().toISOString()
+  });
+}
+
+function deleteRefillRule(id){
+  _qlRefillActive = null;
+  return fstore.collection('refill_rules_gieogieo').doc(id).delete();
 }
 
 async function loadPrepItems(){

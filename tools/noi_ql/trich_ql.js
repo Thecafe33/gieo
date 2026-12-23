@@ -16,6 +16,9 @@ const GOC = [                               // gốc cần lấy — phần ph�
   // danh mục nguyên liệu / bán thành phẩm
   'addInventoryItem', 'applyStockTransaction', 'addPrepItem', 'computePrepCost', 'ensurePriceHistory', 'priceHistoryFor', 'prepEffectiveYield',
   'ensurePrepRecipeHistory', 'PREP_RECIPE_HIST_COLL', 'nhomDeNhamNorm', 'isTemTrackedItem', 'vesselUnitSupported', 'STOCK_UNITS', 'PREP_MAX_VESSELS',
+  // vị trí kho, quy tắc refill, thời điểm đếm, bì cân
+  'addStorageLocation', 'updateStorageLocation', 'toggleStorageLocation', 'LOCATION_TYPE_SUGGESTIONS', 'addRefillRule', 'updateRefillRuleConfig', 'deleteRefillRule',
+  'setItemShiftCountTiming', 'VESSEL_COLL', 'ORIGINAL_PACK_COLL',
   // ghi đơn (bản cũ đọc trạng thái poDraftLines / poDraftMeta), nhật ký, hàm app engine gọi ngược
   'submitPurchaseOrder', 'logAudit', 'fmtNum', 'dkey', 'memoDropItems', 'memoDropPreps', 'loadPrepBatches', 'loadPrepItems'];
 // Lớp nối cấp riêng (giao diện, thông báo, đăng nhập) — không kéo bản thật.
