@@ -21,6 +21,8 @@ const GOC = [                               // gốc cần lấy — phần ph�
   'setItemShiftCountTiming', 'VESSEL_COLL', 'ORIGINAL_PACK_COLL',
   // duyệt phiếu kiểm kho
   'approveStockCount', 'rejectStockCount',
+  // món, topping, công thức
+  'saveRecipe', 'saveToppingRecipe', 'computeToppingCost', 'invalidateSalesCache', 'MN_COLORS', 'RECIPE_HIST_COLL',
   // ghi đơn (bản cũ đọc trạng thái poDraftLines / poDraftMeta), nhật ký, hàm app engine gọi ngược
   'submitPurchaseOrder', 'logAudit', 'fmtNum', 'dkey', 'memoDropItems', 'memoDropPreps', 'loadPrepBatches', 'loadPrepItems'];
 // Lớp nối cấp riêng (giao diện, thông báo, đăng nhập) — không kéo bản thật.

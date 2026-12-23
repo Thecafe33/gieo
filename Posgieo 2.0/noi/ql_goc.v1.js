@@ -2,6 +2,9 @@
 var PRICE_COLL = 'price_history_gieogieo';
 var PRICE_HISTORY = null;
 var _priceLoadedAt = 0;
+var RECIPE_HIST_COLL = 'recipe_history_gieogieo';
+var RECIPE_HISTORY = null;
+var _recipeHistLoadedAt = 0;
 var _costMemo = {};
 var PREP_RECIPE_HIST_COLL = 'prep_recipe_history_gieogieo';
 var PREP_RECIPE_HISTORY = null;
@@ -37,6 +40,7 @@ var ORIGINAL_PACK_COLL = 'ingredient_original_packs_gieogieo';
 var poDraftLines = [];
 var poDraftMeta = { supplier:'', note:'', priceFrom: dkey(vnDate()) };
 var GYD = { soNgay: 28, z90: 1.2816, thuDat: 1, songMs: 5 * 60 * 1000 };
+var MN_COLORS = ['#E23A5D','#2d6a4f','#1a5276','#6c3483','#922b21','#784212','#0e6655','#4a235a','#2e4057','#d35400','#1a6b6b','#5d4037'];
 
 function vnDate(...args){
   if(!vnDate.Type){
@@ -164,6 +168,29 @@ async function recordItemPriceChange({itemId, itemName, unit, newPrice, oldPrice
     oldPrice: cu, newPrice: moi, effectiveFrom: doc.effectiveFrom, source: doc.source, poId: doc.poId
   });
   return true;
+}
+
+async function ensureRecipeHistory(force){
+  if(!force && RECIPE_HISTORY && Date.now() - _recipeHistLoadedAt < 300000) return RECIPE_HISTORY;
+  const idx = {};
+  try{
+    const snap = await fstore.collection(RECIPE_HIST_COLL).get();
+    snap.forEach(d=>{
+      const r = { id: d.id, ...d.data() };
+      if(!r.menuRefKey || !r.effectiveFrom) return;
+      (idx[r.menuRefKey] = idx[r.menuRefKey] || []).push(r);
+    });
+    Object.values(idx).forEach(list => list.sort((a,b)=>
+      String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)) ||
+      String(a.createdAt||'').localeCompare(String(b.createdAt||''))));
+    RECIPE_HISTORY = idx;
+    _recipeHistLoadedAt = Date.now();
+  }catch(err){
+    console.warn('[Định mức] không đọc được lịch sử định mức (tạm dùng định mức hiện tại):', err);
+    RECIPE_HISTORY = RECIPE_HISTORY || {};
+  }
+  _costMemo = {};
+  return RECIPE_HISTORY;
 }
 
 async function ensurePrepRecipeHistory(force){
@@ -575,6 +602,26 @@ function deleteRefillRule(id){
   return fstore.collection('refill_rules_gieogieo').doc(id).delete();
 }
 
+async function saveRecipe(menuRefKey, sizesData){
+  const ref = fstore.collection('recipes_gieogieo').doc(menuRefKey);
+  const doc = await ref.get();
+  const oldSizes = doc.exists ? (doc.data().sizes || null) : null;
+  // Mốc lịch sử + định mức chính ghi trong CÙNG MỘT batch — không còn "định mức đã đổi mà thiếu
+  // mốc" (lưu lại cùng định mức không bù được) hay "có mốc mà định mức chưa từng áp dụng".
+  const doiDinhMuc = !!oldSizes && JSON.stringify(oldSizes) !== JSON.stringify(sizesData);
+  const batch = fstore.batch();
+  if(doiDinhMuc) batch.set(fstore.collection(RECIPE_HIST_COLL).doc(), {
+    menuRefKey, oldSizes, newSizes: sizesData, effectiveFrom: dkey(vnDate()),
+    by: 'management', createdAt: vnDate().toISOString()
+  });
+  batch.set(ref, {sizes: sizesData, updatedAt: vnDate().toISOString()});
+  await batch.commit();
+  if(doiDinhMuc){
+    await ensureRecipeHistory(true).catch(()=>{});
+    logAudit('recipe_change','recipe',menuRefKey,{effectiveFrom: dkey(vnDate())});
+  }
+}
+
 async function loadPrepItems(){
   if(_memo.preps && Date.now() - _memo.prepsAt < MEMO_TTL) return _memo.preps;
   const snap = await fstore.collection('prep_items_gieogieo').get();
@@ -608,6 +655,28 @@ function addPrepItem(data){
 function updatePrepItem(id, data){
   memoDropPreps();
   return fstore.collection('prep_items_gieogieo').doc(id).update({...data, updatedAt:vnDate().toISOString()});
+}
+
+function computeToppingCost(batchInputs, batchYield, yieldMode, qtyPerServing){
+  const totalInputCost = (batchInputs||[]).reduce((s,r)=>{
+    let unitCost = 0;
+    if(r.refType==='prep'){
+      const p = PREP_ITEMS.find(x=>x.id===r.prepId);
+      unitCost = Number(p && p.costPerUnit)||0;
+    } else {
+      const it = INVENTORY_ITEMS.find(x=>x.id===r.itemId);
+      unitCost = Number(it && it.costPerUnit)||0;
+    }
+    return s + (Number(r.qty)||0) * unitCost;
+  },0);
+  const y = Number(batchYield)||0;
+  const costPerBatchUnit = y>0 ? totalInputCost/y : 0; // giá vốn/phần (servings) hoặc giá vốn/gram (weight)
+  const costPerServing = yieldMode==='weight' ? costPerBatchUnit * (Number(qtyPerServing)||0) : costPerBatchUnit;
+  return { totalInputCost, costPerBatchUnit, costPerServing };
+}
+
+function saveToppingRecipe(toppingId, data){
+  return fstore.collection('topping_recipes_gieogieo').doc(toppingId).set({...data, updatedAt:vnDate().toISOString()});
 }
 
 async function loadPurchaseOrders(){
