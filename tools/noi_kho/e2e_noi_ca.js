@@ -189,7 +189,7 @@ const DU_LIEU = () => ({
   kiem('giao két: chốt đoạn 1 đúng số phải có, mở đoạn 2 cho người nhận', s1.status === 'closed' && s1.expectedEndCash === tienKet && s1.variance === 0 && s2?.custodianId === 'e2' && s2.startCash === tienKet, { s1, s2 });
 
   // ── Lan check-out, Minh kết ca ──
-  await nutChu('Về ca làm việc'); await ngu(300);
+  await toiMan(/Đã giao két/); await nutChu('Về ca làm việc'); await ngu(300);
   await go('#cin-pin', '1111'); await nutChu('Check-out');
   await cho(async () => (await tat('employee_shifts_gieogieo')).filter(s => s.checkedOutAt).length === 1);
   await ngu(500);
