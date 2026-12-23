@@ -42,14 +42,21 @@
       if (!root.firebase.firestore) await tai(SDK + 'firebase-firestore-compat.js');
       if (!root.UnitEngine || !root.UnitEngine.init) await tai(new URL('../../engine3.v1.js', GOC).href);
       if (!root.PosGoc) await tai(new URL('pos_goc.v1.js', GOC).href);
+      if (!root.GieoData) await tai(new URL('../../data_access.v9.js', GOC).href);
       U = root.UnitEngine;
       const app = root.firebase.initializeApp({ projectId: 'demo-gieo', apiKey: 'demo', databaseURL: 'https://demo-gieo-default-rtdb.firebaseio.com' }, 'noi-kho');
       db = app.database(); st = app.firestore();
       db.useEmulator(host, rtPort, { mockUserToken: { sub: 'pos' } });
       st.useEmulator(host, fsPort, { mockUserToken: { sub: 'pos' } });
       N.db = db; N.st = st;
+      // Máy chưa gắn cửa hàng thì không nghe, không ghi gì — chỉ hiện màn đăng nhập (noi_quan).
+      N.quan = root.GieoData.binding.read();
+      if (!N.quan) { N.canGan = true; return N; }
+      // Quán gg01 giữ nguyên mọi tên; quán khác thêm hậu tố __{mã} (đúng lớp đường dẫn của POS đang chạy).
+      const goc = db.ref.bind(db);
+      root.GieoData.install({ fstore: st, db, storeId: N.quan.storeId });
       U.init({
-        app: 'pos', storeId: o.storeId || 'gg01', fstore: st, db, FieldValue: root.firebase.firestore.FieldValue, saleCore: true,
+        app: 'pos', storeId: N.quan.storeId, fstore: st, db, rootRef: () => goc(), FieldValue: root.firebase.firestore.FieldValue, saleCore: true,
         businessDate: () => ngayKey(new Date()),
         getItems: () => Object.values(D.items), getPreps: () => Object.values(D.preps),
         getRefillRule: id => D.refill.find(r => r.itemId === id) || null,

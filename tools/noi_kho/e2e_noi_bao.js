@@ -76,6 +76,7 @@ const DU_LIEU = () => {
     if (u.startsWith('http://127.0.0.1') || u.startsWith('ws://127.0.0.1') || u.startsWith('data:') || u.startsWith('about:')) return route.continue();
     return route.abort();
   });
+  await c.addInitScript(() => { if (!localStorage.getItem('gieo_store_v1') && !localStorage.getItem('thu_chua_gan')) localStorage.setItem('gieo_store_v1', JSON.stringify({ storeId: 'gg01', code: 'GG0001', name: 'Gieo Gieo 01' })); });
   const p = await c.newPage();
   p.on('pageerror', e => { console.log('pageerror', e.message); loi++; });
   p.on('console', m => { if (/^TOAST/.test(m.text()) || m.type() === 'error' || m.type() === 'warning') console.log(m.text().slice(0, 300)); });

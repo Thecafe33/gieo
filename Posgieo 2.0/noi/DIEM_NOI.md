@@ -12,6 +12,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_kho_man.v1.js` | Khung Kho: engine3 riêng, đè hàm ghi thật lên hàm giả |
 | `noi_menu.v1.js` | Menu, giá, size, topping, tặng topping thành viên, mua X tặng Y, giảm theo số ly (`menu_togo_gieogieo`, `toppings_gieogieo`, `togoSettings_gieogieo`) |
 | `noi_don.v1.js` | Lịch sử đơn, doanh thu, số bill (`orders_gieogieo`, `billCounters_gieogieo`, cùng dạng năm / tháng / ngày) |
+| `noi_quan.v1.js` | Đăng nhập / đăng xuất cửa hàng bằng mã 6 ký tự; quán khác GG01 ghi vào nhánh `__{mã}` qua `data_access.v9.js` (bán hàng và khung Kho). Kiểm: `tools/noi_kho/e2e_noi_quan.js` (13 mục) |
 | `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
@@ -70,7 +71,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 | Công việc Quản lý giao tại điểm bán, «Cần cân lại», «Trách nhiệm của tôi» | Đang để trống / ẩn khi nối |
 | Hỏi lý do thiếu bán thành phẩm, «hỏi topping dùng bù» | Phần thiếu vẫn ghi sổ, chỉ chưa hỏi |
 | Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
-| Đăng nhập mã cửa hàng, số % trên đầu màn | Vẫn dữ liệu giả |
+| Số % trên đầu màn («68%») | Số ví dụ; POS cũ không có con số này, chưa rõ nên hiện gì |
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
 | Đơn ship, «trợ lý bán hàng» (`sales_assist_config`) | Vỏ chưa có nút ship; gợi ý theo cấu hình Quản lý chưa nối |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |

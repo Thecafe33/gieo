@@ -143,6 +143,7 @@
 
   N.khoiDong({ rtPort: +q.get('rt') || 9000, fsPort: +q.get('fs') || 8080 })
     .then(async () => {
+      if (N.canGan) return;
       await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_tem_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
       Tem = Object.assign(window.PosTem(N.st, window.PosGoc.vnDate, window.UnitEngine, m => bao(m)), { vnDate: window.PosGoc.vnDate });
       await napKhach();

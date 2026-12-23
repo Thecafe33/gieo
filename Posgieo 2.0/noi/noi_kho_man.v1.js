@@ -51,16 +51,19 @@
     try { await tai(new URL('../../engine3.v1.js', GOC).href); }
     catch (e) { window.UnitEngine = demo; throw e; }
     await tai(new URL('pos_goc.v1.js', GOC).href);
+    await tai(new URL('../../data_access.v9.js', GOC).href);
     const app = firebase.initializeApp({ projectId: 'demo-gieo', apiKey: 'demo', databaseURL: 'https://demo-gieo-default-rtdb.firebaseio.com' }, 'noi-kho-man');
     window.db = app.database();
     const st = app.firestore();
     db.useEmulator('127.0.0.1', +q.get('rt') || 9000, { mockUserToken: { sub: 'pos' } });
     st.useEmulator('127.0.0.1', +q.get('fs') || 8080, { mockUserToken: { sub: 'pos' } });
     fstore = st;
+    const goc = db.ref.bind(db), maQuan = N.quan.storeId;     // cùng cửa hàng máy đã gắn
+    GieoData.install({ fstore: st, db, storeId: maQuan });
     await tai(new URL('pos_kho_goc.v1.js', GOC).href);      // khai báo lại hàm → đè bản giả
 
     UnitEngine.init({
-      app: 'pos', storeId: 'gg01', fstore: st, db, FieldValue: firebase.firestore.FieldValue, saleCore: true,
+      app: 'pos', storeId: maQuan, fstore: st, db, rootRef: () => goc(), FieldValue: firebase.firestore.FieldValue, saleCore: true,
       businessDate: () => posDateKey(),
       getItems: () => KHO_ITEMS_CACHE, getPreps: () => PREP_ITEMS_CACHE_POS,
       getRefillRule: id => getPrimaryRefillRulePOS(id),
