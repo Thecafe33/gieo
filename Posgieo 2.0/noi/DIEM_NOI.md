@@ -146,3 +146,9 @@ Kiểm: `tools/noi_kho/e2e_noi_bs.js` (11). Giống POS đang chạy:
 Kiểm: `tools/noi_kho/e2e_noi_nghe.js` (7).
 - Máy khác mở ca, check-in / check-out, đóng ngày: máy đang mở biết ngay, không cần tải lại.
 - Chưa ai check-in thì không bán (như POS đang chạy). Trước đó vỏ không chặn.
+
+## Tồn quầy khi bán · tồn ở màn Kho (23/12)
+
+Kiểm: `tools/noi_kho/e2e_noi_quay.js` (11).
+- Bán trừ tồn quầy, cộng số chờ châm, báo «Cần refill …» như POS đang chạy; huỷ bill trả lại.
+- Mở màn Kho thì chốt tồn hiển thị theo mã (tối đa một lần mỗi phút), vì đường bán không ghi `currentStock`.

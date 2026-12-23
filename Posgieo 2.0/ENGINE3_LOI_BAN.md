@@ -32,6 +32,12 @@ Bill nằm ở `orders_gieogieo/{năm}/{tháng}/{ngày}/{mã}`. Phân công hao 
 
 Lỗi trả về từ `done`: lượt ghi bị từ chối hoặc hỏng. Bill vẫn còn trong hộp chờ, `flush()` gửi lại.
 
+## Tồn quầy khi bán (23/12)
+
+Như v22: nguyên liệu có quy tắc châm thì trừ `locationStock` ở quầy (chặn sàn 0), cộng `unrefilledConsumption`, và `done` trả `refill: [{itemName, packLabel, destLocationName}]` khi vừa vượt một kiện. Huỷ bill trả đúng số đã trừ. Ghi bằng một transaction Firestore cho cả bill, **sau** khi máy chủ nhận bill; dấu trong `checkout_side_effects_gieogieo` (`…_quay`, `…_quay_huy`) chặn trừ / hoàn đúp.
+
+Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
+
 ## Đã thử
 
 - `tools/loi_ghi/engine3_thu.js`: 33/33 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
@@ -41,7 +47,6 @@ Lỗi trả về từ `done`: lượt ghi bị từ chối hoặc hỏng. Bill v
 
 | Việc | Hệ quả nếu dùng ngay |
 |---|---|
-| Tồn quầy (`locationStock`, `unrefilledConsumption`) | Nhắc châm quầy không thấy lượng bán |
 | `currentStock` chỉ đúng sau `syncStock()` | Cảnh báo tồn thấp và gợi ý đặt hàng đi sau trong ngày |
 | Giá vốn trong lãi lỗ (`quanlygieo`, `manage`) còn đọc `stock_transactions` | Giá vốn thiếu phần bán. Phải chuyển sang đọc bill |
 | Sửa bill (thêm, bớt topping) | Chỉ có huỷ rồi bán lại |

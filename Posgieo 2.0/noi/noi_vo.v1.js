@@ -6,6 +6,8 @@
   if (!N || q.get('kho') !== 'emu') return;
   const bao = m => toast(esc(String(m)));
   N.thongBao = bao;
+  const moManGoc = window.moMan;                           // mở màn Kho: tồn hiển thị tính cả số đã bán
+  window.moMan = function (id, ...a) { if (id === 'm-kho') N.tonMoi(); return moManGoc.call(this, id, ...a); };
   const nguoi = () => (typeof CA !== 'undefined' && CA.giuKet) || '';
 
   // Bán: bill phải nằm chắc trên máy (engine3 ghi IndexedDB) XONG mới xoá giỏ và báo thành công.

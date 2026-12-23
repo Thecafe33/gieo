@@ -159,7 +159,10 @@
     bills.set(don.id, { path: r.path, gui: r.gui });
     if (bs) ghiBoSung(r.path.split('/').pop(), don, data, t, ngayKey(ngay), khongTru, nv || '');
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
-    r.done.then(x => { if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho'); })
+    r.done.then(x => {
+      if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho');
+      else if (x && x.refill && x.refill.length) N.thongBao('Cần refill: ' + x.refill.map(a => a.itemName + ' (~1 ' + a.packLabel + ' tại ' + a.destLocationName + ')').join(', '));
+    })
       .catch(e => { ghiNhat('ban_loi', e.message); N.thongBao('Bill ' + don.bill + ' chưa gửi được — sẽ gửi lại'); });
     return { path: r.path, gui: r.gui, done: r.done, dong, don: data };
   };
@@ -375,6 +378,13 @@
   N.ketCa = async function () { await N.guiHet(); return han(U.sale.syncStock()); };
   // Trước khi đếm bán thành phẩm: số trừ khi bán nằm ở realtime, đưa về bản lô rồi mới so với số cân.
   N.dongBoBtp = async function (preps) { await N.guiHet(); return han(U.sale.syncStock({ preps })); };
+  // Bán không ghi tồn hiển thị: mở màn Kho thì chốt lại theo mã cho đúng số đã bán (tối đa một lần mỗi phút, không chặn màn).
+  let tonLuc = 0;
+  N.tonMoi = function () {
+    if (!N.bat || Date.now() - tonLuc < 60000) return Promise.resolve();
+    tonLuc = Date.now();
+    return N.choGui().then(n => n ? U.sale.flush() : 0).then(() => U.sale.syncStock()).catch(e => { tonLuc = 0; ghiNhat('chot_ton', e.message); });
+  };
 
   // ── Điểm chưa nối ────────────────────────────────────────────────────────
   // Gọi vào đây là báo rõ, không giả vờ đã ghi.

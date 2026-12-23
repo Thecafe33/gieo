@@ -6513,10 +6513,62 @@ function makeInventory(root,route) {
     if(written.skip){e.type='tru';await box.put(e);return {path:e.path,gui:e.gui,chuaTru:true};}
     for(const [id,q] of Object.entries(written.thieuNL))await _saleShortItem(e,id,q);
     for(const [id,q] of Object.entries(written.thieuBTP))await _saleShortPrep(e,id,q);
+    const refill=await _saleCounter(e);
     await box.del(e.id);
     ids.forEach(forgetFifo);
     Promise.resolve(C.hooks.fifoChanged()).catch(()=>{});
-    return {path:e.path,gui:e.gui,canhBao:written.canhBao,thieu:{nl:written.thieuNL,btp:written.thieuBTP}};
+    return {path:e.path,gui:e.gui,canhBao:written.canhBao,thieu:{nl:written.thieuNL,btp:written.thieuBTP},refill};
+  }
+  // Tồn quầy và số chờ châm như v22: chỉ nguyên liệu có quy tắc châm, một transaction cho cả bill, sau khi máy chủ nhận bill.
+  // Dấu «bán» giữ số THẬT đã trừ ở quầy (có chặn sàn 0) để huỷ hoàn đúng; dấu «huỷ» chặn lượt bán tới muộn trừ lại.
+  const _saleCounterRefs=e=>[_saleMarkKey(e,'quay'),_saleMarkKey(e,'quay_huy')].map(k=>C.fstore.collection(SALE_MARKS).doc(k));
+  const _saleItemRef=id=>C.fstore.collection('inventory_items_gieogieo').doc(id);
+  async function _saleCounter(e){
+    const ids=Object.keys(e.need||{}).filter(id=>C.getRefillRule(id));
+    if(!ids.length)return [];
+    const [mRef,xRef]=_saleCounterRefs(e);
+    let bao=[];
+    await C.fstore.runTransaction(async t=>{
+      bao=[];
+      const [m,x,...ds]=await Promise.all([t.get(mRef),t.get(xRef),...ids.map(id=>t.get(_saleItemRef(id)))]);
+      if(m.exists||x.exists)return;
+      const da={},at=new Date(C.now()).toISOString();
+      ids.forEach((id,i)=>{
+        const d=ds[i].exists&&ds[i].data();
+        if(!d||d.stockManaged===false)return;
+        const rule=C.getRefillRule(id),loc=rule.destLocationId,qty=Number(e.need[id])||0,pack=C.getBiggestPackagingUnit(d);
+        const truoc=Number((d.locationStock||{})[loc])||0,sau=Math.max(0,truoc-qty),up={['locationStock.'+loc]:sau,updatedAt:at};
+        da[id]={loc,qty,lay:_r3(truoc-sau),cho:!!pack};
+        if(pack){
+          const no=Number((d.unrefilledConsumption||{})[loc])||0;
+          up['unrefilledConsumption.'+loc]=no+qty;
+          if(!(d.refillUncertain||{})[loc]&&Math.floor((no+qty)/pack.baseQty)>Math.floor(no/pack.baseQty))
+            bao.push({itemName:d.name||'',packLabel:pack.label,destLocationName:rule.destLocationName});
+        }
+        t.update(_saleItemRef(id),up);
+      });
+      t.set(mRef,_st({type:'sale_counter',items:da,referenceId:e.ref,createdAt:at}));
+    });
+    return bao;
+  }
+  async function _saleCounterBack(e,bill){
+    const keys=o=>Object.keys((o&&o.nl)||{});
+    if(![...keys(bill.truKho),...keys(bill.thieu)].some(id=>C.getRefillRule(id)))return;
+    const [mRef,xRef]=_saleCounterRefs(e);
+    await C.fstore.runTransaction(async t=>{
+      const [m,x]=await Promise.all([t.get(mRef),t.get(xRef)]);
+      if(x.exists)return;
+      const da=Object.entries((m.exists&&m.data().items)||{}),at=new Date(C.now()).toISOString();
+      const ds=await Promise.all(da.map(([id])=>t.get(_saleItemRef(id))));
+      da.forEach(([id,v],i)=>{
+        const d=ds[i].exists&&ds[i].data();
+        if(!d)return;
+        const up={['locationStock.'+v.loc]:_r3((Number((d.locationStock||{})[v.loc])||0)+v.lay),updatedAt:at};
+        if(v.cho)up['unrefilledConsumption.'+v.loc]=Math.max(0,_r3((Number((d.unrefilledConsumption||{})[v.loc])||0)-v.qty));
+        t.update(_saleItemRef(id),up);
+      });
+      t.set(xRef,_st({type:'sale_counter_reversed',referenceId:e.ref,createdAt:at}));
+    });
   }
   // Nguyên liệu bán khi chưa có mã mở: một dòng Sổ lệch mã cố định → mở mã mới vẫn gánh được (B16).
   async function _saleShortItem(e,itemId,qty){
@@ -6594,6 +6646,7 @@ function makeInventory(root,route) {
     const cham=(k)=>Object.assign({},bill.truKho&&bill.truKho[k],bill.thieu&&bill.thieu[k]);
     _saleTouch(S,cham('nl'),cham('btp'));
     await _saleCancelExtras(e,bill,hoanThieu||{});
+    await _saleCounterBack(e,bill);
     await box.del(e.id);
     Promise.resolve(C.hooks.fifoChanged()).catch(()=>{});
     return {path:e.path,hoanThieu};
