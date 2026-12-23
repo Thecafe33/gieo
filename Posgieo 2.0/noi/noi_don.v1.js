@@ -54,7 +54,7 @@
       bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
       ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons,
       tenKhach: sach(o.customerName), giam: so(o.discountAmt), voucher: sach(o.voucherUsed),
-      ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: new Date(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming } } : {}) };
+      ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: new Date(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming, tru: o.backfillMode === 'before_close' ? 'before' : 'after' } } : {}) };
   }
   const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy' && !o.boSungCua);   // lượt trừ kho bổ sung không phải bill
 

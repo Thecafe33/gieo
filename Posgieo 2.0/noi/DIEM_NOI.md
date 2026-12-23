@@ -69,21 +69,17 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 
 | Điểm | Ghi chú |
 |---|---|
-| Công việc Quản lý giao tại điểm bán, «Cần cân lại», «Trách nhiệm của tôi» | Đang để trống / ẩn khi nối |
-| Hỏi lý do thiếu bán thành phẩm, «hỏi topping dùng bù» | Phần thiếu vẫn ghi sổ, chỉ chưa hỏi |
 | Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
 | Số % trên đầu màn («68%») | Số ví dụ; POS cũ không có con số này, chưa rõ nên hiện gì |
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
 | Đơn ship, «trợ lý bán hàng» (`sales_assist_config`) | Vỏ chưa có nút ship; gợi ý theo cấu hình Quản lý chưa nối |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
-| Gợi ý nấu, thanh cảnh báo dùng trước | Để trống khi nối (không hiện gợi ý giả) |
-| Máy in (tem, bill), máy quét, ảnh phiếu nhận | Phần cứng / kho ảnh, chưa nối ở bản thử |
 | Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
 | Trừ tồn quầy khi bán | Engine3 chưa có — `locationStock` không đổi theo lượng bán |
 
 ## Còn là dữ liệu giả
 
-Máy in, máy quét, chuông thông báo, đăng nhập cửa hàng. Doanh thu «năm» đọc cả 12 tháng từ Realtime Database — khi chạy thật nên đọc bản tóm tắt ngày để đỡ tốn lượt tải.
+Doanh thu «năm» đọc cả 12 tháng từ Realtime Database — khi chạy thật nên đọc bản tóm tắt ngày để đỡ tốn lượt tải.
 
 ## Lưu ý khi làm app thật
 
@@ -136,3 +132,11 @@ Cầu nối nằm sẵn trong `engine3` (bản chép `gieo_engine2_pos_v5.js`); 
 - «Cân trừ bì» ghi mã dụng cụ, mã bì; món ml quy theo tỷ trọng, không có tỷ trọng thì không có nút cân.
 - Chưa thử với bộ xử lý nền chạy thật.
 - Còn lệch: đếm bán thành phẩm đơn vị ml vẫn ghi số gam làm số ml (POS cũ không cân món ml, cho gõ tay).
+
+## Bổ sung bill thiếu (23/12)
+
+Kiểm: `tools/noi_kho/e2e_noi_bs.js` (11). Giống POS đang chạy:
+- Ngày = ngày gần nhất đã kết ca trong 14 ngày (`daily_closings_gieogieo`), thay số giả.
+- Tiền ghi `postCloseBills` (và `postCloseCashPending`) vào hồ sơ đóng ngày của ngày đó.
+- «Trước kết ca»: không trừ tồn, ghi dòng giá vốn; xoá bill thì huỷ dòng đó và gỡ khoản tiền.
+- Lịch sử chỉ đọc đơn hôm nay, hôm qua: bill bổ sung cho ngày cũ hơn, tải lại là không còn thấy để xoá.

@@ -55,6 +55,25 @@
     return true;
   };
 
+  // Bổ sung bill thiếu: ngày = ngày GẦN NHẤT đã kết ca hẳn trong 14 ngày (cả hôm nay), như POS đang chạy.
+  const khoaNg = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+  async function ngayDaKet() {
+    const id = firebase.firestore.FieldPath.documentId();
+    const s = await N.st.collection('daily_closings_gieogieo').where(id, '>=', khoaNg(Date.now() - 14 * 86400000)).where(id, '<=', khoaNg(Date.now())).get();
+    return s.docs.filter(d => d.data().status === 'closed').map(d => d.id).sort().pop() || null;
+  }
+  window.moBs = function () {
+    hoiPin('Bổ sung bill thiếu', 'Chỉ dùng khi ca đã kết mà phát hiện thiếu 1 bill. Nhập mã để tiếp tục.', MA_QL, async () => {
+      toast('Đang tìm ngày gần nhất đã kết ca…');
+      let k;
+      try { if (!N.bat) throw new Error('kho chưa nối'); k = await ngayDaKet(); }
+      catch (e) { return bao('Không tìm được ngày đã kết ca: ' + e.message); }
+      if (!k) return toast('Chưa có ngày nào kết ca trong 14 ngày để bổ sung bill');
+      BS.ngay = new Date(k + 'T12:00:00').getTime();
+      $('bs1-tieu').textContent = 'Bổ sung bill cho ngày ' + dmy(BS.ngay); moLop('o-bs1');
+    });
+  };
+
   // ── Thành viên · tem (nhánh `customers` dùng chung — giữ nguyên cấu trúc) ──
   // Tích tem / trừ ly đổi chạy ĐÚNG hàm của POS đang chạy (pos_tem_goc.v1.js): tối đa 2 tem / ngày, khoá theo mã bill.
   let Tem = null;

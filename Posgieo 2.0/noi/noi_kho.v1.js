@@ -157,11 +157,37 @@
       need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
     });
     bills.set(don.id, { path: r.path, gui: r.gui });
+    if (bs) ghiBoSung(r.path.split('/').pop(), don, data, t, ngayKey(ngay), khongTru, nv || '');
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => { if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho'); })
       .catch(e => { ghiNhat('ban_loi', e.message); N.thongBao('Bill ' + don.bill + ' chưa gửi được — sẽ gửi lại'); });
     return { path: r.path, gui: r.gui, done: r.done, dong };
   };
+  // ── Bổ sung bill thiếu (như POS đang chạy) ───────────────────────────────
+  // Tiền ghi vào hồ sơ đóng ngày của CHÍNH ngày đó (tab Tiền mặt của Quản lý đọc `postCloseBills`).
+  // «Trước kết ca» không đụng tồn, chỉ ghi dòng giá vốn. Cả hai ghi sau khi bill đã nằm trên máy, không chặn bán.
+  const hoSoNgay = day => st.collection('daily_closings_gieogieo').doc(day);
+  const tienTheo = (d, ht) => d.splitGroups ? d.splitGroups.filter(g => g.method === ht).reduce((a, g) => a + (Number(g.total) || 0), 0) : d.method === ht ? Number(d.total) || 0 : 0;
+  const baoBoSung = (don, viec) => e => { ghiNhat('bo_sung_bill', don.bill + ' · ' + viec + ': ' + e.message); N.thongBao('Bill ' + don.bill + ': chưa ghi được ' + viec); };
+  function ghiBoSung(id, don, data, t, day, khongTru, nv) {
+    const cash = tienTheo(data, 'TIỀN MẶT'), bank = tienTheo(data, 'CHUYỂN KHOẢN'), timing = data.backfillCashTiming;
+    if (cash > 0 || bank > 0) {
+      const upd = { postCloseBills: { [id]: { billCode: don.bill, cash, bank, timing, at: data.createdAt, staff: nv, total: Number(data.total) || 0 } } };
+      if (timing === 'after_close' && cash > 0) {
+        upd.postCloseCashPending = true;
+        const [y, m, d] = day.split('-');
+        setTimeout(() => N.thongBao('Nộp ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt này CHUNG với tiền bàn giao ngày ' + d + '/' + m + '/' + y + ' — không để lại két'), 2500);
+      }
+      hoSoNgay(day).set(upd, { merge: true }).catch(baoBoSung(don, 'khoản tiền bổ sung của ngày ' + day));
+    }
+    if (khongTru) U.consume.backfillNoStock({ agg: t.need, prepAgg: t.needPrep }, id, { businessDate: day, billCode: don.bill })
+      .then(x => { if (x && x.failed) throw new Error(x.failed + ' dòng'); }).catch(baoBoSung(don, 'dòng giá vốn'));
+  }
+  async function goBoSung(id, don) {
+    if (don.bs.tru === 'before') { const x = await U.consume.voidBackfill(id); if (!x.ok) throw new Error('huỷ dòng giá vốn lỗi'); }
+    const ref = hoSoNgay(ngayKey(new Date(don.bs.ngay))), cl = await ref.get();
+    if (cl.exists && ((cl.data() || {}).postCloseBills || {})[id]) await ref.update({ ['postCloseBills.' + id]: root.firebase.firestore.FieldValue.delete() });
+  }
   N.billCua = id => bills.get(id) || null;
   N.nhoBill = (id, path, gui) => { bills.set(id, { path, gui }); };     // đơn đọc từ máy chủ cũng xoá được
   N.huyBill = async function (don, nv) {
@@ -172,6 +198,7 @@
     // Đơn chính huỷ được THẬT rồi mới hoàn phần bổ sung — bị từ chối (đang cân mẻ…) thì giữ nguyên cả hai.
     const kq = await r.done;
     if (!kq || !kq.pending) await N.khopBoSung(b.path);
+    if (don.bs) goBoSung(b.path.split('/').pop(), don).catch(baoBoSung(don, 'việc gỡ khoản bổ sung'));
     return kq;
   };
 
