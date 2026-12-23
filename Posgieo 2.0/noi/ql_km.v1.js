@@ -8,7 +8,7 @@
   const q = s => esc(JSON.stringify(String(s)));
   const loi = e => root.showError((e && (e.message || e.code)) || String(e));
   const nl = id => root.INVENTORY_ITEMS.find(x => x.id === id);
-  const monDs = () => { const togo = D.togo || {}, menu = D.menu || {}; return Object.entries(Object.keys(togo).length ? togo : menu).filter(([, v]) => v.name).map(([id, v]) => ({ id, ten: v.name })); };
+  const monDs = () => { const togo = D.togo || {}, menu = D.menu || {}; return Object.entries(Object.keys(togo).length ? togo : menu).filter(([, v]) => v.name).map(([id, v]) => ({ id, ten: v.name, loai: v.type || '' })); };
   const topDs = () => Object.entries(D.top || {}).filter(([, v]) => v.name).map(([id, v]) => ({ id, ten: v.name }));
   const MAC = { gift: { enabled: false, buyQty: 5, freeQty: 1, categories: [], sizes: [] }, giftMenu: { itemIds: [], maxPrice: 0, capByCheapest: true }, discount: { enabled: false, minQty: 3, pct: 10, maxAmt: 50000 }, freeTopping: { enabled: false, itemIds: [], toppingIds: [] } };
   // RT bỏ mảng rỗng và có thể trả mảng dạng object.
@@ -133,19 +133,30 @@
   };
   const soO = id => Number(String($(id).value).replace(/\D/g, '')) || 0;
   const oSo = (t, id, v) => truong(t, `<input id="${id}" inputmode="numeric" value="${v ? soVN(v) : ''}">`);
+  const giaiThich = t => `<div class="ds-ghi">${t}</div>`;
   root.kmQua = function () {
     const g = km('gift'), gm = km('giftMenu');
-    mo('Mua X tặng Y', `<div class="luoi-o">${oSo('Mua (ly)', 'km-mua', g.buyQty)}${oSo('Tặng (ly)', 'km-tang', g.freeQty)}${oSo('Giá trần ly tặng', 'km-tran', gm.maxPrice)}</div>
-      <div class="truong" style="margin-top:12px"><span>Size được tính (không chọn = mọi size)</span>${chonNhieu('km-size', [{ id: 'M', ten: 'Size M' }, { id: 'L', ten: 'Size L' }], g.sizes)}</div>
-      <div class="truong" style="margin-top:12px"><span>Món được tặng (không chọn = mọi món)</span>${chonNhieu('km-mon', monDs(), gm.itemIds)}</div>
-      <div class="hang"><span class="chu">Ly tặng không đắt hơn ly đã mua</span>${gat(gm.capByCheapest !== false, "this.classList.toggle('on')", 'Ly tặng không đắt hơn ly đã mua')}</div>${chanLuu2('kmLuuQua()')}`, 'rong');
+    // Nhóm lấy từ menu; nhóm đã lưu mà menu không còn món nào vẫn hiện để không mất khi Lưu.
+    const nhom = [...new Set([...monDs().map(m => m.loai).filter(Boolean), ...g.categories])];
+    mo('Mua X tặng Y', `<div class="luoi-o">${oSo('Mua (ly)', 'km-mua', g.buyQty)}${oSo('Tặng (ly)', 'km-tang', g.freeQty)}</div>
+      <div class="truong" style="margin-top:12px"><span>Size được tính</span>${chonNhieu('km-size', [{ id: 'M', ten: 'Size M' }, { id: 'L', ten: 'Size L' }], g.sizes)}</div>
+      ${giaiThich('Chỉ đếm ly đúng size đã chọn vào số ly mua (chọn L thì ly M không tính). Không chọn size nào = mọi size đều tính.')}
+      <div class="truong" style="margin-top:12px"><span>Món được tặng</span>${chonNhieu('km-mon', monDs(), gm.itemIds)}</div>
+      <div class="nutr"><button type="button" class="nut nho trang" onclick="kmChonHet(true)">Chọn tất cả</button><button type="button" class="nut nho trang" onclick="kmChonHet(false)">Bỏ chọn tất cả</button></div>
+      <div style="height:8px"></div>${giaiThich('Áp cho cả mua X tặng Y lẫn đổi tem lấy ly miễn phí. Không chọn món nào thì lọc theo danh mục bên dưới.')}
+      <div class="truong" style="margin-top:12px"><span>Danh mục được tặng</span>${chonNhieu('km-nhom', nhom.map(x => ({ id: x, ten: x })), g.categories)}</div>
+      ${giaiThich('Chỉ dùng khi chưa chọn món nào ở trên. Không chọn gì ở cả hai = tặng được mọi món.')}
+      <div class="luoi-o" style="margin-top:12px">${oSo('Giá trần ly tặng', 'km-tran', gm.maxPrice)}</div>
+      ${giaiThich('Để trống = không giới hạn. Áp cả khi đổi tem.')}
+      <div class="hang"><span class="chu">Ly tặng không đắt hơn ly đã mua<small>Tính theo ly rẻ nhất trong giỏ, kể cả khi đổi tem. Chặn mua ly rẻ rồi lấy ly đắt, dù danh sách món chưa cập nhật.</small></span>${gat(gm.capByCheapest !== false, "this.classList.toggle('on')", 'Ly tặng không đắt hơn ly đã mua')}</div>${chanLuu2('kmLuuQua()')}`, 'rong');
   };
+  root.kmChonHet = on => document.querySelectorAll('#km-mon [data-id]').forEach(b => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   root.kmLuuQua = () => luu(async () => {
     const mua = soO('km-mua'), tang = soO('km-tang');
     if (!mua || !tang) return toast('Nhập số ly mua và số ly tặng');
     const gm = { ...km('giftMenu'), itemIds: daChon('km-mon'), maxPrice: soO('km-tran'), capByCheapest: document.querySelector('#pp-noi .gat').classList.contains('on') };
     // Ghi một lượt: quầy không thấy lúc đã đổi số ly mà chưa đổi món tặng.
-    const goi = { gift: { ...km('gift'), buyQty: mua, freeQty: tang, sizes: daChon('km-size') }, giftMenu: gm };
+    const goi = { gift: { ...km('gift'), buyQty: mua, freeQty: tang, sizes: daChon('km-size'), categories: daChon('km-nhom') }, giftMenu: gm };
     await N.db.ref('togoSettings_gieogieo').update(goi);
     logAudit('update', 'promotion', 'gift', goi);
     dong(); toast('Đã lưu cài đặt tặng quà');

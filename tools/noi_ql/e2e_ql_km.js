@@ -102,6 +102,14 @@ const web = http.createServer((q, r) => {
   kiem('lưu điều kiện tặng', await cho(async () => { const c = await rest('GET', 'togoSettings_gieogieo'); return c.gift.buyQty === 4 && c.gift.enabled === true && c.gift.sizes[0] === 'L' && c.giftMenu.itemIds[0] === 'm2'; }), await rest('GET', 'togoSettings_gieogieo'));
   await ngu(400);
   kiem('dòng tóm tắt đổi theo', (await chu()).includes('Mua 4 tặng 1') && (await chu()).includes('tặng Trà vải'), await chu());
+  // ── danh mục, chọn tất cả ──
+  await p.evaluate(() => kmQua()); await ngu(300);
+  await bam('pp-noi', 'Chọn tất cả');
+  kiem('chọn tất cả món', await p.evaluate(() => document.querySelectorAll('#km-mon .on').length) === 2);
+  await bam('pp-noi', 'Bỏ chọn tất cả'); await bam('km-nhom', 'Trà'); await p.click('#km-luu');
+  kiem('bỏ chọn món, lưu theo danh mục', await cho(async () => { const c = await rest('GET', 'togoSettings_gieogieo'); return c.gift.categories && c.gift.categories.join() === 'Trà' && !c.giftMenu.itemIds && c.gift.sizes[0] === 'L'; }), await rest('GET', 'togoSettings_gieogieo'));
+  await ngu(400);
+  kiem('dòng tóm tắt theo danh mục', (await chu()).includes('tặng nhóm Trà'), await chu());
   await p.evaluate(() => kmTopping()); await ngu(300);
   await bam('km-mon', 'Sữa đường đen'); await bam('km-top', 'Trân châu'); await p.click('#km-luu');
   kiem('lưu tặng topping', await cho(async () => { const c = await rest('GET', 'togoSettings_gieogieo/freeTopping'); return c && c.itemIds[0] === 'm1' && c.toppingIds[0] === 't1'; }));
