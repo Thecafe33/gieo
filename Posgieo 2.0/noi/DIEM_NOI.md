@@ -20,6 +20,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v35.html` (mới nhất; v33 = v32 + lớ
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
 | `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
 | `noi_ca.v1.js` | Màn Ca làm việc + Chi phí: đọc / ghi đúng nhánh và đúng trường của POS đang chạy; người ký ở màn Kho |
+| `noi_ly.v1.js` | Đếm ly lúc mở ca, mỗi lần giao két, đóng ngày (noi_ca nạp và gọi) |
 | `pos_ca_goc.v1.js` | Đối soát tiền, kiểm kê, việc đầu ca, hạn dùng — phần tính nguyên văn (`node tools/noi_kho/trich_ca.js`) |
 
 Dựng lại: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js && node tools/giao_dien_moi/dung_v35.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
@@ -168,3 +169,14 @@ Kiểm: `tools/noi_kho/e2e_noi_review3.js` (11) · ca lô hết hạn giữa lú
 
 Còn hở: topping bổ sung trả bằng chuyển khoản sau khi đã đóng ngày, rồi huỷ cả đơn, thì khoản đối soát của phần topping không tự gỡ.
 
+
+## Đếm ly (23/12)
+
+- **Món được đếm:** Quản lý bật `demLy` trên nguyên liệu không theo mã. Số ly mỗi cây lấy từ quy cách của món.
+- **Lúc đếm:** đầu ca (trước kiểm kê, ký PIN), giao két (người nhận đếm, xong két mới chuyển), đóng ngày (ở bước kiểm kê cuối ca, ký PIN). Đếm mù.
+- **Số phải còn** = tồn sổ lúc đếm, sau khi gửi hết đơn trong hộp chờ. Lần đếm đầu tiên của một món chỉ làm mốc, không đòi đếm lại và không báo.
+- **Lệch quá 2 cái:** đếm lại một lần riêng món đó; vẫn lệch thì ghi `alerts_gieogieo` loại `cup_count_variance`.
+- **Sau đếm:** tồn = số đếm, phần lệch ghi sổ `ADJUSTMENT` (mã giao dịch theo phiếu, chạy lại không trừ đúp).
+- **Phiếu:** `shift_inventory_counts_gieogieo/ly_<ngày>_<mo|dong|mã lượt giao>`, `phase: 'ly'`. Không thêm nhánh dữ liệu mới.
+- Món đếm ly không nằm thêm trong kiểm kê đầu / cuối ca.
+- Kiểm: `tools/noi_kho/e2e_noi_ly.js` (22 mục).

@@ -21,15 +21,73 @@
     const nghe = (ten, nhan) => new Promise((ok, hong) => root.GieoData.collFor(ten, view).onSnapshot(s => { nhan(s.docs.map(d => ({ id: d.id, ...d.data() }))); ok(); N.veLai(); }, hong));
     await nghe('prep_items_gieogieo', ds => { root.PREP_ITEMS = N.du.preps = ds.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi') || String(a.name || '').localeCompare(String(b.name || ''), 'vi')); memoDropPreps(); });
     await nghe('prep_vessels_gieogieo', ds => { N.du.vessels = ds; });
+    // Phiếu đếm ly 7 ngày gần đây (POS ghi vào nhánh đếm sẵn có, phase 'ly').
+    const tu = vnDate(); tu.setDate(tu.getDate() - 6);
+    await new Promise((ok, hong) => root.GieoData.collFor('shift_inventory_counts_gieogieo', view).where('businessDate', '>=', dkey(tu))
+      .onSnapshot(s => { N.du.ly = s.docs.map(d => d.data()).filter(p => p.phase === 'ly').sort((a, b) => String(b.countedAt).localeCompare(String(a.countedAt))); ok(); N.veLai(); }, hong));
   });
 
   // ── Khung màn Kho ───────────────────────────────────────────────────────
   root.manKho = function () {
     const chua = t => () => `<div class="the"><div class="trong">${t} chưa nối dữ liệu thật trong bản thử này.</div></div>`;
     return `<label class="tim" style="background:#fff;height:48px;margin:0 0 12px">${ico('tim')}<input placeholder="Tìm nguyên liệu, bán thành phẩm…" value="${esc(tim)}" oninput="timKho(this.value)" autocomplete="off"></label><div id="kq-tim"></div>`
-      + tabs([['dm', 'Danh mục'], ['xl', 'Cần xử lý', soViec()], ['tra', 'Tra cứu & sổ']], khoTab, 'khoTab')
-      + ({ dm: root.danhMuc, xl: root.canXuLyThat || chua('Cần xử lý'), tra: root.traCuu }[khoTab])();
+      + tabs([['dm', 'Danh mục'], ['ly', 'Ly'], ['xl', 'Cần xử lý', soViec()], ['tra', 'Tra cứu & sổ']], khoTab, 'khoTab')
+      + ({ dm: root.danhMuc, ly: manLy, xl: root.canXuLyThat || chua('Cần xử lý'), tra: root.traCuu }[khoTab])();
   };
+  // ── Đếm ly ──────────────────────────────────────────────────────────────
+  // POS đếm lúc mở ca, mỗi lần giao két và đóng ngày. Ở đây xem lệch theo lượt và chọn món được đếm (`demLy`).
+  const theoTem = m => m.trackingMode === 'unit' || m.trackingMode === 'batch';
+  const coTheDem = m => m.active !== false && m.stockManaged !== false && !theoTem(m);
+  const dau_ = (n, c = '') => (n === null || n === undefined ? `<td>—</td>` : `<td class="${c}">${so(n)}</td>`);
+  const oLech = l => (l.dau === null ? `<td class="lech">mốc</td>` : !l.lech ? '<td class="lech ok">khớp</td>' : `<td class="lech ${Math.abs(l.lech) > 2 ? 'do-n' : ''}">${l.lech > 0 ? '+' : '−'}${so(Math.abs(l.lech))}</td>`);
+  function thePhieu(p) {
+    const ten = p.luot === 'giao' ? `Giao két · ${esc(p.chiuTrach || '')} → ${esc(p.staff || '')}` : `${p.luot === 'mo' ? 'Đầu ca' : 'Đóng ngày'} · ${esc(p.staff || '')}`;
+    const phu = [gio(p.countedAt), p.luot === 'mo' ? (p.chiuTrach ? `từ lần đếm trước của ${esc(p.chiuTrach)}` : '') : `tính cho ${esc(p.chiuTrach || '')}`,
+      (p.nguoiCa || []).length > 1 ? `trong ca: ${p.nguoiCa.map(esc).join(', ')}` : ''].filter(Boolean).join(' · ');
+    const them = (p.lines || []).map(l => [l.khac ? `sửa tay ${l.khac > 0 ? '+' : ''}${so(l.khac)}` : '', l.lanDem === 2 ? 'đếm 2 lần' : ''].filter(Boolean).map(t => `${esc(l.itemName)}: ${t}`).join(' · ')).filter(Boolean);
+    return `<div class="the"><div class="the-t ly-t"><b>${ten}</b><small>${phu}</small></div><table class="ly-bang"><tr><th>Ly</th><th>Đầu</th><th>Nhập</th><th>Bán</th><th>Hỏng</th><th>Đếm</th><th>Lệch</th></tr>`
+      + (p.lines || []).map(l => `<tr><td>${esc(l.itemName)}</td>${dau_(l.dau)}${dau_(l.dau === null ? null : l.nhap)}${dau_(l.ban)}${dau_(l.dau === null ? null : l.hong)}${dau_(l.countedQty)}${oLech(l)}</tr>`).join('')
+      + `</table>${them.length ? `<div class="ly-them">${them.join(' · ')}</div>` : ''}</div>`;
+  }
+  function manLy() {
+    const hangSize = m => { const i = ['S', 'M', 'L', 'XL'].indexOf(String(m.name || '').trim().split(/\s+/).pop().toUpperCase()); return i < 0 ? 9 : i; };
+    const ds = root.INVENTORY_ITEMS.filter(coTheDem).sort((a, b) => hangSize(a) - hangSize(b) || String(a.name).localeCompare(String(b.name), 'vi')), dem = ds.filter(m => m.demLy === true), phieu = N.du.ly || [], nay = dkey(vnDate());
+    const tq = dem.map(m => {
+      const l = phieu.filter(p => p.businessDate === nay).flatMap(p => p.lines || []).filter(x => x.itemId === m.id && x.dau !== null), t = l.reduce((s, x) => s + x.lech, 0);
+      return `<div class="${Math.abs(t) > 2 ? 'xau' : ''}"><span>${esc(m.name)} · lệch hôm nay</span><b>${!l.length ? '—' : !t ? '0' : (t > 0 ? '+' : '−') + so(Math.abs(t))}</b><span>còn ${so(m.currentStock)} ${esc(m.unit || '')}</span></div>`;
+    }).join('');
+    const gat = m => `<div class="hang"><div class="chu">${esc(m.name)}<small>${quyCach(m) ? `1 ${esc(quyCach(m).name)} = ${so(quyCach(m).f)} ${esc(m.unit)}` : 'chưa có quy cách · đếm từng cái'}</small></div>`
+      + `<button class="gat ${m.demLy === true ? 'on' : ''}" role="switch" aria-checked="${m.demLy === true}" aria-label="Đếm ${esc(m.name)}" onclick="ghi(()=>lyDoi(${q(m.id)}))"></button></div>`;
+    const giongLy = m => m.demLy === true || /(^|\s)(ly|cốc)(\s|$)/i.test(m.name || '');
+    return (tq ? `<div class="ly-tq">${tq}</div>` : '')
+      + (phieu.length ? phieu.slice(0, 12).map(thePhieu).join('') : `<div class="the"><div class="trong">${dem.length ? 'Chưa có lượt đếm nào trong 7 ngày.' : 'Bật món cần đếm bên dưới, máy quầy sẽ hỏi đếm lúc mở ca, giao két và đóng ngày.'}</div></div>`)
+      + `<div class="the"><div class="the-t"><b>Món được đếm là ly</b><small>thêm size tuỳ ý</small></div>${ds.filter(giongLy).map(gat).join('') || '<div class="trong">Chưa có món nào tên «ly» hoặc «cốc».</div>'}`
+      + `<button class="nut trang rong" style="margin-top:10px" onclick="ghi(lyKhac)">Chọn món khác</button></div>`;
+  }
+  root.lyDoi = async function (id) {
+    const m = item(id);
+    try { await root.GieoData.collFor('inventory_items_gieogieo', N.view).doc(id).update({ demLy: m.demLy !== true, updatedAt: new Date().toISOString() }); }
+    catch (e) { loi(e); }
+  };
+  root.lyKhac = function () {
+    mo('Chọn món đếm', root.INVENTORY_ITEMS.filter(m => coTheDem(m) && m.demLy !== true).sort((a, b) => String(a.name).localeCompare(String(b.name), 'vi'))
+      .map(m => hang(esc(m.name), esc(m.unit || ''), '<em>Đếm</em>', `dong();lyDoi(${q(m.id)})`)).join('') || '<div class="trong">Không còn món nào.</div>');
+  };
+  const cssLy = document.createElement('style');
+  cssLy.id = 'ql-dem-ly';
+  cssLy.textContent = `.ly-bang{width:100%;border-collapse:collapse;font-size:14px}
+.ly-bang th{font-size:12px;color:var(--mo);font-weight:400;text-align:right;padding:0 0 6px}
+.ly-bang td{text-align:right;padding:10px 0 10px 4px;border-top:1px solid #f1f2f4;white-space:nowrap}
+.ly-bang th:first-child,.ly-bang td:first-child{text-align:left;white-space:normal;padding-left:0}
+.ly-bang td.lech{font-size:16px}.ly-bang td.do-n{color:#b91c1c}.ly-bang td.ok{color:#15803d}
+.ly-them{font-size:12.5px;color:var(--mo);margin-top:8px}
+.the-t.ly-t{display:block}.the-t.ly-t b,.the-t.ly-t small{display:block;margin:0}
+.ly-tq{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.ly-tq>div{background:#fff;border-radius:30px;box-shadow:var(--vien);padding:16px}
+.ly-tq b{display:block;font-size:30px;line-height:1.15}.ly-tq span{display:block;font-size:12.5px;color:var(--mo)}
+.ly-tq .xau{box-shadow:inset 0 0 0 1.5px #f1a9a9}.ly-tq .xau b{color:#b91c1c}`;
+  document.head.append(cssLy);
+
   root.timKho = function (v) { tim = v; $('kq-tim').innerHTML = ''; locCard(boDau(v.trim())); };
   root.moTrang = function (k) { if (k === 'kho') { khoTab = 'dm'; dmTab = 'nl'; nlLoc = 'all'; tim = ''; } di(k); };
 

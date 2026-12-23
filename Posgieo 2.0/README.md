@@ -10,6 +10,7 @@ App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sin
 ## Cả quán là một kho — v35
 
 - Bỏ **Refill / quầy** và **đếm giao ca**. Đầu ca còn 3 bước (quỹ → kiểm kê → hạn dùng), kết ca còn 5 (đối soát → bán thành phẩm → kiểm kê → bàn giao → đóng ngày).
+- Thêm **đếm ly** thay cho đếm giao ca: đầu ca, mỗi lần giao két, đóng ngày (chi tiết `noi/DIEM_NOI.md`; mẫu đã duyệt `mau/mau_dem_ly_*_v1.html`).
 - Bản mới nhất: `chay_thu/thu_posgieo_moi_v35.html` và `chay_thu/thu_quanlygieo_moi_v8.html`.
 
 ## Lớp mờ sidebar, màn đăng nhập — v32

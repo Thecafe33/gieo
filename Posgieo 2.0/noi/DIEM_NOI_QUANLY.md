@@ -36,6 +36,11 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Không bày «ngưỡng lệch khi đếm» của vỏ: POS mới không đọc số đó.
 - Chưa có: đối chiếu «đã dùng so với bill» (`varianceCheck`) — giữ giá trị cũ khi sửa.
 
+## Kho ▸ Ly
+
+- Lệch hôm nay và số còn của từng món; mỗi lượt đếm một bảng đầu, nhập, bán, hỏng, đếm, lệch (7 ngày gần nhất, tối đa 12 lượt).
+- Công tắc «Món được đếm là ly» (ghi `demLy` trên nguyên liệu). Lệch quá 2 cái hiện ở Cần xử lý ▸ Vụ lệch, bấm «Đã xem» để gỡ.
+
 ## Kho ▸ Tra cứu & sổ
 - Tem: 6 nhóm; phần còn của tem đang mở đọc từ RT. Sửa lượng còn, «đã xem», khôi phục gói báo hết oan — đều qua engine.
 - Lô: sửa sản lượng mẻ (`prep.editYield`), sửa hạn, khôi phục lô báo hết nhầm, tỷ lệ bỏ 30 ngày.

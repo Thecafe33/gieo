@@ -13,7 +13,7 @@
   anThu.textContent = '#chan-thu,[onclick="moCaSan()"]{display:none!important}';
   document.head.append(anThu);
 
-  let P = null, U = null, F = null;                 // hàm tính · engine · fstore
+  let P = null, U = null, F = null, L = null;       // hàm tính · engine · fstore · đếm ly
   const C = { emp: [], caNay: [], chi: [], closing: null, opening: null };
   const sach = s => String(s == null ? '' : s).replace(/[<>"'`&\\]/g, '');   // tên từ Quản lý, vẽ vào chuỗi HTML của vỏ
   const nowIso = () => window.PosGoc.vnDate().toISOString();
@@ -101,7 +101,7 @@
   // Bước đầu ca còn dở (3 kiểm kê · 4 hạn dùng · 5 việc đầu ca). Số giữ như POS đang chạy; cả quán một kho nên không có bước 2.
   async function tinhBuoc() {
     if (!C.opening) return;
-    if ((await window.computeShiftInventoryCountLinesPOS('open')).length) CA.buoc = 3;
+    if (await L.canDem('mo') || (await window.computeShiftInventoryCountLinesPOS('open')).length) CA.buoc = 3;
     else if (!C.opening.expiryCheckedAt && (await P.loadExpiryCheckLinesPOS()).length) CA.buoc = 4;
     else CA.buoc = 5;
   }
@@ -241,7 +241,13 @@
       await xong(so);
     });
   }
+  // ── Đếm ly (noi_ly.v1.js) ───────────────────────────────────────────────
+  const lyDau = () => L.mo({ luot: 'mo', tua: 'Đếm ly · Đầu ca', phu: 'Đếm số ly đang có. Máy không hiện số phải còn.', chan: chamBuoc(2, 3, 'dauCa'),
+    xin: gui => hoiNv('Đếm ly đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, gui), sau: () => kiemKeDau() });
+  const lyCuoi = sau => L.mo({ luot: 'dong', tua: 'Đếm ly · Đóng ngày', phu: 'Đếm số ly còn lại trước khi đóng ngày. Máy không hiện số phải còn.', chan: chanKc(6),
+    chiuTrach: CA.giuKet, xin: gui => hoiNv('Đếm ly đóng ngày', 'Nhập PIN người đếm (có làm hôm nay).', daLam, gui), sau });
   async function kiemKeDau() {
+    if (await L.canDem('mo')) return lyDau();
     const lines = await window.computeShiftInventoryCountLinesPOS('open');
     if (!lines.length) return dauCaThat(4);
     if (lines.some(l => l.mode === 'tem')) return manKiemKe('open', lines);       // Engine 2 giao thêm món cân theo mã
@@ -574,6 +580,7 @@
   // Màn kiểm kê có món cân theo từng mã đang mở (engine ghi phần lệch). Đầu ca chỉ dùng khi Engine 2 giao dòng cân.
   let kkXet = null;
   async function kiemKeCuoi() {
+    if (await L.canDem('dong')) return lyCuoi(() => kiemKeCuoi());
     const lines = await window.computeShiftInventoryCountLinesPOS('close');
     if (!lines.length) return kcThat(7);
     manKiemKe('close', lines);
@@ -669,6 +676,7 @@
     if (c.status !== 'handed_over' && c.status !== 'closed') return toast('Chưa bàn giao tiền — làm bước 7 trước');
     if (!conKhop(c)) { toast('Có bill / chi tiền mặt mới sau đối soát — đếm lại tiền'); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
     if (CIN.length) return toast(CIN[0].ten + ' đang trong ca — check-out hết mới đóng ngày được');
+    if (await L.canDem('dong')) return lyCuoi(() => manDong());
     hoiNv('Đóng ngày', 'Nhập lại mã PIN của ' + CA.giuKet + ' — chữ ký chốt sổ cuối cùng.', e => e && e0 && e.id === e0.id, async e => {
       toast('Đang gửi đơn và chốt tồn…');
       try { await N.ketCa(); } catch (err) { return toast('Chưa đóng được ngày — ' + err.message + '. Bấm lại khi có mạng'); }
@@ -700,6 +708,8 @@
       lech = Math.abs(l) > ket.nguong;
       if (lech && !giao.kiem && k !== 'chung') { giao.kiem = true; return caLuot('giao'); }
       if (!seg || !eTu || !eDen) return toast('Không đọc được đoạn ca — thử lại');
+      if (await L.canDem(ma)) return L.mo({ luot: ma, tua: 'Đếm ly · Giao két', phu: `Người nhận két (${den}) đếm số ly đang có. Máy không hiện số phải còn. Xác nhận xong két mới chuyển.`,
+        nguoi: eDen, chiuTrach: tu, sau: () => giaoXong() });
       const m = ket.m || await P.computeSegmentExpectedPOS(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
       const dem = (key, e) => ({ denoms: { ...MENH[key] }, total: tongMenh(key), byId: e.id, byName: e.fullName, at: luc });
       const out = to ? dem('chung', eTu) : dem('giao', eTu), vao2 = to ? dem('chung', eDen) : dem('nhan', eDen);
@@ -914,7 +924,7 @@
         const s = await F.collection('employee_shifts_gieogieo').where('businessDate', '==', P.posDateKey()).get();
         g._employeeShiftsTodayCache = s.docs.map(d => ({ id: d.id, ...d.data() }));
       },
-      computeShiftInventoryCountLinesPOS: P.computeShiftInventoryCountLinesPOS,
+      computeShiftInventoryCountLinesPOS: async pha => (await P.computeShiftInventoryCountLinesPOS(pha)).filter(l => !L.laLy(l.itemId)),
       computeHandoverOpenLinesPOS: async () => []     // cầu nối Engine 2 cần tên này; bản mới không đếm giao ca
     });
     Object.defineProperty(g, 'KHO_ITEMS_CACHE', { configurable: true, get: () => Object.values(N.du.items) });
@@ -930,9 +940,13 @@
   };
 
   N.sanSang.then(async () => {
-    await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_ca_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
+    for (const ten of ['pos_ca_goc.v1.js', 'noi_ly.v1.js'])
+      await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL(ten, GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
     U = window.UnitEngine; F = N.st;
     P = window.PosCa({ inTem: () => N.in && N.in.POSTemPrinter, fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items) });
+    L = window.NoiLy;
+    L.gan({ F, U, ngay, nowIso, sach,
+      nguoiCa: tu => [...new Set(C.caNay.filter(s => !s.checkedOutAt || !tu || s.checkedOutAt > tu).map(s => sach(s.employeeName)))] });
     ganPhanCong();
     // Dữ liệu ví dụ của vỏ không được lẫn vào dữ liệu thật.
     caViec.length = 0; caLechCu.length = 0; GIAO.length = 0; CB.het.length = 0; CB.nau.length = 0; caCan = {}; giaoXem = 2; daHoiBu = true;
