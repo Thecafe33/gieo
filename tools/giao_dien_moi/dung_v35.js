@@ -48,5 +48,14 @@ doi('  kc(2)\n', '  kc(5)\n');
 bo('<div class="pp thap an" id="o-lydo">', '<div class="pp ');
 bo('function moLyDo(){', 'function ', '');
 
+// ── Phí bán qua App chỉnh được trên máy (trước: cứng 10%) ──
+doi("const giamApp=()=>app?Math.round(tamTinh()*0.1):0;", "const phiApp=()=>{try{const x=JSON.parse(localStorage.getItem('appFeeSettings_gieogieo'));const p=x?Number(x.feePct):10;return p>=0&&p<=100?p:10}catch(e){return 10}};const giamApp=()=>app?Math.round(tamTinh()*phiApp()/100):0;");
+doi("giamApp()?'Bán qua App −10%':''", "giamApp()?'Bán qua App −'+phiApp()+'%':''");
+doi("toast(app?'Bán qua App: khấu trừ phí sàn 10%':'Đã tắt Bán qua App')", "toast(app?'Bán qua App: khấu trừ phí sàn '+phiApp()+'%':'Đã tắt Bán qua App')");
+doi("d.app?' · Bán qua App (−10%)':''", "d.app?' · Bán qua App (−'+(d.phiApp??phiApp())+'%)':''");
+doi("   ['Máy in',`Bill", "   ['Phí bán qua App',`Đang trừ ${phiApp()}%`,'M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z','moPhiApp()',[]],\n   ['Máy in',`Bill");
+
+doi("<small>Khấu trừ phí sàn 10%</small>", "<small id=\"phi-chu\">Khấu trừ phí sàn</small>");
+
 fs.writeFileSync(path.join(D, 'thu_posgieo_moi_v35.html'), s);
 console.log('thu_posgieo_moi_v35.html');

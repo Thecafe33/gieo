@@ -50,7 +50,7 @@
     const groups = o.splitGroups && o.splitGroups.map(g => ({ method: sach(g.method), total: so(g.total), ck: sach(g.bankOrderId), nguoi: sach(g.bankConfirmedBy),
       cashGiven: so(g.cashGiven), change: so(g.cashChange), items: (g.items || []).map(x => ({ ten: sach(x.name), size: sach(x.size), gia: so(x.price), sl: 1, da: 'c', tops: [] })) }));
     const [dd, mm, yy] = String(o.date || '').split('/');
-    return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ship: !!o.isShip, method: sach(o.method), total: so(o.total) - daThem,
+    return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ...(o.appFeePct != null ? { phiApp: Number(o.appFeePct) } : {}), ship: !!o.isShip, method: sach(o.method), total: so(o.total) - daThem,
       bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
       ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons,
       tenKhach: sach(o.customerName), giam: so(o.discountAmt), voucher: sach(o.voucherUsed),
@@ -96,6 +96,18 @@
     ngheRef.on('value', s => gopDon(k, s.val()), e => toast('Không tải được đơn: ' + esc(e.message)));
     giuSo(k);
   }
+  // Lịch sử tra được cả tuần này (từ thứ Hai) như POS đang chạy; đơn cũ vẫn phải gõ đúng mã bill hoặc đủ số điện thoại.
+  const moHiGoc = window.moHi;
+  window.moHi = function () {
+    moHiGoc();
+    if (!N.bat) return;
+    const thu = (new Date(Date.now() + 7 * 3600000).getUTCDay() + 6) % 7;          // 0 = thứ Hai
+    for (let i = 2; i <= thu; i++) {                                               // hôm nay và hôm qua đã nghe sẵn
+      const k = khoa(Date.now() - i * 86400000);
+      if (!ngayDon[k]) N.db.ref('orders_gieogieo/' + duong(k)).once('value').then(s => gopDon(k, s.val())).catch(e => toast('Không tải được đơn cũ: ' + esc(e.message)));
+    }
+  };
+
   // Bổ sung topping: ghi lên đơn XONG mới báo «đã bổ sung» và in.
   let dangBs = false;
   const addonGoc = window.xongAddon;

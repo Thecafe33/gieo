@@ -1102,7 +1102,7 @@ so-c{display:inline-block}
     <div class="o-tat2" id="pt-bank" onclick="chonPT('bank')"><span class="tron"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg></span><span><b>Chuyển khoản</b><small>VietQR · tự xác nhận</small></span></div>
   </div>
   <div class="muc" onclick="moTach()"><span class="tron" style="background:#f2994a1a;color:#d9771f"><svg class="ico" viewBox="0 0 24 24"><path d="M16 3h5v5M8 3H3v5M3 16v5h5M21 16v5h-5M12 7v10M7 12h10"/></svg></span><span class="chu"><b>Tách bill</b><small>Chia bill cho từng khách</small></span><svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
-  <div class="muc" onclick="batApp()"><span class="tron" style="background:#1565c01a;color:#1565c0"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg></span><span class="chu"><b>Bán qua App</b><small>Khấu trừ phí sàn 10%</small></span><span class="gat" id="gat-app"></span></div>
+  <div class="muc" onclick="batApp()"><span class="tron" style="background:#1565c01a;color:#1565c0"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg></span><span class="chu"><b>Bán qua App</b><small id="phi-chu">Khấu trừ phí sàn</small></span><span class="gat" id="gat-app"></span></div>
 </div></div>
 
 <!-- ========== MÀN TIỀN MẶT ========== -->
@@ -1511,7 +1511,7 @@ const topOf=id=>TOP.find(t=>t.id===id), monOf=id=>MENU.find(m=>m.id===id);
 const giaLy=l=>l.gia+l.tops.reduce((a,t)=>a+(t.mien?0:t.gia*t.sl),0);
 const tienDong=l=>giaLy(l)*l.sl;
 const tamTinh=()=>gio.reduce((a,l)=>a+tienDong(l),0);
-const giamApp=()=>app?Math.round(tamTinh()*0.1):0;
+const phiApp=()=>{try{const x=JSON.parse(localStorage.getItem('appFeeSettings_gieogieo'));const p=x?Number(x.feePct):10;return p>=0&&p<=100?p:10}catch(e){return 10}};const giamApp=()=>app?Math.round(tamTinh()*phiApp()/100):0;
 function giamKm(){return 0}
 const tongCuoi=()=>tamTinh()-giamApp()-giamKm();
 const soLy=()=>gio.reduce((a,l)=>a+l.sl,0);
@@ -1657,7 +1657,7 @@ function xongDa(){dongLop('o-da');dongLop('o-gio');veTT();moMan('m-tt');gioTu='t
 function demDa(){const d={c:0,r:0,k:0};gio.forEach(l=>{for(let n=0;n<l.sl;n++)d[l.ice[n]||'c']++});return ['c','r','k'].filter(m=>d[m]).map(m=>d[m]+' '+ICE[m].toLowerCase()).join(' · ')}
 function lyDuocTang(){return gio.filter(l=>TANG_TP.mon.includes(l.id)&&!l.freeXong&&!l.tang)}
 function veTT(){
-  if(!_so['tt-tong'])_so['tt-tong']=tamTinh();chaySo($('tt-tong'),tongCuoi());$('tt-goc').textContent=giamApp()||giamKm()?[fmt(tamTinh()),giamApp()?'Bán qua App −10%':'',giamKm()?'Giảm giá −'+fmt(giamKm()):''].filter(Boolean).join(' · '):'';
+  if(!_so['tt-tong'])_so['tt-tong']=tamTinh();chaySo($('tt-tong'),tongCuoi());$('tt-goc').textContent=giamApp()||giamKm()?[fmt(tamTinh()),giamApp()?'Bán qua App −'+phiApp()+'%':'',giamKm()?'Giảm giá −'+fmt(giamKm()):''].filter(Boolean).join(' · '):'';
   $('mini-sl').textContent=`Giỏ hàng · ${soLy()} ly`;const HIEN=3;
   $('mini-ds').innerHTML=gio.slice(0,HIEN).map(l=>`<div class="d"><span class="ten-m">${l.sl}× ${l.ten} ${l.size}${l.tops.length?' <small>+ '+l.tops.map(t=>t.ten+(t.mien&&!t.tuChon?' (tặng)':'')).join(', ')+'</small>':''}</span><span>${fmt(tienDong(l))}</span></div>`).join('')
     +(gio.length>HIEN?`<div class="them-m">+ ${gio.length-HIEN} món khác</div>`:'');
@@ -1672,7 +1672,7 @@ function veTT(){
   $('pt-cash').classList.toggle('on',pt==='cash');$('pt-bank').classList.toggle('on',pt==='bank');
   $('gat-app').classList.toggle('on',app);veGy()
 }
-function batApp(){app=!app;veTT();toast(app?'Bán qua App: khấu trừ phí sàn 10%':'Đã tắt Bán qua App')}
+function batApp(){app=!app;veTT();toast(app?'Bán qua App: khấu trừ phí sàn '+phiApp()+'%':'Đã tắt Bán qua App')}
 // ===== v6: ô SĐT như posgieo cũ (onPhoneInput / lookupCustomer / openAddMemberPopup) =====
 // chỉ giữ chữ số, 84xxxxxxxxx → 0xxxxxxxxx; ≥ 3 số → gợi ý (tối đa 5); đủ 10 số → tự tra; < 6 số → bỏ khách (hỏi lại nếu có topping tặng)
 function chuanSdt(v){let so=String(v).replace(/\D/g,'');if(/^84\d{9}$/.test(so))so='0'+so.slice(2);return so.slice(0,10)}
@@ -1979,7 +1979,7 @@ function veDe(){const d=donOf(deId);if(!d)return;const sl=d.items.reduce((a,i)=>
     <div><small>Thanh toán</small><b>${d.method}${d.groups?'<br>'+d.groups.length+' nhóm':''}</b></div>
   </div>
   <div class="tong-de"><small>Tổng bill</small><b>${fmt(tong)}</b>
-    <span>Số lượng: ${sl} món${d.app?' · Bán qua App (−10%)':''}${d.addons.length?' · Đã gồm bổ sung':''}</span>
+    <span>Số lượng: ${sl} món${d.app?' · Bán qua App (−'+(d.phiApp??phiApp())+'%)':''}${d.addons.length?' · Đã gồm bổ sung':''}</span>
     ${d.method==='TIỀN MẶT'?`<div class="chi-l"><span>Khách đưa${d.addons.length?' · bill gốc':''}</span><span>${fmt(d.cashGiven)}</span></div>
       <div class="chi-l"><span>Tiền thừa</span><span>${fmt(d.change)}</span></div>`:''}
   </div>`
@@ -2378,6 +2378,7 @@ function veSdb(){veCham();const dot=k=>`<span style="color:${IN[k].ket?'#16a34a'
    ['Ca làm việc','Mở ca / Kết ca / Đối soát','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21a8 8 0 0116 0','moCa()',['m-ca']],
    ['Mở két tiền','Ngoài lúc thanh toán','M2 10h20v10H2zM6 10V6h12v4M9 15h6','moKet()',[]],null,
    ['Bổ sung bill thiếu','Bill lùi ngày cho ca đã kết (cần mã)','M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 15l2 2 4-4','moBs()',[]],
+   ['Phí bán qua App',`Đang trừ ${phiApp()}%`,'M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z','moPhiApp()',[]],
    ['Máy in',`Bill ${dot('bill')} · Tem ${dot('tem')}`,'M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z','moIn()',['m-in']]];
   $('sdb-ds').innerHTML=SD.map(x=>{if(!x)return '<div class="nhom">Khác</div>';const on=x[4].includes(manHienTai);
     return `<div class="sdi ${on?'on':''}" onclick="dongLop('o-sdb');setTimeout(()=>{${x[3].replace(/"/g,'&quot;')}},140)"><span class="tron"><svg class="ico" viewBox="0 0 24 24"><path d="${x[2]}"/></svg></span><span class="chu"><b>${x[0]}</b><small>${x[1]}</small></span>${on?'':'<svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'}</div>`}).join('')}
@@ -8218,6 +8219,7 @@ input:not([type=checkbox]):not([type=radio]){min-height:44px}
 <script src="../noi/noi_ca.v1.js"></script>
 <script src="../noi/noi_bao.v1.js"></script>
 <script src="../noi/noi_can.v1.js"></script>
+<script src="../noi/noi_them.v1.js"></script>
 <style id="toi-uu-v34">
 /* Cảm ứng: bỏ trễ chạm đúp, không kéo-để-tải-lại, không bôi đen chữ khi chạm giữ */
 html,body{overscroll-behavior:none}
