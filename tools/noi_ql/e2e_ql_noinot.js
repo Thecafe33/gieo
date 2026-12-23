@@ -151,6 +151,46 @@ const web = http.createServer((q, r) => {
   kiem('xoá quy tắc', await cho(async () => (await tat('packaging_rules_gieogieo')).length === 0), await tat('packaging_rules_gieogieo'));
   await p.evaluate(() => dong());
 
+  // ══ Gợi ý bán ══
+  const cfg = () => p.evaluate(async () => (await NoiQL.db.ref('sales_assist_config_gieogieo').get()).val() || {});
+  const km = async () => { await p.evaluate(() => { dong(); moTrang('mon'); monTab = 'km'; ve(); }); await ngu(300); };
+  await p.evaluate(async () => {
+    const db = NoiQL.db, hom = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    await db.ref('menu_togo_gieogieo/ts').set({ name: 'Trà <sữa>', type: 'Trà sữa', sizes: { M: { price: 25000 }, L: { price: 30000 } } });
+    await db.ref('toppings_gieogieo/tc').set({ name: 'Trân châu', price: 5000 });
+    await NoiQL.st.collection('sales_assist_logs_gieogieo').doc('o1').set({ businessDate: hom, totalBefore: 25000, totalFinal: 30000, staffOnShift: [{ name: 'Lan' }],
+      suggestions: [{ kind: 'topping', action: 'accepted', applied: true, meta: { toppingNames: ['Trân châu'] } }] });
+  });
+  // Bill ghi bằng quyền chủ máy giả lập: luật quầy đòi đủ khuôn bill, ở đây chỉ cần dòng món.
+  const ngayVn = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '/');
+  await rest('PUT', 'orders_gieogieo/' + ngayVn + '/b1', { itemsArray: [{ itemId: 'ts', name: 'Trà sữa', qty: 2, toppings: [{ id: 'tc', name: 'Trân châu' }] }] });
+  await rest('PUT', 'orders_gieogieo/' + ngayVn + '/b2', { trangThai: 'huy', itemsArray: [{ itemId: 'ts', qty: 9 }] });
+  await ngu(500); await km();
+  t = await chu();
+  kiem('không còn dòng «Chưa nối»', !t.includes('Chưa nối') && t.includes('Luật mời thêm') && t.includes('Cặp món – topping'), t);
+
+  await p.evaluate(() => troLuatSua('')); await ngu(200);
+  await p.fill('#lm-ten', 'Mang về'); await p.fill('#lm-cau', 'Đơn đang có {qty} ly, mời khách mang về <thêm>'); await p.fill('#lm-ly', '2'); await bam('Lưu');
+  kiem('thêm luật mời đúng khuôn', await cho(async () => { const r = (await cfg()).upsell?.rules?.[0]; return r && r.kind === 'custom' && r.enabled === true && r.when.minQty === 2 && /^ups_/.test(r.id); }), await cfg());
+  await ngu(300);
+  kiem('danh sách luật escape chữ', (await pp()).includes('mang về <thêm>'), await pp());
+  await chup('luat_moi_them');
+
+  await p.evaluate(() => troCapSua('ts')); await ngu(200);
+  await p.evaluate(() => $('cap-tp').querySelector('[data-id="tc"]').click()); await bam('Lưu');
+  kiem('khai cặp món – topping', await cho(async () => (await cfg()).topping?.pairs?.ts?.[0] === 'tc'), await cfg());
+  await ngu(500); await p.evaluate(() => troTop()); await ngu(200);
+  await p.evaluate(() => $('tt-day').querySelector('[data-id="tc"]').click()); await p.fill('#tt-pt', '20'); await bam('Lưu');
+  kiem('topping đẩy bán và ngưỡng', await cho(async () => { const c = (await cfg()).topping; return c.pushToppingIds?.[0] === 'tc' && c.minRate === 0.2; }), await cfg());
+
+  await p.evaluate(() => troHieuQua(7));
+  kiem('hiệu quả: tỉ lệ và người trong ca', await cho(async () => { const x = await pp(); return x.includes('Nhân viên có mời') && x.includes('100%') && x.includes('Lan') && x.includes('30.000đ'); }), await pp());
+  await chup('hieu_qua');
+  await bam('Dựng lại bảng topping hay chọn (60 ngày)');
+  const bangTp = () => p.evaluate(async () => (await NoiQL.db.ref('sales_assist_stats_gieogieo').get()).val());
+  kiem('dựng bảng từ đơn đã bán, bỏ đơn huỷ', await cho(async () => { const v = await bangTp(); return v && v.orders === 1 && v.items.ts.cups === 2 && v.items.ts.toppings.tc.cups === 2; }), await bangTp());
+  await p.evaluate(() => dong()); await km(); await chup('khuyen_mai');
+
   console.log(`\n${dat} đạt, ${loi} hỏng`);
   await br.close(); web.close();
   process.exit(loi ? 1 : 0);

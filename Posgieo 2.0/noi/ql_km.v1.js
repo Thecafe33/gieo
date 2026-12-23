@@ -265,7 +265,7 @@
     const goiY = dongKm('Gợi ý bán trên quầy', `Tối đa ${c.maxSuggestions} gợi ý một lúc`, c.enabled, "ghi(()=>troGat('enabled'))", 'ghi(()=>troSo())')
       + dongKm('Mời nâng size', 'Tự tính từ giá size M và L', c.upsell.autoUpsize.enabled !== false, "ghi(()=>troGat('upsize'))")
       + loai.map((k, i) => `<div class="hang"><span class="chu">${i + 1}. ${esc(ASSIST_KIND_LABEL[k])}</span><button class="tron-n" aria-label="Đưa lên" ${i ? '' : 'disabled style="opacity:.3"'} onclick="ghi(()=>troDoi('${k}',-1))">↑</button><button class="tron-n" aria-label="Đưa xuống" ${i < loai.length - 1 ? '' : 'disabled style="opacity:.3"'} onclick="ghi(()=>troDoi('${k}',1))">↓</button>${gat(c.kinds[k].enabled !== false, `ghi(()=>troGat('${k}'))`, ASSIST_KIND_LABEL[k])}</div>`).join('');
-    return `<div class="luoi2"><div class="the">${dauThe('tang', 'Khuyến mãi', 'Áp ở quầy khi đủ điều kiện')}${khuyen}</div><div class="the">${dauThe('chuong', 'Gợi ý bán', 'Các máy quầy nhận ngay')}${goiY}<div class="ds-ghi">Chưa nối: chiến dịch, luật mời thêm món, cặp món và topping, hiệu quả.</div></div></div>`;
+    return `<div class="luoi2"><div class="the">${dauThe('tang', 'Khuyến mãi', 'Áp ở quầy khi đủ điều kiện')}${khuyen}</div><div class="the">${dauThe('chuong', 'Gợi ý bán', 'Các máy quầy nhận ngay')}${goiY}${themGoiY(c)}</div></div>`;
   }
   const ghiKm = async (phan, gia) => {
     await N.db.ref('togoSettings_gieogieo/' + phan).set(gia);
@@ -352,6 +352,151 @@
     if (!(n >= 1 && n <= ASSIST_MAX_HARD)) return toast('Nhập từ 1 đến ' + ASSIST_MAX_HARD);
     await ghiTro(c => { c.maxSuggestions = n; }); dong();
   });
+
+  // ── Gợi ý bán: luật mời thêm, cặp món – topping, hiệu quả (sales_assist_*) ──
+  const hangMo = (t, p, bam) => hang(t, p, '<span class="sl">Xem</span>', bam);
+  const dsLuatMoi = c => mang(c.upsell.rules);
+  const dsCap = c => Object.entries(c.topping.pairs || {}).filter(([, v]) => mang(v).length);
+  const themGoiY = c => hangMo('Luật mời thêm', `${dsLuatMoi(c).filter(r => r.enabled !== false).length} luật đang chạy`, 'troLuat()')
+    + hangMo('Cặp món – topping', `${dsCap(c).length} món đã khai`, 'troCap()')
+    + hangMo('Topping đẩy bán, loại trừ', 'Ngưỡng để một topping được gợi ý', 'ghi(()=>troTop())')
+    + hangMo('Hiệu quả gợi ý', 'Gợi ý nào khách đồng ý', 'troHieuQua(7)');
+
+  root.troLuat = function () {
+    const ds = dsLuatMoi(troCfg());
+    mo('Luật mời thêm', `<div class="goi">Câu mời quán tự khai. Chỗ điền: {qty} số ly trong đơn, {tong} tiền đơn.</div>
+      ${ds.map(r => dongKm(esc(r.name || 'Luật chưa đặt tên'), esc(r.say || ''), r.enabled !== false, `ghi(()=>troLuatBat(${q(r.id)}))`, `ghi(()=>troLuatSua(${q(r.id)}))`)).join('') || '<div class="trong">Chưa có luật nào.</div>'}
+      <button class="nut rong" style="margin-top:14px" onclick="ghi(()=>troLuatSua(''))">+ Thêm luật</button>`, 'rong');
+  };
+  root.troLuatBat = async id => { await ghiTro(c => { c.upsell.rules = dsLuatMoi(c).map(r => (r.id === id ? { ...r, enabled: r.enabled === false } : r)); }); root.troLuat(); };
+  root.troLuatSua = function (id) {
+    const r = dsLuatMoi(troCfg()).find(x => x.id === id) || { kind: 'custom', when: {} }, w = r.when || {};
+    mo(id ? 'Sửa luật mời thêm' : 'Thêm luật mời thêm', `${truong('Tên luật (để mình nhớ)', `<input id="lm-ten" value="${esc(r.name || '')}">`)}
+      ${truong('Câu nói cho nhân viên', `<input id="lm-cau" value="${esc(r.say || '')}">`)}
+      ${truong('Nút trên quầy', `<select id="lm-nut"><option value="custom">Chỉ ghi «đã hỏi khách»</option><option value="attach" ${r.kind === 'attach' ? 'selected' : ''}>Mở màn chọn món để thêm</option></select>`)}
+      <div class="luoi-o">${oSo('Đơn có ít nhất (ly)', 'lm-ly', Number(w.minQty) || 0)}${oSo('Đơn từ (đ)', 'lm-tien', Number(w.minAmount) || 0)}</div>
+      <div class="truong" style="margin-top:12px"><span>Chỉ khi đơn có một trong các món (không chọn = mọi món)</span>${chonNhieu('lm-mon', monDs(), mang(w.itemIds))}</div>
+      ${chanLuu2(`troLuatLuu(${q(id || '')})`, id ? `<button class="nut trang" onclick="troLuatXoa(${q(id)})">Xoá luật</button>` : '')}`, 'to');
+  };
+  root.troLuatLuu = id => luu(async () => {
+    const cau = $('lm-cau').value.trim();
+    if (!cau) return toast('Nhập câu nói cho nhân viên');
+    const sua = { name: $('lm-ten').value.trim(), say: cau, kind: $('lm-nut').value }, when = { minQty: soO('lm-ly'), minAmount: soO('lm-tien'), itemIds: daChon('lm-mon') };
+    await ghiTro(c => {
+      const ds = dsLuatMoi(c), cu = ds.find(x => x.id === id);
+      const r = { id: id || 'ups_' + vnDate().getTime().toString(36), enabled: true, ...cu, ...sua, when: { ...(cu?.when || {}), ...when } };
+      c.upsell.rules = cu ? ds.map(x => (x.id === id ? r : x)) : [...ds, r];
+    });
+    root.troLuat();
+  });
+  root.troLuatXoa = id => hoi('Xoá luật này?', 'Quầy sẽ không mời theo luật này nữa.', 'Xoá', async () => { await ghiTro(c => { c.upsell.rules = dsLuatMoi(c).filter(r => r.id !== id); }); root.troLuat(); }, true);
+
+  root.troCap = function () {
+    const c = troCfg(), tenTp = v => ten(topDs(), mang(v));
+    mo('Cặp món – topping', `<div class="goi">Cặp quán tự khai luôn được ưu tiên hơn số liệu bán. Dùng cho món mới hoặc cặp biết chắc là ngon.</div>
+      ${dsCap(c).map(([id, v]) => hang(esc(monDs().find(m => m.id === id)?.ten || '(món đã xoá)'), esc(tenTp(v)), '<span class="sl">Sửa</span>', `ghi(()=>troCapSua(${q(id)}))`)).join('') || '<div class="trong">Chưa khai cặp nào.</div>'}
+      ${truong('Thêm cho món', `<select onchange="if(this.value){const v=this.value;ghi(()=>troCapSua(v))}"><option value="">Chọn món…</option>${monDs().filter(m => !mang(c.topping.pairs?.[m.id]).length).map(m => `<option value="${esc(m.id)}">${esc(m.ten)}</option>`).join('')}</select>`)}`, 'rong');
+  };
+  root.troCapSua = function (id) {
+    mo('Topping đi kèm · ' + (monDs().find(m => m.id === id)?.ten || ''), `${chonNhieu('cap-tp', topDs(), mang(troCfg().topping.pairs?.[id]))}
+      ${giaiThich('Bỏ chọn hết rồi Lưu để xoá cặp này.')}${chanLuu2(`troCapLuu(${q(id)})`)}`, 'to');
+  };
+  root.troCapLuu = id => luu(async () => {
+    const tp = daChon('cap-tp');
+    await ghiTro(c => { const p = { ...(c.topping.pairs || {}) }; if (tp.length) p[id] = tp; else delete p[id]; c.topping.pairs = p; });
+    root.troCap();
+  });
+
+  root.troTop = function () {
+    const t = troCfg().topping;
+    mo('Topping đẩy bán, loại trừ', `<div class="truong"><span>Đang cần đẩy bán</span>${chonNhieu('tt-day', topDs(), mang(t.pushToppingIds))}</div>
+      <div class="truong" style="margin-top:12px"><span>Không bao giờ gợi ý</span>${chonNhieu('tt-bo', topDs(), mang(t.excludeToppingIds))}</div>
+      <div class="luoi-o" style="margin-top:12px">${oSo('Món được gợi ý cùng lúc (1–3)', 'tt-mon', t.maxCards)}${oSo('Topping mỗi gợi ý (1–3)', 'tt-sl', t.maxPerCard)}
+      ${oSo('Khách chọn ít nhất (%)', 'tt-pt', Math.round((Number(t.minRate) || 0) * 100))}${oSo('Món đã bán ít nhất (ly)', 'tt-mau', t.minSample)}</div>
+      ${chanLuu2('troTopLuu()')}`, 'to');
+  };
+  root.troTopLuu = () => luu(async () => {
+    const trong13 = id => Math.max(1, Math.min(3, soO(id) || 1));
+    const sua = { pushToppingIds: daChon('tt-day'), excludeToppingIds: daChon('tt-bo'), maxCards: trong13('tt-mon'), maxPerCard: trong13('tt-sl'), minRate: Math.min(100, soO('tt-pt')) / 100, minSample: soO('tt-mau') };
+    await ghiTro(c => { Object.assign(c.topping, sua); }); dong();
+  });
+
+  const lui = n => dkey(vnDate(Date.now() - n * 86400000));
+  const pt = (a, b) => (b > 0 ? Math.round(a * 100 / b) + '%' : '—');
+  // Cách gộp như _assistAggregate của app cũ. Chỉ đo được tương quan, không phải nhân quả.
+  function gopNhatKy(logs) {
+    const kinds = {}, tops = {}, nv = {}, coAd = [], koAd = [];
+    let hien = 0, lam = 0, dongY = 0, them = 0;
+    logs.forEach(l => {
+      const ds = mang(l.suggestions), ad = ds.some(x => x.applied), tong = Number(l.totalFinal) || 0;
+      hien += ds.length;
+      if (ad) { coAd.push(tong); them += tong - (Number(l.totalBefore) || 0); } else koAd.push(tong);
+      ds.forEach(x => {
+        if (x.action === 'accepted') lam++;
+        if (x.applied) dongY++;
+        const k = kinds[x.kind] || (kinds[x.kind] = { hien: 0, lam: 0, dongY: 0 });
+        k.hien++; if (x.action === 'accepted') k.lam++; if (x.applied) k.dongY++;
+        if (x.kind === 'topping') mang(x.meta?.toppingNames).forEach(n => { const t = tops[n] || (tops[n] = { hien: 0, ban: 0 }); t.hien++; if (x.applied && (x.chosen === n || !x.chosen)) t.ban++; });
+      });
+      mang(l.staffOnShift).forEach(e => { const key = e.name || e.id || '—', st = nv[key] || (nv[key] = { don: 0, hien: 0, lam: 0, dongY: 0 });
+        st.don++; st.hien += ds.length; st.lam += ds.filter(x => x.action === 'accepted').length; st.dongY += ds.filter(x => x.applied).length; });
+    });
+    const tb = a => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0);
+    return { don: logs.length, hien, lam, dongY, coAd: coAd.length, koAd: koAd.length, tbCo: tb(coAd), tbKo: tb(koAd), them: coAd.length ? Math.round(them / coAd.length) : 0, kinds, tops, nv };
+  }
+  let lanXem = 0;
+  root.troHieuQua = async function (ngay) {
+    const lan = ++lanXem;
+    mo('Hiệu quả gợi ý', '<div class="trong">Đang đọc nhật ký…</div>', 'rong');
+    let d;
+    try {
+      const tu = lui(ngay - 1), den = lui(0);
+      const goi = await Promise.all(N.cacDiem().map(id => root.GieoData.collFor('sales_assist_logs_gieogieo', id).where('businessDate', '>=', tu).where('businessDate', '<=', den).get()));
+      d = gopNhatKy(goi.flatMap(s => s.docs.map(x => x.data())));
+    } catch (e) { return loi(e); }
+    if (lan !== lanXem || $('pp-tieu').textContent !== 'Hiệu quả gợi ý') return;
+    const c = troCfg();
+    const bang = (t, ds) => (ds.length ? `<div class="khoi"><div class="khoi-dau"><b>${t}</b></div>${ds.join('')}</div>` : '');
+    mo('Hiệu quả gợi ý', `<div class="chip">${[7, 30, 90].map(n => `<button class="${n === ngay ? 'on' : ''}" onclick="troHieuQua(${n})">${n} ngày</button>`).join('')}</div>
+      ${d.don ? `${hang('Đơn có gợi ý', d.hien + ' gợi ý đã hiện', `<b>${d.don}</b>`)}
+        ${hang('Nhân viên có mời', '', `<b>${pt(d.lam, d.hien)}</b>`)}${hang('Khách thật sự đồng ý', 'So giỏ lúc gợi ý với đơn lúc chốt', `<b>${pt(d.dongY, d.hien)}</b>`)}
+        ${hang('Đơn trung bình có nhận gợi ý', d.coAd + ' đơn', `<b>${tien(d.tbCo)}</b>`)}${hang('Đơn trung bình không nhận', d.koAd + ' đơn', `<b>${tien(d.tbKo)}</b>`)}
+        ${giaiThich('Hai dòng trên là tương quan: đơn to vốn dễ có gợi ý hơn, đừng đọc thành «gợi ý làm tăng ngần này tiền».')}
+        ${bang('Theo loại gợi ý', Object.entries(d.kinds).sort((a, b) => b[1].hien - a[1].hien).map(([k, v]) => hang(esc(ASSIST_KIND_LABEL[k] || k), `hiện ${v.hien} · mời ${pt(v.lam, v.hien)}`, `<span class="sl">đồng ý ${pt(v.dongY, v.hien)}</span>`)))}
+        ${bang('Topping bán được nhờ gợi ý', Object.entries(d.tops).sort((a, b) => b[1].ban - a[1].ban).slice(0, 10).map(([n, v]) => hang(esc(n), `được gợi ý ${v.hien}`, `<span class="sl">${v.ban} · ${pt(v.ban, v.hien)}</span>`)))}
+        ${bang('Theo người trong ca', Object.entries(d.nv).sort((a, b) => b[1].dongY - a[1].dongY).map(([n, v]) => hang(esc(n), `${v.don} đơn · mời ${pt(v.lam, v.hien)}`, `<span class="sl">đồng ý ${pt(v.dongY, v.hien)}</span>`)))}`
+      : '<div class="trong">Chưa có đơn nào có gợi ý trong khoảng này.</div>'}
+      <div class="hang"><span class="chu">Ghi nhật ký gợi ý<small>Tắt thì màn này không có số mới.</small></span>${gat(c.logEnabled !== false, 'ghi(()=>troNhatKy(' + ngay + '))', 'Ghi nhật ký gợi ý')}</div>
+      <button class="nut trang rong" id="tro-dung" style="margin-top:14px" onclick="ghi(()=>troDung(${ngay}))">Dựng lại bảng topping hay chọn (60 ngày)</button>
+      ${giaiThich('Đếm lại từ đơn đã bán để quầy gợi ý topping đúng món. Nên chạy mỗi tuần một lần.')}`, 'rong');
+  };
+  root.troNhatKy = async ngay => { await ghiTro(c => { c.logEnabled = c.logEnabled === false; }); root.troHieuQua(ngay); };
+  root.troDung = async function () {
+    if (dang) return;
+    dang = true; if ($('tro-dung')) $('tro-dung').disabled = true;
+    try {
+      const items = {}, tops = {}; let soDon = 0;
+      for (let i = 0; i < 60; i++) {
+        const v = (await N.db.ref('orders_gieogieo/' + lui(i).replace(/-/g, '/')).once('value')).val() || {};
+        const don = Object.values(v).filter(o => o && o.trangThai !== 'huy' && !o.boSungCua);
+        soDon += don.length;
+        don.forEach(o => mang(o.itemsArray).forEach(c => {
+          if (!c || !c.itemId || c.isFood) return;
+          const n = Number(c.qty) || 1, rec = items[c.itemId] || (items[c.itemId] = { name: c.name || '', cups: 0, toppings: {} });
+          rec.cups += n;
+          mang(c.toppings).forEach(t => {
+            if (!t) return;
+            const tid = t.id || t.toppingId || 'name:' + String(t.name || '').replace(/[.#$\[\]\/]/g, ' ');
+            (rec.toppings[tid] || (rec.toppings[tid] = { name: t.name || '', cups: 0 })).cups += n;
+            (tops[tid] || (tops[tid] = { name: t.name || '', cups: 0 })).cups += n;
+          });
+        }));
+      }
+      await N.db.ref('sales_assist_stats_gieogieo').set({ items, toppings: tops, days: 60, updatedAt: vnDate().toISOString(), orders: soDon });
+      toast(`Đã dựng từ ${soDon} đơn, ${Object.keys(items).length} món`);
+    } catch (e) { loi(e); }
+    finally { dang = false; if ($('tro-dung')) $('tro-dung').disabled = false; }
+  };
 
   const goc = root.manMon;
   root.manMon = function () {
