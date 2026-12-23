@@ -41,6 +41,33 @@ var poDraftLines = [];
 var poDraftMeta = { supplier:'', note:'', priceFrom: dkey(vnDate()) };
 var GYD = { soNgay: 28, z90: 1.2816, thuDat: 1, songMs: 5 * 60 * 1000 };
 var MN_COLORS = ['#E23A5D','#2d6a4f','#1a5276','#6c3483','#922b21','#784212','#0e6655','#4a235a','#2e4057','#d35400','#1a6b6b','#5d4037'];
+var ASSIST_MAX_HARD   = 3;
+var ASSIST_DEFAULT_CFG = {
+  enabled: true, maxSuggestions: 3, logEnabled: true,
+  kinds: {
+    customer_check: { enabled: true, rank: 1 },
+    promo_near:     { enabled: true, rank: 2 },
+    loyalty:        { enabled: true, rank: 3 },
+    upsell:         { enabled: true, rank: 4 },
+    topping:        { enabled: true, rank: 5 },
+    other:          { enabled: true, rank: 6 }
+  },
+  topping: { maxCards: 2, maxPerCard: 3, minRate: 0.12, minSample: 5,
+             pushToppingIds: [], pushBoost: 30, customerBoost: 45,
+             excludeToppingIds: [], pairs: {} },
+  upsell: { autoUpsize: { enabled: true, minGapPrice: 0 }, rules: [] },
+  campaigns: [],
+  loyalty: { enabled: true, stampTarget: 6, dailyCap: 2, nearGap: 2 },
+  customerCheck: { ice: true, topping: true, size: true, favItem: false, minOrders: 2, minRatio: 0.6 }
+};
+var ASSIST_KIND_LABEL = {
+  customer_check: 'Xác nhận thông tin khách',
+  promo_near:     'Khuyến mãi gần đạt điều kiện',
+  loyalty:        'Quyền lợi tem tích luỹ',
+  upsell:         'Upsale tăng AOV',
+  topping:        'Topping hợp món',
+  other:          'Gợi ý bổ sung khác'
+};
 
 function vnDate(...args){
   if(!vnDate.Type){
@@ -679,6 +706,20 @@ function saveToppingRecipe(toppingId, data){
   return fstore.collection('topping_recipes_gieogieo').doc(toppingId).set({...data, updatedAt:vnDate().toISOString()});
 }
 
+function pkgSizeKey(label){ return String(label||'').trim().toUpperCase(); }
+
+function computePackagingItemsCost(items, dateKey){
+  return (items||[]).reduce((s,r)=> s + (Number(r.qty)||0) * itemCostOn(r.itemId, dateKey), 0);
+}
+
+function savePackagingPreset(sizeKey, data){
+  return fstore.collection('packaging_presets_gieogieo').doc(sizeKey).set({...data, updatedAt:vnDate().toISOString()});
+}
+
+function savePackagingItemOverride(menuRefKey, data){
+  return fstore.collection('packaging_item_overrides_gieogieo').doc(menuRefKey).set({...data, updatedAt:vnDate().toISOString()});
+}
+
 async function loadPurchaseOrders(){
   const snap = await fstore.collection('purchase_orders_gieogieo').orderBy('createdAt','desc').limit(50).get();
   return snap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -1043,4 +1084,24 @@ function _histIsMissingIndex(err){
 function _histIndexUrl(err){
   const m = String((err && err.message) || '').match(/https:\/\/\S+/);
   return m ? m[0].replace(/[).,]+$/,'') : '';
+}
+
+function _assistMergeCfg(raw) {
+  const d = ASSIST_DEFAULT_CFG, c = raw || {};
+  const kinds = {};
+  Object.keys(d.kinds).forEach(n => { kinds[n] = Object.assign({}, d.kinds[n], (c.kinds || {})[n] || {}); });
+  return {
+    enabled: c.enabled !== false,
+    maxSuggestions: Math.max(1, Math.min(ASSIST_MAX_HARD, Number(c.maxSuggestions) || d.maxSuggestions)),
+    logEnabled: c.logEnabled !== false,
+    kinds,
+    topping: Object.assign({}, d.topping, c.topping || {}),
+    upsell: Object.assign({}, d.upsell, c.upsell || {}, {
+      autoUpsize: Object.assign({}, d.upsell.autoUpsize, (c.upsell || {}).autoUpsize || {}),
+      rules: Array.isArray((c.upsell || {}).rules) ? (c.upsell || {}).rules : []
+    }),
+    campaigns: Array.isArray(c.campaigns) ? c.campaigns : [],
+    loyalty: Object.assign({}, d.loyalty, c.loyalty || {}),
+    customerCheck: Object.assign({}, d.customerCheck, c.customerCheck || {})
+  };
 }

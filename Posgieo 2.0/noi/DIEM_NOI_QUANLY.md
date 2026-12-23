@@ -11,9 +11,11 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_vt.v1.js` | Kho ▸ Danh mục: Bì cân, Vị trí, Đếm |
 | `ql_tra.v1.js` | Kho ▸ Tra cứu & sổ, ô tìm mã |
 | `ql_xl.v1.js` | Kho ▸ Cần xử lý |
+| `ql_mon.v1.js` | Món & ưu đãi ▸ Món, Topping |
+| `ql_km.v1.js` | Món & ưu đãi ▸ Bao bì, Khuyến mãi |
 | `ql_goc.v1.js` | sinh tự động (`tools/noi_ql/trich_ql.js`): đường ghi nguyên văn của `quanlygieo.html` |
 
-Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`.
+Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`, `e2e_ql_mon.js`, `e2e_ql_km.js`.
 
 ## Đặt hàng
 - Gợi ý đặt: chốt tồn theo bill (`sale.syncStock`), lượng dùng = sổ kho (nấu, hao) **cộng** dòng bán trong bill engine3.
@@ -48,5 +50,11 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Vụ lệch 14 ngày (tranh chấp, bị phản đối): bằng chứng, giữ, phân lại, lỗi định mức, miễn.
 - Chưa nối: BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động. Chưa có: «đặt lại nền», xác nhận mọi máy đã cập nhật.
 
+## Món & ưu đãi
+- Món: sửa đúng nhánh quầy đang đọc (`menu_togo_gieogieo`, trống thì `menu_gieogieo`); giá M / L, nhóm, màu, khách tự chọn topping; công thức size M / L qua `saveRecipe` (có mốc lịch sử); xem lịch sử; xoá món. Không có nút «Đang bán» (dữ liệu cũ không có trường này).
+- Topping: tên, giá bán (`priceTogo`), công thức mẻ (`saveToppingRecipe`).
+- Bao bì: bộ theo size, ngoại lệ theo món. Chưa nối: quy tắc theo vật tư, túi & khay theo đơn, bảng số ly.
+- Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size). Chưa nối: chiến dịch, luật mời thêm món, cặp món và topping, hiệu quả.
+
 ## Chưa nối
-Món & ưu đãi · Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
+Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
