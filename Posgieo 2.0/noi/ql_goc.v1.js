@@ -10,6 +10,8 @@ var PREP_RECIPE_HIST_COLL = 'prep_recipe_history_gieogieo';
 var PREP_RECIPE_HISTORY = null;
 var _prepRecipeHistLoadedAt = 0;
 var CACHE_BUFFER_DAYS = 3;
+var FINANCE_COPY_FIELDS = ['stockCountVarianceThresholdPct', 'packagingVarianceThresholdPct', 'cashToleranceAmount',
+  'handoverToleranceAmount', 'openingCashNextDayDefault', 'useActualWaste'];
 var STOCK_UNITS = ['g','ml','cái','kg','l','miếng'];
 var MEMO_TTL = 20000;
 var _memo = { items:null, itemsAt:0, preps:null, prepsAt:0 };
@@ -33,6 +35,7 @@ var _maxCreatedAt = rows => rows.reduce((m,t)=> (typeof t.createdAt === 'string'
 var _rowsOf = snap => snap.docs.map(d=>({id:d.id, ...d.data()}));
 var _ledgerRangeInflight = new Map();
 var LEDGER_SUM_COLL = 'ledger_day_summaries_gieogieo';
+var STORE_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 var PREP_MAX_VESSELS = 5;
 var VESSEL_COLL = 'prep_vessels_gieogieo';
 var VESSEL_UNIT_FACTOR = { g: 1, kg: 1000 };
@@ -884,6 +887,15 @@ function txConsumedQty(t){
 function _dayShift(k, n){ const d = vnDate(k+'T00:00:00'); d.setDate(d.getDate()+n); return dkey(d); }
 
 function qlStoreName(id){ const s = QL_STORES.find(x=>x.id===id); return (s && s.name) || String(id||'').toUpperCase(); }
+
+function storeNewCode(daCo){
+  for(let lan=0; lan<50; lan++){
+    const a = new Uint8Array(6); crypto.getRandomValues(a);
+    const c = Array.from(a, x => STORE_CODE_CHARS[x % STORE_CODE_CHARS.length]).join('');
+    if(!daCo.has(c)) return c;
+  }
+  throw new Error('Không sinh được mã mới — thử lại');
+}
 
 async function recalcPrepCostsUsingItem(itemId){
   let preps = [];

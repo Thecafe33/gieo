@@ -127,9 +127,9 @@ const vn = n => new Date(Date.now() + 7 * 3600000 - n * 86400000).toISOString().
   await theDon('PO2', 'Đóng đơn'); await ngu(200); await bamHoi('Đóng đơn');
   kiem('đóng đơn thiếu', await cho(async () => (await doc('purchase_orders_gieogieo', 'PO2')).status === 'closed'), await doc('purchase_orders_gieogieo', 'PO2'));
 
-  // ── phần chưa nối ──
+  // ── màn đã nối ở file khác ──
   await p.evaluate(() => moTrang('cai'));
-  kiem('Cài đặt báo chưa nối, không hiện số ví dụ', (await chu()).includes('chưa nối') && !(await chu()).includes('Trân châu khô'), (await chu()).slice(0, 200));
+  kiem('Cài đặt không còn số ví dụ của vỏ', !(await chu()).includes('7KD2QF') && !(await chu()).includes('M4P9XA'), (await chu()).slice(0, 200));
   await p.evaluate(() => moTrang('po'));
 
   // ── đổi điểm bán ──

@@ -13,9 +13,10 @@ Lớp nối chỉ chạy khi mở với `?kho=emu&rt=<cổng>&fs=<cổng>` (Fire
 | `ql_xl.v1.js` | Kho ▸ Cần xử lý |
 | `ql_mon.v1.js` | Món & ưu đãi ▸ Món, Topping |
 | `ql_km.v1.js` | Món & ưu đãi ▸ Bao bì, Khuyến mãi |
+| `ql_cai.v1.js` | Cài đặt |
 | `ql_goc.v1.js` | sinh tự động (`tools/noi_ql/trich_ql.js`): đường ghi nguyên văn của `quanlygieo.html` |
 
-Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`, `e2e_ql_mon.js`, `e2e_ql_km.js`.
+Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tra.js`, `e2e_ql_xl.js`, `e2e_ql_mon.js`, `e2e_ql_km.js`, `e2e_ql_cai.js`.
 
 ## Đặt hàng
 - Gợi ý đặt: chốt tồn theo bill (`sale.syncStock`), lượng dùng = sổ kho (nấu, hao) **cộng** dòng bán trong bill engine3.
@@ -56,5 +57,11 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Bao bì: bộ theo size, ngoại lệ theo món. Chưa nối: quy tắc theo vật tư, túi & khay theo đơn, bảng số ly.
 - Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size). Chưa nối: chiến dịch, luật mời thêm món, cặp món và topping, hiệu quả.
 
+## Cài đặt
+- Cửa hàng: sửa tên / địa chỉ, đổi mã đăng nhập, ngừng / mở lại, thêm quán (cùng các bước app cũ), tiếp tục thiết lập, kiểm và đồng bộ danh mục.
+- Quy trình ca (theo từng quán): checklist đầu / cuối ca, lý do hao hụt, dung sai và tiền giữ lại.
+- Tự động: công việc tự động (`_automation_config`) và cân lệch (`_engine2`). Cần bộ xử lý nền; trên emulator chỉ kiểm được dữ liệu ghi xuống.
+- Nhật ký: 100 thao tác mới nhất hoặc theo ngày, tìm theo mã.
+
 ## Chưa nối
-Cài đặt — màn hiện dòng «chưa nối», không hiện số ví dụ.
+Xuất dữ liệu · quy tắc bao bì theo vật tư, túi & khay, bảng số ly · chiến dịch, luật mời thêm món, cặp món–topping, hiệu quả gợi ý · BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động · cấp lại mã tem, «Bill ↔ Tem» · giá vốn / lãi lỗ ở manage từ bill của engine3.

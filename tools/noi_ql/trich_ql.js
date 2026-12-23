@@ -25,6 +25,8 @@ const GOC = [                               // gốc cần lấy — phần ph�
   'saveRecipe', 'saveToppingRecipe', 'computeToppingCost', 'invalidateSalesCache', 'MN_COLORS', 'RECIPE_HIST_COLL',
   // bao bì, gợi ý bán
   'savePackagingPreset', 'savePackagingItemOverride', 'computePackagingItemsCost', 'pkgSizeKey', '_assistMergeCfg', 'ASSIST_KIND_LABEL', 'ASSIST_MAX_HARD',
+  // cài đặt
+  'storeNewCode', 'STORE_CODE_CHARS', 'FINANCE_COPY_FIELDS',
   // ghi đơn (bản cũ đọc trạng thái poDraftLines / poDraftMeta), nhật ký, hàm app engine gọi ngược
   'submitPurchaseOrder', 'logAudit', 'fmtNum', 'dkey', 'memoDropItems', 'memoDropPreps', 'loadPrepBatches', 'loadPrepItems'];
 // Lớp nối cấp riêng (giao diện, thông báo, đăng nhập) — không kéo bản thật.
