@@ -50,6 +50,7 @@
       }
     } finally { dangLuu = false; che.style.display = 'none'; }
     sanSang = d;
+    if (N.goiYXong) N.goiYXong(kq.don, kq.path.split('/').pop());
     xongDonGoc.call(this, cach, thua, ck);
     sauBan(d, kq, chup).catch(e => bao('Tem của bill ' + d.bill + ' chưa ghi: ' + e.message));
     return true;
@@ -85,13 +86,13 @@
   };
   async function docKhach(so) {
     const s = await N.st.collection('customers').doc(so).get();
-    if (s.exists) KHACH[so] = thanhKhach(s.data()); else delete KHACH[so];
+    if (s.exists) { KHACH[so] = thanhKhach(s.data()); if (N.nhoKhach) N.nhoKhach(so, s.data()); } else delete KHACH[so];
     return KHACH[so];
   }
   async function napKhach() {
     const s = await N.st.collection('customers').get();
     for (const k of Object.keys(KHACH)) delete KHACH[k];
-    s.docs.forEach(d => { if (/^0\d{9}$/.test(d.id)) KHACH[d.id] = thanhKhach(d.data()); });
+    s.docs.forEach(d => { if (/^0\d{9}$/.test(d.id)) { KHACH[d.id] = thanhKhach(d.data()); if (N.nhoKhach) N.nhoKhach(d.id, d.data()); } });
   }
   async function sauBan(d, kq, chup) {
     const billId = kq.path.split('/').pop(), dong = kq.dong, ly = chup.find(l => l.tang === 'tem' && l.sdtTem);

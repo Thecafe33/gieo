@@ -161,7 +161,7 @@
     if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
     r.done.then(x => { if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho'); })
       .catch(e => { ghiNhat('ban_loi', e.message); N.thongBao('Bill ' + don.bill + ' chưa gửi được — sẽ gửi lại'); });
-    return { path: r.path, gui: r.gui, done: r.done, dong };
+    return { path: r.path, gui: r.gui, done: r.done, dong, don: data };
   };
   // ── Bổ sung bill thiếu (như POS đang chạy) ───────────────────────────────
   // Tiền ghi vào hồ sơ đóng ngày của CHÍNH ngày đó (tab Tiền mặt của Quản lý đọc `postCloseBills`).

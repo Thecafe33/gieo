@@ -67,6 +67,7 @@
 
   // ── Mua X tặng Y / ly đổi tem ───────────────────────────────────────────
   const g = () => cfg.gift || {}, gm = () => cfg.giftMenu || {};
+  N.kmCfg = () => cfg;
   const soDuDk = () => { const s = Object.values(g().sizes || {}); return gio.reduce((a, l) => a + (!l.tang && (!s.length || s.includes(l.size)) ? l.sl : 0), 0); };
   const duocTang = () => g().enabled && Number(g().buyQty) > 0 ? Math.floor(soDuDk() / g().buyQty) * (Number(g().freeQty) || 1) : 0;
   const daTang = () => gio.filter(l => l.tang === 'km').reduce((a, l) => a + l.sl, 0);

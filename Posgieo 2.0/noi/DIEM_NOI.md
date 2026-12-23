@@ -15,6 +15,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v34.html` (mới nhất; v33 = v32 + lớ
 | `noi_quan.v1.js` | Đăng nhập / đăng xuất cửa hàng bằng mã 6 ký tự; quán khác GG01 ghi vào nhánh `__{mã}` qua `data_access.v9.js` (bán hàng và khung Kho). Kiểm: `tools/noi_kho/e2e_noi_quan.js` (13 mục) |
 | `noi_in.v1.js` | Máy in bill, máy in tem, máy quét, két: chạy đúng mã in của POS đang chạy (`pos_in_goc.v1.js`, sinh bằng `tools/noi_kho/trich_in.js`). In khi bán, in lại (tem trong 20 phút, ghi `label_reprints`), phiếu + tem bổ sung, tem kho / tem mở / tem mẻ ở màn Kho và Chế biến. Kiểm: `tools/noi_kho/e2e_noi_in.js` (16 mục, cầu nối Android giả) |
 | `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
+| `noi_goiy.v1.js` + `pos_goiy_goc.v1.js` | Gợi ý bán thêm: luật nguyên văn `pos_assist.v1.js` (`node tools/noi_kho/trich_goiy.js`), cấu hình `sales_assist_config_gieogieo`, nhật ký gợi ý, hồ sơ thói quen khách. Kiểm: `tools/noi_kho/e2e_noi_goiy.js` (13) |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
 | `pos_kho_goc.v1.js` | Nhận hàng, nấu mẻ, hao hụt, châm quầy, kiểm kê — logic nguyên văn, chỉ chỉnh màu / cỡ chữ (`node tools/noi_kho/trich_kho.js`) |
@@ -72,7 +73,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 | Máy khác đóng ngày / mở ca | Máy này biết khi mở lại màn Ca hoặc mở lại app, chưa nghe trực tiếp |
 | Số % trên đầu màn («68%») | Số ví dụ; POS cũ không có con số này, chưa rõ nên hiện gì |
 | Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
-| Đơn ship, «trợ lý bán hàng» (`sales_assist_config`) | Vỏ chưa có nút ship; gợi ý theo cấu hình Quản lý chưa nối |
+| Đơn ship | Vỏ chưa có nút đánh dấu ship |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
 | Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
 | Trừ tồn quầy khi bán | Engine3 chưa có — `locationStock` không đổi theo lượng bán |
