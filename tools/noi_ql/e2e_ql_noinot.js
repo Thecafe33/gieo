@@ -212,6 +212,7 @@ const web = http.createServer((q, r) => {
   const ng = n => new Date(Date.now() + 7 * 3600e3 - n * 86400e3).toISOString().slice(0, 10);
   const dem = (id, n, sl) => NoiQL_ghi('stock_counts_gieogieo', id, { status: 'approved', businessDate: ng(n), createdAt: new Date(Date.now() - n * 86400e3).toISOString(), countedBy: 'Lan', items: [{ itemId: 'tra', countedBase: sl, expectedBase: sl, varianceBase: 0 }] });
   await dem('D1', 3, 1000); await dem('D2', 0, 800);
+  await ngu(16000);          // engine giữ đệm bill trong ngày 15 giây; b3 vừa ghi ở trên
   await veXl();
   await p.evaluate(() => [...document.querySelectorAll('#noi button')].find(b => b.textContent.includes('Tính đề xuất định mức')).click());
   kiem('đối chiếu hai lần đếm, lượng bán lấy từ bill', await cho(async () => (await pp()).includes('10 lần định mức')), await pp());
