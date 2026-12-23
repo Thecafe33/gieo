@@ -79,7 +79,9 @@
   }
   async function napSo() {
     const [o, c] = await Promise.all([moRa().get(), dongRa().get()]);
-    C.opening = o.exists ? o.data() : null;
+    // Không app nào xoá phiếu mở ca. Máy đã biết hôm nay mở ca mà lượt đọc bảo «chưa có» thì đó là bản cũ
+    // (máy chủ giả lập thỉnh thoảng trả vậy ngay sau khi ghi) — không quay về «chưa mở ca».
+    C.opening = o.exists ? o.data() : C.opening && C.opening.businessDate === ngay() ? C.opening : null;
     C.closing = c.exists ? c.data() : null;
     P.shiftState.businessDate = ngay();
     P.shiftState.opening = C.opening;

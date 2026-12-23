@@ -156,6 +156,7 @@ Kiểm: `tools/noi_kho/e2e_noi_nghe.js` (7).
 
 Kiểm: `tools/noi_kho/e2e_noi_quay.js` (5).
 - Mở màn Kho thì chốt tồn hiển thị theo mã (tối đa một lần mỗi phút), vì đường bán không ghi `currentStock`.
+- Bán / huỷ xong để yên: máy quầy tự chốt tồn các món dán tem và bán thành phẩm vừa động tới (sớm nhất sau 1 phút, hai lần cách nhau ít nhất 10 phút). Tắt app thì phần chưa chốt đợi tới lúc mở màn Kho / đóng ngày.
 
 ## Review lần 3 (23/12)
 
@@ -180,3 +181,11 @@ Còn hở: topping bổ sung trả bằng chuyển khoản sau khi đã đóng n
 - **Phiếu:** `shift_inventory_counts_gieogieo/ly_<ngày>_<mo|dong|mã lượt giao>`, `phase: 'ly'`. Không thêm nhánh dữ liệu mới.
 - Món đếm ly không nằm thêm trong kiểm kê đầu / cuối ca.
 - Kiểm: `tools/noi_kho/e2e_noi_ly.js` (22 mục).
+
+## Ba điểm yếu lúc bán (23/12)
+
+Kiểm: `tools/noi_kho/e2e_noi_quay.js`.
+- Thêm topping khi đơn vừa thanh toán chưa lên tới máy chủ: đợi đơn tới (tối đa 15 giây, có báo «Đang đợi đơn…») rồi mới ghi. Trước đó luật kho từ chối (`permission_denied`). Quá hạn thì báo «chưa thu tiền», bấm lại sau.
+- Tồn món dán tem: tự chốt nền (mục «Tồn ở màn Kho»).
+- Phiếu mở ca: máy đã biết hôm nay mở ca thì một lượt đọc «chưa có» không kéo máy về «chưa mở ca». Máy chủ giả lập thỉnh thoảng đẩy bản cũ như vậy ngay sau khi ghi; chưa thấy trên Firebase thật.
+

@@ -170,7 +170,8 @@
       if (!r) { if (bs && r === null) boViec(ma); throw e; }
     }
     // Từ đây bill đã được nhận: không bước nào được ném lỗi ra ngoài.
-    bills.set(don.id, { path: r.path, gui: r.gui });
+    bills.set(don.id, { path: r.path, gui: r.gui, done: r.done });
+    if (!khongTru) nhoTon(t.need, t.needPrep);
     r.done.then(x => noDau((x && x.path) || r.path), () => {});
     if (bs) {
       // Ghi tiền / giá vốn khi bill đã tới máy chủ; mất mạng thì vòng 30 giây làm từ bản trên máy.
@@ -283,13 +284,19 @@
   const guiCho = () => U.sale.flush().then(kq => { kq.forEach(x => { if (x && !x.error) noDau(x.path); }); return kq; });
   N.guiCho = guiCho;
   N.billCua = id => bills.get(id) || null;
-  N.nhoBill = (id, path, gui) => { bills.set(id, { path, gui }); };     // đơn đọc từ máy chủ cũng xoá được
+  N.nhoBill = (id, path, gui) => {                                   // đơn đọc từ máy chủ cũng xoá được
+    const cu = bills.get(id);
+    bills.set(id, { path, gui, done: cu && cu.gui === gui ? cu.done : undefined });
+  };
   N.huyBill = async function (don, nv) {
     canBat();
     const b = bills.get(don.id);
     if (!b) throw new Error('Đơn này chưa ghi vào kho');
     const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
     r.done.then(x => { if (!(x && x.pending)) noDau(b.path); }, () => {});
+    r.done.then(() => db.ref(b.path).once('value')).then(s => {                  // mã được hoàn: chốt lại tồn hiển thị
+      const o = s && s.val(); if (o) nhoTon({ ...(o.truKho || {}).nl, ...(o.thieu || {}).nl }, { ...(o.truKho || {}).btp, ...(o.thieu || {}).btp });
+    }).catch(() => {});
     // Đơn chính huỷ được THẬT rồi mới hoàn phần bổ sung — bị từ chối (đang cân mẻ…) thì giữ nguyên cả hai.
     let kq;
     try { kq = await r.done; }
@@ -355,7 +362,7 @@
       const duong = goc + x.kho.id, luot = await doc(duong);
       if (o.trangThai === 'huy') {
         if (luot && luot.trangThai === 'huy') continue;
-        try { await (await U.sale.cancel({ path: duong, staff: x.staff || '' })).done; }
+        try { await (await U.sale.cancel({ path: duong, staff: x.staff || '' })).done; nhoTon(x.kho && x.kho.need, x.kho && x.kho.needPrep); }
         catch (e) { if (!/không thấy bill/.test(e.message)) throw e; }        // chưa từng trừ thì không có gì để hoàn
       } else if (!luot && x.may === MAY) {                                     // chỉ máy đã thu mới trừ — tránh hai máy trừ đôi
         const luc = new Date(x.at);
@@ -363,17 +370,37 @@
           data: { boSungCua: path.split('/').pop(), itemsArray: [], total: 0, method: '', billCode: o.billCode || '', createdAt: x.at, isToGo: true,
             time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()), date: o.date || '' } });
         r.done.then(() => noDau(duong), e => ghiNhat('bo_sung_kho_loi', e.message));
+        nhoTon(x.kho.need, x.kho.needPrep);
       }
     }
+  }
+  // Bấm thêm topping ngay sau thanh toán thì đơn còn trên đường lên máy chủ. Ghi khoá lên đơn chưa có thì luật kho
+  // từ chối — nên đợi đơn tới nơi đã (lúc này chưa thu tiền).
+  async function doiDon(don, b) {
+    const chua = 'đơn chưa lên tới máy chủ — thử lại sau giây lát';
+    const coDon = async () => !!(await han(db.ref(b.path).once('value'))).val();
+    const bao = root.setTimeout(() => N.thongBao('Đang đợi đơn ' + don.bill + ' lên máy chủ…'), 800);
+    try {
+      if (b.done) {
+        let x;
+        try { x = await han(b.done, 15000); }
+        catch (e) { if (/máy chủ chậm/.test(e.message)) throw new Error(chua); }   // lượt gửi lỗi: đẩy lại hộp chờ bên dưới
+        if (x && x.path) b.path = x.path;                                          // trùng mã thì đơn nằm ở mã khác
+      }
+      if (await coDon()) return;
+      await han(guiCho(), 15000).catch(() => {});
+      if (!(await coDon())) throw new Error(chua);
+    } finally { root.clearTimeout(bao); }
   }
   N.boSungBill = async function (don, ly, bs) {
     canBat();
     const b = bills.get(don.id);
     if (!b) throw new Error('đơn chưa gửi lên máy chủ');
-    const ref = db.ref(b.path), ma = 'bs' + Date.parse(bs.at).toString(36) + Math.random().toString(36).slice(2, 5);
     // Luật kho không cho ghi đè nguyên đơn (mã lượt `gui` chỉ ghi một lần) nên không dùng giao dịch trên cả đơn được:
     // giữ khoá `bsKhoa` bằng giao dịch → đọc bản mới → ghi các trường đổi và nhả khoá trong MỘT lượt.
     if ((await db.ref('.info/connected').once('value')).val() === false) throw new Error('đang mất mạng');
+    await doiDon(don, b);
+    const ref = db.ref(b.path), ma = 'bs' + Date.parse(bs.at).toString(36) + Math.random().toString(36).slice(2, 5);
     const lech = (await db.ref('.info/serverTimeOffset').once('value')).val() || 0, khoa = ref.child('bsKhoa');
     let giu = false;
     for (let lan = 0; !giu && lan < 10; lan++) {
@@ -495,6 +522,36 @@
     tonLuc = Date.now();
     return N.choGui().then(n => n ? guiCho() : 0).then(() => U.sale.syncStock()).catch(e => { tonLuc = 0; ghiNhat('chot_ton', e.message); });
   };
+
+  // ── Tồn món dán tem đi theo đơn vừa bán ─────────────────────────────────
+  // Đường bán không ghi `currentStock` của món theo mã; đợi tới đóng ngày thì cảnh báo sắp hết bên Quản lý trễ cả ngày.
+  // Gom món vừa bán / huỷ rồi chốt nền: sớm nhất sau 1 phút, hai lần cách nhau ít nhất 10 phút (mỗi lần tốn lượt đọc).
+  N.nhipTon = { dau: 60000, cach: 600000 };
+  const choTon = { items: new Set(), preps: new Set() };
+  let henTon = null, tonChot = 0;
+  function henChotTon() {
+    if (henTon || !(choTon.items.size || choTon.preps.size)) return;
+    henTon = root.setTimeout(chotTonCho, Math.max(N.nhipTon.dau, tonChot + N.nhipTon.cach - Date.now()));
+  }
+  function nhoTon(nl, btp) {
+    for (const id of Object.keys(nl || {})) { const it = D.items[id]; if (!it || U.classify.isTemTracked(it)) choTon.items.add(id); }
+    for (const id of Object.keys(btp || {})) choTon.preps.add(id);
+    henChotTon();
+  }
+  async function chotTonCho() {
+    henTon = null;
+    const items = [...choTon.items], preps = [...choTon.preps];
+    if (!items.length && !preps.length) return;                 // danh sách rỗng = engine chốt cả ngày
+    choTon.items.clear(); choTon.preps.clear(); tonChot = Date.now();
+    try {
+      if (await U.sale.pending()) await han(guiCho());
+      await han(U.sale.syncStock({ items, preps }));
+    } catch (e) {
+      items.forEach(i => choTon.items.add(i)); preps.forEach(i => choTon.preps.add(i));
+      ghiNhat('chot_ton', e.message);
+    }
+    henChotTon();
+  }
 
   // ── Điểm chưa nối ────────────────────────────────────────────────────────
   // Gọi vào đây là báo rõ, không giả vờ đã ghi.

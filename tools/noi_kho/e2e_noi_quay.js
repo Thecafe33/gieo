@@ -123,6 +123,38 @@ const DU_LIEU = () => {
   const moi = await cho(async () => (await item('tea')).currentStock === 1280);
   kiem('mở màn Kho: tồn trà cập nhật theo số đã bán', truoc === 1300 && moi, [truoc, (await item('tea')).currentStock]);
 
+  // Mạng chậm: bấm thêm topping khi đơn vừa thanh toán còn chưa tới máy chủ (giữ lượt gửi đơn 2,5 giây).
+  await p.evaluate(() => {
+    const goc = Object.getPrototypeOf(NoiKho.db.ref()), u = goc.update;       // lượt ghi đơn là `update` ở gốc
+    goc.update = function (o) { return this.key ? u.call(this, o) : new Promise((ok, no) => setTimeout(() => u.call(this, o).then(ok, no), 2500)); };
+    window.TB.length = 0;
+  });
+  const bs = await p.evaluate(async () => {
+    monDangChon = monOf('ts'); themMon('M'); await xongDon('Tiền mặt', 0); const d = DON[0];
+    const chuaCo = !(await NoiKho.db.ref(NoiKho.billCua(d.id).path).once('value')).val();
+    try {
+      await NoiKho.boSungBill(d, 0, { at: new Date().toISOString(), staff: 'Lan', itemName: 'Trà sữa Gieo', itemSize: 'M', seq: 1, totalCups: 1, amount: 5000, method: 'TIỀN MẶT', cashGiven: 5000, cashChange: 0,
+        toppings: [{ id: 'tcd', name: 'Trân châu đen', qty: 1, price: 5000 }] });
+    } catch (e) { return { chuaCo, loi: e.message }; }
+    const b = (await NoiKho.db.ref(NoiKho.billCua(d.id).path).once('value')).val();
+    return { chuaCo, them: Object.values(b.addons || {}).length, tong: b.total, bao: TB.some(m => /Đang đợi đơn/.test(m)) };
+  });
+  kiem('thêm topping khi đơn chưa tới máy chủ: đợi đơn tới rồi ghi, có báo đang đợi', bs.chuaCo && !bs.loi && bs.them === 1 && bs.tong === 35000 && bs.bao, bs);
+  await daGui();
+
+  // Tồn món dán tem tự chốt nền sau khi bán, không cần mở màn Kho.
+  await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);
+  await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
+  await p.evaluate(() => { NoiKho.nhipTon = { dau: 600, cach: 900 }; CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); window.TB = []; });
+  await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
+  const t0 = (await item('tea')).currentStock;
+  const d3 = await ban();
+  const tu = await cho(async () => (await item('tea')).currentStock === 1250);
+  kiem('bán xong để yên: tồn trà tự chốt, không mở màn Kho', tu, [t0, (await item('tea')).currentStock]);
+  await huy(d3); await daGui();
+  const hoan = await cho(async () => (await item('tea')).currentStock === 1270);
+  kiem('huỷ đơn: tồn trà tự chốt lại', hoan, (await item('tea')).currentStock);
+
   console.log(dat + ' đạt, ' + loi + ' hỏng');
   await br.close(); web.close();
   process.exit(loi ? 1 : 0);
