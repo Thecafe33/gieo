@@ -110,6 +110,47 @@ const web = http.createServer((q, r) => {
   kiem('mở lô lệch từ việc', await cho(async () => (await pp()).includes('CT-09')), await pp());
   await p.evaluate(() => dong());
 
+  // ══ Bao bì ══
+  const veBb = async t => { await p.evaluate(t => { dong(); moTrang('mon'); monTab = 'bb'; bbTab = t; ve(); }, t); await ngu(300); };
+  const nut = (trong, nhan) => p.evaluate(([trong, nhan]) => { const the = [...document.querySelectorAll('#noi .o, #noi .the, #noi .ds > *')].find(x => x.textContent.trim().startsWith(trong)); [...the.querySelectorAll('button')].find(b => b.textContent.trim() === nhan).click(); }, [trong, nhan]);
+  const bamMan = nhan => p.evaluate(nhan => [...document.querySelectorAll('#noi button')].find(b => b.textContent.trim().replace(/^\+ /, '') === nhan).click(), nhan);
+  const themDong = async (khoi, ma, sl) => {
+    await p.evaluate(khoi => $('bb-' + khoi).querySelector('.tp-them').click(), khoi);
+    await p.evaluate(([khoi, ma, sl]) => { const h = [...$('bb-' + khoi).querySelectorAll('.tp-dong')].pop(); const s = h.querySelector('select'); s.value = ma; s.dispatchEvent(new Event('change', { bubbles: true }));
+      const i = [...$('bb-' + khoi).querySelectorAll('.tp-dong')].pop().querySelector('input'); i.value = sl; i.dispatchEvent(new Event('input', { bubbles: true })); }, [khoi, ma, String(sl)]);
+  };
+  await veBb('don');
+  await p.evaluate(() => tuiSua(1)); await ngu(200);
+  await themDong('chung', 'tui1', 1); await p.evaluate(() => tuiChep()); await bam('Lưu');
+  kiem('khai túi đơn 1 ly, đá riêng chép từ đá chung', await cho(async () => { const d = await doc('packaging_bagging_table_gieogieo', 'current'); return d && d.rows['1'].chung[0].itemId === 'tui1' && d.rows['1'].rieng[0].qty === 1 && d.maxCups === 6; }), await doc('packaging_bagging_table_gieogieo', 'current'));
+  await ngu(300);
+  await p.evaluate(() => tuiSua(4)); await ngu(200);
+  await themDong('chung', 'khay', 1); await bam('Lưu');
+  await cho(async () => (await doc('packaging_bagging_table_gieogieo', 'current')).rows['4']);
+  await veBb('don'); await chup('tui_theo_don');
+  await p.evaluate(() => tuiThem());
+  kiem('thêm dòng 7 ly', await cho(async () => (await doc('packaging_bagging_table_gieogieo', 'current')).maxCups === 7), await doc('packaging_bagging_table_gieogieo', 'current'));
+  await ngu(400); await veBb('don'); await p.evaluate(() => tuiBot()); await ngu(200); await bam('Bỏ');
+  kiem('bỏ dòng 7 ly, dòng khác giữ nguyên', await cho(async () => { const d = await doc('packaging_bagging_table_gieogieo', 'current'); return d.maxCups === 6 && !d.rows['7'] && !!d.rows['4']; }), await doc('packaging_bagging_table_gieogieo', 'current'));
+  await ngu(300); await veBb('thu');
+  t = await chu();
+  kiem('bảng thử: 7 ly cắt thành 6 + 1, ra một túi đơn', /7 ly[\s\S]*cắt 6 \+ 1[\s\S]*Túi đơn ×1/.test(t), t);
+  await chup('bang_so_ly');
+
+  await veBb('vt'); await bamMan('Thêm quy tắc'); await ngu(200);
+  await p.evaluate(() => luatNhom('onghut')); await chon('lu-nl', 'ong'); await chon('lu-dk', 'has_tp'); await bam('Lưu');
+  kiem('thêm quy tắc theo vật tư đúng khuôn', await cho(async () => { const d = await tat('packaging_rules_gieogieo'); return d.length === 1 && d[0].group === 'onghut' && d[0].itemId === 'ong' && d[0].qty === 1 && d[0].condition === 'has_tp' && d[0].menuItemId === null && d[0].qtyMode === 'fixed' && d[0].size === 'ANY'; }), await tat('packaging_rules_gieogieo'));
+  await ngu(400); await veBb('vt'); await p.evaluate(() => [...document.querySelectorAll('#noi button')].find(b => b.textContent.includes('Topping kích hoạt')).click()); await ngu(200);
+  await p.evaluate(() => $('kh-btp').querySelector('[data-id="cot"]').click()); await bam('Lưu');
+  kiem('lưu danh sách kích hoạt', await cho(async () => ((await doc('packaging_rules_config_gieogieo', 'current')) || {}).triggerPrepIds?.[0] === 'cot'), await doc('packaging_rules_config_gieogieo', 'current'));
+  await ngu(400); await veBb('vt'); await chup('theo_vat_tu');
+  t = await chu();
+  kiem('danh sách quy tắc hiện đúng', t.includes('Ống hút') && t.includes('Có topping') && t.includes('1 mục tính là có topping'), t);
+  const maLuat = (await tat('packaging_rules_gieogieo'))[0].id;
+  await p.evaluate(id => luatSua(id), maLuat); await ngu(200); await bam('Xoá dòng'); await ngu(200); await bam('Xoá');
+  kiem('xoá quy tắc', await cho(async () => (await tat('packaging_rules_gieogieo')).length === 0), await tat('packaging_rules_gieogieo'));
+  await p.evaluate(() => dong());
+
   console.log(`\n${dat} đạt, ${loi} hỏng`);
   await br.close(); web.close();
   process.exit(loi ? 1 : 0);

@@ -1,11 +1,12 @@
 // Quản lý Gieo mới ▸ Món & ưu đãi: Bao bì (theo size, ngoại lệ theo món) và Khuyến mãi (togoSettings, gợi ý bán).
-// Ghi đúng khuôn app cũ. Chưa nối: quy tắc bao bì theo vật tư, túi & khay theo đơn, chiến dịch, upsale, cặp topping.
+// Ghi đúng khuôn app cũ. Bao bì theo vật tư và túi theo đơn ghi đúng khuôn app cũ (quầy đọc cùng tài liệu đó).
 (function (root) {
   'use strict';
   const N = root.NoiQL;
   if (!N || !N.du.mon) return;
   const D = N.du.mon, K = { tg: null, tro: null };
   const q = s => esc(JSON.stringify(String(s)));
+  const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const loi = e => root.showError((e && (e.message || e.code)) || String(e));
   const nl = id => root.INVENTORY_ITEMS.find(x => x.id === id);
   const monDs = () => { const togo = D.togo || {}, menu = D.menu || {}; return Object.entries(Object.keys(togo).length ? togo : menu).filter(([, v]) => v.name).map(([id, v]) => ({ id, ten: v.name, loai: v.type || '' })); };
@@ -19,7 +20,9 @@
 
   N.batPhan.push(async () => {
     const rt = (path, khoa) => new Promise((ok, hong) => N.db.ref(path).on('value', s => { K[khoa] = s.val() || {}; ok(); N.veLai(); }, hong));
-    await Promise.all([rt('togoSettings_gieogieo', 'tg'), rt('sales_assist_config_gieogieo', 'tro')]);
+    const doc = (ten, khoa) => new Promise((ok, hong) => root.fstore.collection(ten).doc('current').onSnapshot(s => { D[khoa] = s.exists ? s.data() : {}; ok(); N.veLai(); }, hong));
+    await Promise.all([rt('togoSettings_gieogieo', 'tg'), rt('sales_assist_config_gieogieo', 'tro'),
+      doc('packaging_bagging_table_gieogieo', 'tui'), doc('packaging_rules_config_gieogieo', 'cfgBb')]);
   });
 
   const luoi = ds => `<div class="ds">${ds.join('')}</div>`;
@@ -40,9 +43,11 @@
   const tpBb = items => (items || []).map(r => [nl(r.itemId)?.name || '(đã xoá)', `${Number(r.qty) || 0} ${nl(r.itemId)?.unit || ''}`]).map(([k, v]) => [esc(k), esc(v)]);
   const vonBb = items => (items || []).reduce((s, r) => s + (Number(r.qty) || 0) * (Number(nl(r.itemId)?.costPerUnit) || 0), 0);
   function manBb() {
-    const tb = chips([['size', 'Bộ theo size'], ['ngoai', 'Ngoại lệ theo món'], ['don', 'Túi & khay theo đơn'], ['thu', 'Bảng số ly']], bbTab, 'bbTab');
+    const tb = chips([['size', 'Bộ theo size'], ['ngoai', 'Ngoại lệ theo món'], ['vt', 'Theo vật tư'], ['don', 'Túi & khay theo đơn'], ['thu', 'Bảng số ly']], bbTab, 'bbTab');
     const luat = Object.keys(D.bbLuat).length ? '<div class="ds-ghi">Đang có quy tắc bao bì theo vật tư — quầy trừ bao bì theo quy tắc đó, không theo bộ theo size.</div>' : '';
-    if (bbTab === 'don' || bbTab === 'thu') return tb + trong('Chưa nối trong bản thử.');
+    if (bbTab === 'vt') return tb + manLuat();
+    if (bbTab === 'don') return tb + manTui();
+    if (bbTab === 'thu') return tb + manThuTui();
     if (bbTab === 'size') {
       const size = [...new Set(['M', 'L', ...Object.keys(D.bb)])];
       return tb + dauDs('Bộ bao bì theo size') + luat + luoi(size.map(s => { const p = D.bb[s]; return oc({ ten: 'Size ' + esc(s), so: tien(Math.round(vonBb(p?.items))), soPhu: 'bao bì / ly', nhan: [p?.items?.length ? null : ['Chưa khai', 'vang']], kv: tpBb(p?.items), nut: nutSua(`ghi(()=>bbSua(${q(s)}))`) }); }));
@@ -57,13 +62,13 @@
   const chonBb = r => { const co = root.INVENTORY_ITEMS.some(x => x.id === r.itemId); return (co ? '' : `<option value="${esc(r.itemId || '')}" selected>${r.itemId ? '(đã xoá)' : 'Chọn vật tư'}</option>`)
     + root.INVENTORY_ITEMS.filter(x => x.active !== false || x.id === r.itemId).map(x => `<option value="${esc(x.id)}" ${x.id === r.itemId ? 'selected' : ''}>${esc(x.name)}</option>`).join(''); };
   const bangBb = n => bb.nhom[n].map((r, j) => `<div class="tp-dong"><select aria-label="Vật tư ${j + 1}" onchange="bbDoi('${n}',${j},'itemId',this.value)">${chonBb(r)}</select><input type="number" inputmode="decimal" aria-label="Số lượng dòng ${j + 1}" value="${r.qty || ''}" oninput="bbDoi('${n}',${j},'qty',this.value)"><em>${esc(nl(r.itemId)?.unit || '')}</em><button class="tp-x" aria-label="Xoá dòng ${j + 1}" onclick="bbBo('${n}',${j})">✕</button></div>`).join('')
-    + `<button class="tp-them" onclick="bbThem('${n}')">+ Thêm vật tư</button><div class="tp-tong"><span>Bao bì mỗi ly</span><b>${tien(Math.round(vonBb(bb.nhom[n])))}</b></div>`;
+    + `<button class="tp-them" onclick="bbThem('${n}')">+ Thêm vật tư</button><div class="tp-tong"><span>${bb.tong || 'Bao bì mỗi ly'}</span><b>${tien(Math.round(vonBb(bb.nhom[n])))}</b></div>`;
   const veBb = n => { $('bb-' + n).innerHTML = bangBb(n); };
   root.bbThem = n => { bb.nhom[n].push({ itemId: '', qty: 1 }); veBb(n); };
   root.bbBo = (n, j) => { bb.nhom[n].splice(j, 1); veBb(n); };
   root.bbDoi = (n, j, k, v) => { bb.nhom[n][j][k] = k === 'qty' ? Number(v) || 0 : v; veBb(n); if (k === 'qty') { const i = $('bb-' + n).querySelectorAll('input')[j]; i.focus(); } };
   const sachBb = ds => ds.filter(r => r.itemId && Number(r.qty) > 0).map(r => ({ ...r, qty: Number(r.qty) }));
-  const khoiBb = (n, t) => `<div class="khoi"><div class="khoi-dau"><b>${t}</b><small>mỗi ly</small></div><div id="bb-${n}">${bangBb(n)}</div></div>`;
+  const khoiBb = (n, t, phu = 'mỗi ly') => `<div class="khoi"><div class="khoi-dau"><b>${t}</b><small>${phu}</small></div><div id="bb-${n}">${bangBb(n)}</div></div>`;
   root.bbSua = function (s) {
     bb = { nhom: { s: (D.bb[s]?.items || []).map(r => ({ ...r })) } };
     mo('Bao bì size ' + s, khoiBb('s', 'Định mức bao bì') + chanLuu2(`bbLuu(${q(s)})`));
@@ -107,6 +112,145 @@
       } catch (e) { loi(e); }
     }, true);
   };
+
+  // ── Túi & khay theo đơn: bảng theo số ly × tình trạng đá (packaging_bagging_table_gieogieo) ──
+  const soToiDa = () => Number(D.tui?.maxCups) || 6;
+  const oTui = (n, da) => mang(D.tui?.rows?.[n]?.[da]);
+  const chuTui = ds => ds.length ? ds.map(r => `${esc(nl(r.itemId)?.name || '(đã xoá)')} ×${so(Number(r.qty) || 0)}`).join(', ') : 'Chưa khai';
+  // Vật tư khai ở cả phần theo ly lẫn túi theo đơn thì bị trừ hai lần.
+  function canhTrung() {
+    const luat = Object.values(D.bbLuat || {});
+    const theoLy = new Set(luat.length ? luat.map(r => r.itemId)
+      : [...Object.values(D.bb || {}).flatMap(x => mang(x.items)), ...Object.values(D.bbMon || {}).flatMap(o => Object.values(o.sizes || {}).flatMap(x => [...mang(x.noTopping?.items), ...mang(x.withTopping?.items)]))].map(r => r.itemId));
+    const trung = new Set();
+    Object.values(D.tui?.rows || {}).forEach(r => ['chung', 'rieng'].forEach(k => mang(r?.[k]).forEach(x => { if (theoLy.has(x.itemId)) trung.add(x.itemId); })));
+    return trung.size ? `<div class="ds-ghi"><b style="color:var(--do,#c62828)">Khai trùng, sẽ trừ kho hai lần:</b> ${[...trung].map(id => esc(nl(id)?.name || id)).join(', ')} đang nằm ở cả bao bì theo ly và túi theo đơn.</div>` : '';
+  }
+  function manTui() {
+    const max = soToiDa();
+    return dauDs('Túi & khay theo đơn', max, 'Thêm số ly', 'tuiThem()') + `<div class="ds-ghi">Đông hơn ${max} ly thì cắt thành từng khối ${max} ly. Ly đá chung và đá riêng tính riêng.</div>` + canhTrung()
+      + luoi(Array.from({ length: max }, (_, i) => i + 1).map(n => {
+        const c = oTui(n, 'chung'), r = oTui(n, 'rieng');
+        return oc({ ten: n + ' ly', so: tien(Math.round(vonBb(c))), soPhu: 'túi khi đá chung', nhan: [c.length || r.length ? null : ['Chưa khai', 'vang']], kv: [['Đá chung', chuTui(c)], ['Đá riêng', chuTui(r)]],
+          nut: nutSua(`ghi(()=>tuiSua(${n}))`) + (n === max && n > 1 ? nutXoa(`ghi(()=>tuiBot())`, 'Bỏ dòng ' + n + ' ly') : '') });
+      }));
+  }
+  const luuTui = async (max, rows, viec) => {
+    await root.fstore.collection('packaging_bagging_table_gieogieo').doc('current').set({ maxCups: max, rows }, { merge: true });
+    logAudit('update', 'packaging_bagging_table', 'current', { maxCups: max, viec });
+    await invalidateSalesCache('bảng túi theo số ly');
+  };
+  root.tuiSua = function (n) {
+    const chep = da => oTui(n, da).map(r => ({ ...r }));
+    bb = { nhom: { chung: chep('chung'), rieng: chep('rieng') }, tong: 'Tiền túi' };
+    mo(`Túi & khay · đơn ${n} ly`, khoiBb('chung', 'Đá chung / không đá', `đơn ${n} ly`) + khoiBb('rieng', 'Đá riêng', `đơn ${n} ly`)
+      + `<div class="pp-chan"><button class="nut trang" onclick="tuiChep()">Đá riêng giống đá chung</button><span class="gian"></span><button class="nut trang" onclick="dong()">Huỷ</button><button class="nut" id="km-luu" onclick="tuiLuu(${n})">Lưu</button></div>`, 'to');
+  };
+  root.tuiChep = () => { bb.nhom.rieng = bb.nhom.chung.map(r => ({ ...r })); veBb('rieng'); };
+  root.tuiLuu = n => luu(async () => {
+    const rows = { ...(D.tui?.rows || {}), [n]: { chung: sachBb(bb.nhom.chung), rieng: sachBb(bb.nhom.rieng) } };
+    await luuTui(soToiDa(), rows, n + ' ly');
+    dong(); toast(`Đã lưu túi cho đơn ${n} ly`);
+  });
+  root.tuiThem = () => { const n = soToiDa() + 1; return luu(async () => { await luuTui(n, D.tui?.rows || {}, 'thêm dòng'); root.tuiSua(n); }); };
+  root.tuiBot = function () {
+    const n = soToiDa();
+    hoi(`Bỏ dòng ${n} ly?`, `Đơn ${n} ly sẽ được cắt thành ${n - 1} ly + 1 ly.`, 'Bỏ', () => luu(async () => {
+      // `merge` không xoá khoá con nên phải xoá hẳn dòng bỏ đi.
+      const ref = root.fstore.collection('packaging_bagging_table_gieogieo').doc('current');
+      const rows = { ...(D.tui?.rows || {}) }; delete rows[n];
+      await ref.set({ maxCups: n - 1, rows });
+      logAudit('update', 'packaging_bagging_table', 'current', { maxCups: n - 1, viec: 'bỏ dòng' });
+      await invalidateSalesCache('bảng túi theo số ly'); toast('Đã bỏ dòng');
+    }), true);
+  };
+  // Cùng phép tra bảng quầy dùng để trừ kho (baggingItemsForCount).
+  function traTui(n, da) {
+    const max = soToiDa(), ra = {}, khoi = [];
+    for (let con = n, i = 0; con > 0 && i < 200; i++) {
+      const lay = Math.min(con, max); khoi.push(lay);
+      oTui(lay, da).forEach(r => { if (r.itemId) ra[r.itemId] = (ra[r.itemId] || 0) + (Number(r.qty) || 0); });
+      con -= lay;
+    }
+    return { khoi, ds: Object.entries(ra).map(([itemId, qty]) => ({ itemId, qty })) };
+  }
+  function manThuTui() {
+    const max = soToiDa(), ds = [...Array.from({ length: max }, (_, i) => i + 1), max + 1, max + 2, max * 2 + 1];
+    return dauDs('Bảng số ly') + '<div class="ds-ghi">Thử đơn nhiều ly để chắc không trừ túi từng ly.</div>' + canhTrung()
+      + luoi([...new Set(ds)].map(n => { const c = traTui(n, 'chung'), r = traTui(n, 'rieng');
+        return oc({ ten: n + ' ly', so: tien(Math.round(vonBb(c.ds))), soPhu: c.khoi.length > 1 ? 'cắt ' + c.khoi.join(' + ') : 'đá chung', kv: [['Đá chung', chuTui(c.ds)], ['Đá riêng', chuTui(r.ds)]] }); }));
+  }
+
+  // ── Theo vật tư (packaging_rules_gieogieo + danh sách kích hoạt) ─────────
+  const NHOM_VT = [['ly', 'Ly'], ['nap', 'Nắp / màng ép'], ['muong', 'Muỗng'], ['onghut', 'Ống hút'], ['hu', 'Hũ topping'], ['da', 'Đá']];
+  const DK = [['always', 'Luôn luôn'], ['has_tp', 'Có topping'], ['no_tp', 'Không topping']];
+  const DA = [['any', 'Mọi tình trạng'], ['chung', 'Đá chung / không đá'], ['rieng', 'Đá riêng']];
+  const nhanCua = (ds, k) => (ds.find(x => x[0] === k) || [])[1] || k;
+  const tenMon = id => monDs().find(m => m.id === id)?.ten || id;
+  const nhanLuat = r => [nhanCua(DK, r.condition || 'always'), r.ice && r.ice !== 'any' ? nhanCua(DA, r.ice) : '', r.size && r.size !== 'ANY' ? 'size ' + r.size : '', r.menuItemId ? 'chỉ ' + tenMon(r.menuItemId) : '', r.note || ''].filter(Boolean).join(' · ');
+  const cfgBb = k => mang(D.cfgBb?.[k]);
+  function manLuat() {
+    const ds = Object.entries(D.bbLuat || {}).map(([id, r]) => ({ id, ...r }));
+    const nhom = NHOM_VT.map(([k, t]) => {
+      const co = ds.filter(r => r.group === k);
+      return co.length ? `<div class="the">${dauThe('box', t, k === 'hu' ? 'Nhiều dòng khớp thì cộng lại' : 'Nhiều dòng khớp thì lấy dòng cụ thể nhất')}${co.map(r => hang(esc(nl(r.itemId)?.name || '(đã xoá)'), esc(nhanLuat(r)),
+        `<span class="sl">${r.qtyMode === 'per_jar_topping' ? 'mỗi topping 1' : so(Number(r.qty) || 0) + ' ' + esc(nl(r.itemId)?.unit || '')}</span>`, `ghi(()=>luatSua(${q(r.id)}))`)).join('')}</div>` : '';
+    }).join('');
+    return dauDs('Quy tắc theo vật tư', ds.length, 'Thêm quy tắc', 'luatSua()')
+      + `<div class="ds-ghi">${ds.length ? 'Đang áp dụng: quầy trừ bao bì theo các dòng này, không theo bộ theo size.' : 'Chưa có dòng nào, quầy đang trừ theo bộ theo size. Khai một dòng là quầy chuyển sang cách này.'}</div>` + canhTrung()
+      + `<div class="the">${hang('Topping kích hoạt', `${cfgBb('triggerToppingIds').length + cfgBb('triggerPrepIds').length} mục tính là có topping · ${cfgBb('jarToppingIds').length} mục cần hũ riêng khi đá riêng`, '<span class="sl">Sửa</span>', 'ghi(()=>luatKichHoat())')}</div>`
+      + nhom;
+  }
+  let lu = null; // bản nháp một dòng quy tắc
+  const oChon = (id, ds, dang_) => `<select id="${id}">${ds.map(([k, t]) => `<option value="${esc(k)}" ${k === dang_ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  function veLuat() {
+    const sizes = [...new Set(['M', 'L', ...Object.keys(D.bb || {})])];
+    mo(lu.id ? 'Sửa quy tắc' : 'Thêm quy tắc', `<div class="chip" style="flex-wrap:wrap">${NHOM_VT.map(([k, t]) => `<button type="button" class="${lu.group === k ? 'on' : ''}" onclick="luatNhom('${k}')">${t}</button>`).join('')}</div>
+      <div class="luoi-o">${truong('Vật tư', `<select id="lu-nl">${chonBb(lu)}</select>`)}${truong('Số lượng mỗi ly', `<input id="lu-so" type="number" inputmode="decimal" value="${lu.qty || ''}">`)}
+      ${truong('Khi nào', oChon('lu-dk', DK, lu.condition))}${truong('Tình trạng đá', oChon('lu-da', DA, lu.ice))}
+      ${truong('Size', oChon('lu-size', [['ANY', 'Mọi size'], ...sizes.map(x => [x, 'Size ' + x])], lu.size))}${truong('Món', oChon('lu-mon', [['', 'Mọi món'], ...monDs().map(m => [m.id, m.ten])], lu.menuItemId || ''))}</div>
+      ${lu.group === 'hu' ? `<div class="chip"><button type="button" id="lu-hu" class="${lu.qtyMode === 'per_jar_topping' ? 'on' : ''}" aria-pressed="${lu.qtyMode === 'per_jar_topping'}" onclick="this.classList.toggle('on');this.setAttribute('aria-pressed',this.classList.contains('on'))">Đếm theo topping cần hũ (bỏ qua số lượng)</button></div>` : ''}
+      ${truong('Ghi chú lý do', `<input id="lu-ghi" value="${esc(lu.note || '')}">`)}
+      ${chanLuu2('luatLuu()', lu.id ? '<button class="nut trang" onclick="luatXoa()">Xoá dòng</button>' : '')}`, 'to');
+  }
+  const docLuat = () => { Object.assign(lu, { itemId: $('lu-nl').value, qty: Number($('lu-so').value) || 0, condition: $('lu-dk').value, ice: $('lu-da').value, size: $('lu-size').value, menuItemId: $('lu-mon').value || null, note: $('lu-ghi').value.trim(),
+    qtyMode: lu.group === 'hu' && $('lu-hu')?.classList.contains('on') ? 'per_jar_topping' : 'fixed' }); };
+  root.luatSua = id => { lu = { group: 'ly', itemId: '', qty: 1, condition: 'always', ice: 'any', size: 'ANY', menuItemId: null, qtyMode: 'fixed', note: '', ...(id ? D.bbLuat[id] : {}), id: id || '' }; veLuat(); };
+  root.luatNhom = k => { docLuat(); lu.group = k; if (k !== 'hu') lu.qtyMode = 'fixed'; veLuat(); };
+  root.luatLuu = () => luu(async () => {
+    docLuat();
+    if (!lu.itemId) return toast('Chọn vật tư');
+    if (lu.qtyMode === 'fixed' && !(lu.qty > 0)) return toast('Số lượng phải lớn hơn 0');
+    const data = { group: lu.group, itemId: lu.itemId, qty: lu.qty, condition: lu.condition, ice: lu.ice, size: lu.size, menuItemId: lu.menuItemId, qtyMode: lu.qtyMode, note: lu.note };
+    const col = root.fstore.collection('packaging_rules_gieogieo'), kem = { ...data, updatedAt: vnDate().toISOString() };
+    if (lu.id) await col.doc(lu.id).set(kem); else await col.add(kem);
+    logAudit(lu.id ? 'update' : 'create', 'packaging_rule', lu.id || '(new)', data);
+    await invalidateSalesCache('quy tắc bao bì theo vật tư');
+    dong(); toast('Đã lưu quy tắc');
+  });
+  root.luatXoa = function () {
+    const id = lu.id;
+    hoi('Xoá dòng quy tắc?', 'Quầy sẽ không trừ vật tư theo dòng này nữa. Xoá hết các dòng thì quay về bộ theo size.', 'Xoá', () => luu(async () => {
+      await root.fstore.collection('packaging_rules_gieogieo').doc(id).delete();
+      logAudit('delete', 'packaging_rule', id, {});
+      await invalidateSalesCache('xoá quy tắc bao bì'); toast('Đã xoá');
+    }), true);
+  };
+  root.luatKichHoat = function () {
+    const tp = topDs(), btp = (root.PREP_ITEMS || []).filter(p => p.active !== false).map(p => ({ id: p.id, ten: p.name || p.code || p.id }));
+    mo('Topping kích hoạt', `<div class="goi">Tính là «có topping»: cần muỗng, ống hút to. Chỉ chọn thứ thật sự cần muỗng.</div>
+      ${truong('Topping khách gọi thêm', chonNhieu('kh-tp', tp, cfgBb('triggerToppingIds')))}
+      ${truong('Bán thành phẩm nằm sẵn trong công thức', chonNhieu('kh-btp', btp, cfgBb('triggerPrepIds')))}
+      ${truong('Cần hũ riêng khi khách gọi đá riêng', chonNhieu('kh-hu', tp, cfgBb('jarToppingIds')))}
+      ${chanLuu2('luatKhLuu()')}`, 'to');
+  };
+  root.luatKhLuu = () => luu(async () => {
+    const data = { triggerToppingIds: daChon('kh-tp'), triggerPrepIds: daChon('kh-btp'), jarToppingIds: daChon('kh-hu') };
+    await root.fstore.collection('packaging_rules_config_gieogieo').doc('current').set(data, { merge: true });
+    logAudit('update', 'packaging_rules_config', 'current', data);
+    await invalidateSalesCache('danh sách kích hoạt bao bì');
+    dong(); toast('Đã lưu danh sách');
+  });
 
   // ── Khuyến mãi ──────────────────────────────────────────────────────────
   const ten = (ds, ids) => ids.map(id => ds.find(x => x.id === id)?.ten).filter(Boolean).join(', ');
