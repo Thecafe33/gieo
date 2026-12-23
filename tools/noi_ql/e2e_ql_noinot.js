@@ -1,0 +1,116 @@
+// Vỏ Quản lý ▸ các phần nối sau cùng: BTP âm, lệch lô, đề xuất định mức, Engine 2, bao bì theo đơn, gợi ý bán, mã tem — trên Firebase giả lập.
+// Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_ql/e2e_ql_noinot.js"
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '../..');
+const SDK = process.env.FIREBASE_SDK || path.join(ROOT, 'node_modules/firebase');
+const RT = 9123, FS = 8188, NS = 'demo-gieo-default-rtdb';
+const ngu = ms => new Promise(r => setTimeout(r, ms));
+const rest = async (method, p, body) => {
+  const r = await fetch(`http://127.0.0.1:${RT}/${p}.json?ns=${NS}`, { method, headers: { Authorization: 'Bearer owner' }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+  if (!r.ok) throw new Error(method + ' ' + p + ' ' + r.status + ' ' + await r.text());
+  return r.json();
+};
+let dat = 0, loi = 0;
+const kiem = (ten, dung, ct) => { dung ? dat++ : loi++; console.log((dung ? 'ĐẠT ' : 'HỎNG') + ' ' + ten + (dung ? '' : ' — ' + JSON.stringify(ct))); };
+
+const web = http.createServer((q, r) => {
+  const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); }
+  r.setHeader('content-type', f.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8');
+  r.end(fs.readFileSync(f));
+});
+
+(async () => {
+  await new Promise(r => web.listen(0, '127.0.0.1', r));
+  const URL_ = 'http://127.0.0.1:' + web.address().port + '/Posgieo%202.0/chay_thu/thu_quanlygieo_moi_v8.html?kho=emu&rt=' + RT + '&fs=' + FS;
+  await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
+  await rest('DELETE', 'orders_gieogieo'); await rest('DELETE', 'active_units_gieogieo');
+  await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });
+
+  const br = await chromium.launch();
+  const c = await br.newContext({ viewport: { width: 420, height: 860 } });
+  await c.route('**/*', route => {
+    const u = route.request().url();
+    if (u.startsWith('https://www.gstatic.com/firebasejs/')) return route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(SDK, u.split('/').pop())) });
+    if (u.startsWith('http://127.0.0.1') || u.startsWith('ws://127.0.0.1') || u.startsWith('data:') || u.startsWith('about:')) return route.continue();
+    return route.abort();
+  });
+  const p = await c.newPage();
+  p.on('pageerror', e => { console.log('pageerror', e.message); loi++; });
+  const mo = async () => { await p.goto(URL_); await p.waitForFunction(() => window.NoiQL); await p.evaluate(() => NoiQL.sanSang.then(() => true)); await ngu(500); };
+  await mo();
+  await p.evaluate(async () => {
+    const st = NoiQL.st, ghi = (t, id, d) => st.collection(t).doc(id).set(d);
+    const gio = h => new Date(Date.now() + h * 3600e3).toISOString(), hom = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    await ghi('stores_gieogieo', 'gg01', { name: 'Gieo Nguyễn Trãi', active: true, catalogReady: true });
+    const nl = (ten, unit, them) => ({ name: ten, unit, trackingMode: 'none', stockManaged: true, active: true, currentStock: 500, costPerUnit: 20, ...them });
+    await ghi('inventory_items_gieogieo', 'tra', nl('Trà <ô long>', 'g', { costPerUnit: 400 }));
+    await ghi('inventory_items_gieogieo', 'ly', nl('Ly M', 'cái', { costPerUnit: 500 }));
+    await ghi('inventory_items_gieogieo', 'ong', nl('Ống hút', 'cái', { costPerUnit: 100 }));
+    await ghi('inventory_items_gieogieo', 'tui1', nl('Túi đơn', 'cái', { costPerUnit: 350 }));
+    await ghi('inventory_items_gieogieo', 'khay', nl('Khay 4', 'cái', { costPerUnit: 1200 }));
+    await ghi('prep_items_gieogieo', 'cot', { name: 'Cốt trà', unit: 'ml', active: true, batchYield: 1000, batchInputs: [{ itemId: 'tra', qty: 100 }], costPerUnit: 40, currentStock: 0 });
+    await ghi('prep_items_gieogieo', 'duong', { name: 'Đường nước', unit: 'ml', active: true, batchYield: 1000, batchInputs: [], costPerUnit: 10, currentStock: 500 });
+    await ghi('prep_shortage_recons_gieogieo', 'S1', { businessDate: hom, prepId: 'cot', prepName: 'Cốt trà', unit: 'ml', sourceKind: 'prep', shortageQty: 450, newLotShortfall: 100, remainder: 350, costPerUnit: 40, status: 'substitution_pending',
+      substitutions: [{ kind: 'item', id: 'tra', prepId: 'tra', prepName: 'Trà <ô long>', unit: 'g', expectedQty: 45, coversQty: 350, costPerUnit: 400 }] });
+    await ghi('prep_shortage_recons_gieogieo', 'S2', { businessDate: hom, prepId: 'cot', prepName: 'Cốt trà', unit: 'ml', sourceKind: 'prep', shortageQty: 200, newLotShortfall: 0, remainder: 200, costPerUnit: 40, status: 'unexplained' });
+    await ghi('prep_transactions_gieogieo', 'T1', { prepId: 'duong', businessDate: hom, type: 'ADJUSTMENT', qty: -500, fromPrepCount: true, createdAt: gio(-1) });
+    await ghi('prep_batches_gieogieo', 'L9', { prepId: 'cot', prepName: 'Cốt trà', batchCode: 'CT-09', unit: 'ml', status: 'active', businessDate: hom, declaredYieldTotal: 1000, qtyInitial: 910, qtyRemaining: 500, yieldVariancePct: -9, totalInputCost: 40000,
+      startedAt: gio(-3), finishedAt: gio(-2), expiresAt: gio(40) });
+    await ghi('recipes_gieogieo', 'togo:ts', { sizes: { M: [{ itemId: 'tra', qty: 10 }], L: [{ itemId: 'tra', qty: 15 }] } });
+    await ghi('recipe_suggestions_gieogieo', 'G1', { scope: 'recipe', targetKey: 'togo:ts', size: 'L', idx: 0, nhan: 'Trà sữa L', itemId: 'tra', tenNguyenLieu: 'Trà', donVi: 'g', giaTriGoc: 15, giaTriDeXuat: 16.5, soKy: 2, trangThai: 'de_xuat', taoLuc: gio(-5) });
+    await ghi('duty_digests_gieogieo/_engine2/cases', 'E1', { itemName: 'Sữa đặc', unit: 'g', quantity: 40, amount: 2000, status: 'decided', explanation: 'Chênh giữa hai lần cân <liền nhau>', updatedAt: gio(-2), interval: { from: gio(-9), to: gio(-2) },
+      allocations: [{ employeeName: 'Lan', qty: 40, value: 2000 }] });
+  });
+  await mo();
+
+  const doc = async (ten, id) => p.evaluate(async ([ten, id]) => { const s = await NoiQL.st.collection(ten).doc(id).get({ source: 'server' }); return s.exists ? s.data() : null; }, [ten, id]);
+  const tat = ten => p.evaluate(async ten => (await NoiQL.st.collection(ten).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data() })), ten);
+  const cho = async f => { for (let i = 0; i < 60; i++) { if (await f()) return true; await ngu(200); } return false; };
+  const chu = () => p.evaluate(() => $('noi').innerText);
+  const pp = () => p.evaluate(() => $('pp-noi').innerText);
+  const chon = (id, v) => p.evaluate(([id, v]) => { const s = $(id); if (![...s.options].some(o => o.value === v)) throw new Error('không có lựa chọn ' + v); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v]);
+  const bamViec = (chua, nhan) => p.evaluate(([chua, nhan]) => { const d = [...document.querySelectorAll('#noi .dong')].find(x => x.textContent.includes(chua)); [...d.querySelectorAll('button')].find(b => b.textContent.trim() === nhan).click(); }, [chua, nhan]);
+  const bam = nhan => p.evaluate(nhan => [...$('pp-noi').querySelectorAll('button')].find(b => b.textContent.trim() === nhan).click(), nhan);
+  const moHet = () => p.evaluate(() => { ['het', 'am', 'lo', 'dm', 'e2'].forEach(n => moSan['v_' + n] = true); ve(); });
+  const chup = async ten => { if (process.env.ANH_DIR) await p.screenshot({ path: process.env.ANH_DIR + '/' + ten + '.png', fullPage: true }); };
+  const veXl = async () => { await p.evaluate(() => { dong(); moTrang('kho'); khoTab = 'xl'; ve(); }); await ngu(300); await moHet(); };
+
+  // ══ Cần xử lý ══
+  await veXl();
+  await cho(async () => (await chu()).includes('Engine 2'));
+  await moHet();
+  let t = await chu();
+  kiem('bốn nhóm mới lấy từ dữ liệu thật', t.includes('Cốt trà âm 450 ml') && t.includes('báo bù bằng Trà <ô long> 45 g') && t.includes('Lô CT-09 Cốt trà lệch -9%') && t.includes('Trà sữa L: Trà 15 → 16,5 g') && t.includes('Engine 2: Sữa đặc 40 g'), t);
+  await chup('can_xu_ly');
+
+  await bamViec('âm 450 ml', 'Xác nhận bù'); await ngu(200); await bam('Xác nhận');
+  kiem('xác nhận bù: ghi trạng thái và chênh giá vốn', await cho(async () => { const r = await doc('prep_shortage_recons_gieogieo', 'S1'); return r.status === 'substitution_confirmed' && r.cogsDelta === 45 * 400 - 350 * 40; }), await doc('prep_shortage_recons_gieogieo', 'S1'));
+
+  await veXl();
+  await bamViec('âm 200 ml', 'Xử lý tay'); await ngu(200);
+  await chon('bu-loai', 'prep:duong'); await p.fill('#bu-so', '150'); await bam('Ghi nhận');
+  kiem('bù tay bằng bán thành phẩm: phần hụt lúc đếm không còn là hao hụt', await cho(async () => (await doc('prep_shortage_recons_gieogieo', 'S2')).status === 'substitution_confirmed' && (await doc('prep_transactions_gieogieo', 'T1')).substitutionQty === 150), [await doc('prep_shortage_recons_gieogieo', 'S2'), await doc('prep_transactions_gieogieo', 'T1')]);
+
+  await veXl();
+  await p.evaluate(() => [...document.querySelectorAll('#noi button')].find(b => b.textContent.trim() === 'Loại được bù khi hết').click()); await ngu(200);
+  await p.evaluate(() => [...$('pp-noi').querySelectorAll('.hang')].find(x => x.textContent.includes('Cốt trà')).querySelector('button').click()); await ngu(200);
+  await chon('bu-them', 'item:tra'); await p.fill('#bu-he', '0.1'); await bam('Thêm');
+  kiem('khai loại được bù', await cho(async () => { const d = await doc('prep_items_gieogieo', 'cot'); return d.substitutes && d.substitutes[0].id === 'tra' && d.substitutes[0].ratio === 0.1; }), await doc('prep_items_gieogieo', 'cot'));
+
+  await veXl();
+  await bamViec('Engine 2: Sữa đặc', 'Xem căn cứ'); await ngu(200);
+  kiem('căn cứ Engine 2, chữ được escape', (await pp()).includes('hai lần cân <liền nhau>') && (await pp()).includes('Lan'), await pp());
+  await veXl();
+  await bamViec('Trà sữa L', 'Áp dụng'); await ngu(200); await bam('Áp dụng');
+  kiem('áp dụng đề xuất: công thức đổi, nhớ giá trị cũ', await cho(async () => (await doc('recipes_gieogieo', 'togo:ts')).sizes.L[0].qty === 16.5 && (await doc('recipe_suggestions_gieogieo', 'G1')).giaTriTruocKhiApDung === 15), await doc('recipe_suggestions_gieogieo', 'G1'));
+  await veXl();
+  await bamViec('Lô CT-09', 'Mở lô');
+  kiem('mở lô lệch từ việc', await cho(async () => (await pp()).includes('CT-09')), await pp());
+  await p.evaluate(() => dong());
+
+  console.log(`\n${dat} đạt, ${loi} hỏng`);
+  await br.close(); web.close();
+  process.exit(loi ? 1 : 0);
+})().catch(e => { console.log(e); process.exit(1); });

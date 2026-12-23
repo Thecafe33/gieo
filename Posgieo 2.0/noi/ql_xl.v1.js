@@ -1,11 +1,12 @@
 // Quản lý Gieo mới ▸ Kho ▸ Cần xử lý: chỉ việc có nút hành động, đọc từ tồn, tem, lô, phiếu chờ, sổ lệch, vụ lệch.
 // Duyệt phiếu kiểm kho dùng đúng approveStockCount / rejectStockCount của app cũ; báo mất và vụ lệch qua UnitEngine.
-// Chưa nối: BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động.
+// BTP âm và đề xuất định mức ghi đúng như app cũ (btpAm*, thApDung). Lệch theo lô và kết quả Engine 2 chỉ để xem.
 (function (root) {
   'use strict';
   const N = root.NoiQL;
   if (!N) return;
-  const D = { kk: [], mat: [], lech: [], vu: [], lo: [], tem: [], nv: [], giao: [], ly: [] };
+  const D = { kk: [], mat: [], lech: [], vu: [], lo: [], tem: [], nv: [], giao: [], ly: [], am: [], dm: [], me: [], e2: [] };
+  const LO_LECH_PCT = 5;            // mẻ ra lệch công thức từ mức này mới nêu
   N.du.xl = D;
   const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const q = s => esc(JSON.stringify(String(s)));
@@ -31,6 +32,10 @@
       nghe(coll('duty_digests_gieogieo').doc('_automation').collection('cases').where('assigneeMissing', '==', true), ds => { D.giao = ds.filter(c => c.visible !== false); }),
       // Đếm ly lệch quá 2 cái sau khi đếm lại (POS ghi).
       nghe(coll('alerts_gieogieo').where('type', '==', 'cup_count_variance').where('status', '==', 'new'), ds => { D.ly = ds; }),
+      nghe(coll('prep_shortage_recons_gieogieo').where('businessDate', '>=', lui(14)), ds => { D.am = ds.filter(r => r.status === 'substitution_pending' || r.status === 'unexplained'); }),
+      nghe(coll('recipe_suggestions_gieogieo').where('trangThai', '==', 'de_xuat'), ds => { D.dm = ds; }),
+      nghe(coll('prep_batches_gieogieo').where('businessDate', '>=', lui(7)), ds => { D.me = ds.filter(b => Math.abs(Number(b.yieldVariancePct) || 0) >= LO_LECH_PCT && b.status !== 'cooking' && b.status !== 'cancelled'); }),
+      nghe(coll('duty_digests_gieogieo').doc('_engine2').collection('cases').orderBy('updatedAt', 'desc').limit(20), ds => { D.e2 = ds.filter(c => c.status !== 'voided' && Number(c.quantity) && ms(c.updatedAt) > vnDate().getTime() - 7 * 86400e3); }),
       // Vụ lệch 14 ngày: nghe để thấy ngay khi máy quầy phản đối.
       nghe(coll('duty_cases_gieogieo').where('businessDate', '>=', lui(14)), ds => { D.vu = ds.filter(c => c.status === 'dispute' || c.status === 'contested'); }),
     ]);
@@ -66,23 +71,43 @@
     D.giao.forEach(c => ds.push(viec('giao', `Chưa có người nhận: ${c.title || ''}`, c.reason || '', [['Phân công', 'xlPhanCong()']])));
     D.vu.forEach(c => ds.push(viec('vu', `Vụ lệch: ${c.prepName || ''} ${c.variance > 0 ? '+' : ''}${so(c.variance)} ${c.unit || ''}`, `${c.businessDate || ''} · ${c.status === 'contested' ? 'bị phản đối' : 'tranh chấp'}${c.countedBy?.name ? ' · đếm: ' + c.countedBy.name : ''}`,
       [...(c.status === 'contested' ? [['Giữ', `ghi(()=>xlGiu(${q(c.id)}))`]] : []), ['Phân lại', `ghi(()=>xlPhanLai(${q(c.id)}))`], ['Xem bằng chứng', `xlBangChung(${q(c.id)})`]])));
+    D.am.slice().sort((a, b) => String(b.businessDate).localeCompare(String(a.businessDate))).forEach(r => {
+      const u = r.unit || '', nlThang = r.sourceKind === 'item', bu = dsBu(r);
+      const mo2 = nlThang ? `bán ${so(r.shortageQty)} ${u} lúc không có tem mở` : `lô mới thiếu ${so(r.newLotShortfall)} · còn lại ${so(r.remainder)} ${u}`;
+      ds.push(viec('am', `${r.prepName || ''} ${nlThang ? 'hụt' : 'âm'} ${so(r.shortageQty)} ${u}`,
+        `${r.businessDate || ''} · ${mo2}${bu.length ? ' · báo bù bằng ' + bu.map(x => `${x.prepName || ''} ${so(x.expectedQty)} ${x.unit || ''}`).join(', ') : ''}`,
+        r.status === 'substitution_pending' && bu.length
+          ? [['Không phải bù', `ghi(()=>xlAmBo(${q(r.id)}))`], ['Xác nhận bù', `ghi(()=>xlAmNhan(${q(r.id)}))`]]
+          : [['Đã xem', `ghi(()=>xlAmBo(${q(r.id)}))`], ['Xử lý tay', `ghi(()=>xlAmTay(${q(r.id)}))`]]));
+    });
+    D.me.slice().sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt))).forEach(b => {
+      const pct = Number(b.yieldVariancePct), u = b.unit || prep(b.prepId)?.unit || '';
+      ds.push(viec('lo', `Lô ${b.batchCode || ''} ${b.prepName || ''} lệch ${pct > 0 ? '+' : ''}${so(pct)}%`,
+        `Công thức ${so(b.declaredYieldTotal)} ${u}, mẻ ra ${so(b.qtyInitial)} ${u}${b.totalInputCost ? ' · giá vốn ' + tien(b.totalInputCost) : ''} · ${gio(b.finishedAt)}`, [['Mở lô', `xlMoLo(${q(b.id)})`]]));
+    });
+    D.dm.forEach(g => ds.push(viec('dm', `${g.nhan || ''}: ${g.tenNguyenLieu || ''} ${so(g.giaTriGoc)} → ${so(g.giaTriDeXuat)} ${g.donVi || ''}`,
+      `Theo ${g.soKy || 0} kỳ đếm${g.kyTu ? ' · ' + g.kyTu + ' → ' + (g.kyDen || '') : ''}`, [['Từ chối', `ghi(()=>xlDmBo(${q(g.id)}))`], ['Áp dụng', `ghi(()=>xlDmNhan(${q(g.id)}))`]])));
+    D.e2.forEach(c => ds.push(viec('e2', `Engine 2: ${c.itemName || c.itemId || ''} ${so(c.quantity)} ${c.unit || ''}`,
+      `${gio(c.updatedAt)} · ${trangE2(c)}${c.amount != null ? ' · ' + tien(c.amount) : ''}`, [['Xem căn cứ', `xlE2(${q(c.id)})`]])));
     return ds;
   }
   // Số trên tab: vỏ đếm VIEC.length.
   function demLai() { VIEC = new Array(dsViec().length); }
+  const dsBu = r => r.substitutions || (r.substitution ? [r.substitution] : []);
+  const trangE2 = c => c.mode === 'shadow' ? 'đề xuất đối chiếu' : c.decisionMode === 'manual' ? 'giữ quyết định tay' : c.amount == null ? 'đã chia lượng, chờ giá' : 'đã phân bổ';
 
-  const NHOM = [['het', 'canh', 'Thiếu hàng & sắp hết hạn', 'Lấy từ tồn, tem và lô'], ['kk', 'clip', 'Chờ duyệt', 'Phiếu kiểm kho, báo mất tem'], ['tem', 'tem', 'Lệch tem', 'Khoản chưa gắn được vào tem'], ['vu', 'nguoi', 'Vụ lệch', 'Tranh chấp hoặc bị phản đối, 14 ngày'], ['giao', 'nguoi', 'Việc chưa có người nhận', 'Người phụ trách và dự phòng không trong ca']];
+  const NHOM = [['het', 'canh', 'Thiếu hàng & sắp hết hạn', 'Lấy từ tồn, tem và lô'], ['kk', 'clip', 'Chờ duyệt', 'Phiếu kiểm kho, báo mất tem'], ['tem', 'tem', 'Lệch tem', 'Khoản chưa gắn được vào tem'], ['vu', 'nguoi', 'Vụ lệch', 'Tranh chấp hoặc bị phản đối, 14 ngày'], ['giao', 'nguoi', 'Việc chưa có người nhận', 'Người phụ trách và dự phòng không trong ca'], ['am', 'lua', 'BTP âm', 'Kiểm tra món bù, ghi đúng giá vốn'], ['lo', 'so', 'Lệch theo lô', 'Mẻ ra lệch công thức, 7 ngày'], ['dm', 'but', 'Lệch định mức', 'Duyệt mới đổi công thức'], ['e2', 'may', 'Kết quả cân tự động', 'Engine 2, 7 ngày']];
   root.xlLyXem = async id => { try { await coll('alerts_gieogieo').doc(id).update({ status: 'seen', seenAt: new Date().toISOString() }); } catch (e) { loi(e); } };
   root.canXuLyThat = function () {
     const ds = dsViec(); VIEC = new Array(ds.length);
     const dong = v => `<div class="dong">${esc(v.t)}<small>${esc(v.p)}</small><div class="nutr">${v.nut.map(([t, bam], j) => `<button class="nut nho ${j === v.nut.length - 1 ? '' : 'trang'}" onclick="${bam}">${t}</button>`).join('')}</div></div>`;
     const nhom = NHOM.map(([n, i, t, p]) => { const x = ds.filter(v => v.n === n); return x.length ? theGap('v_' + n, i, t, p, x.map(dong).join(''), x.length) : ''; }).join('');
     return (nhom ? `<div class="luoi2">${nhom}</div>` : '<div class="the"><div class="trong">Không có việc cần xử lý.</div></div>')
-      + '<div class="ds-ghi">Chưa nối trong bản thử: BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động.</div>';
+      + '<button class="nut trang rong" style="margin-top:12px" onclick="ghi(()=>xlBuCauHinh())">Loại được bù khi hết</button>';
   };
   root.xlDatHang = () => { poTab = 'don'; di('po'); };
   root.xlPhanCong = () => { caiTab = 'td'; di('cai'); };
-  root.xlMoLo = id => { khoTab = 'tra'; traTab = 'lo'; loLoc = 'dang'; ve(); xlDoi(() => root.moLo(id), () => N.du.traCuu.lo.some(b => b.id === id)); };
+  root.xlMoLo = id => { khoTab = 'tra'; traTab = 'lo'; loLoc = (D.lo.some(b => b.id === id)) ? 'dang' : 'nay'; ve(); xlDoi(() => root.moLo(id), () => N.du.traCuu.lo.some(b => b.id === id)); };
   root.xlMoTem = id => { khoTab = 'tra'; traTab = 'tem'; temLoc = 'han'; ve(); xlDoi(() => root.moMa(id), () => N.du.traCuu.mo.some(c => c.id === id)); };
   // Tab Tra cứu đọc dữ liệu khi mở lần đầu — đợi có rồi mới mở chi tiết.
   const xlDoi = (lam, co, lan = 40) => { if (co()) lam(); else if (lan) setTimeout(() => xlDoi(lam, co, lan - 1), 150); };
@@ -176,5 +201,169 @@
       dong(); toast('Đã ghi nhận');
     } catch (e) { loi(e); }
     finally { dang = false; }
+  };
+  // ── BTP âm (như btpAmConfirm / btpAmManual / btpAmDismiss của app cũ) ─────
+  const PB = () => coll('prep_shortage_recons_gieogieo');
+  const chuSo = (kind, id) => (kind === 'item' ? item(id) : prep(id));
+  const dsLoaiBu = boId => [`<optgroup label="Bán thành phẩm">${root.PREP_ITEMS.filter(p => p.active !== false && p.id !== boId).map(p => `<option value="prep:${esc(p.id)}">${esc(p.name || '')}</option>`).join('')}</optgroup>`,
+    `<optgroup label="Nguyên liệu dùng thẳng">${root.INVENTORY_ITEMS.filter(i => i.stockManaged !== false && i.active !== false && i.id !== boId).map(i => `<option value="item:${esc(i.id)}">${esc(i.name || '')}</option>`).join('')}</optgroup>`].join('');
+  async function docBu(id) {
+    const d = await PB().doc(id).get();
+    if (!d.exists) throw new Error('Khoản này không còn');
+    const r = { id, ...d.data() };
+    if (r.status !== 'substitution_pending' && r.status !== 'unexplained') throw new Error('Khoản này đã được xử lý ở máy khác.');
+    return r;
+  }
+  // Giá vốn ngày đó += lượng loại thay × giá − lượng gốc × giá gốc. Loại thay là BTP thì phần hụt của nó ở lần cân cuối
+  // ca không còn là hao hụt; nguồn là nguyên liệu dùng thẳng thì các dòng Sổ lệch trong ngày được đánh dấu đã giải thích.
+  async function apDungBu(r, subs) {
+    const now = vnDate().toISOString(), costA = Number(r.costPerUnit) || 0;
+    let covered = 0, costB = 0;
+    subs.forEach(x => { costB += (Number(x.expectedQty) || 0) * (Number(x.costPerUnit) || 0);
+      covered += Number(x.coversQty) > 0 ? Number(x.coversQty) : (Number(x.expectedQty) || 0) / (Number(x.ratio) || 1); });
+    covered = Math.min(covered, Number(r.remainder) || 0);
+    const cogsDelta = Math.round(costB - covered * costA);
+    for (const sub of subs.filter(x => (x.kind || 'prep') === 'prep')) {
+      const kq = await coll('prep_transactions_gieogieo').where('prepId', '==', sub.id || sub.prepId).where('businessDate', '==', r.businessDate).get();
+      const hit = kq.docs.find(d => d.data().type === 'ADJUSTMENT' && d.data().fromPrepCount && Number(d.data().qty) < 0);
+      // Đã ghi bù cho đúng khoản này ở lượt trước (bấm lại sau lỗi) thì không cộng thêm.
+      if (hit && hit.data().substitutionReconId !== r.id) {
+        const subQty = Math.min(Math.abs(Number(hit.data().qty)), (Number(hit.data().substitutionQty) || 0) + (Number(sub.expectedQty) || 0));
+        await N.U.ledger.annotate(hit.id, { substitutionQty: subQty, substitutionReconId: r.id, substitutionFor: r.prepId }, { kind: 'prep' });
+      }
+    }
+    if (r.sourceKind === 'item') {
+      let ids = r.anomalyIds || [];
+      if (!ids.length) {
+        const kq = await coll(N.U.consts.STOCK_ANOMALY_COLL).where('itemId', '==', r.prepId).where('businessDate', '==', r.businessDate).get();
+        ids = kq.docs.filter(d => d.data().status === 'open' && Number(d.data().qty) < 0).map(d => d.id);
+      }
+      await Promise.all(ids.map(x => N.U.anomaly.resolve(x, { status: 'explained_substitution', reconId: r.id }).catch(() => {})));
+    }
+    await PB().doc(r.id).update({ status: 'substitution_confirmed', substitutions: subs, cogsDelta, confirmedAt: now, confirmedBy: 'management' });
+    logAudit('confirm', 'prep_shortage_recon', r.id, { substitutes: subs.map(x => (x.kind || 'prep') + ':' + (x.id || x.prepId)), cogsDelta });
+    toast(`Đã xác nhận bù, giá vốn ngày ${r.businessDate} ${cogsDelta > 0 ? '+' : ''}${tien(cogsDelta)}`);
+  }
+  async function lamBu(lam) {
+    if (dang) return;
+    dang = true;
+    try { await lam(); }
+    catch (e) { loi(e); }
+    finally { dang = false; }
+  }
+  root.xlAmNhan = function (id) {
+    const r = D.am.find(x => x.id === id), subs = dsBu(r);
+    hoi('Xác nhận đã bù?', `${esc(r.prepName || '')} được bù bằng ${subs.map(x => `${esc(x.prepName || '')} ${so(x.expectedQty)} ${esc(x.unit || '')}`).join(', ')}. Giá vốn ngày ${esc(r.businessDate || '')} được tính lại.`, 'Xác nhận',
+      () => lamBu(async () => { const moi = await docBu(id); if (!dsBu(moi).length) throw new Error('Khoản này không còn chờ xác nhận'); await apDungBu(moi, dsBu(moi)); }));
+  };
+  root.xlAmBo = id => lamBu(async () => { await docBu(id); await PB().doc(id).update({ status: 'dismissed', dismissedAt: vnDate().toISOString() }); toast('Đã đánh dấu đã xem'); });
+  root.xlAmTay = function (id) {
+    const r = D.am.find(x => x.id === id);
+    mo('Đã bù bằng gì? · ' + (r.prepName || ''), `<div class="goi">Chọn ở đây chỉ tính lại giá vốn, không trừ tem.</div>
+      ${truong('Loại đã dùng bù', `<select id="bu-loai"><option value="">Chọn…</option>${dsLoaiBu(r.prepId)}</select>`)}
+      ${truong('Lượng đã dùng (theo đơn vị của loại bù)', '<input id="bu-so" type="number" inputmode="decimal">')}
+      <button class="nut rong" style="margin-top:14px" onclick="xlLuuAmTay(${q(id)})">Ghi nhận</button>`);
+  };
+  root.xlLuuAmTay = function (id) {
+    const v = $('bu-loai').value, qty = Number($('bu-so').value) || 0;
+    if (!v || !(qty > 0)) return toast('Chọn loại đã bù và nhập lượng');
+    const [kind, subId] = v.split(':');
+    return lamBu(async () => {
+      const r = await docBu(id), b = chuSo(kind, subId) || {};
+      await ensurePriceHistory();
+      const cost = kind === 'item' ? (itemCostOn(subId, r.businessDate) || Number(b.costPerUnit) || 0) : (Number(b.costPerUnit) || 0);
+      await apDungBu(r, [{ kind, id: subId, prepId: subId, prepName: b.name || '', unit: b.unit || '', ratio: Number(r.remainder) > 0 ? qty / Number(r.remainder) : 1,
+        coversQty: Number(r.remainder) || 0, expectedQty: qty, observedShortQty: null, costPerUnit: cost, manual: true }]);
+      dong();
+    });
+  };
+
+  // Loại được bù khi hết: ghi `substitutes` trên bán thành phẩm / nguyên liệu, máy quầy đọc để hỏi nhân viên.
+  const buNorm = x => ({ kind: x.kind === 'item' ? 'item' : 'prep', id: x.id || x.prepId, ratio: Number(x.ratio) > 0 ? Number(x.ratio) : 1 });
+  const dsCoBu = () => root.PREP_ITEMS.filter(p => p.active !== false).map(p => ['prep', p]).concat(root.INVENTORY_ITEMS.filter(i => (i.substitutes || []).length).map(i => ['item', i]));
+  root.xlBuCauHinh = function () {
+    const dongBu = ([kind, o]) => `<div class="hang"><span class="chu">${esc(o.name || '')}<small>${(o.substitutes || []).map(buNorm).map(x => esc((chuSo(x.kind, x.id) || {}).name || x.id) + ' ×' + so(x.ratio)).join(', ') || 'Chưa khai'}</small></span>
+      <button class="nut nho trang" onclick="xlBuSua('${kind}',${q(o.id)})">Sửa</button></div>`;
+    mo('Loại được bù khi hết', `<div class="goi">Hết một loại thì được dùng loại nào thay. Máy quầy hỏi nhân viên theo danh sách này khi đếm cuối ca.</div>${dsCoBu().map(dongBu).join('') || '<div class="trong">Chưa có bán thành phẩm nào.</div>'}
+      ${truong('Thêm nguyên liệu dùng thẳng làm topping', `<select onchange="if(this.value)xlBuSua('item',this.value)"><option value="">Chọn…</option>${root.INVENTORY_ITEMS.filter(i => i.active !== false && i.stockManaged !== false && !(i.substitutes || []).length).map(i => `<option value="${esc(i.id)}">${esc(i.name || '')}</option>`).join('')}</select>`)}`, 'rong');
+  };
+  root.xlBuSua = function (kind, id, tam) {
+    const o = chuSo(kind, id); if (!o) return;
+    const ds = tam || (o.substitutes || []).map(buNorm);
+    mo('Được bù bằng · ' + (o.name || ''), `${ds.map((x, i) => `<div class="hang"><span class="chu">${esc((chuSo(x.kind, x.id) || {}).name || x.id)}<small>Hệ số ×${so(x.ratio)}</small></span><button class="nut nho trang" onclick="xlBuLuu('${kind}',${q(id)},${i})">Bỏ</button></div>`).join('') || '<div class="trong">Chưa khai loại nào.</div>'}
+      <div class="luoi-o">${truong('Thêm loại được bù', `<select id="bu-them"><option value="">Chọn…</option>${dsLoaiBu(id)}</select>`)}${truong('Hệ số (1 = bằng nhau)', '<input id="bu-he" type="number" inputmode="decimal" value="1">')}</div>
+      <div class="nutr"><button class="nut trang" onclick="xlBuCauHinh()">Quay lại</button><button class="nut" onclick="xlBuLuu('${kind}',${q(id)})">Thêm</button></div>`);
+  };
+  root.xlBuLuu = function (kind, id, boThu) {
+    const o = chuSo(kind, id); if (!o) return;
+    let ds = (o.substitutes || []).map(buNorm);
+    if (boThu === undefined) {
+      const v = $('bu-them').value, he = Number($('bu-he').value) || 1;
+      if (!v) return toast('Chọn loại được bù');
+      const [k2, i2] = v.split(':');
+      ds = ds.filter(x => !(x.kind === k2 && x.id === i2)).concat([{ kind: k2, id: i2, ratio: he }]);
+    } else ds = ds.filter((_, i) => i !== boThu);
+    return lamBu(async () => {
+      await coll(kind === 'item' ? 'inventory_items_gieogieo' : 'prep_items_gieogieo').doc(id).update({ substitutes: ds, updatedAt: vnDate().toISOString() });
+      if (kind === 'item') memoDropItems(); else memoDropPreps();
+      o.substitutes = ds; toast('Đã lưu'); root.xlBuSua(kind, id, ds);
+    });
+  };
+
+  // ── Đề xuất định mức (như thApDung của app cũ) ───────────────────────────
+  const DX = () => coll('recipe_suggestions_gieogieo');
+  async function apDungDinhMuc(g) {
+    if (g.scope === 'recipe') {
+      const d = await coll('recipes_gieogieo').doc(g.targetKey).get(), sizes = d.exists ? JSON.parse(JSON.stringify(d.data().sizes || {})) : null;
+      const row = sizes && sizes[g.size] && sizes[g.size][g.idx];
+      if (!row) throw new Error('Công thức đã đổi cấu trúc — không tìm thấy dòng cần sửa');
+      if (row.itemId !== g.itemId) throw new Error('Dòng này giờ là nguyên liệu khác — không áp dụng để tránh sửa nhầm');
+      const cu = Number(row.qty) || 0; row.qty = g.giaTriDeXuat;
+      await saveRecipe(g.targetKey, sizes);
+      return cu;
+    }
+    if (g.scope === 'prep') {
+      root.PREP_ITEMS = await loadPrepItems();
+      const p = prep(g.targetKey); if (!p) throw new Error('Không còn bán thành phẩm này');
+      const inputs = JSON.parse(JSON.stringify(p.batchInputs || []));
+      if (!inputs[g.idx] || inputs[g.idx].itemId !== g.itemId) throw new Error('Công thức mẻ đã đổi — không tìm thấy đúng dòng');
+      const cu = Number(inputs[g.idx].qty) || 0; inputs[g.idx].qty = g.giaTriDeXuat;
+      const c = computePrepCost(inputs, prepEffectiveYield(p));
+      await updatePrepItem(p.id, { batchInputs: inputs, costPerUnit: c.costPerUnit, totalInputCost: c.totalInputCost });
+      return cu;
+    }
+    if (g.scope === 'topping') {
+      const d = await coll('topping_recipes_gieogieo').doc(g.targetKey).get();
+      if (!d.exists) throw new Error('Không còn cấu hình giá vốn của topping này');
+      const rec = d.data(), inputs = JSON.parse(JSON.stringify(rec.batchInputs || []));
+      if (!inputs[g.idx] || inputs[g.idx].itemId !== g.itemId) throw new Error('Công thức mẻ topping đã đổi — không tìm thấy đúng dòng');
+      const cu = Number(inputs[g.idx].qty) || 0; inputs[g.idx].qty = g.giaTriDeXuat;
+      const c = computeToppingCost(inputs, rec.batchYield, rec.yieldMode, rec.qtyPerServing);
+      await saveToppingRecipe(g.targetKey, { ...rec, batchInputs: inputs, costPerBatchUnit: c.costPerBatchUnit, costPerServing: c.costPerServing, totalInputCost: c.totalInputCost });
+      return cu;
+    }
+    throw new Error('Loại đề xuất không hợp lệ: ' + g.scope);
+  }
+  root.xlDmNhan = function (id) {
+    const g = D.dm.find(x => x.id === id);
+    hoi('Áp dụng đề xuất?', `${esc(g.nhan || '')}<br>${esc(g.tenNguyenLieu || '')}: ${so(g.giaTriGoc)} → ${so(g.giaTriDeXuat)} ${esc(g.donVi || '')}. Công thức được ghi đè, giá trị cũ vẫn lưu lại.`, 'Áp dụng', () => lamBu(async () => {
+      const d = await DX().doc(id).get();
+      if (!d.exists || d.data().trangThai !== 'de_xuat') throw new Error('Đề xuất này đã được xử lý ở máy khác.');
+      const cu = await apDungDinhMuc({ id, ...d.data() });
+      await DX().doc(id).update({ trangThai: 'da_ap_dung', apDungLuc: vnDate().toISOString(), giaTriTruocKhiApDung: cu });
+      logAudit('update', 'recipe_suggestion', id, { scope: g.scope, targetKey: g.targetKey, tu: cu, den: g.giaTriDeXuat });
+      toast('Đã áp dụng, giá trị cũ ' + so(cu) + ' đã được lưu lại');
+    }));
+  };
+  root.xlDmBo = id => lamBu(async () => { await DX().doc(id).update({ trangThai: 'tu_choi', tuChoiLuc: vnDate().toISOString() }); toast('Đã bỏ qua đề xuất'); });
+
+  // ── Kết quả Engine 2: chỉ xem ────────────────────────────────────────────
+  root.xlE2 = function (id) {
+    const d = D.e2.find(x => x.id === id), u = d.unit || '';
+    mo('Căn cứ · ' + (d.itemName || d.itemId || ''), `<div class="goi">${esc(d.explanation || 'Nguồn đã được sửa hoặc không còn hiệu lực.')}</div>
+      ${hang('Lượng', trangE2(d), `<b>${so(d.quantity)} ${esc(u)}</b>`)}${d.amount != null ? hang('Giá trị', '', `<b>${tien(d.amount)}</b>`) : ''}
+      ${d.interval?.from ? hang('Khoảng đo', `${gio(d.interval.from)} → ${gio(d.interval.to)}`) : ''}
+      ${(d.allocations || []).map(a => hang(esc(a.employeeName || a.employeeId || ''), `${so(a.qty)} ${esc(u)}`, a.value != null ? `<b>${tien(a.value)}</b>` : '')).join('')}
+      <div class="goi">Phân bổ theo chính sách không tự tạo giao dịch thu tiền hay khấu trừ lương.</div>`);
   };
 })(window);
