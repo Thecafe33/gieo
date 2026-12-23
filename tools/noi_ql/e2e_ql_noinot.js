@@ -74,7 +74,7 @@ const web = http.createServer((q, r) => {
   const bamViec = (chua, nhan) => p.evaluate(([chua, nhan]) => { const d = [...document.querySelectorAll('#noi .dong')].find(x => x.textContent.includes(chua)); [...d.querySelectorAll('button')].find(b => b.textContent.trim() === nhan).click(); }, [chua, nhan]);
   const bam = nhan => p.evaluate(nhan => [...$('pp-noi').querySelectorAll('button')].find(b => b.textContent.trim() === nhan).click(), nhan);
   const moHet = () => p.evaluate(() => { ['het', 'am', 'lo', 'dm', 'e2'].forEach(n => moSan['v_' + n] = true); ve(); });
-  const chup = async ten => { if (process.env.ANH_DIR) await p.screenshot({ path: process.env.ANH_DIR + '/' + ten + '.png', fullPage: true }); };
+  const chup = async ten => { if (process.env.ANH_DIR) await ngu(600); if (process.env.ANH_DIR) await p.screenshot({ path: process.env.ANH_DIR + '/' + ten + '.png', fullPage: true }); };
   const veXl = async () => { await p.evaluate(() => { dong(); moTrang('kho'); khoTab = 'xl'; ve(); }); await ngu(300); await moHet(); };
 
   // ══ Cần xử lý ══
