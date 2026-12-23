@@ -115,7 +115,7 @@
   window.theGiao = () => `<div class="the" id="the-giao"><div class="the-t"><b>Công việc được giao tại điểm bán</b>${giaoXem === 2 && giaoDs.length ? `<span class="tag">${giaoDs.length} việc</span>` : ''}</div>
     <div class="giao-phu">Kiểm tra việc vận hành trong ca. Không ảnh hưởng thao tác bán hàng.</div>
     ${giaoXem === 0 ? '<button class="nut trang" onclick="xemGiao()">Xem công việc</button>' : giaoXem === 1 ? '<div class="giao-phu">Đang tải…</div>'
-      : giaoDs.map((g, i) => `<div class="giao"><b>${esc(sach(g.title))}</b><p>${esc(sach(g.reason))}</p><small>${esc(sach(g.employeeName ? 'Phụ trách: ' + g.employeeName : ''))}</small><button class="chip-nut dam" onclick="moViecGiao(${i})">Mở kiểm tra</button></div>`).join('')
+      : giaoDs.map((g, i) => `<div class="giao"><b>${esc(sach(g.title))}</b><p>${esc(sach(g.reason))}</p><small>${esc(sach(g.assigneeName || g.employeeName ? 'Phụ trách: ' + (g.assigneeName || g.employeeName) : g.assigneeMissing ? 'Chưa có người nhận' : ''))}</small><button class="chip-nut dam" onclick="moViecGiao(${i})">Mở kiểm tra</button></div>`).join('')
         || `<div class="giao-phu">${esc(giaoBao || 'Không có việc nào.')}</div>`}</div>`;
   window.xemGiao = async function () {
     giaoXem = 1; giaoDs = []; giaoBao = ''; veGiao();

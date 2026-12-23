@@ -7,6 +7,16 @@ const {readError,writeError,setError}=require('./errors');
 const E2=require('./shared/unit_engine2_v1');
 const rootPath=store=>A.collection('duty_digests',store)+'/_automation';
 const configPath=store=>A.collection('duty_digests',store)+'/_automation_config';
+// [REVIEW-6 · 05] shifts = ca của HÔM NAY. Chưa ai check-in thì chưa biết ai trực → giữ người phụ trách.
+function onDutyAssignee(d,cfg,shifts){
+ const primary=(cfg.owners||{})[d.role]||{},backup=(cfg.backups||{})[d.role]||{};
+ if(!shifts.length||![primary.id,backup.id].filter(Boolean).map(String).includes(d.assigneeId))return d;
+ const on=new Set(shifts.filter(s=>!s.checkedOutAt).map(s=>String(s.employeeId)));
+ const to=x=>({...d,assigneeId:String(x.id),assigneeName:String(x.name||'')});
+ if(primary.id&&on.has(String(primary.id)))return to(primary);
+ if(backup.id&&on.has(String(backup.id)))return primary.id?{...to(backup),reason:d.reason+' Chuyển cho '+(backup.name||'người dự phòng')+' (dự phòng) vì '+(primary.name||'người phụ trách')+' không trong ca.'}:to(backup);
+ return {...d,assigneeId:'',assigneeName:'',reason:d.reason+' Chưa có người nhận: '+([primary.name,backup.name].filter(Boolean).join(' và ')||'người được phân công')+' không trong ca.'};
+}
 const BOOTSTRAP=[
  ['alerts','status','==','new'],['alerts','status','==','seen'],
  ['duty_cases','status','==','pending_verify'],['duty_cases','status','==','contested'],['duty_cases','status','==','dispute'],
@@ -86,6 +96,12 @@ function createWorker(db,opts={}){
       rule:rows.length?'WASTE_GROUP':'SOURCE_REMOVED',
       reason:pending.length?'Hao hụt đã ghi; còn dòng thiếu lý do cần người phụ trách bổ sung.':'Các dòng của cùng sự kiện đã được gom. Không mặc định quy lỗi cho người báo.',value:null};
    }
+   // [REVIEW-6 · 05] Việc giao theo cấu hình mà người phụ trách đã về: chuyển dự phòng đang trực, không ai thì báo chưa có người nhận.
+   if(decision.group==='working'&&decision.assigneeId){
+    const day=new Date(now()+7*3600000).toISOString().slice(0,10);
+    const shifts=await tx.get(db.collection(A.collection('employee_shifts',store)).where('businessDate','==',day));
+    decision=onDutyAssignee(decision,cfg,shifts.docs.map(d=>d.data()));
+   }
    const fingerprint=hash({data:parts?null:data,parts,related,owners:cfg.owners||{},decision,version:A.VERSION});
    if(old&&old.fingerprint===fingerprint&&!alias?.visible)return {changed:false};
    if(!old&&['NO_ACTION','SOURCE_REMOVED','ENGINE_COUNT_LINK'].includes(decision.rule))return {changed:false};
@@ -117,6 +133,18 @@ function createWorker(db,opts={}){
    for(const d of waiting.docs){await processSource(store,'alerts',d.id);await d.ref.delete();}
   }
   return outcome;
+ }
+ // Đổi ca → xét lại đúng các việc còn mở (cùng một hồ sơ, không tạo bản mới).
+ async function reassign(store){
+  const cfg=await db.doc(configPath(store)).get();if(!cfg.exists||!cfg.data().enabled)return 0;
+  const s=await db.collection(rootPath(store)+'/cases').where('group','==','working').limit(100).get();let n=0;
+  for(const d of s.docs){const c=d.data();
+   if(c.visible===false||!c.sourcePath||!['operations','stock'].includes(c.role))continue;
+   const [bang,id]=c.sourcePath.split('/'),kind=bang.replace(/_gieogieo(__gg\d{2})?$/,'');
+   if(!A.kinds.includes(kind))continue;
+   const out=await processSource(store,kind,id);if(out?.changed)n++;
+  }
+  return n;
  }
  async function markDay(store,day,token){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
@@ -242,6 +270,6 @@ function createWorker(db,opts={}){
  }
  // Dấu «còn sống» ghi mù khi nhịp không có việc cho quán (POS / quanlygieo2 đòi dấu < 60 phút). Chưa có tài liệu → bỏ qua.
  async function beat(store){try{await db.doc(rootPath(store)).update({heartbeatAt:new Date(now()).toISOString()});return true;}catch(e){if(e&&(e.code===5||e.code==='not-found'||/NOT_FOUND|No document/i.test(e.message||'')))return false;throw e;}}
- return {processSource,bootstrap,tickStore,markDay,buildDay,reconcileCounts,migrateErrors,due,beat};
+ return {processSource,reassign,bootstrap,tickStore,markDay,buildDay,reconcileCounts,migrateErrors,due,beat};
 }
 module.exports={createWorker,rootPath,configPath,key,BOOTSTRAP};

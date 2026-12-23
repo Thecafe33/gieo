@@ -39,6 +39,8 @@ for(const store of stores){
   const before=event.data.before.exists?event.data.before.data():null,after=event.data.after.exists?event.data.after.data():null;
   await clock.shiftSignal(store,before,after).catch(e=>console.error('Gieo shift signal',store,e.message));   // [v5] vào / ra ca → quán mở / đóng + dấu còn sống ngay
   await engine2.source(store,'employee_shifts',event.params.id,before,after);
+  // [REVIEW-6 · 05] vào / ra ca → xét lại người nhận của việc còn mở.
+  if(!before||!after||before.checkedOutAt!==after.checkedOutAt)await worker.reassign(store).catch(e=>console.error('Gieo reassign',store,e.message));
  });
  exports[store+'_engine2_price']=onDocumentWritten({document:A.collection('price_history',store)+'/{id}',region:'asia-southeast1',retry:true,maxInstances:2},async event=>{
   await engine2.source(store,'price_history',event.params.id,event.data.before.exists?event.data.before.data():null,event.data.after.exists?event.data.after.data():null);

@@ -55,6 +55,7 @@ const web = http.createServer((q, r) => {
     await ghi('stock_lost_reports_gieogieo', 'R1', { itemId: 'milk', itemName: 'Sữa <tươi>', code: 'ST002', containerId: 'C2', status: 'pending_review', reportedBy: 'Minh', createdAt: gio(-2) });
     await ghi('stock_anomalies_gieogieo', 'A1', { itemId: 'milk', itemName: 'Sữa <tươi>', unit: 'ml', qty: -2000, kind: 'stock_count', note: 'thiếu khi kiểm', businessDate: hom, createdAt: gio(-20) });
     await ghi('prep_batches_gieogieo', 'L1', { prepId: 'tc', prepName: 'Trân châu', batchCode: 'TC-01', unit: 'g', status: 'active', qtyInitial: 2000, qtyRemaining: 600, expiresAt: gio(-1), startedAt: gio(-6) });
+    await ghi('duty_digests_gieogieo/_automation/cases', 'g1', { group: 'working', visible: true, assigneeMissing: true, title: 'Lô <L1> hết hạn', reason: 'Chưa có người nhận: Minh và Chi không trong ca.' });
     await ghi('duty_cases_gieogieo', 'D1', { type: 'btp', prepId: 'tc', prepName: 'Ly nhựa', unit: 'cái', variance: -34, value: 17000, status: 'contested', businessDate: hom, createdAt: gio(-12), usageEvents: 86, usageTotal: 96, countedBy: { name: 'Hà' }, contest: { by: 'Lan', reason: 'không đứng quầy', previousStatus: 'auto' }, allocations: [{ employeeId: 'e1', employeeName: 'Lan', share: 1, value: 17000 }], pool: [], history: [], revision: 0 });
   });
   await mo();
@@ -72,8 +73,10 @@ const web = http.createServer((q, r) => {
   await moHet();
   let t = await chu();
   kiem('việc lấy từ dữ liệu thật', t.includes('Sữa <tươi> dưới ngưỡng') && t.includes('TC-01') && t.includes('Kiểm kho') && t.includes('Báo mất tem ST002') && t.includes('không gắn được tem') && t.includes('Vụ lệch: Ly nhựa') && !t.includes('SD015'), t);
+  const giao = await p.evaluate(() => { moSan.v_giao = true; ve(); return document.querySelector('[data-gap="v_giao"]').innerText; });
+  kiem('việc không ai trực: quản lý thấy «chưa có người nhận», tên lô được escape', /Chưa có người nhận: Lô <L1> hết hạn[\s\S]*Minh và Chi không trong ca/.test(giao), giao);
   kiem('đường đủ hàng không bị kêu', !t.includes('Đường dưới ngưỡng'), t);
-  kiem('số trên tab khớp số việc', await p.evaluate(() => VIEC.length) === 6, await p.evaluate(() => VIEC.length));
+  kiem('số trên tab khớp số việc', await p.evaluate(() => VIEC.length) === 7, await p.evaluate(() => VIEC.length));
 
   // ── duyệt phiếu kiểm kho ──
   await bamViec('Kiểm kho', 'Xem & duyệt'); await ngu(200);

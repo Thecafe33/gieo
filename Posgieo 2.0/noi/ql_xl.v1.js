@@ -5,7 +5,7 @@
   'use strict';
   const N = root.NoiQL;
   if (!N) return;
-  const D = { kk: [], mat: [], lech: [], vu: [], lo: [], tem: [], nv: [] };
+  const D = { kk: [], mat: [], lech: [], vu: [], lo: [], tem: [], nv: [], giao: [] };
   N.du.xl = D;
   const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const q = s => esc(JSON.stringify(String(s)));
@@ -27,6 +27,8 @@
       nghe(coll('prep_batches_gieogieo').where('status', '==', 'active'), ds => { D.lo = ds; }),
       nghe(coll('stock_containers_gieogieo').where('status', '==', 'open'), ds => { D.tem = ds; }),
       nghe(coll('employees_gieogieo'), ds => { D.nv = ds.filter(e => e.active !== false).sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), 'vi')); }),
+      // [REVIEW-6 · 05] việc tự động không có người đang trực nhận.
+      nghe(coll('duty_digests_gieogieo').doc('_automation').collection('cases').where('assigneeMissing', '==', true), ds => { D.giao = ds.filter(c => c.visible !== false); }),
       // Vụ lệch 14 ngày: nghe để thấy ngay khi máy quầy phản đối.
       nghe(coll('duty_cases_gieogieo').where('businessDate', '>=', lui(14)), ds => { D.vu = ds.filter(c => c.status === 'dispute' || c.status === 'contested'); }),
     ]);
@@ -56,6 +58,7 @@
       ds.push(viec('tem', `${m?.name || rs[0].itemName || id}: ${tong > 0 ? '+' : ''}${so(tong)} ${m?.unit || rs[0].unit || ''} không gắn được tem`, `Sổ lệch · ${rs.length} khoản trong 7 ngày`,
         [['Mở sổ', `xlSoLech(${q(id)})`], ...(item(id) && isTemTrackedItem(item(id)) ? [['Tính lại theo tem', `ghi(()=>xlTinhLai(${q(id)}))`]] : [])]));
     });
+    D.giao.forEach(c => ds.push(viec('giao', `Chưa có người nhận: ${c.title || ''}`, c.reason || '', [['Phân công', 'xlPhanCong()']])));
     D.vu.forEach(c => ds.push(viec('vu', `Vụ lệch: ${c.prepName || ''} ${c.variance > 0 ? '+' : ''}${so(c.variance)} ${c.unit || ''}`, `${c.businessDate || ''} · ${c.status === 'contested' ? 'bị phản đối' : 'tranh chấp'}${c.countedBy?.name ? ' · đếm: ' + c.countedBy.name : ''}`,
       [...(c.status === 'contested' ? [['Giữ', `ghi(()=>xlGiu(${q(c.id)}))`]] : []), ['Phân lại', `ghi(()=>xlPhanLai(${q(c.id)}))`], ['Xem bằng chứng', `xlBangChung(${q(c.id)})`]])));
     return ds;
@@ -63,7 +66,7 @@
   // Số trên tab: vỏ đếm VIEC.length.
   function demLai() { VIEC = new Array(dsViec().length); }
 
-  const NHOM = [['het', 'canh', 'Thiếu hàng & sắp hết hạn', 'Lấy từ tồn, tem và lô'], ['kk', 'clip', 'Chờ duyệt', 'Phiếu kiểm kho, báo mất tem'], ['tem', 'tem', 'Lệch tem', 'Khoản chưa gắn được vào tem'], ['vu', 'nguoi', 'Vụ lệch', 'Tranh chấp hoặc bị phản đối, 14 ngày']];
+  const NHOM = [['het', 'canh', 'Thiếu hàng & sắp hết hạn', 'Lấy từ tồn, tem và lô'], ['kk', 'clip', 'Chờ duyệt', 'Phiếu kiểm kho, báo mất tem'], ['tem', 'tem', 'Lệch tem', 'Khoản chưa gắn được vào tem'], ['vu', 'nguoi', 'Vụ lệch', 'Tranh chấp hoặc bị phản đối, 14 ngày'], ['giao', 'nguoi', 'Việc chưa có người nhận', 'Người phụ trách và dự phòng không trong ca']];
   root.canXuLyThat = function () {
     const ds = dsViec(); VIEC = new Array(ds.length);
     const dong = v => `<div class="dong">${esc(v.t)}<small>${esc(v.p)}</small><div class="nutr">${v.nut.map(([t, bam], j) => `<button class="nut nho ${j === v.nut.length - 1 ? '' : 'trang'}" onclick="${bam}">${t}</button>`).join('')}</div></div>`;
@@ -72,6 +75,7 @@
       + '<div class="ds-ghi">Chưa nối trong bản thử: BTP âm, lệch theo lô, lệch định mức, kết quả cân tự động.</div>';
   };
   root.xlDatHang = () => { poTab = 'don'; di('po'); };
+  root.xlPhanCong = () => { caiTab = 'td'; di('cai'); };
   root.xlMoLo = id => { khoTab = 'tra'; traTab = 'lo'; loLoc = 'dang'; ve(); xlDoi(() => root.moLo(id), () => N.du.traCuu.lo.some(b => b.id === id)); };
   root.xlMoTem = id => { khoTab = 'tra'; traTab = 'tem'; temLoc = 'han'; ve(); xlDoi(() => root.moMa(id), () => N.du.traCuu.mo.some(c => c.id === id)); };
   // Tab Tra cứu đọc dữ liệu khi mở lần đầu — đợi có rồi mới mở chi tiết.
