@@ -9,6 +9,7 @@ const DE = [
   'computeSegmentExpectedPOS', 'handoverTolerancePOS', 'loadPrevRetainedInfo', 'getCashTolerancePOS',
   'computeHandoverOpenLinesPOS', 'computeHandoverCloseLinesPOS', 'handoverIsOverThreshold',
   'computeShiftInventoryCountLinesPOS', 'shiftWeighSavedLinePOS', 'shiftWeighIsTemItemPOS', 'shiftInventoryCountIntegerPOS',
+  'shiftWeighTemLinePOS', 'posItemWeighFactor',
   'computeOpeningChecklistPOS', 'computeClosingChecklistPOS', 'computeRefillChecklistPOS', 'computeBlockingRefillItemsPOS',
   'computePrepCountLinesPOS', 'closeStaleEmployeeShifts', 'autoCheckOutAllOnClose', 'refillRulesSnapPOS',
   'loadPrevHandoverCloseInfo', 'hasRefillOverrideTodayPOS',

@@ -309,6 +309,15 @@ async function autoCheckOutAllOnClose(checkedOutAt, businessDate) {
     toastAutoReport('⚠️ Đã đóng ngày, nhưng chưa tự check-out được', 'Đóng ngày: chưa tự check-out được nhân viên', { ref: shiftState.businessDate || '' });
   }
 }
+// ── js/posgieo/pos_kho.v2.js
+function posItemWeighFactor(it) {
+  const unit=String(it&&it.unit||'').trim().toLowerCase();
+  if(unit==='g')return 1;
+  if(unit==='kg')return 1000;
+  const density=Number(it&&it.densityGPerMl);
+  return (unit==='ml'||unit==='l') && Number.isFinite(density) && density>0
+    ? density*(unit==='l'?1000:1) : 0;
+}
 // ── js/posgieo/pos_prep.v2.js
 var PREP_ITEMS_CACHE_POS = [];
 // ── js/posgieo/pos_prep.v2.js
@@ -1919,7 +1928,7 @@ function computeConsumptionForOrder(order, recipes, toppingRecipes, packagingPre
 
   return { agg, prepAgg, skipped };
 }
-return { posDateKey, posDateKeyToDisplay, posWeekdayKey, isExpenseIncludedInCash, orderCashAmountPOS, orderBankAmountPOS, computeExpectedCashPOS, computeExpectedBankPOS, loadSegmentsPOS, ensureOpeningSegmentPOS, currentSegmentPOS, segDocId, computeSegmentExpectedPOS, handoverTolerancePOS, loadPrevRetainedInfo, getCashTolerancePOS, computeHandoverOpenLinesPOS, computeHandoverCloseLinesPOS, handoverIsOverThreshold, computeShiftInventoryCountLinesPOS, shiftWeighSavedLinePOS, shiftWeighIsTemItemPOS, shiftInventoryCountIntegerPOS, computeOpeningChecklistPOS, computeClosingChecklistPOS, computeRefillChecklistPOS, computeBlockingRefillItemsPOS, computePrepCountLinesPOS, closeStaleEmployeeShifts, autoCheckOutAllOnClose, refillRulesSnapPOS, loadPrevHandoverCloseInfo, hasRefillOverrideTodayPOS, _prepSugRefreshImpl, prepSugRefresh, prepSugLineText, prepSugOnUsage, EXP_SOON_MIN, prepShortageCollect, prepShortageBuild, prepShortageAskIfNeeded, prepShortageSubmitAnswers, prepUntrackedAskOnCheckOut, prepUntrackedSubmit, loadExpiryCheckLinesPOS, prepExtendLotPOS, prepDiscardExpiredLotPOS, nlExtendOpenUnitPOS,
+return { posDateKey, posDateKeyToDisplay, posWeekdayKey, isExpenseIncludedInCash, orderCashAmountPOS, orderBankAmountPOS, computeExpectedCashPOS, computeExpectedBankPOS, loadSegmentsPOS, ensureOpeningSegmentPOS, currentSegmentPOS, segDocId, computeSegmentExpectedPOS, handoverTolerancePOS, loadPrevRetainedInfo, getCashTolerancePOS, computeHandoverOpenLinesPOS, computeHandoverCloseLinesPOS, handoverIsOverThreshold, computeShiftInventoryCountLinesPOS, shiftWeighSavedLinePOS, shiftWeighIsTemItemPOS, shiftInventoryCountIntegerPOS, shiftWeighTemLinePOS, posItemWeighFactor, computeOpeningChecklistPOS, computeClosingChecklistPOS, computeRefillChecklistPOS, computeBlockingRefillItemsPOS, computePrepCountLinesPOS, closeStaleEmployeeShifts, autoCheckOutAllOnClose, refillRulesSnapPOS, loadPrevHandoverCloseInfo, hasRefillOverrideTodayPOS, _prepSugRefreshImpl, prepSugRefresh, prepSugLineText, prepSugOnUsage, EXP_SOON_MIN, prepShortageCollect, prepShortageBuild, prepShortageAskIfNeeded, prepShortageSubmitAnswers, prepUntrackedAskOnCheckOut, prepUntrackedSubmit, loadExpiryCheckLinesPOS, prepExtendLotPOS, prepDiscardExpiredLotPOS, nlExtendOpenUnitPOS,
   shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; },
   goiY: function () { return _prepSug; }, hoiKet: function () { return _prepShortAsk; }, hoiRa: function () { return _prepUntrackedAsk; },
   boHoiRa: function () { _prepUntrackedAsk = null; } };

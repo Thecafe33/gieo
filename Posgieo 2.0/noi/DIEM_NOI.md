@@ -125,3 +125,14 @@ Chưa làm / giữ nguyên:
 - **Lượt đọc khi đếm BTP:** số trừ khi bán đọc thẳng từ realtime (một lượt mỗi loại); danh sách lô đọc 2 lần (mở màn, trước khi ghi), bản lô ghi 1 lần. Lô mới xuất hiện giữa chừng thì chỉ cân thêm lô đó.
 
 Luật realtime thật khi dán phải cho ghi `orders_gieogieo/…/{đơn}/bsKhoa`.
+
+## Phân công kiểm kê Engine 2 (23/12)
+
+Cầu nối nằm sẵn trong `engine3` (bản chép `gieo_engine2_pos_v5.js`); `noi_ca` cấp các tên toàn cục của POS cũ rồi gọi `GieoEngine2POS`. Kiểm: `tools/noi_kho/e2e_noi_e2.js` (12).
+
+- Giống POS đang chạy, không cần bật Engine 2: người mở ca duy nhất chính là người kết ca hôm trước thì không hỏi đếm giao ca / kiểm kê đầu ca.
+- Engine 2 bật: thêm món cần cân vào danh sách cuối ca; giao cân độc lập thì màn đầu ca có dòng cân theo mã.
+- Màn kiểm kê không còn hiện lý do cân (POS đang chạy cũng không hiện).
+- «Cân trừ bì» ghi mã dụng cụ, mã bì; món ml quy theo tỷ trọng, không có tỷ trọng thì không có nút cân.
+- Chưa thử với bộ xử lý nền chạy thật.
+- Còn lệch: đếm bán thành phẩm đơn vị ml vẫn ghi số gam làm số ml (POS cũ không cân món ml, cho gõ tay).

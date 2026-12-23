@@ -9953,7 +9953,7 @@ async function applyLine(apply,l,day,staff,seed){
    return out;
  
 }
-return {install,applyLine,status:()=>stateOf(state),flush,_engage:engage,_extend:extendCloseLines,_workerFresh:()=>workerFresh(),_resetCache:()=>{taskCache={day:'',at:0,promise:null};},_budget:()=>({used:waitUsed,limit:WAIT_BUDGET_MS}),VERSION:BRIDGE_VERSION};
+return {install,init,applyLine,status:()=>stateOf(state),flush,_engage:engage,_extend:extendCloseLines,_workerFresh:()=>workerFresh(),_resetCache:()=>{taskCache={day:'',at:0,promise:null};},_budget:()=>({used:waitUsed,limit:WAIT_BUDGET_MS}),VERSION:BRIDGE_VERSION};
 
 }
 const api=Object.freeze({version:'3.0.0',create,createEngine,createWorker:createEngine2Worker,

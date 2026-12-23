@@ -101,8 +101,8 @@
   // Bước đầu ca còn dở (2 đếm giao ca · 3 kiểm kê · 4 hạn dùng · 5 việc đầu ca).
   async function tinhBuoc() {
     if (!C.opening) return;
-    if ((await P.computeHandoverOpenLinesPOS()).length) CA.buoc = 2;
-    else if ((await P.computeShiftInventoryCountLinesPOS('open')).length) CA.buoc = 3;
+    if ((await window.computeHandoverOpenLinesPOS()).length) CA.buoc = 2;
+    else if ((await window.computeShiftInventoryCountLinesPOS('open')).length) CA.buoc = 3;
     else if (!C.opening.expiryCheckedAt && (await P.loadExpiryCheckLinesPOS()).length) CA.buoc = 4;
     else CA.buoc = 5;
   }
@@ -243,7 +243,7 @@
   const datTon = (lines, so, ten) => Promise.allSettled(lines.map((l, i) => U.ledger.setLocationStock(l.itemId, l.locationId, so[i], ten)));
 
   async function demGiaoDau() {
-    const lines = await P.computeHandoverOpenLinesPOS();
+    const lines = await window.computeHandoverOpenLinesPOS();
     if (!lines.length) return dauCaThat(3);
     const prev = await P.loadPrevHandoverCloseInfo();
     lines.forEach(l => {
@@ -285,8 +285,9 @@
   }
 
   async function kiemKeDau() {
-    const lines = await P.computeShiftInventoryCountLinesPOS('open');
+    const lines = await window.computeShiftInventoryCountLinesPOS('open');
     if (!lines.length) return dauCaThat(4);
+    if (lines.some(l => l.mode === 'tem')) return manKiemKe('open', lines);       // Engine 2 giao thêm món cân theo mã
     manSo('Kiểm kê đầu ca', 'Đếm các nguyên liệu Quản lý chọn kiểm mỗi ca.', lines, 'Xác nhận kiểm kê', chamBuoc(3, 4, 'dauCa'), undefined,
       so => hoiNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
         await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: [] })), e);
@@ -624,21 +625,28 @@
     await kcThat(6);
   });
 
-  // Kiểm kê cuối ca: món đếm số + món cân theo từng mã đang mở (engine ghi phần lệch).
+  // Màn kiểm kê có món cân theo từng mã đang mở (engine ghi phần lệch). Đầu ca chỉ dùng khi Engine 2 giao dòng cân.
   let kkXet = null;
   async function kiemKeCuoi() {
-    const lines = await P.computeShiftInventoryCountLinesPOS('close');
+    const lines = await window.computeShiftInventoryCountLinesPOS('close');
     if (!lines.length) return kcThat(7);
+    manKiemKe('close', lines);
+  }
+  function manKiemKe(pha, lines) {
+    const mo = pha === 'open';
     const moc = async (l, u) => {
       const v = (await U.units.ref(l.itemId).child(u.id).once('value')).val();
       if (!v || v.finishedDebt || v.discardPending) { u.gone = true; u.baseline = null; return; }
       u.gone = false; u.baseline = Math.round((Number(v.unitBase) || 0) * 100) / 100; u.baselineSig = U.shift.absSig(v); u.countedAt = nowIso();
     };
-    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l.itemName, '', l.unit, i)}</div>` :
-      `<div class="the"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${(l.reasons || []).length ? `<div class="ca-phu">${l.reasons.map(esc).join(' · ')}</div>` : ''}${l.units.map((u, j) =>
-        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span><span style="display:flex;gap:6px">${/^(g|ml)$/i.test(l.unit) ? `<button class="chip-nut dam" data-bi="${i}_${j}">Cân trừ bì</button>` : ''}<button class="chip-nut" data-mat="${i}_${j}">Không thấy mã</button></span></div>
+    // Số gam trên cân quy ra đơn vị của món (ml cần tỷ trọng). Không quy được thì không có nút cân — đúng POS đang chạy.
+    const heSo = l => P.posItemWeighFactor(N.du.items[l.itemId]);
+    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l.itemName, l.locationName || '', l.unit, i)}</div>` :
+      `<div class="the"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${l.units.map((u, j) =>
+        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span><span style="display:flex;gap:6px">${heSo(l) ? `<button class="chip-nut dam" data-bi="${i}_${j}">Cân trừ bì</button>` : ''}<button class="chip-nut" data-mat="${i}_${j}">Không thấy mã</button></span></div>
         <div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div></div>`).join('')}</div>`).join('');
-    caTrang('Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${than}`, chanKc(6) + '<button class="nut" id="kk-ok" disabled>Xác nhận kiểm kê</button>');
+    caTrang(mo ? 'Kiểm kê đầu ca' : 'Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${than}`,
+      (mo ? chamBuoc(3, 4, 'dauCa') : chanKc(6)) + '<button class="nut" id="kk-ok" disabled>Xác nhận kiểm kê</button>');
     const xet = kkXet = () => {
       if (!$('kk-ok')) return;
       $('kk-ok').disabled = lines.some((l, i) => l.mode !== 'tem' ? !$('ca-cuon').querySelector(`input[data-k="${i}"]`).value.trim()
@@ -647,22 +655,24 @@
     $('ca-cuon').querySelectorAll('input[data-u]').forEach(o => { o.addEventListener('input', () => {
       const [i, j] = o.dataset.u.split('_').map(Number), l = lines[i], u = l.units[j];
       l._devAck = false; u.weighed = soGo(o); u.state = u.weighed === null ? 'pending' : 'confirmed'; u.confirmVia = 'manual'; u.manualReason = 'Chọn tay trên màn kiểm kê';
+      u.weighings = [];                                              // gõ tay: không có lần cân nào
       u.doc = moc(l, u).catch(() => { u.baseline = null; }); xet();
     }); });
     $('ca-cuon').querySelectorAll('[data-bi]').forEach(n => { n.onclick = () => {
       const [i, j] = n.dataset.bi.split('_').map(Number), l = lines[i], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
       if (l.units[j].state === 'missing') return toast('Mã đang đánh dấu không thấy');
-      moCan({ ten: l.itemName + ' · ' + l.units[j].code, dungCu: DUNG_CU, donVi: l.unit, onXong: g => { o.value = g; o.dispatchEvent(new Event('input')); } });
+      moCan({ ten: l.itemName + ' · ' + l.units[j].code, dungCu: DUNG_CU, donVi: l.unit, he: heSo(l), onXong: (g, lan) => {
+        o.value = g; o.dispatchEvent(new Event('input')); l.units[j].weighings = lan.map(x => ({ ...x })); } });
     }; });
     $('ca-cuon').querySelectorAll('[data-mat]').forEach(n => { n.onclick = () => {
       const [i, j] = n.dataset.mat.split('_').map(Number), u = lines[i].units[j], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
-      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; o.value = ''; o.disabled = bat;
+      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; u.weighings = []; o.value = ''; o.disabled = bat;
       n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('dam', bat); xet();
     }; });
     const seed = 'k' + Date.now().toString(36);
     N.kiemKe = { lines, moc: (i, j) => moc(lines[i], lines[i].units[j]) };   // engine hỏi lại mốc qua đây
-    const ghi = async () => {
-      const e = nguoiKet(), out = [];
+    const ghi = async e => {
+      const out = [];
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
         if (l.mode !== 'tem') {
@@ -680,14 +690,16 @@
         try { await U.shift.applyLine(l, ngay(), e, seed); }
         catch (err) {
           if (err && err.code === 'SW_DEVIATION') { toast(err.message + ' Kiểm tra lại rồi bấm lần nữa để vẫn ghi.'); l._devAck = true; return; }
+          // Mã đang mở đã đổi giữa lúc cân và lúc ghi: dựng lại danh sách để cân lại (POS đang chạy: «Tải lại mã»).
+          if (err && err.code === 'SW_RELOAD') { toast(err.message); return mo ? kiemKeDau() : kiemKeCuoi(); }
           throw err;
         }
         out.push(P.shiftWeighSavedLinePOS(l, nowIso()));
       }
-      await ghiKiemKe('close', out, e);
-      await kcThat(7);
+      await ghiKiemKe(pha, out, e);
+      await (mo ? dauCaThat(4) : kcThat(7));
     };
-    $('kk-ok').onclick = chay(ghi);
+    $('kk-ok').onclick = mo ? () => hoiNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, ghi) : chay(() => ghi(nguoiKet()));
   }
 
   // Màn đóng ngày: việc cuối ca + tóm tắt thật.
@@ -816,10 +828,40 @@
     });
   }
 
+  // ── Phân công kiểm kê (Engine 2) ─────────────────────────────────────────
+  // engine3 mang sẵn cầu nối của POS đang chạy (gieo_engine2_pos_v5). Nó gắn vào vài tên toàn cục của POS cũ: cấp đúng
+  // các tên đó rồi attach. Cầu nối lo: không hỏi đếm đầu ca khi người mở ca duy nhất là người kết ca hôm trước, thêm
+  // món Engine 2 cần cân vào danh sách đầu / cuối ca, và giao số cân cho Engine 2 (Engine 2 tắt thì không thêm gì).
+  function ganPhanCong() {
+    const g = window;
+    Object.assign(g, {
+      POS_STORE: { storeId: N.quan.storeId }, fstore: N.st, shiftState: P.shiftState, posDateKey: P.posDateKey,
+      shiftWeighIsTemItemPOS: P.shiftWeighIsTemItemPOS, shiftWeighTemLinePOS: P.shiftWeighTemLinePOS,
+      ensureKhoItemsPOS: async () => {}, _employeeShiftsTodayCache: [],
+      loadEmployeeShiftsTodayCache: async () => {
+        const s = await F.collection('employee_shifts_gieogieo').where('businessDate', '==', P.posDateKey()).get();
+        g._employeeShiftsTodayCache = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      },
+      computeShiftInventoryCountLinesPOS: P.computeShiftInventoryCountLinesPOS,
+      computeHandoverOpenLinesPOS: P.computeHandoverOpenLinesPOS
+    });
+    Object.defineProperty(g, 'KHO_ITEMS_CACHE', { configurable: true, get: () => Object.values(N.du.items) });
+    try { g.GieoEngine.attachPOS().init(); }
+    catch (e) { console.warn('[phân công kiểm kê] chưa gắn được, đếm như thường', e); }
+  }
+  // «Cân trừ bì» của vỏ không ghi mã dụng cụ / mã bì — Engine 2 cần hai mã đó để kiểm lại bì.
+  const canGopGoc = window.canGop;
+  window.canGop = function () {
+    const i = CAN.chon, r = canGopGoc.apply(this, arguments);
+    if (r) Object.assign(CAN.lan[CAN.lan.length - 1], CAN.dungCu.flatMap(v => (v.variants || []).map(b => ({ vesselId: v.id, variantId: b.id })))[i]);
+    return r;
+  };
+
   N.sanSang.then(async () => {
     await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_ca_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
     U = window.UnitEngine; F = N.st;
     P = window.PosCa({ inTem: () => N.in && N.in.POSTemPrinter, fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items) });
+    ganPhanCong();
     // Dữ liệu ví dụ của vỏ không được lẫn vào dữ liệu thật.
     caViec.length = 0; caLechCu.length = 0; GIAO.length = 0; CB.het.length = 0; CB.nau.length = 0; caCan = {}; giaoXem = 2; daHoiBu = true;
     // Dụng cụ cân thật (để «Cân trừ bì» không dùng bì ví dụ).
