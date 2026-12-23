@@ -73,6 +73,7 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Quy trình ca (theo từng quán): checklist đầu / cuối ca, lý do hao hụt, dung sai và tiền giữ lại.
 - Tự động: công việc tự động (`_automation_config`) và cân lệch (`_engine2`). Cần bộ xử lý nền; trên emulator chỉ kiểm được dữ liệu ghi xuống.
 - Nhật ký: 100 thao tác mới nhất hoặc theo ngày, tìm theo mã.
+- Sổ quầy (cùng tab Nhật ký): mở két tay và in lại tem, bill theo ngày của quán đang chọn; bill in lại từ 3 lượt được nêu tên. Chỉ xem.
 
 ## Xuất dữ liệu (23/12)
 Cài đặt ▸ Nhật ký & xuất: Bản gọn / Bản đầy đủ / Bằng chứng kho, dựng bằng mã của quanlygieo đang chạy (`ql_xuat_goc.v1.js`, sinh bằng `node tools/noi_ql/trich_xuat.js`), ghép thêm dòng trừ kho của lõi bán mới và đọc đơn ở đường năm / tháng / ngày. Kiểm: `tools/noi_ql/e2e_ql_cai.js`.

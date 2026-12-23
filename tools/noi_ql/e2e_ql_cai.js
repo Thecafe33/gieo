@@ -125,7 +125,30 @@ const web = http.createServer((q, r) => {
   await p.fill('#nk-tim', '71'); await ngu(200);
   t = await p.evaluate(() => $('nk-ds').innerText);
   kiem('lọc theo mã', t.includes('71') && !t.includes('shift_checklist'), t);
+
+  // ── sổ quầy: mở két, in lại ──
+  await p.evaluate(async () => {
+    const st = NoiQL.st, nay = dkey(vnDate()), ghi = (t, d) => st.collection(t).add(d);
+    await ghi('cash_drawer_logs_gieogieo', { businessDate: nay, createdAt: nay + 'T01:15:00.000Z', employeeName: 'Lan <i>Thử</i>', reason: 'Đổi tiền lẻ', note: '' });
+    await ghi('cash_drawer_logs_gieogieo', { businessDate: nay, createdAt: nay + 'T02:40:00.000Z', employeeName: 'Hà', reason: 'Khác', note: 'trả tiền đá' });
+    await ghi('cash_drawer_logs_gieogieo', { businessDate: '2026-01-02', createdAt: '2026-01-02T02:40:00.000Z', employeeName: 'Ngày cũ', reason: 'Kiểm đếm két' });
+    for (const s of [2, 5, 9]) await ghi('label_reprints_gieogieo', { businessDate: nay, billCode: '#07-X', kind: 'tem', scope: 'unit', detail: 'Trà sữa 1/2', minutesSinceBill: s, staffOnShift: ['Lan'], at: nay + 'T03:0' + s + ':00.000Z' });
+  });
+  await p.evaluate(() => { caiTab = 'ch'; ve(); caiTab = 'nk'; ve(); });
+  await cho(async () => !!(await p.evaluate(() => $('sq-ds') && $('sq-ds').innerText.includes('Hà'))));
+  t = await p.evaluate(() => $('so-quay').innerText);
+  kiem('mở két: người, lý do, ghi chú, giờ Việt Nam, mới nhất trước', /2 lượt/.test(t) && /Hà[\s\S]*Khác · trả tiền đá[\s\S]*09:40[\s\S]*Lan <i>Thử<\/i>[\s\S]*08:15/.test(t) && !t.includes('Ngày cũ'), t);
+  await p.fill('#sq-tim', 'tiền đá'); await ngu(200);
+  kiem('lọc theo lý do', await p.evaluate(() => { const x = $('sq-ds').innerText; return x.includes('Hà') && !x.includes('Lan'); }), null);
+  await p.evaluate(() => caiSqLoai('in'));
+  await cho(async () => !!(await p.evaluate(() => $('sq-ds') && $('sq-ds').innerText.includes('#07-X'))));
+  t = await p.evaluate(() => $('so-quay').innerText);
+  kiem('in lại: từng lượt kèm sau bao lâu, ai trong ca; bill in 3 lần được nêu', /3 lượt/.test(t) && /#07-X \(3\)/.test(t) && /Tem một ly · #07-X/.test(t) && /sau 9 phút · Lan/.test(t), t);
   await p.screenshot({ path: process.env.ANH2 || '/tmp/ql_cai2.png' });
+  await p.evaluate(() => $('so-quay').scrollIntoView()); await ngu(300);
+  await p.screenshot({ path: (process.env.ANH2 || '/tmp/ql_cai2.png').replace('.png', '_sq.png') });
+  await p.evaluate(() => caiSqNgay('2026-01-02'));
+  kiem('đổi ngày: đọc đúng ngày đã chọn', await cho(async () => !!(await p.evaluate(() => $('so-quay') && /Không có lượt in lại nào/.test($('so-quay').innerText)))), await p.evaluate(() => $('so-quay').innerText));
 
   // ── xuất dữ liệu: file dựng bằng mã app đang chạy, có đủ dòng bán của lõi mới ──
   const nayK = await p.evaluate(() => dkey(vnDate())), [yy, mm, dd] = nayK.split('-');

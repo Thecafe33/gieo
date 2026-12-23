@@ -4,7 +4,7 @@
   'use strict';
   const N = root.NoiQL;
   if (!N) return;
-  const D = { quan: [], cl: [], ly: [], tien: {}, tuDong: {}, chay: {}, e2: {}, nv: [], nk: null, lech: null };
+  const D = { quan: [], cl: [], ly: [], tien: {}, tuDong: {}, chay: {}, e2: {}, nv: [], nk: null, sq: null, lech: null };
   N.du.cai = D;
   const q = s => esc(JSON.stringify(String(s)));
   const loi = e => root.showError((e && (e.message || e.code)) || String(e));
@@ -303,10 +303,56 @@
   function manNk() {
     if (D.nk === null) { taiNk().then(() => ve(true), loi); return `<div class="the">${trong('Đang tải…')}</div>`; }
     return `<div class="luoi2"><div class="the">${dauThe('so', 'Nhật ký thao tác', loc.ngay ? 'Cả ngày đã chọn' : '100 thao tác mới nhất')}<div class="hai-o">${truong('Ngày', `<input type="date" id="nk-ngay" value="${loc.ngay}" onchange="caiNkNgay(this.value)">`)}${truong('Tìm mã, tên', `<input id="nk-tim" value="${esc(loc.tim)}" oninput="caiNkTim(this.value)">`)}</div><div id="nk-ds">${dongNk()}</div></div>
+      ${theSoQuay()}
       ${theXuat()}</div>`;
   }
   root.caiNkNgay = v => { loc.ngay = v; D.nk = null; ve(true); };
   root.caiNkTim = v => { loc.tim = v; $('nk-ds').innerHTML = dongNk(); };
+
+  // ── Sổ quầy: mở két tay và in lại tem / bill ────────────────────────────
+  // Đọc đúng hai sổ quầy ghi (cash_drawer_logs / label_reprints, riêng từng quán), theo ngày. Chỉ xem.
+  const SQ = { loai: 'ket', ngay: '', tim: '' };
+  const SO_QUAY = { ket: 'cash_drawer_logs_gieogieo', in: 'label_reprints_gieogieo' };
+  let luotSq = 0;
+  const quanXem = () => (root.QL_ALL ? N.quanDs.map(x => x.id) : [N.view]);
+  async function taiSq() {
+    const luot = ++luotSq, khoa = [SQ.loai, SQ.ngay, quanXem().join()].join('|');
+    const ds = (await Promise.all(quanXem().map(async st => (await root.GieoData.collFor(SO_QUAY[SQ.loai], st).where('businessDate', '==', SQ.ngay).get())
+      .docs.map(d => ({ ...d.data(), quan: st }))))).flat();
+    const luc = x => String(x.createdAt || x.at || '');
+    if (luot === luotSq) D.sq = { khoa, ds: ds.sort((a, b) => luc(b).localeCompare(luc(a))) };
+  }
+  const gioPhut = iso => gio(iso).slice(6);
+  const noi = x => (root.QL_ALL ? ' · ' + x.quan.toUpperCase() : '');
+  const PHAM = { all: 'cả đơn', item: 'một món', unit: 'một ly' };
+  function dongSq() {
+    const k = boDau(SQ.tim.trim().toLowerCase());
+    const loc_ = D.sq.ds.filter(x => !k || boDau(`${x.employeeName || ''} ${x.reason || ''} ${x.note || ''} ${x.billCode || ''} ${x.detail || ''} ${(x.staffOnShift || []).join(' ')}`.toLowerCase()).includes(k));
+    if (!loc_.length) return trong(D.sq.ds.length ? 'Không có lượt nào khớp.' : SQ.loai === 'ket' ? 'Không có lần mở két nào ngoài lúc thanh toán.' : 'Không có lượt in lại nào ngày này.');
+    if (SQ.loai === 'ket') return loc_.map(x => hang(esc(x.employeeName || '—'), esc(`${x.reason || ''}${x.note ? ' · ' + x.note : ''}${noi(x)}`), `<em>${gioPhut(x.createdAt)}</em>`)).join('');
+    return loc_.map(x => hang(esc(`${x.kind === 'tem' ? 'Tem' : 'Bill'} ${PHAM[x.scope] || x.scope || ''} · ${x.billCode || ''}`),
+      esc([x.detail, x.minutesSinceBill != null ? 'sau ' + x.minutesSinceBill + ' phút' : '', (x.staffOnShift || []).join(', ')].filter(Boolean).join(' · ') + noi(x)), `<em>${gioPhut(x.at)}</em>`)).join('');
+  }
+  // Một bill in lại từ 3 lượt trở lên thì nêu tên để đối chiếu camera (cùng ngưỡng app cũ).
+  function canXem() {
+    if (SQ.loai !== 'in') return '';
+    const dem = {};
+    D.sq.ds.forEach(x => { const b = x.billCode || x.orderId || '?'; dem[b] = (dem[b] || 0) + 1; });
+    const nhieu = Object.entries(dem).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
+    return nhieu.length ? `<div class="goi" id="sq-nhieu" style="color:#b42318">In lại từ 3 lượt trở lên: ${nhieu.map(([b, n]) => `${esc(b)} (${n})`).join(', ')}. Xem camera khung giờ đó.</div>` : '';
+  }
+  function theSoQuay() {
+    if (!SQ.ngay) SQ.ngay = dkey(vnDate());
+    const san = D.sq && D.sq.khoa === [SQ.loai, SQ.ngay, quanXem().join()].join('|');
+    if (!san) taiSq().then(() => ve(true), loi);
+    return `<div class="the" id="so-quay">${dauThe('so', 'Sổ quầy', !san ? 'Đang tải…' : `${D.sq.ds.length} lượt trong ngày`)}
+      <div class="seg">${[['ket', 'Mở két'], ['in', 'In lại tem, bill']].map(([m, t]) => `<button class="${SQ.loai === m ? 'on' : ''}" onclick="caiSqLoai('${m}')">${t}</button>`).join('')}</div>
+      <div class="hai-o">${truong('Ngày', `<input type="date" id="sq-ngay" value="${SQ.ngay}" onchange="caiSqNgay(this.value)">`)}${truong(SQ.loai === 'ket' ? 'Tìm người, lý do' : 'Tìm mã bill, người', `<input id="sq-tim" value="${esc(SQ.tim)}" oninput="caiSqTim(this.value)">`)}</div>
+      ${san ? canXem() + `<div id="sq-ds">${dongSq()}</div>` : trong('Đang tải…')}</div>`;
+  }
+  root.caiSqLoai = m => { SQ.loai = m; SQ.tim = ''; ve(true); };
+  root.caiSqNgay = v => { if (v) { SQ.ngay = v; ve(true); } };
+  root.caiSqTim = v => { SQ.tim = v; if ($('sq-ds') && D.sq) $('sq-ds').innerHTML = dongSq(); };
 
   // ── Xuất dữ liệu ──────────────────────────────────────────────────────
   // File dựng bằng ĐÚNG mã của quanlygieo đang chạy (ql_xuat_goc: buildExportPayload; kiểm toán kho: UnitEngine2Export). Chỉ đọc.
@@ -387,7 +433,7 @@
 
   let tabTruoc = '';
   root.manCai = function () {
-    if (caiTab === 'nk' && tabTruoc !== 'nk') D.nk = null; // vào lại tab thì đọc mới
+    if (caiTab === 'nk' && tabTruoc !== 'nk') { D.nk = null; D.sq = null; } // vào lại tab thì đọc mới
     tabTruoc = caiTab;
     const dau = tabs([['ch', 'Cửa hàng'], ['ca', 'Quy trình ca'], ['td', 'Tự động'], ['nk', 'Nhật ký & xuất']], caiTab, 'caiTab');
     return dau + ({ ch: manQuan, ca: manCa, td: manTuDong, nk: manNk }[caiTab] || manQuan)();
