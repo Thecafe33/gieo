@@ -122,7 +122,7 @@ const tasks=f=>Object.entries(f.FS).filter(([p])=>p.startsWith(ROOT+'/tasks/')).
  }
  {
   const w=require('fs').readFileSync(path.join(__dirname,'../functions/automation/engine2.js'),'utf8');
-  assert(/require\('\.\/shared\/unit_engine2_store_v[45]'\)/.test(w),'worker dùng store v4 (từ 11/11: v5 — v4 giữ để quay lui, test này vẫn kiểm đủ hành vi của v4)');
+  assert(/require\('\.\/shared\/unit_engine2_store_v[456]'\)/.test(w),'worker dùng store v4 (từ 11/11: v5 — v4 giữ để quay lui, test này vẫn kiểm đủ hành vi của v4)');
   assert.equal(require('fs').readFileSync(path.join(__dirname,'../functions/automation/shared/unit_engine2_store_v4.js'),'utf8'),require('fs').readFileSync(path.join(__dirname,'../unit_engine2_store_v4.js'),'utf8'),'bản Functions khớp gốc');
  }
 

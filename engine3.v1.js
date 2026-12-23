@@ -8910,7 +8910,7 @@ function create(opts){
   for(const id of hot){const m=cat.get(id),o=varOf.get(id)||{variance:0,cases:[]};
    const q=m.kind==='prep'?coll('prep_transactions').where('prepId','==',id):coll('stock_transactions').where('itemId','==',id);
    const rows=(await q.where('businessDate','==',day).limit(1001).get()).docs.map(data);
-   const kho=await dutyEngine(id).catch(()=>null);if(kho?.sale?.on)rows.push(...await kho.sale.rows(m.kind==='prep'?{prepId:id,day}:{itemId:id,day}));   // [E3-BÁN]
+   const kho=await dutyEngine(id).catch(()=>null);if(kho?.sale?.on){const co=new Set(rows.map(r=>r.referenceId).filter(Boolean));rows.push(...(await kho.sale.rows(m.kind==='prep'?{prepId:id,day}:{itemId:id,day})).filter(r=>!co.has(r.referenceId)));}   // [E3-BÁN] không tính trùng dòng sổ
    if(rows.length>3000)throw error('Quá nhiều dòng sổ trong ngày; chưa xét pha nhầm');
    const sl=salesOf(rows,o.from,o.to);salesById[id]=sl;
    // Độ nhiễu đếm của chính món: |lệch| các ngày trước (≤ 30 ngày) — lệch phải bất thường so với nhiễu mới xét ghép.

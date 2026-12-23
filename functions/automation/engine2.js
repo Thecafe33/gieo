@@ -1,6 +1,6 @@
 'use strict';
 const E=require('./shared/unit_engine2_v1');
-const {create}=require('./shared/unit_engine2_store_v5');   // v5 (11/11): v4 + bớt đọc lặp, công bố việc cân cho POS, báo việc hẹn cho nhịp (cổng tín hiệu)
+const {create}=require('./shared/unit_engine2_store_v6');   // v6 (23/12): v5 + pha nhầm đọc cả bill quầy mới
 const {createEngine}=require('./engine');
 function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue}){
  const services=new Map();
@@ -8,6 +8,8 @@ function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue}){
   let shared=null;
   if(!services.has(store))services.set(store,create({storeId:store,fstore:db,now,documentId,onDue,log:e=>console.error('Engine2',store,e.message),
    getEngine:async()=>shared||(shared=createEngine({storeId:store,fstore:db,db:rt,FieldValue,now,items:[],rules:[]})),
+   // Bill của một ngày ở quầy mới: orders_gieogieo(__ggXX)/năm/tháng/ngày.
+   dayBills:async day=>(await rt.ref(E.collection('orders',store)+'/'+day.split('-').join('/')).once('value')).val()||{},
    getInventory:async itemId=>{
     const [item,rules]=await Promise.all([db.doc(E.collection('inventory_items',store)+'/'+itemId).get(),db.collection(E.collection('refill_rules',store)).where('itemId','==',itemId).limit(2).get()]);
     if(!item.exists)throw Error('Không đọc được nguyên liệu');
