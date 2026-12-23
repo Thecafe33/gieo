@@ -1299,7 +1299,7 @@ async function _ledgerWasteRows(coll, startKey, endKey, type){
     try{
       const snap = await fstore.collection(coll).where('type','==',type)
         .where('businessDate','>=',startKey).where('businessDate','<=',endKey).get();
-      return snap.docs.map(d=>d.data());
+      return snap.docs.map(d=>({id:d.id, ...d.data()}));
     }catch(err){
       if(!_histIsMissingIndex(err)) throw err;
       _wasteIndexMissing[coll] = true;
@@ -1314,9 +1314,45 @@ async function _ledgerWasteRows(coll, startKey, endKey, type){
   for(let i=0; i<keys.length; i+=CHUNK){
     const snaps = await Promise.all(keys.slice(i, i+CHUNK).map(k =>
       fstore.collection(coll).where('businessDate','==',k).where('type','==',type).get()));
-    snaps.forEach(snap => snap.forEach(doc => rows.push(doc.data())));
+    snaps.forEach(snap => snap.forEach(doc => rows.push({id:doc.id, ...doc.data()})));
   }
   return rows;
+}
+// Khoản hao hụt TRỪ VÀO LƯƠNG — cùng cách xếp loại, định giá và khoá nhận diện với thangKetTrachNhiemNL + thangKetHaoHut
+// của quanlygieo (chỉ 3 loại: hao hụt lúc nấu, hao hụt đã khai, thiếu tồn). Đọc lỗi thì ném ra — không trừ thiếu trong im lặng.
+async function haoHutTruLuong(startKey, endKey){
+  await ensurePriceHistory();
+  const [waste, adj, prep, cases] = await Promise.all([
+    _ledgerWasteRows('stock_transactions_gieogieo', startKey, endKey, 'WASTE'),
+    _ledgerWasteRows('stock_transactions_gieogieo', startKey, endKey, 'ADJUSTMENT'),
+    _ledgerWasteRows('prep_transactions_gieogieo', startKey, endKey, 'WASTE'),
+    fstore.collection('duty_cases_gieogieo').where('businessDate','>=',startKey).where('businessDate','<=',endKey).get()
+  ]);
+  // Lượt cân cuối ca đã có hồ sơ vụ lệch thì không tính lại toàn bộ cho người đứng cân.
+  const daCoVu = new Set(cases.docs.map(d=>d.data().shiftWeighOp).filter(Boolean)), out = [];
+  const them = (t, id, category, itemId, itemName, unit, qty, value, needsReview, btp) => {
+    if(!(value > 0)) return;
+    const r = t.responsibility || {}, employeeId = r.employeeId || t.staffEmployeeId || '';
+    if(!employeeId) return;
+    const date = t.businessDate || String(t.createdAt||'').slice(0,10), at = t.createdAt || '';
+    out.push({ id, key: id || [category, date, itemId, at, qty].join('|'), employeeId, category, date, at, itemName, unit, qty, value,
+      needsReview, btp, reason: r.reason || t.reason || t.note || '' });
+  };
+  for(const t of waste.concat(adj)){
+    if(!t.itemId) continue;
+    const type = String(t.type||'').toUpperCase(), can = t.wasteKind === 'shift_weigh', nau = !!t.prepReconVariance;
+    if(can && t.shiftWeighOp && daCoVu.has(t.shiftWeighOp)) continue;
+    let category = '';
+    if(type === 'WASTE') category = can ? 'shortage' : (nau ? 'prepWaste' : 'reportedWaste');
+    else if(type === 'ADJUSTMENT' && (nau || t.prepReconStage || can || t.prepReconSurplus) && Number(t.qty) < 0) category = 'shortage';
+    else continue;
+    const qty = Math.abs(Number(t.qty)||0), it = INVENTORY_ITEMS.find(x=>x.id===t.itemId) || {};
+    them(t, t.id || '', category, t.itemId, it.name || t.itemId, it.unit || '', qty, qty * itemCostOn(t.itemId, t.businessDate), !!t.needsReview, false);
+  }
+  for(const t of prep){
+    them(t, '', 'reportedWaste', t.prepId || '', t.prepName || t.prepId || 'BTP', t.unit || '', Math.abs(Number(t.qty)||0), Math.abs(Number(t.totalCost)||0), false, true);
+  }
+  return { khoan: out.sort((a,b)=>b.value-a.value), tho: waste.concat(prep) };   // tho: dòng hao hụt đã đọc, cho bảng Kho
 }
 async function computeWasteByDateRange(startDate, endDate){
   const startKey = dkey(startDate), endKey = dkey(endDate);
@@ -1385,7 +1421,9 @@ function tinh(opts){
     const r = await computeDailyPLRange(new Date(opts.from + 'T00:00:00'), new Date(opts.to + 'T00:00:00'), opts.lenient ? {lenient:true} : undefined);
     if(!opts.lenient) _liveCtx[_quan]={inputs:r.realtime,salesRes:r.salesRes};   // số tạm không đè ngữ cảnh cập nhật trực tiếp
     const tomTat = r.days.map(d => plTomTatNgay(d, plBreakEven(d, 1 - ((configForDate(d.date).targets.cogsPct) || 0) / 100)));
-    return { days: r.days, tomTat, mix: r.salesRes.perDay.flatMap(d => d.mix || []) };
+    // Đọc riêng cho phần lương: lỗi ở đây không làm mất số lãi lỗ (truLuong = null → nơi gọi báo «chưa đủ»).
+    const truLuong = opts.truLuong ? await haoHutTruLuong(opts.from, opts.to).catch(e => { console.warn('[hao hụt trừ lương]', e); return null; }) : undefined;
+    return { days: r.days, tomTat, mix: r.salesRes.perDay.flatMap(d => d.mix || []), truLuong };
   });
   _khoa = p.catch(() => {});
   return p;

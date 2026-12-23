@@ -26,7 +26,14 @@ firebase.firestore.FieldPath={documentId(){return '__name__'}};
  __FS.assets_gieogieo={x:{name:'Máy',purchaseCost:36000000,usefulLifeMonths:36,purchaseDate:D(1),active:true}};
  __FS.alerts_gieogieo={k1:{type:'handover_cash_variance',title:'Lệch tiền giao ca',message:'Thiếu 45.000đ <b>x</b>',status:'new',createdAt:at(D(9),'17','02')}};
  __FS.daily_closings_gieogieo={[D(3)]:{status:'closed',handedOverAmount:500000,ownerReceipt:{received:500000,expected:500000,at:at(D(3),'23','00')}}};
- __FS.stock_transactions_gieogieo={w1:{type:'WASTE',businessDate:D(3),itemId:'tc',qty:-600}};__FS.inventory_items_gieogieo={tc:{name:'Trân châu đen',unit:'g'}};
+ const lanKy={employeeId:'lan',employeeName:'Lan'};
+ __FS.stock_transactions_gieogieo={w1:{type:'WASTE',businessDate:D(3),itemId:'tc',qty:-600},
+  w2:{type:'WASTE',businessDate:D(3),createdAt:at(D(3),'09','00'),itemId:'tc',qty:-100,responsibility:{...lanKy,reason:'đổ <i>ly</i>'}},
+  w3:{type:'ADJUSTMENT',wasteKind:'shift_weigh',needsReview:true,businessDate:D(4),createdAt:at(D(4),'11','00'),itemId:'tc',qty:-200,responsibility:lanKy},
+  w4:{type:'ADJUSTMENT',wasteKind:'shift_weigh',shiftWeighOp:'op1',businessDate:D(4),itemId:'tc',qty:-900,responsibility:lanKy}};
+ __FS.duty_cases_gieogieo={v1:{businessDate:D(4),shiftWeighOp:'op1',allocations:[]}};
+ __FS.prep_transactions_gieogieo={t1:{type:'WASTE',businessDate:D(3),createdAt:at(D(3),'20','00'),prepId:'p1',prepName:'Cốt trà',unit:'ml',qty:-500,totalCost:7000,staffEmployeeId:'minh'}};
+ __FS.inventory_items_gieogieo={tc:{name:'Trân châu đen',unit:'g',costPerUnit:50}};
  const bill=(n,gia)=>({items:n,total:gia,method:'CHUYỂN KHOẢN',date:'',itemsArray:[{name:n,size:'M',qty:1,price:gia}]});
  window.__ORD={[D(3)]:{o1:bill('Trà sữa Gieo',30000),o2:bill('Trà sữa Gieo',30000),o3:bill('Bạc xỉu',25000),o4:{...bill('Huỷ',99000),trangThai:'huy'}}};
  // đơn của quầy mới: orders_gieogieo/{năm}/{tháng số}/{ngày}
@@ -87,9 +94,25 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   const o=p.locator('.lg-luong[aria-label="Lương duyệt Lan"]').filter({visible:true});await o.fill('210000');await o.blur();
   await p.waitForFunction(()=>__FS.payroll_month_adjustments_gieogieo&&__FS.payroll_month_adjustments_gieogieo['lan_'+__M]?.finalPay===210000);
   check(true,width+': lương duyệt ghi cùng sổ với quanlygieo');
+  // Hao hụt trừ vào lương như quanlygieo
+  const nguoi=id=>p.evaluate(id=>{const x=tgData().staff.find(x=>x.id===id);return{cost:x.cost,suggest:x.suggest,tru:x.haoHut.tongTru,cho:x.haoHut.cho.length,quan:x.haoHut.quan.length,n:x.haoHut.tru.length}},id);
+  let l=await nguoi('lan'),m=await nguoi('minh');
+  check(l.tru===5000&&l.cho===1&&l.n===1&&l.suggest===l.cost-5000&&m.tru===7000&&m.suggest===m.cost-7000,width+': trừ khoản đã duyệt, chưa trừ khoản chờ, bỏ khoản đã thành vụ lệch '+JSON.stringify([l,m]));
+  await p.locator('button.record-edit',{hasText:'−5.000'}).filter({visible:true}).click();
+  check((await p.locator('#dialog').innerText()).includes('đổ <i>ly</i>'),width+': lý do người ngoài nhập được thoát');
+  await p.getByRole('button',{name:'Khấu hao vào quán'}).click();await p.waitForFunction(()=>__FS.payroll_month_adjustments_gieogieo['lan_'+__M].quanChiu?.[0]==='w2');
+  await p.getByRole('button',{name:'Trừ lại vào lương'}).waitFor();l=await nguoi('lan');
+  check(l.tru===0&&l.quan===1&&l.suggest===l.cost&&await p.evaluate(()=>__FS.payroll_month_adjustments_gieogieo['lan_'+__M].finalPay===210000),width+': quán chịu thì không trừ, lương đã duyệt giữ nguyên');
+  await p.getByRole('button',{name:'Trừ lại vào lương'}).click();await p.waitForFunction(()=>__FS.payroll_month_adjustments_gieogieo['lan_'+__M].quanChiu.length===0);
+  await p.getByRole('button',{name:'Khấu hao vào quán'}).waitFor();
+  await p.locator('#dialog').getByRole('button',{name:'Duyệt',exact:true}).click();await p.waitForFunction(()=>__FS.stock_transactions_gieogieo.w3.needsReview===false);
+  await p.waitForFunction(()=>tgData()?.staff.find(x=>x.id==='lan').haoHut.tongTru===15000);
+  check(await p.evaluate(()=>__FS.stock_transactions_gieogieo.w3.reviewedBy==='management'&&__FS.stock_transactions_gieogieo.w3.qty===-200),width+': duyệt qua engine, không đổi số');
+  await anh('thang_haohut');await p.evaluate(()=>closeDialog());
+  await anh('thang_nhansu');
   const [tai]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Phiếu',exact:true}).filter({visible:true}).first().click()]);
   check(tai.suggestedFilename().endsWith('.png'),width+': xuất phiếu lương');
-  await p.getByRole('button',{name:'Kho',exact:true}).filter({visible:true}).last().click();check((await chu()).includes('Trân châu đen 600 g'),width+': hao hụt theo nguyên liệu');
+  await p.getByRole('button',{name:'Kho',exact:true}).filter({visible:true}).last().click();check((await chu()).includes('Trân châu đen 700 g'),width+': hao hụt theo nguyên liệu');
   await p.getByRole('button',{name:'Bán hàng',exact:true}).click();check((await chu()).includes('Trà sữa Gieo 2 ly'),width+': bán chạy');
   const [bc]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Xuất báo cáo'}).click()]);check(bc.suggestedFilename().endsWith('.csv'),width+': xuất báo cáo');
   await p.getByRole('button',{name:'Kế toán',exact:true}).click();
