@@ -89,7 +89,8 @@
     await Promise.all([
       moNhanh,
       nghe(st.collection('inventory_items_gieogieo'), r => { D.items = r; if (noi) veLai(); }),
-      nghe(st.collection('stock_containers_gieogieo'), r => { D.cartons = r; if (noi) veLai(); }),
+      // Chỉ tem còn dùng, như POS đang chạy: bảng này giữ cả tem đã hết từ trước tới nay. Quét mã đã hết thì engine tự đọc đúng mã đó.
+      nghe(st.collection('stock_containers_gieogieo').where('status', 'in', ['sealed', 'open', 'lost', 'discard_pending']), r => { D.cartons = r; if (noi) veLai(); }),
       nghe(st.collection('prep_items_gieogieo'), r => { PREP_ITEMS_CACHE_POS = r.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi')); })
     ]);
     PREP_VESSELS_CACHE_POS = [];
@@ -162,8 +163,7 @@
   function ganNoi() {
     ganInTem();
     // Số còn lại của mã đang mở là số trên RT.
-    finishContainerRemaining = async function (id) {
-      const c = carton(id);
+    finishContainerRemaining = async function (id, c = carton(id)) {
       const v = (await db.ref('active_units_gieogieo/' + c.itemId + '/' + id + '/unitBase').once('value')).val();
       return Number(v ?? c.unitBase) || 0;
     };

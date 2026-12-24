@@ -97,7 +97,7 @@ const DU_LIEU = () => {
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
-  await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
+  await p.waitForFunction(() => NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
   const doc = (c, id) => p.evaluate(async ([c, id]) => (await NoiKho.st.collection(c).doc(id).get()).data(), [c, id]);
@@ -147,7 +147,7 @@ const DU_LIEU = () => {
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   await p.evaluate(() => { NoiKho.nhipTon = { dau: 600, cach: 900 }; CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); window.TB = []; });
-  await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
+  await p.waitForFunction(() => NoiKho.du.recipes['togo:ts']);
   const t0 = (await item('tea')).currentStock;
   const d3 = await ban();
   const tu = await cho(async () => (await item('tea')).currentStock === 1250);

@@ -100,7 +100,7 @@ const DU_LIEU = () => {
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
-  await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
+  await p.waitForFunction(() => NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
   const vn = () => p.evaluate(() => 0).then(() => { const q = new Date(Date.now() + 7 * 3600000).toISOString(); return { key: q.slice(0, 10), gio: q.slice(11, 16), ngay: +q.slice(8, 10), thang: +q.slice(5, 7), nam: +q.slice(0, 4) }; });

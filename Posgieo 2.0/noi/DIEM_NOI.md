@@ -197,3 +197,13 @@ Kiểm: `tools/noi_kho/e2e_noi_quay.js`.
 - **PIN**: `kyNv` / `N.xinKy` — đúng một người trong ca thì khỏi nhập, từ hai người luôn hỏi; đang kết ca thì người giữ két ký. `hoiNv` luôn hỏi: mở ca, giao két, bàn giao, đóng ngày; chi phí, check-in / check-out và «Trách nhiệm của tôi» cũng vậy. Màn Kho hiện «Người thực hiện» + «Đổi người» (`__signer__`), ô PIN che số. Bỏ lô hết hạn khi không có bước PIN thì hỏi lại.
 - **Việc đầu / cuối ca**: đánh dấu xong hoặc bỏ qua (có lý do) rồi «Ký N việc»; chưa ký thì chưa ghi, chưa mở bán.
 - Kiểm: `tools/noi_kho/e2e_noi_mu.js`.
+
+## Mở quầy và lịch sử nhẹ hơn (24/12, chủ dự án duyệt)
+
+- Trang bán không nghe `stock_containers`: bán hàng không dùng tới, mà bảng này giữ cả tem đã hết nên dài thêm mãi. Đã bỏ `NoiKho.du.cartons`, `NoiKho.maDangMo` (không nơi nào gọi); `huyMa` đọc thẳng đúng mã.
+- Màn Kho chỉ nghe tem `sealed`, `open`, `lost`, `discard_pending`. Quét mã đã hết vẫn nhận ra vì engine tự đọc mã đó.
+- `noi_don` chỉ vẽ Lịch sử / Chi tiết đơn khi màn đó đang mở; dữ liệu và khớp topping vẫn cập nhật khi ẩn.
+- Đo trên trình duyệt giả lập máy chậm 6 lần, 3.000 tem đã hết: mở quầy 3,8 → 1,2 giây. Không có tem cũ: khoảng 1 giây, không đổi.
+- Khi nối dữ liệu thật: bật lưu tạm Firestore như `posgieo.html` (`enablePersistence`), bản giả lập chưa bật.
+
+Kiểm: `tools/noi_kho/e2e_noi_kho.js`.

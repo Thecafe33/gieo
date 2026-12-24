@@ -95,7 +95,7 @@ const DU_LIEU = () => {
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   await p.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });   // bán cần ca đang mở, có người check-in
-  await p.waitForFunction(() => NoiKho.du.cartons.length === 4 && NoiKho.du.recipes['togo:ts']);
+  await p.waitForFunction(() => NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
   const doc = (c, id) => p.evaluate(async ([c, id]) => (await NoiKho.st.collection(c).doc(id).get()).data(), [c, id]);
@@ -119,6 +119,30 @@ const DU_LIEU = () => {
   kiem('bán: trừ trân châu 100 g (định mức + topping)', (await kho('pearl')).lo1.unitBase === 1900, await kho('pearl'));
   const lyOk = await cho(async () => (await doc('inventory_items_gieogieo', 'cups')).currentStock === 98);
   kiem('bán: ly (không theo tem) trừ 2', lyOk, await doc('inventory_items_gieogieo', 'cups'));
+
+  // ── Lịch sử chỉ vẽ khi đang xem ──
+  {
+    const hi = () => p.evaluate(() => $('hi-ds').innerText);
+    const ngay = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), khoaB = 'orders_gieogieo/' + ngay.replace(/-/g, '/') + '/may_khac';
+    const veHiDem = () => p.evaluate(() => { const g = window.veHi; window.demVe = 0; window.veHi = function (...a) { demVe++; return g.apply(this, a); }; });
+    await veHiDem();
+    const khac = luc => ({ gui: 'mk', ngay, luc, tong: 77000, total: 77000, method: 'TIỀN MẶT', billCode: 'GGKHAC', createdAt: new Date(luc).toISOString(), trangThai: 'xong', itemsArray: [{ itemId: 'ts', name: 'Trà sữa Gieo', size: 'M', price: 77000, qty: 1, ice: 'chung', toppings: [] }] });
+    await rest('PUT', khoaB, khac(Date.now()));
+    await p.waitForFunction(() => DON.some(d => d.bill === 'GGKHAC'));
+    kiem('lịch sử đang ẩn: có bill máy khác vẫn vào dữ liệu, không vẽ màn', (await p.evaluate(() => demVe)) === 0 && !/GGKHAC/.test(await hi()));
+    await p.evaluate(() => moHi()); await ngu(500);
+    kiem('mở lịch sử: thấy ngay bill vừa bán ở máy này và máy khác', new RegExp(d1.bill).test(await hi()) && /GGKHAC/.test(await hi()), await hi());
+    await rest('PATCH', khoaB, { trangThai: 'huy' });
+    await cho(async () => !/GGKHAC/.test(await hi()));
+    kiem('đang xem lịch sử: máy khác huỷ bill thì tự mất', !/GGKHAC/.test(await hi()), await hi());
+    await rest('PATCH', khoaB, { trangThai: 'xong' }); await cho(async () => /GGKHAC/.test(await hi()));
+    await p.evaluate(() => { moDe(DON.find(d => d.bill === 'GGKHAC').id); }); await ngu(500);
+    await rest('PATCH', khoaB, { addons: { a1: { at: new Date().toISOString(), itemName: 'Trà sữa Gieo', itemSize: 'M', seq: 1, totalCups: 1, amount: 5000, method: 'TIỀN MẶT', toppings: [{ id: 'tcd', name: 'Trân châu đen', qty: 1, price: 5000 }] } } });
+    await cho(async () => /\+ Trân châu đen/.test(await p.evaluate(() => $('m-de').innerText)));
+    kiem('đang xem chi tiết: máy khác thêm topping thì cập nhật', /\+ Trân châu đen/.test(await p.evaluate(() => $('m-de').innerText)), await p.evaluate(() => $('m-de').innerText));
+    await p.evaluate(() => { moMan('m-ban'); }); await ngu(500);
+    await rest('DELETE', khoaB); await p.waitForFunction(() => !DON.some(d => d.bill === 'GGKHAC'));
+  }
 
   // ── Huỷ bill ──
   await p.evaluate(id => { deId = id; hoiXoaDon(); $('pin-nhap').value = '3337'; $('xoa-ly').value = 'thử'; xacPin(); }, d1.id);
@@ -146,11 +170,21 @@ const DU_LIEU = () => {
   // ── Màn Kho ──
   p.on('console', m => { if (/^TOAST/.test(m.text())) console.log(m.text()); });
   await p.evaluate(() => { const g = window.toast; window.toast = m => { console.log('TOAST ' + m); g(m); }; });
+  // Tem cũ đã hết và tem báo mất: màn Kho chỉ tải tem còn dùng, trang bán không tải tem nào.
+  await p.evaluate(async () => { const c = NoiKho.st.collection('stock_containers_gieogieo'), a = (await c.doc('D').get()).data();
+    await c.doc('CU').set({ ...a, code: 'STCU', status: 'finished', unitBase: 0, finishedAt: '2026-10-01T00:00:00Z' }); await c.doc('MAT').set({ ...a, code: 'STMAT', status: 'lost', lostFromStatus: 'sealed' }); });
   await p.evaluate(() => moKhoMan('openStockUseScreen'));
-  await p.waitForFunction(() => { const w = document.getElementById('warehouse').contentWindow; try { return w.eval('cartons.length === 4 && cartons[0].id === "A"'); } catch (e) { return false; } }, null, { timeout: 15000 });
+  await p.waitForFunction(() => { const w = document.getElementById('warehouse').contentWindow; try { return w.eval('cartons.length === 5 && cartons[0].id === "A"'); } catch (e) { return false; } }, null, { timeout: 15000 });
   const f = p.frames().find(x => x.url() === 'about:srcdoc');
   const kho1 = (js, a) => f.evaluate(js, a);
   const pin = id => kho1(id => { const el = document.getElementById(id + 'Pin'); if (el) el.value = '1111'; }, id);
+
+  kiem('màn Kho: có tem còn dùng và tem báo mất, không tải tem đã hết', (await kho1(() => cartons.map(c => c.id).sort().join())) === 'A,B,D,E,MAT' && (await p.evaluate(() => NoiKho.du.cartons)) === undefined, await kho1(() => cartons.map(c => c.id)));
+  const quet = async ma => { await kho1(ma => { window.__posScan = window.__posScan || posScan; window.__ts = window.__ts || toast; window.__nghe = []; toast = m => { __nghe.push(String(m)); return __ts(m); }; posScan = async () => ({ ok: true, code: ma }); return scanToFinishContainer(); }, ma); await ngu(300);
+    const r = await kho1(() => { posScan = __posScan; toast = __ts; return __nghe.join(' | ') + ' || ' + document.body.innerText.slice(0, 4000); }); await kho1(() => closeStockScanSheet()); return r; };
+  const qCu = await quet('STCU');
+  kiem('quét lại mã đã hết từ lâu: báo đã hết, không phải «không có mã»', /STCU[^|]*(hết|dùng)/.test(qCu) && !/Không có mã STCU/.test(qCu), qCu.slice(0, 400));
+  kiem('quét mã báo mất: vẫn nhận ra', /STMAT[^|]*báo mất/.test(await quet('STMAT')));
 
   await kho1(() => openConfirmOpenSheet(carton('D'))); await ngu(200); await pin('openCtStaff');
   await kho1(() => submitOpenContainer('D', false));
@@ -382,7 +416,7 @@ const DU_LIEU = () => {
     const nut = p.getByRole('button', { name: 'Tiếp tục' });
     if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900); await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(4000); }
     await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); moHi(); $('toast').classList.add('an'); }); await ngu(1500); await p.screenshot({ path: process.env.ANH_LS }); }
-  await p.waitForFunction(() => window.NoiKho.du.cartons.length > 0);
+  await p.waitForFunction(() => Object.keys(window.NoiKho.du.items).length > 0);
 
   // ── Menu và khuyến mãi thật ──
   await p.evaluate(() => { donMoi(); document.querySelectorAll('.lop:not(.an)').forEach(x => x.classList.add('an')); veBan(); });

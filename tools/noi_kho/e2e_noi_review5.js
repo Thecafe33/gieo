@@ -99,7 +99,7 @@ const DU_LIEU = () => {
   await p.evaluate(async du => { for (const [c, docs] of Object.entries(du)) for (const [id, d] of Object.entries(docs)) await NoiKho.st.collection(c).doc(id).set(d); }, DU_LIEU());
   await p.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);     // nạp lại để màn Ca đọc nhân viên vừa gieo
   await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
-  await p.waitForFunction(() => NoiKho.du.cartons.length === 5 && NoiKho.du.recipes['togo:ts']);
+  await p.waitForFunction(() => NoiKho.du.recipes['togo:ts']);
   kiem('nối được kho giả lập, đọc được định mức và mã', true);
 
   const doc = (c, id) => p.evaluate(async ([c, id]) => (await NoiKho.st.collection(c).doc(id).get()).data(), [c, id]);

@@ -15,7 +15,7 @@
   const ngayKey = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const DA = { c: 'chung', r: 'rieng', k: 'khong' };
 
-  const D = { items: {}, preps: {}, recipes: {}, topping: {}, pkgPreset: {}, pkgOver: {}, pkgRules: [], pkgCfg: {}, bagRules: {}, bagTable: {}, cartons: [], dangMo: {} };
+  const D = { items: {}, preps: {}, recipes: {}, topping: {}, pkgPreset: {}, pkgOver: {}, pkgRules: [], pkgCfg: {}, bagRules: {}, bagTable: {}, dangMo: {} };
   const bills = new Map();          // id đơn của vỏ → { path, gui }
   const nghe = new Set();           // ai cần vẽ lại khi dữ liệu kho đổi
   let st, db, U, xong, loiSanSang;
@@ -83,6 +83,7 @@
     const hienHanh = (ten, macDinh, gan) => mot(st.collection(ten).doc('current'), d => gan({ ...macDinh, ...(d.exists ? d.data() : {}) }));
     // Máy bán phải nghe nhánh mã đang mở: báo hết / cân chạy transaction RT, máy chưa có sẵn số thì tưởng là trống.
     const moNhanh = new Promise((ok, loi) => db.ref('active_units_gieogieo').on('value', s => { D.dangMo = s.val() || {}; ok(); }, loi));
+    // Hồ sơ tem KHÔNG nghe ở đây: bán hàng không dùng tới, mà bảng này dài thêm mãi (màn Kho tự nghe các tem còn dùng).
     return Promise.all([
       moNhanh,
       bang('inventory_items_gieogieo', r => D.items = map(r)),
@@ -92,7 +93,6 @@
       bang('packaging_presets_gieogieo', r => D.pkgPreset = map(r)),
       bang('packaging_item_overrides_gieogieo', r => D.pkgOver = map(r)),
       bang('packaging_rules_gieogieo', r => D.pkgRules = r),
-      bang('stock_containers_gieogieo', r => D.cartons = r),
       hienHanh('packaging_rules_config_gieogieo', PG.PKG_RULES_CONFIG_DEFAULTS_POS, v => D.pkgCfg = v),
       hienHanh('packaging_bagging_rules_gieogieo', PG.PACKAGING_BAGGING_DEFAULTS_POS, v => D.bagRules = v),
       hienHanh('packaging_bagging_table_gieogieo', PG.PKG_BAG_TABLE_DEFAULTS_POS, v => D.bagTable = v)
@@ -457,11 +457,9 @@
   };
 
   // ── Mã tem ───────────────────────────────────────────────────────────────
-  const ctn = id => { const c = D.cartons.find(x => x.id === id); if (!c) throw new Error('Không tìm thấy mã này'); return c; };
   const ref = id => st.collection(U.consts.STOCK_CONTAINERS_COLL).doc(id);
   const moiNhat = async id => { const s = await ref(id).get(); if (!s.exists) throw new Error('Không tìm thấy mã này'); return { id, ...s.data() }; };
   N.timMa = code => { canBat(); return U.codes.find(code); };
-  N.maDangMo = () => D.cartons.filter(c => c.status === 'open');
   N.moMa = async function (id, nv, o = {}) {
     canBat();
     return U.lifecycle.openSealed(id, await moiNhat(id), {
@@ -478,7 +476,7 @@
   };
   N.huyMa = async function (id, lyDo, nv, o = {}) {
     canBat();
-    return U.lifecycle.requestDiscard(ctn(id), { reason: lyDo, staffEmp: nv, note: o.ghiChu || '', atSource: !!o.taiKho });
+    return U.lifecycle.requestDiscard(await moiNhat(id), { reason: lyDo, staffEmp: nv, note: o.ghiChu || '', atSource: !!o.taiKho });
   };
   N.timLai = (id, nv) => { canBat(); return U.lifecycle.markFound(id, nv); };
   N.inLai = (id, nv, lyDo) => { canBat(); return U.codes.reprint(id, { staffId: nv.id, reason: lyDo, nowISO: vnDate().toISOString() }); };

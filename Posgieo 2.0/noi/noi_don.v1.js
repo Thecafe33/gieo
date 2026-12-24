@@ -80,8 +80,10 @@
     const tuMay = Object.values(ngayDon).flat(), co = new Set(tuMay.map(d => d.id));
     // Đơn vừa bấm mà máy chủ chưa trả về (còn trong hộp chờ) vẫn phải thấy trong lịch sử.
     DON = tuMay.concat(DON.filter(d => !d.khoaRT && !co.has(d.id))).sort((a, b) => b.ts - a.ts);
-    veHi();
-    if (deId && donOf(deId)) veDe();
+    // Màn đang ẩn thì không vẽ: moHi, nút «Về lịch sử» và moDe đều tự vẽ lại lúc mở.
+    const hien = id => !$(id).classList.contains('an');
+    if (hien('m-hi')) veHi();
+    if (hien('m-de') && deId && donOf(deId)) veDe();
   }
   let ngheNgay = '', ngheRef = null;
   function ngheHomNay() {
