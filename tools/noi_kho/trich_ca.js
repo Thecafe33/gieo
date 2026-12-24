@@ -57,6 +57,9 @@ while (hang.length) {
 }
 const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.findIndex(x => x.node === k.node) === i)
   .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
+// Quầy mới in lại được tem gia hạn của nguyên liệu ở Kho ▸ Tem kho (noi_kho_man) → lời báo chỉ đúng chỗ.
+{ const k = khai.get('nlExtendOpenUnitPOS'), t = k.text.replaceAll("chưa in được tem gia hạn'", "chưa in được tem gia hạn, in lại ở Kho ▸ Tem kho'");
+  if (t === k.text) throw new Error('Lời báo tem gia hạn đã đổi'); k.text = t; }
 const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.\n'
   + 'window.PosCa = function (ctx) {\nvar fstore = ctx.fstore, db = ctx.db, UnitEngine = ctx.UnitEngine, vnDate = ctx.vnDate, toast = ctx.toast,\n'
   + '  toastAutoReport = ctx.toast, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },\n'

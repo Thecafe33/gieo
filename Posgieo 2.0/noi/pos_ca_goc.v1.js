@@ -85,8 +85,8 @@ async function nlExtendOpenUnitPOS(c, who, source) {
   await UnitEngine.containers.annotate(c.id, { expiresAt: to, expiryExtensions: firebase.firestore.FieldValue.arrayUnion(ext) });
   const nc = { ...c, expiresAt: to, expiryExtensions: [...(c.expiryExtensions || []), ext] };
   _expSyncCaches('item', c.id, { expiresAt: to, expiryExtensions: nc.expiryExtensions });
-  try { if (await POSTemPrinter.printOpenLabel(nc, 1) === false) toast('⚠️ Đã gia hạn — chưa in được tem gia hạn'); else toast('✅ Đã gia hạn tới ' + fmtPrepTime(to) + ' — dán tem gia hạn lên chai / gói'); }
-  catch (e) { toast('⚠️ Đã gia hạn — chưa in được tem gia hạn'); }
+  try { if (await POSTemPrinter.printOpenLabel(nc, 1) === false) toast('⚠️ Đã gia hạn — chưa in được tem gia hạn, in lại ở Kho ▸ Tem kho'); else toast('✅ Đã gia hạn tới ' + fmtPrepTime(to) + ' — dán tem gia hạn lên chai / gói'); }
+  catch (e) { toast('⚠️ Đã gia hạn — chưa in được tem gia hạn, in lại ở Kho ▸ Tem kho'); }
 }
 // ── js/posgieo/pos_expiry.v1.js
 async function prepDiscardExpiredLotPOS(b, left, who, reason) {

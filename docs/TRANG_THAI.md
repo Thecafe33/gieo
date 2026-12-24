@@ -1,3 +1,7 @@
+# 24/12 — Quầy mới: check-out hỏi hàng quá hạn, in lại tem gia hạn (chủ dự án duyệt) — CHƯA deploy
+
+Cả ba đường rời ca (check-out, giao két rồi check-out, người cuối kết ca) dừng lại khi còn hàng đã quá hạn, xử lý xong tự làm tiếp. Kho ▸ Tem kho có mục «Tem gia hạn» để in lại. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`; kiểm `tools/noi_kho/e2e_noi_han.js`.
+
 # 24/12 — Sửa ba lỗi của review ed9cfd4 (chủ dự án duyệt) — CHƯA deploy
 
 Theo `Posgieo 2.0/REVIEW_POS_ED9CFD4.md`; chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`. (1) Cần hơn 10 mẻ vẫn nhắc nấu (`chonSoMe`, `tools/noi_kho/nau_du_bao.js`; `posgieo.html` đang chạy còn lỗi này). (2) Quản lý ▸ Lệch tem chỉ đếm dòng còn mở, trừ phần đã bù, có nút «Đã kiểm». (3) Đóng ngày nhắc mọi lô còn hàng chưa ghi hạn dùng. `engine3` đổi → khi deploy Functions phải kèm `shared/engine3.v1.js` mới. Kiểm mới `tools/noi_kho/e2e_noi_han.js`.

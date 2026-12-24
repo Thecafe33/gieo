@@ -127,6 +127,19 @@
     const ghiTem = async (id, d) => { try { await UnitEngine.containers.annotate(id, d); return true; } catch (e) { loi(e); return false; } };
     window.printOneStockLabel = async id => { const c = carton(id); if (c) toast(await inMot('printStockLabel', c) ? 'Đã gửi tem ' + c.code : HONG_IN); };
     window.printOnePendingOpenLabel = async id => { const c = carton(id); if (c) toast(await inMot('printOpenLabel', c) ? 'Đã gửi tem mở ' + c.code : HONG_IN); };
+    // Tem gia hạn: in hỏng / rách / rơi thì in lại ở đây, ngay cả khi máy in đã báo xong.
+    const temMoGoc = renderOpenLabelPendingSection;
+    renderOpenLabelPendingSection = () => {
+      const ds = D.cartons.filter(c => c.status === 'open' && (c.expiryExtensions || []).length && !(c.openLabelNeeded && !c.openLabelPrinted));
+      return temMoGoc() + (ds.length ? `<div class="wal-section" id="temGiaHan" style="margin:0 0 14px;">
+        <div class="wal-section-title">Tem gia hạn</div>
+        <div style="font-size:13px;color:#5f6875;line-height:1.6;">Mã đang mở đã gia hạn. Tem hỏng hoặc chưa ra thì in lại.</div>
+        ${ds.map(c => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #F0EDE6;">
+          <div style="min-width:0;"><div style="font-weight:700;font-size:15px;">${escHtmlPos(c.itemName || '')}</div>
+            <div style="font-size:13px;color:#5f6875;">${escHtmlPos(c.code || '')} · ${escHtmlPos(stockExpiryLabel(c).text || '')}</div></div>
+          <button onclick="printOnePendingOpenLabel('${escHtmlPos(c.id)}')" style="flex-shrink:0;height:44px;padding:0 14px;background:#fff;color:var(--gd);border:1.5px solid var(--gd);border-radius:12px;font-family:'Google Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;">In lại tem</button>
+        </div>`).join('')}</div>` : '');
+    };
     window.printAllStockLabels = async () => {
       const ds = STOCK_LABEL_PENDING.slice(); let hong = 0;
       if (!ds.length) return;

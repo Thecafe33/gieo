@@ -82,7 +82,7 @@ const DU_LIEU = () => {
     });
     await c.addInitScript(() => { if (!localStorage.getItem('gieo_store_v1') && !localStorage.getItem('thu_chua_gan')) localStorage.setItem('gieo_store_v1', JSON.stringify({ storeId: 'gg01', code: 'GG0001', name: 'Gieo Gieo 01' })); });
   const p = await c.newPage();
-    p.on('pageerror', e => { console.log('pageerror', e.message); loi++; });
+    p.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
     return p;
   };
 

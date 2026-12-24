@@ -124,6 +124,61 @@ const DU_LIEU = () => {
   kiem('«Bỏ đi»: ghi huỷ hết lô', (await doc('prep_batches_gieogieo', 'ngay')).qtyRemaining === 0);
   kiem('kiểm xong hết: qua bước hạn dùng', await cho(async () => !!(await doc('daily_openings_gieogieo', HOM_NAY)).expiryCheckedAt), await chu());
 
+  // ── Check-out: còn hàng ĐÃ quá hạn thì xử lý trước, cả ba đường rời ca ──
+  const hetHan = (c, id) => p.evaluate(([c, id, h]) => NoiKho.st.collection(c).doc(id).update({ expiresAt: h }), [c, id, GIO(-1)]);
+  const LO = 'prep_batches_gieogieo', TEM = 'stock_containers_gieogieo', ca2 = async id => (await tat('employee_shifts_gieogieo')).filter(s => s.employeeId === id && !s.checkedOutAt).length;
+  const loiBao = () => p.evaluate(() => $('toast').textContent);
+  await hetHan(LO, 'xa'); await hetHan(TEM, 'SB');
+  await p.evaluate(() => moCa()); await toiMan(/Minh Thử/);
+  await go('#cin-pin', '2222'); await nutChu('Check-out');
+  kiem('check-out: dừng lại hỏi đúng hàng đã quá hạn, hàng mới gia hạn không hỏi', await toiMan(/Còn hàng đã quá hạn/) && /XA/.test(await chu()) && /SB/.test(await chu()) && !/CU|SA|KOHAN/.test(await chu()) && await ca2('e2') === 1, await chu());
+  await chup('check_out_qua_han');
+  await nutChu('Quay lại'); await ngu(400);
+  kiem('«Quay lại»: chưa check-out', await ca2('e2') === 1 && !/quá hạn/.test(await chu()));
+  await go('#cin-pin', '2222'); await nutChu('Check-out'); await toiMan(/Còn hàng đã quá hạn/);
+  await p.evaluate(() => { MAYIN = false; });
+  await the('SB', true); await pin('2222');
+  await cho(async () => /in lại ở Kho ▸ Tem kho/.test(await loiBao()));
+  const sb = await doc(TEM, 'SB');
+  kiem('máy in hỏng: vẫn lưu gia hạn, lời báo chỉ chỗ in lại', gan24(sb.expiresAt) && sb.expiryExtensions[0].source === 'pos_checkout' && /in lại ở Kho ▸ Tem kho/.test(await loiBao()) && await p.evaluate(() => INTEM.length === 2), [sb, await loiBao()]);
+  await cho(async () => !/SB/.test(await chu()));
+  await the('XA', false); await pin('2222');
+  kiem('xử lý xong thì tự check-out, không phải bấm lại', await cho(async () => await ca2('e2') === 0) && (await doc(LO, 'xa')).status !== 'active' && await ca2('e1') === 1, await chu());
+
+  // ── In lại tem gia hạn ở Kho ▸ Tem kho ──
+  await p.evaluate(() => { MAYIN = true; moKhoMan('openStockUseScreen'); });
+  await cho(() => p.evaluate(() => { try { return $('warehouse').contentWindow.eval("cartons.some(c => c.code === 'SB' && (c.expiryExtensions || []).length)"); } catch (e) { return false; } }), 20000);
+  await p.evaluate(() => moKhoMan('openStockLabelScreen'));
+  await cho(() => p.evaluate(() => { try { return !!$('warehouse').contentDocument.getElementById('temGiaHan'); } catch (e) { return false; } }), 20000);
+  const khoi = () => p.evaluate(() => $('warehouse').contentDocument.getElementById('temGiaHan')?.innerText || '');
+  kiem('Tem kho: có mục «Tem gia hạn» gồm đúng các mã nguyên liệu đã gia hạn', /SA/.test(await khoi()) && /SB/.test(await khoi()) && (await khoi()).match(/In lại tem/g).length === 2, await khoi());
+  if (process.env.ANH_DIR) { await ngu(500); await p.screenshot({ path: process.env.ANH_DIR + '/tem_gia_han.png' }); }
+  await p.evaluate(() => { const b = [...$('warehouse').contentDocument.querySelectorAll('#temGiaHan button')].find(b => b.parentNode.innerText.includes('SB')); b.click(); });
+  kiem('in lại: đúng hạn mới, đúng lần gia hạn, không gia hạn thêm', await cho(() => p.evaluate(() => INTEM.length === 3)) && await p.evaluate(h => INTEM[2][0] === 'printOpenLabel' && INTEM[2][1] === 'SB' && INTEM[2][2] === h && INTEM[2][3] === 1, sb.expiresAt) && (await doc(TEM, 'SB')).expiresAt === sb.expiresAt, await p.evaluate(() => INTEM));
+  await p.evaluate(async () => { const w = $('warehouse').contentWindow; await w.openPrepBatchScreen(); await w.loadPrepBatchesPOS(); w.printPrepBatchLabelNow('cu'); });
+  kiem('lô bán thành phẩm: in lại ở màn Chế biến cũng ra hạn mới', await cho(() => p.evaluate(() => INTEM.length === 4)) && await p.evaluate(h => INTEM[3][1] === 'CU' && INTEM[3][2] === h, cu.expiresAt), await p.evaluate(() => INTEM));
+
+  // Người giữ két giao két rồi check-out: két sang tay trước, xong mới hỏi.
+  await p.evaluate(() => moCa()); await toiMan(/Chấm công|Ca làm việc/); await ngu(400);
+  await go('#cin-pin', '2222'); await nutChu('Check-in'); await cho(async () => await ca2('e2') === 1); await ngu(500);
+  await hetHan(LO, 'cu');
+  await go('#cin-pin', '1111'); await nutChu('Check-out'); await toiMan(/Giao két/); await nutChu('Bắt đầu đếm');
+  for (const m of ['1111', '2222']) { await demTien({ 500000: 2 }); await p.evaluate(() => caKy()); await pin(m); }
+  kiem('giao két rồi check-out: két đã chuyển, người giao chưa ra ca khi còn hàng quá hạn', await toiMan(/Còn hàng đã quá hạn/) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1, await chu());
+  await the('CU', true); await pin('1111');
+  kiem('giao két: xử lý xong thì người giao tự check-out', await cho(async () => await ca2('e1') === 0) && await ca2('e2') === 1, await chu());
+
+  // Người cuối kết ca (một mình: không hỏi PIN). Nguyên liệu «Bỏ đi» → báo hết ở Kho → quay lại làm tiếp.
+  await ngu(500); await hetHan(TEM, 'SA');
+  await p.evaluate(() => moCa()); await ngu(1000); await cho(() => p.evaluate(() => [...document.querySelectorAll('#m-ca button')].some(b => b.textContent.trim() === 'Kết ca')));
+  await nutChu('Kết ca'); await nutChu('Đối soát tiền mặt');
+  kiem('kết ca: người cuối cũng phải xử lý trước khi check-out', await toiMan(/Còn hàng đã quá hạn/) && /SA/.test(await chu()) && await ca2('e2') === 1, await chu());
+  await the('SA', false);
+  kiem('nguyên liệu «Bỏ đi»: sang màn báo hết, có đường quay lại', await cho(() => p.evaluate(() => !$('m-kho').classList.contains('an') && /Hàng quá hạn/.test($('kho-ve').textContent))));
+  await p.evaluate(() => NoiKho.baoHet('SA', { id: 'e2', fullName: 'Minh Thử' }, 'khong_ro', false));
+  await p.evaluate(() => $('kho-ve').click());
+  kiem('báo hết xong, quay lại: tự check-out và sang đếm tiền', await cho(async () => await ca2('e2') === 0) && await cho(() => p.evaluate(() => !!$('ms-500000'))), await chu());
+
   // ── Đóng ngày: lô chưa ghi hạn không được hỏi đầu ca → Quản lý được nhắc, dù hôm nay không bán món đó ──
   await p.evaluate(() => NoiKho.ketCa());
   const lech = await tat('stock_anomalies_gieogieo');
