@@ -315,6 +315,7 @@
     toiGio: ms => { S.lech += ms - root.Date.now(); luuNgay(); root.location.reload(); },
     // Hộp chờ của lõi bán: thay IndexedDB để cùng sống, cùng xoá với dữ liệu mẫu.
     hopCho: { put: async e => { S.hop = { ...S.hop, [e.id]: chep(e) }; luu(); }, del: async id => { const h = { ...S.hop }; delete h[id]; S.hop = h; luu(); }, all: async () => Object.values(S.hop).map(chep) },
+    sang: app => { ls.setItem('gieo_mau_app', app); luuNgay(); root.location.reload(); },   // bản gộp quầy + Quản lý (chon_app.html)
     xem: () => S
   };
   root.firebase = firebase;

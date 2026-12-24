@@ -27,7 +27,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   const go = (sel, v) => p.evaluate(([s, v]) => { const i = document.querySelector(s); if (!i) throw new Error('không thấy ô ' + s); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, [sel, v]);
   const tien = obj => p.evaluate(o => { for (const [d, n] of Object.entries(o)) { $('ms-' + d).value = n; $('ms-' + d).dispatchEvent(new Event('input', { bubbles: true })); } }, obj);
   const chup = async t => { if (process.env.ANH_DIR) { await ngu(700); await p.screenshot({ path: process.env.ANH_DIR + '/mau_' + t + '.png' }); } };
-  const bills = () => S('Object.values(S.rt.orders_gieogieo||{}).flatMap(Object.values).flatMap(Object.values).flatMap(Object.values)');
+  const bills = () => S('Object.values(S.rt.orders_gieogieo||{}).flatMap(Object.values).flatMap(Object.values).flatMap(Object.values).filter(b=>!/^mau/.test(b.gui))');   // bỏ bill mẫu của 14 ngày trước
 
   kiem('mở từ tệp: đủ 14 món, không gọi mạng', await p.evaluate(() => MENU.length === 14) && !mang.length, mang);
   kiem('chưa mở ca thì chặn bán', await p.evaluate(() => duocBan() === false)); await p.evaluate(() => dongLop('o-chan'));

@@ -1,10 +1,10 @@
 // Gói quầy mới thành MỘT file HTML bấm thử được, không mạng, không Firebase thật:
-//   node tools/noi_kho/ban_mau/dong_goi.js   →  Posgieo 2.0/chay_thu/quay_moi_dung_thu.html
+//   node tools/noi_kho/ban_mau/dong_goi.js   →  Posgieo 2.0/chay_thu/quay_moi_dung_thu.html (chỉ quầy, dùng cho e2e)
+//                                               Posgieo 2.0/chay_thu/gieo_moi_dung_thu.html (quầy + Quản lý, chung một bộ dữ liệu mẫu)
 // Mã nối và engine3 giữ nguyên; chỉ thay ba chỗ phụ thuộc nơi chạy (địa chỉ trang, địa chỉ mã, hộp chờ).
 'use strict';
 const fs = require('fs'), path = require('path');
 const R = path.join(__dirname, '../../..'), NOI = path.join(R, 'Posgieo 2.0/noi'), doc = (...p) => fs.readFileSync(path.join(...p), 'utf8');
-const RA = path.join(R, 'Posgieo 2.0/chay_thu/quay_moi_dung_thu.html');
 const thay = (s, a, b, it) => { const n = s.split(a).length - 1; if (n < it) throw new Error('Không thấy chỗ cần thay: ' + a); return s.split(a).join(b); };
 
 const ma = {};
@@ -27,12 +27,28 @@ const tach = require('./tach_khai_bao.js'), kho = h.slice(h.indexOf('>', h.index
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&');
 const SUA = { tep: Object.fromEntries(Object.entries(ma).filter(([f]) => /^(engine3|data_access|gio_vn|pos_goc|pos_kho_goc|noi_kho_man)\./.test(f)).map(([f, m]) => [f, tach(m)])),
   trong: [...kho.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ({ dai: m[1].length, ...tach(m[1]) })) };
-const khoi = '<script type="application/json" id="mau-sua">' + JSON.stringify(SUA).replace(/</g, '\\u003c') + '</script>\n' + '<script type="application/json" id="mau-ma">' + JSON.stringify(ma).replace(/</g, '\\u003c') + '</script>\n' +
-  dau('window.MAU_BAN=' + JSON.stringify(require('crypto').createHash('sha1').update(doc(__dirname, 'du_lieu.js') + doc(__dirname, 'fb_mau.js')).digest('hex').slice(0, 10)) + ';window.MAU_LUAT=' + doc(R, 'tools/loi_ghi/rules_thu.json').replace(/</g, '\\u003c')) +
-  dau(doc(__dirname, 'kho_trong_trang.js')) + dau(doc(__dirname, 'fb_mau.js')) + dau(doc(__dirname, 'du_lieu.js')) + dau(doc(__dirname, 'khung.js'));
-h = h.replace(/<script src="\.\.\/noi\/([\w.]+)"><\/script>/g, (_, f) => { if (!ma[f]) throw new Error('thiếu ' + f); return `<script>MAU_NAP('${f}')</script>`; });
-if (!/<head[^>]*>\s*<meta charset[^>]*>/i.test(h)) throw new Error('Trang thiếu <meta charset> đầu head');
-h = h.replace(/<head[^>]*>\s*<meta charset[^>]*>/i, m => m + '\n' + khoi);   // sau charset: trình duyệt chỉ dò bảng mã trong 1.024 byte đầu
-if (/src="\.\.\//.test(h)) throw new Error('Còn mã nạp ngoài');
-fs.writeFileSync(RA, h);
-console.log('Đã gói', path.relative(R, RA), Math.round(h.length / 1024) + ' KB');
+const chuoi = v => JSON.stringify(v).replace(/</g, '\\u003c');
+const BAN = require('crypto').createHash('sha1').update(doc(__dirname, 'du_lieu.js') + doc(__dirname, 'du_lieu_ql.js') + doc(__dirname, 'fb_mau.js')).digest('hex').slice(0, 10);
+const nen = (ma, app) => '<script type="application/json" id="mau-ma">' + chuoi(ma) + '</script>\n' +
+  dau('window.MAU_APP=' + JSON.stringify(app) + ';window.MAU_BAN=' + JSON.stringify(BAN) + ';window.MAU_LUAT=' + doc(R, 'tools/loi_ghi/rules_thu.json').replace(/</g, '\\u003c')) +
+  (app === 'ql' ? '' : dau(doc(__dirname, 'kho_trong_trang.js'))) + dau(doc(__dirname, 'fb_mau.js')) + dau(doc(__dirname, 'du_lieu.js')) + dau(doc(__dirname, 'du_lieu_ql.js')) + dau(doc(__dirname, 'khung.js'));
+// Đặt sau <meta charset>: trình duyệt chỉ dò bảng mã trong 1.024 byte đầu.
+const lap = (h, ma, khoi) => {
+  h = h.replace(/<script src="\.\.\/noi\/([\w.]+)"><\/script>/g, (_, f) => { if (!ma[f]) throw new Error('thiếu ' + f); return `<script>MAU_NAP('${f}')</script>`; });
+  if (!/<head[^>]*>\s*<meta charset[^>]*>/i.test(h)) throw new Error('Trang thiếu <meta charset> đầu head');
+  h = h.replace(/<head[^>]*>\s*<meta charset[^>]*>/i, m => m + '\n' + khoi);
+  if (/src="\.\.\//.test(h)) throw new Error('Còn mã nạp ngoài');
+  return h;
+};
+const ghi = (ten, h) => { fs.writeFileSync(path.join(R, 'Posgieo 2.0/chay_thu', ten), h); console.log('Đã gói', ten, Math.round(h.length / 1024) + ' KB'); };
+h = lap(h, ma, '<script type="application/json" id="mau-sua">' + chuoi(SUA) + '</script>\n' + nen(ma, 'quay'));
+ghi('quay_moi_dung_thu.html', h);
+
+// ── Quản lý (vỏ v8) ──
+const maQl = { 'engine3.v1.js': ma['engine3.v1.js'], 'data_access.v9.js': ma['data_access.v9.js'], 'unit_engine2_export_v2.js': doc(R, 'unit_engine2_export_v2.js') };
+for (const f of fs.readdirSync(NOI).filter(f => /^ql_.*\.js$/.test(f))) maQl[f] = doc(NOI, f);
+maQl['ql_noi.v1.js'] = thay(thay(maQl['ql_noi.v1.js'], 'document.currentScript.src', "'https://mau/a/b/ql_noi.v1.js'", 1), 'location.search', "'?kho=emu'", 1);
+const ql = lap(doc(R, 'Posgieo 2.0/chay_thu/thu_quanlygieo_moi_v8.html'), maQl, nen(maQl, 'ql'));
+
+// ── Một tệp cả hai: chọn app nào thì ghi trang đó ra; đổi app = nhớ lựa chọn rồi nạp lại, dữ liệu mẫu dùng chung ──
+ghi('gieo_moi_dung_thu.html', doc(__dirname, 'chon_app.html').replace('<!--APP-->', () => [['quay', h], ['ql', ql]].map(([id, t]) => `<script type="application/json" id="app-${id}">${chuoi(t)}</script>`).join('\n')));

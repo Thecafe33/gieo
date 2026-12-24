@@ -1,7 +1,7 @@
 // Nạp mã đã gói + bảng điều khiển của bản bấm thử. Chạy đầu tiên, sau fb_mau.js và du_lieu.js.
 (function () {
   'use strict';
-  const M = window.FB_MAU;
+  const M = window.FB_MAU, QL = window.MAU_APP === 'ql';      // QL: đang chạy Quản lý, không phải quầy
   if (M.moi) {
     const d = window.MAU_DU_LIEU(); M.gieo(d.rt, d.fs);
     localStorage.setItem('gieo_store_v1', JSON.stringify({ storeId: 'gg01', code: 'GIEO01', name: 'Quán mẫu' }));
@@ -71,26 +71,27 @@
   addEventListener('DOMContentLoaded', () => {
     const css = document.createElement('style');
     css.textContent = `@media(min-width:521px){.bar-thu{display:none!important}.dt{height:min(844px,calc(100vh - 48px))!important}}
-#mau-nut{position:fixed;left:0;top:46%;z-index:99998;border:0;background:#1d2433;color:#fff;font:inherit;font-size:11px;line-height:1;padding:10px 2px;border-radius:0 8px 8px 0;writing-mode:vertical-rl;opacity:.82}
+#mau-nut{position:fixed;${QL ? 'right:0;transform:scaleX(-1) scaleY(-1)' : 'left:0'};top:46%;z-index:99998;border:0;background:#1d2433;color:#fff;font:inherit;font-size:11px;line-height:1;padding:10px 2px;border-radius:0 8px 8px 0;writing-mode:vertical-rl;opacity:.82}
 #mau-nen,.mau-nen{position:fixed;inset:0;z-index:99999;background:#0006;display:flex;align-items:center;justify-content:center;padding:16px}#mau-nen[hidden]{display:none}
 #mau-hop,.mau-hop{background:#fff;color:#1d2433;border-radius:24px;padding:18px;width:100%;max-width:400px;max-height:88vh;overflow:auto;font-size:14.5px;line-height:1.45}
 #mau-hop h3,.mau-hop h3{margin:0 0 8px;font-size:18px;font-weight:inherit}#mau-hop table{width:100%;border-collapse:collapse;margin:8px 0}#mau-hop td{padding:6px 0;border-top:1px solid #e5e9f1;vertical-align:top}#mau-hop td+td{text-align:right}
-#mau-hop button,.mau-hop button{display:block;width:100%;border:0;border-radius:999px;background:#eef1f6;color:#1d2433;font:inherit;padding:12px;margin-top:8px}#mau-hop button.do{background:#fde8ec;color:#b3173a}#mau-hop button.chinh{background:#1d2433;color:#fff}#mau-hop button:disabled{opacity:.45}.mau-hop input{width:100%;box-sizing:border-box;border:1px solid #d5dbe6;border-radius:14px;font:inherit;padding:11px 14px;margin-top:10px}.mau-hop .ds{max-height:46vh;overflow:auto}.mau-hop .ds button{text-align:left;border-radius:14px}#mau-giay img{display:block;width:100%;border:1px solid #d5dbe6;border-radius:8px;margin:4px 0 10px}`;
+#mau-hop button,.mau-hop button{display:block;width:100%;height:auto;border:0;border-radius:999px;background:#eef1f6;color:#1d2433;font:inherit;padding:12px;margin:8px 0 0}#mau-hop button.do{background:#fde8ec;color:#b3173a}#mau-hop button.chinh{background:#1d2433;color:#fff}#mau-hop button:disabled{opacity:.45}.mau-hop input{width:100%;box-sizing:border-box;border:1px solid #d5dbe6;border-radius:14px;font:inherit;padding:11px 14px;margin-top:10px}.mau-hop .ds{max-height:46vh;overflow:auto}.mau-hop .ds button{text-align:left;border-radius:14px}#mau-giay img{display:block;width:100%;border:1px solid #d5dbe6;border-radius:8px;margin:4px 0 10px}`;
     document.head.append(css);
     const nut = Object.assign(document.createElement('button'), { id: 'mau-nut', type: 'button', textContent: 'Bản thử' });
     const nen = Object.assign(document.createElement('div'), { id: 'mau-nen', hidden: true });
     nen.innerHTML = `<div id="mau-hop"><h3>Bản thử, dữ liệu mẫu</h3><div>Không nối Firebase thật. Mọi thứ chỉ nằm trong máy này${window.MAU_TAM ? ', đóng trang là mất' : ''}.</div>
-      <table><tr><td>Mã PIN nhân viên</td><td>Lan 1111<br>Minh 2222<br>Hà 3333</td></tr><tr><td>Mã quản lý</td><td>3337</td></tr><tr><td>Khách có sẵn</td><td>0911111111 (5 tem)<br>0922222222 (2 tem)<br>0933333333 (1 ly miễn phí)</td></tr><tr><td>Mã cửa hàng</td><td>GIEO01</td></tr></table>
-      <button type="button" data-v="ck" class="chinh">Giả ngân hàng báo có tiền</button><button type="button" data-v="giay">Xem giấy vừa in</button><div id="mau-giay"></div><button type="button" data-v="mayin"></button><button type="button" data-v="gio">Tua thêm 4 giờ</button><button type="button" data-v="mai">Sang 7:30 sáng mai</button>
+      ${QL ? '' : `<table><tr><td>Mã PIN nhân viên</td><td>Lan 1111<br>Minh 2222<br>Hà 3333</td></tr><tr><td>Mã quản lý</td><td>3337</td></tr><tr><td>Khách có sẵn</td><td>0911111111 (5 tem)<br>0922222222 (2 tem)<br>0933333333 (1 ly miễn phí)</td></tr><tr><td>Mã cửa hàng</td><td>GIEO01</td></tr></table>`}${window.MAU_SANG ? `<button type="button" data-v="sang" class="chinh">${QL ? 'Sang Quầy bán' : 'Sang Quản lý'}</button>` : ''}
+      ${QL ? '' : '<button type="button" data-v="ck" class="chinh">Giả ngân hàng báo có tiền</button><button type="button" data-v="giay">Xem giấy vừa in</button><div id="mau-giay"></div><button type="button" data-v="mayin"></button>'}<button type="button" data-v="gio">Tua thêm 4 giờ</button><button type="button" data-v="mai">Sang 7:30 sáng mai</button>
       <button type="button" data-v="lai" class="do">Xoá hết, làm lại từ đầu</button><button type="button" data-v="dong">Đóng</button></div>`;
     document.body.append(nut, nen);
     let hoi = false;
     const veMay = () => { nen.querySelector('[data-v=mayin]').textContent = May.bat ? 'Giả máy in bị tắt' : 'Bật lại máy in giả'; };
     const lai = nen.querySelector('[data-v=lai]');
-    nut.onclick = () => { hoi = false; lai.textContent = 'Xoá hết, làm lại từ đầu'; nen.querySelector('[data-v=ck]').disabled = !(typeof CK !== 'undefined' && CK && CK.ma); veMay(); $('mau-giay').textContent = ''; nen.hidden = false; };
+    nut.onclick = () => { hoi = false; lai.textContent = 'Xoá hết, làm lại từ đầu'; if (!QL) { nen.querySelector('[data-v=ck]').disabled = !(typeof CK !== 'undefined' && CK && CK.ma); veMay(); $('mau-giay').textContent = ''; } nen.hidden = false; };
     nen.onclick = async e => {
       const v = e.target === nen ? 'dong' : e.target.dataset.v;
       if (v === 'dong') nen.hidden = true;
+      if (v === 'sang') M.sang(QL ? 'quay' : 'ql');
       if (v === 'ck') { nen.hidden = true; await window.NoiKho.db.ref('bank_confirmations/' + CK.ma).set({ amount: CK.tien || tongCuoi(), at: Date.now() }); }
       if (v === 'mayin') { May.bat = !May.bat; veMay(); }
       if (v === 'giay') { const g = $('mau-giay'); g.textContent = May.giay.length ? '' : 'Chưa in gì từ lúc mở trang.'; May.giay.forEach(t => { const d = document.createElement('div'); d.textContent = t.loai + ' · ' + hm(t.luc); g.append(d); if (t.url) g.append(Object.assign(new Image(), { src: t.url })); }); }

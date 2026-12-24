@@ -1,3 +1,7 @@
+# 24/12 — Bản bấm thử gộp quầy + Quản lý — CHƯA deploy
+- `Posgieo 2.0/chay_thu/gieo_moi_dung_thu.html`: một tệp, dữ liệu mẫu, không mạng. Màn đầu chọn Quầy / Quản lý, đổi qua lại bằng nút «Bản thử»; hai bên chung một bộ dữ liệu. `quay_moi_dung_thu.html` (chỉ quầy) vẫn giữ cho e2e.
+- Sinh: `node tools/noi_kho/ban_mau/dong_goi.js` (vỏ `thu_quanlygieo_moi_v8.html` + `noi/ql_*.js`); dữ liệu cho Quản lý ở `du_lieu_ql.js`, màn chọn `chon_app.html`. Kiểm: `e2e_ban_mau_ql.js` (thường và `KHUNG=1`).
+
 # 24/12 — Quầy mới: thông báo không che nút sidebar, sidebar mở nhanh (chủ dự án góp ý) — CHƯA deploy
 - Thông báo ở màn bán bắt đầu sau nút sidebar 8px; màn khác giữ nguyên.
 - Sidebar: tấm đã vẽ nằm chờ ngoài mép trái (`#o-sdb` không còn `display:none`, dùng `inert`), danh sách chỉ dựng lại khi nội dung đổi, mở ngay lúc ngón tay chạm xuống (`moSdb`). Sửa ở `gop_y_24_12.js` mục 13, 14. Kiểm: `e2e_ban_mau_gop_y.js`.
