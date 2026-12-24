@@ -55,7 +55,7 @@ function moDa(tuMH){daNext=tuMH?'sua':'tt';daTungLy=false;daDs=tuMH?cups():thieu
   doi('<div class="muc" onclick="moTach()">', '<div class="muc" id="muc-tach" onclick="moTach()">');
   doi('<b>Tách bill</b><small>Chia bill cho từng khách</small>', '<b>Tách bill</b><small id="tach-chu">Chia bill cho từng khách</small>');
   doi('function moTach(){if(chanTangTp())return;', "function moTach(){if(lyTra()<2)return;if(chanTangTp())return;");
-  doi("$('gat-app').classList.toggle('on',app);veGy()\n}", "$('gat-app').classList.toggle('on',app);veGy();\n  const mot=lyTra()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?(soLy()<2?'Cần từ 2 ly trở lên':'Chỉ có một ly phải trả tiền'):'Chia bill cho từng khách'\n}");
+  doi("$('gat-app').classList.toggle('on',app);veGy()\n}", "$('gat-app').classList.toggle('on',app);veGy();\n  const mot=lyTra()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?(soLy()<2?'Cần từ 2 ly trở lên':'Cần từ 2 ly phải trả tiền'):'Chia bill cho từng khách'\n}");
 
   // ── 7. Bill một ly: vào thẳng chọn topping ──
   doi("AD={buoc:1,ly:null,tops:{},ht:'TIỀN MẶT',dua:0};", "const mot=lyCuaDon(donOf(deId)).length===1;AD={buoc:mot?2:1,ly:mot?0:null,tops:{},ht:'TIỀN MẶT',dua:0};");

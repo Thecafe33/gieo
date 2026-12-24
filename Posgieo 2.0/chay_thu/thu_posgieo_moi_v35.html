@@ -1688,7 +1688,7 @@ function veTT(){
   $('kh-info').innerHTML=(khach?`<div class="kh-co"><span class="chu"><b class="ten-kh">${esc(khach.ten)}</b><small>${khach.so}${khach.moi?' · thành viên mới':''} · ${khach.tem}/6 tem</small></span><button class="bo" onclick="hoiBoKhach()">✕ Bỏ</button></div><div class="tem-cham" style="padding:6px 16px 6px">${Array.from({length:6},(_,i)=>`<i class="${i<khach.tem?'on':''}"></i>`).join('')}</div>`:'')+theDoiTem();
   $('pt-cash').classList.toggle('on',pt==='cash');$('pt-bank').classList.toggle('on',pt==='bank');
   $('gat-app').classList.toggle('on',app);veGy();
-  const mot=lyTra()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?(soLy()<2?'Cần từ 2 ly trở lên':'Chỉ có một ly phải trả tiền'):'Chia bill cho từng khách'
+  const mot=lyTra()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?(soLy()<2?'Cần từ 2 ly trở lên':'Cần từ 2 ly phải trả tiền'):'Chia bill cho từng khách'
 }
 function batApp(){app=!app;veTT();toast(app?'Bán qua App: khấu trừ phí sàn '+phiApp()+'%':'Đã tắt Bán qua App')}
 // ===== v6: ô SĐT như posgieo cũ (onPhoneInput / lookupCustomer / openAddMemberPopup) =====
