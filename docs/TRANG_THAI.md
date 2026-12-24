@@ -1,3 +1,8 @@
+# 24/12 — Quầy mới: món cân được thì bắt buộc cân, một món cân nhiều phần (chủ dự án yêu cầu) — CHƯA deploy
+- Món đã gắn dụng cụ đựng: chỉ còn nút to «Cân trừ bì», không có ô gõ, ở mọi màn đếm / nấu xong / huỷ. Chưa gắn dụng cụ thì mới gõ tay.
+- «+ Cân phần khác»: cân từng khay, hũ khác nhau, mỗi lần chọn lại vật đựng, máy cộng tổng và lưu từng phần.
+- Quy tắc + hàm: `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_can.js`.
+
 # 24/12 — Quầy mới: góp ý sau lần bấm thử thứ hai (chủ dự án) — CHƯA deploy
 - Đơn tính riêng thêm topping được; ly tặng 0đ không còn thành một lần thu (hết «Chuyển khoản 0đ»); chọn ly tặng chỉ hiện món chọn được. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối.
 - Ô chọn: một kiểu duy nhất cho mọi màn (`gop_y_24_12.js` mục 10), khung bọc cũ nhường viền và mũi tên.

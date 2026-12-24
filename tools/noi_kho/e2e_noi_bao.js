@@ -37,7 +37,7 @@ const DU_LIEU = () => {
   return {
     employees_gieogieo: { e1: { fullName: 'Lan Thử', pin: '1111', active: true, payType: 'hourly', hourlyRate: 25000 }, e2: { fullName: 'Minh Thử', pin: '2222', active: true, payType: 'hourly', hourlyRate: 22000 } },
     employee_shifts_gieogieo: { s1: { employeeId: 'e1', employeeName: 'Lan Thử', businessDate: HOM_NAY, checkedInAt: gioTruoc(3) }, s2: { employeeId: 'e2', employeeName: 'Minh Thử', businessDate: HOM_NAY, checkedInAt: gioTruoc(2) } },
-    inventory_items_gieogieo: { tea: { name: 'Trà', unit: 'g', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 300, countUnitName: 'gói', packagingUnits: [{ name: 'gói', baseQty: 1000 }] } },
+    inventory_items_gieogieo: { tea: { name: 'Trà', unit: 'g', vesselIds: ['v1'], trackingMode: 'unit', stockManaged: true, active: true, currentStock: 300, countUnitName: 'gói', packagingUnits: [{ name: 'gói', baseQty: 1000 }] } },
     prep_items_gieogieo: {
       pearl: { name: 'Trân châu', unit: 'g', batchYield: 1000, batchInputs: [], currentStock: 1500, active: true, untrackedPendingDelta: -120, substitutes: [{ kind: 'prep', id: 'flan', ratio: 1 }] },
       flan: { name: 'Bánh flan', unit: 'cái', batchYield: 10, batchInputs: [], currentStock: 5, active: true }
@@ -107,14 +107,16 @@ const DU_LIEU = () => {
   await cho(() => p.evaluate(() => CB.het.length && CB.nau.length && HAN.length), 15000);
   const cb = await p.evaluate(() => ({ het: CB.het, nau: CB.nau, han: HAN, so: document.querySelector('.bnp .tr em').textContent }));
   kiem('chuông: mã đã dùng hết theo sổ', cb.het.length === 1 && cb.het[0][1] === 'STA', cb.het);
-  const toiMuon = VN().getUTCHours() >= 21;            // cuối ngày máy thôi gợi ý nấu (luật của POS)
+  const toiMuon = VN().getUTCHours() >= 21;            // cuối ngày máy thôi gợi ý nấu — theo phần lượng bán còn lại, không theo giờ cố định, nên sau 21:00 có hay không đều đúng
   kiem('chuông: không nói còn bao nhiêu trên sổ', cb.nau.every(x => !/còn ~/.test(x.join(' ')) && !/^[,· ]/.test(x[1])), cb.nau);
-  kiem('chuông: nên nấu theo nhịp bán 14 ngày', toiMuon ? cb.nau.length === 0 : cb.nau.length === 1 && /Trân châu — nấu/.test(cb.nau[0][0]), cb.nau);
+  kiem('chuông: nên nấu theo nhịp bán 14 ngày', (toiMuon && !cb.nau.length) || (cb.nau.length === 1 && /Trân châu — nấu/.test(cb.nau[0][0])), cb.nau);
   kiem('chuông: lô sắp hết hạn', cb.han.length === 1 && /LO1/.test(cb.han[0][1]), cb.han);
   kiem('chuông: số trên biểu tượng = tổng việc thật', cb.so === String(cb.het.length + cb.nau.length + cb.han.length), cb.so);
   await p.evaluate(() => moCb()); await anh('chuong');
   await p.evaluate(() => chuaHet(0));
-  await p.fill('#can-so', '50'); await p.evaluate(() => luuCanLai());
+  kiem('chưa hết: món cân được thì chỉ có nút cân, không có ô gõ', await p.evaluate(() => !$('can-o').offsetParent && !!document.querySelector('#o-canlai .oc-nut')), '');
+  await p.click('#o-canlai .oc-nut'); await cho(() => p.evaluate(() => !$('o-can').classList.contains('an')));
+  await p.evaluate(() => { '250'.split('').forEach(canPhim); canXong(); }); await p.evaluate(() => luuCanLai());      // 250 − 200 g bì
   kiem('chưa hết: bắt buộc ghi lý do', await p.evaluate(() => !$('o-canlai').classList.contains('an')), '');
   await p.fill('#can-gc', 'rót ít hơn công thức'); await p.evaluate(() => luuCanLai()); await pin('1111');
   await cho(async () => (await rest('GET', 'active_units_gieogieo/tea/A/unitBase')) === 50);

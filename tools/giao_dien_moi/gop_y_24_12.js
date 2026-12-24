@@ -168,6 +168,9 @@ function conPhutAddon(d){`);
 .tach.tang{opacity:.6;cursor:default}.tach.tang .tick{visibility:hidden}
 .bill .nhom-b.tang,.nhom-b.tang{border-color:#cfd6df!important}.nhom-b.tang .dau{color:#475569!important}
 /* 2. Dán tem gia hạn */
+/* Góc bo: nút, ô một hàng = viên thuốc; khối chứa = 26px */
+.can-che button,.luoi-dm button,#m-ca .ca-chon,#m-cp .luoi-dm button,#m-cp #cp-dm button{border-radius:999px}
+#m-ca .ca-chon{padding:0 20px}#m-ca .lech,.ca-go{border-radius:26px}.ca-go .tron{border-radius:50%}
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}
 .dan-tem canvas{display:block;width:100%;max-width:270px;margin:0 auto;border-radius:8px;background:#fff;box-shadow:0 3px 12px #0f172a26}

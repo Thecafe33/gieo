@@ -17,7 +17,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v35.html` (mới nhất; v33 = v32 + lớ
 | `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
 | `ql_nl.v1.js` (Quản lý) | Form nguyên liệu: quy cách to bọc quy cách nhỏ, chọn chỗ đếm và chỗ nhập giá, thẻ ảnh vỏ gốc và dụng cụ (dùng chung cho form bán thành phẩm, chọn tối đa 5). Ảnh tải ở Danh mục ▸ Bì cân: có Storage thì tải lên đúng đường app cũ, không thì nhúng vào dữ liệu (≤ 140 KB); thay ảnh không xoá file cũ. Kiểm: `tools/noi_ql/e2e_ql_kho.js` |
 | `noi_them.v1.js` | Mở két tay (lý do + người mở, ghi `cash_drawer_logs_gieogieo`); chỉ tiêu ngày / tháng từ `staff_target_config_gieogieo` (viên đầu màn + hộp chuông, chỉ hiện %); phí bán qua App chỉnh ở menu (khoá `appFeeSettings_gieogieo`). Lịch sử tra cả tuần ở `noi_don`. Kiểm: `tools/noi_kho/e2e_noi_them.js` (16 mục) |
-| `noi_can.v1.js` | Thẻ cân có ảnh dụng cụ / bì gốc; giao ca, hao hụt, cân lại chỉ hiện vật đựng của đúng món (chưa gắn thì hiện tất cả, kèm lời nhắc); đơn vị không cân được (vd ml chưa có tỷ trọng) thì gõ tay. Kiểm: `tools/noi_kho/e2e_noi_can.js` (9 mục) |
+| `noi_can.v1.js` | Thẻ cân có ảnh dụng cụ / bì gốc; giao ca, hao hụt, cân lại chỉ hiện vật đựng của đúng món (chưa gắn thì gõ tay); đơn vị không cân được (vd ml chưa có tỷ trọng) thì gõ tay. Kiểm: `tools/noi_kho/e2e_noi_can.js` (9 mục) |
 | `noi_goiy.v1.js` + `pos_goiy_goc.v1.js` | Gợi ý bán thêm: luật nguyên văn `pos_assist.v1.js` (`node tools/noi_kho/trich_goiy.js`), cấu hình `sales_assist_config_gieogieo`, nhật ký gợi ý, hồ sơ thói quen khách. Kiểm: `tools/noi_kho/e2e_noi_goiy.js` (15). Giỏ và thanh toán hiện một dòng gọn, bấm «+N» mới bung đủ |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
@@ -226,3 +226,12 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js`.
 - **Ly 0đ không phải một lần thu**: không vào danh sách tách bill, không có trong `splitGroups`; trên bill nằm ở khối «Ly tặng». «Tách bill» cần từ hai ly phải trả tiền. Đơn 0đ không mở chuyển khoản.
 - **Chọn ly tặng** (`moQua`): chỉ hiện món chọn được, không còn dòng mờ «Vượt trần…».
 - Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_gop_y.js`.
+
+## Món cân được thì bắt buộc cân (24/12, chủ dự án yêu cầu)
+- **Cân được** = món đã gắn dụng cụ (`vesselIds`) hoặc bì gốc, và đơn vị quy được ra gam: `NoiKho.canDuoc({itemId|prepId})` (gọi `await NoiKho.napCan()` trước khi vẽ màn; đọc hỏng thì báo lỗi, không lùi về gõ tay). Món đó CHỈ có nút to «Cân trừ bì»; chưa gắn dụng cụ mới có ô gõ. Như POS đang chạy ở bước giao ca, nay áp cho mọi màn: kiểm kê đầu / cuối ca, đếm bán thành phẩm, cân nhóm dễ nhầm, «Chưa hết — cân lại», cân lại việc được giao, nấu xong, huỷ lô, huỷ món không tem theo gam, kiểm kê Kho. Đã bỏ «Nhập tay, không cân» trong thẻ cân.
+- **Nhiều phần, nhiều vật đựng**: «+ Cân phần khác» cộng phần vừa cân rồi quay về chọn vật đựng (không giữ khay cũ, tránh trừ nhầm bì). Danh sách từng phần (vật, bì, số trên cân) lưu vào `weighings` / `batchWeighings`.
+- **Gói chưa mở** không cân: món đếm theo tổng có thêm ô «Số gói chưa mở» (× quy cách). Phải đủ cả hai số mới tính là đã đếm (không còn gói thì ghi 0). Hết phần đang mở thì bấm «Đã hết» / «Không có phần đang mở».
+- Vẫn gõ số: món đếm cái, nhận hàng, bán thành phẩm đơn vị ml, sửa sản lượng (có mã quản lý).
+- Hàm dùng chung: `khungCan`, `dongSo`, `noiSo`, `lanCan` (`noi_can.v1.js`); phần Kho sửa trong `tools/noi_kho/che_so_kho.js`. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_can.js`, `tools/noi_kho/e2e_noi_can.js`.
+
+**Góc bo** (chủ dự án góp ý 24/12): nút và ô một hàng = viên thuốc 999px, thẻ / khối chứa = 26px, hộp nổi = 36px. Phần Kho ghi đè trong `che_so_kho.js` (`khung`), phần quầy ở `gop_y_24_12.js`.

@@ -95,7 +95,7 @@
     ]);
     PREP_VESSELS_CACHE_POS = [];
     PREP_BATCHES_CACHE_POS = [];
-    await ensurePrepVesselsPOS(true);
+    await Promise.all([ensurePrepVesselsPOS(true), ensureOriginalPacksPOS(true)]);     // biết món nào cân được trước khi vào màn (món cân được thì không có ô gõ tay)
     await loadPrepBatchesPOS();
 
     for (const t of CHAN) if (window[t] === chua) window[t] = gocVo[t];

@@ -295,11 +295,12 @@
 
   // ── Đếm hàng (giao ca, kiểm kê) ─────────────────────────────────────────
   const soGo = i => { const v = i.value.trim().replace(/\s/g, ''); return v === '' ? null : Number(v.replace(',', '.')); };
-  const dongSo = (ten, cho2, dv, k) => `<div class="dem-l"><div class="ca-row"><span><b>${esc(ten)}</b><small>${esc(cho2)}</small></span>${dv === 'g' ? `<button class="chip-nut dam" data-ten="${esc(ten)}" onclick="canDem(this,this.dataset.ten)">Cân trừ bì</button>` : ''}</div>
-    <div class="o-nhap o-dv"><input data-k="${k}" inputmode="decimal" placeholder="Đếm được..." aria-label="Số đếm ${esc(ten)}" oninput="soDem()"><em>${esc(dv)}</em></div></div>`;
+  // Món đã gắn dụng cụ thì chỉ có nút cân, chưa gắn mới có ô gõ (noi_can.v1.js).
+  const dongSo = (l, i) => N.dongSo({ ma: 'k' + i, itemId: l.itemId, ten: l.itemName, phu: l.locationName || '', dv: l.unit, thuoc: `data-k="${i}" oninput="soDem()"` });
   function manSo(tua, phu, lines, nut, chan, thoat, xong) {
-    caTrang(tua, `<div class="ca-phu">${phu}</div><div class="the">${lines.map((l, i) => dongSo(l.itemName, l.locationName || '', l.unit, i)).join('')}</div>`,
+    caTrang(tua, `<div class="ca-phu">${phu}</div><div class="the">${lines.map(dongSo).join('')}</div>`,
       chan + `<button class="nut" id="dem-ok" disabled>${nut}</button>`, thoat);
+    N.noiSo();
     $('dem-ok').onclick = chay(async () => {
       const so = lines.map((l, i) => soGo($('ca-cuon').querySelector(`input[data-k="${i}"]`)));
       if (so.some(x => x === null || !Number.isFinite(x) || x < 0)) return toast('Có ô đếm chưa hợp lệ');
@@ -318,10 +319,11 @@
     if (await L.canDem('mo')) return lyDau();
     const lines = await window.computeShiftInventoryCountLinesPOS('open');
     if (!lines.length) return dauCaThat(4);
+    await N.napCan();
     if (lines.some(l => l.mode === 'tem')) return manKiemKe('open', lines);       // Engine 2 giao thêm món cân theo mã
     manSo('Kiểm kê đầu ca', 'Đếm các nguyên liệu Quản lý chọn kiểm mỗi ca.', lines, 'Xác nhận kiểm kê', chamBuoc(2, 3, 'dauCa'), undefined,
       so => kyMo('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
-        await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: [] })), e);
+        await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: N.lanCan('k' + i) })), e);
         await dauCaThat(4);
       }));
   }
@@ -617,7 +619,7 @@
   async function napBtp() {
     let ds;
     try {
-      await N.guiHet();
+      await N.guiHet(); await N.napCan();
       ds = (await P.computePrepCountLinesPOS()).filter(l => l.activeBatches.length);
       await soRT(ds);
     } catch (e) { return toast('Chưa đếm được — ' + e.message); }
@@ -632,20 +634,20 @@
       <div class="the"><div class="the-t"><b>${esc(l.prepName)}</b><span class="tag">${l.activeBatches.length} lô</span></div>${l.activeBatches.map(b => {
         const v = l.batchQty[b.id], het = v === 0, can = v !== null && !het;
         return `<div class="dem-l"><div class="ca-row"><span><b>Mã lô ${esc(b.batchCode || b.id)}</b></span>${can ? `<span class="bt-tt can">✓ Đã cân ${fmtG(v)} ${esc(l.unit || '')}</span>` : het ? `<span class="bt-tt het">${quaHan(b) ? '✕ Quá hạn — bỏ' : '✓ Đã báo hết'}</span>` : '<span class="bt-tt">Chưa làm</span>'}</div>
-        ${quaHan(b) ? '' : `<div class="hai btp-nut"><button class="bt-can ${can ? 'chon' : ''} ${het ? 'mo' : ''}" data-can="${esc(b.id)}">${can ? '✓ Cân lại' : 'Cân trừ bì'}</button><button class="bt-het ${het ? 'chon' : ''}" data-het="${esc(b.id)}">${het ? '✓ Hết / mất tem' : 'Báo hết / không thấy tem'}</button></div>`}</div>`;
+        ${quaHan(b) ? '' : `${het ? '' : `<div class="oc">${N.khungCan({ nut: `data-can="${esc(b.id)}"`, v: can ? v : null, dv: l.unit, lan: l.batchWeighings[b.id], duoc: N.canDuoc({ prepId: l.prepId }) })}</div>`}<button class="oc-phu ${het ? 'chon' : ''}" data-het="${esc(b.id)}">${het ? '✓ Hết / mất tem' : 'Báo hết / không thấy tem'}</button>`}</div>`;
       }).join('')}</div>`,
       chanKc(5) + `<button class="nut" id="btp-ok" ${du ? '' : 'disabled'}>${du ? (cuoi ? 'Xác nhận & tiếp tục' : 'Loại tiếp theo') : 'Cân hoặc báo hết đủ các lô'}</button>`);
     const ve = () => { const y = $('ca-cuon').scrollTop; veBtpThat(); $('ca-cuon').scrollTop = y; };
     const lui = $('btp-lui'); if (lui) lui.onclick = () => { btpO--; veBtpThat(); };
     $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => {
       const id = n.dataset.can, b = l.activeBatches.find(x => x.id === id);
-      N.can({ prepId: l.prepId, ten: l.prepName + ' · lô ' + (b.batchCode || ''), onXong: g => { l.moc[id] = mocLo(l.prepId, id); l.batchQty[id] = r2(g); ve(); } });
+      N.can({ prepId: l.prepId, ten: l.prepName + ' · lô ' + (b.batchCode || ''), onXong: (g, lan) => { l.moc[id] = mocLo(l.prepId, id); l.batchQty[id] = r2(g); l.batchWeighings[id] = lan; ve(); } });
     }; });
     $('ca-cuon').querySelectorAll('[data-het]').forEach(n => { n.onclick = async () => {
       const id = n.dataset.het, b = l.activeBatches.find(x => x.id === id);
       if (l.batchQty[id] !== 0 && (Number(b.qtyRemaining) || 0) > 0.005 && N.hoiLai
         && !await N.hoiLai('Đổ bỏ lô ' + sach(b.batchCode) + '?', 'Trên sổ lô này vẫn còn hàng. Báo hết là đổ bỏ toàn bộ phần còn lại và ghi hao hụt. Còn khay / hũ thì bấm «Quay lại» rồi cân.', 'Đổ bỏ hết')) return;
-      l.moc[id] = null; l.batchQty[id] = l.batchQty[id] === 0 ? null : 0; ve();
+      l.moc[id] = null; l.batchQty[id] = l.batchQty[id] === 0 ? null : 0; l.batchWeighings[id] = []; ve();
     }; });
     $('btp-ok').onclick = chay(async () => {
       const luc = Date.now();
@@ -709,6 +711,7 @@
     if (await L.canDem('dong')) return lyCuoi(() => kiemKeCuoi());
     const lines = await window.computeShiftInventoryCountLinesPOS('close');
     if (!lines.length) return kcThat(7);
+    await N.napCan();
     manKiemKe('close', lines);
   }
   function manKiemKe(pha, lines) {
@@ -718,14 +721,15 @@
       if (!v || v.finishedDebt || v.discardPending) { u.gone = true; u.baseline = null; return; }
       u.gone = false; u.baseline = Math.round((Number(v.unitBase) || 0) * 100) / 100; u.baselineSig = U.shift.absSig(v); u.countedAt = nowIso();
     };
-    // Số gam trên cân quy ra đơn vị của món (ml cần tỷ trọng). Không quy được thì không có nút cân — đúng POS đang chạy.
-    const heSo = l => P.posItemWeighFactor(N.du.items[l.itemId]);
-    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l.itemName, l.locationName || '', l.unit, i)}</div>` :
+    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l, i)}</div>` :
       `<div class="the"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${l.units.map((u, j) =>
-        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span><span style="display:flex;gap:6px">${heSo(l) ? `<button class="chip-nut dam" data-bi="${i}_${j}">Cân trừ bì</button>` : ''}<button class="chip-nut" data-mat="${i}_${j}">Không thấy mã</button></span></div>
-        <div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div></div>`).join('')}</div>`).join('');
+        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span></div>
+        <div data-khung="${i}_${j}">${N.canDuoc({ itemId: l.itemId }) ? `<input type="hidden" data-u="${i}_${j}"><div class="oc" data-oi="${i}_${j}"></div>`
+          : `<div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div>`}</div>
+        <button class="oc-phu" data-mat="${i}_${j}">Không thấy mã</button></div>`).join('')}</div>`).join('');
     caTrang(mo ? 'Kiểm kê đầu ca' : 'Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${than}`,
       (mo ? chamBuoc(2, 3, 'dauCa') : chanKc(6)) + '<button class="nut" id="kk-ok" disabled>Xác nhận kiểm kê</button>');
+    N.noiSo();
     const xet = kkXet = () => {
       if (!$('kk-ok')) return;
       $('kk-ok').disabled = lines.some((l, i) => l.mode !== 'tem' ? !$('ca-cuon').querySelector(`input[data-k="${i}"]`).value.trim()
@@ -737,16 +741,20 @@
       u.weighings = [];                                              // gõ tay: không có lần cân nào
       u.doc = moc(l, u).catch(() => { u.baseline = null; }); xet();
     }); });
-    $('ca-cuon').querySelectorAll('[data-bi]').forEach(n => { n.onclick = () => {
-      const [i, j] = n.dataset.bi.split('_').map(Number), l = lines[i], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
-      if (l.units[j].state === 'missing') return toast('Mã đang đánh dấu không thấy');
-      N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + l.units[j].code, onXong: (g, lan) => {
-        o.value = g; o.dispatchEvent(new Event('input')); l.units[j].weighings = lan.map(x => ({ ...x })); } });
-    }; });
+    const veCanMa = khung => {
+      const [i, j] = khung.dataset.oi.split('_').map(Number), l = lines[i], u = l.units[j], o = khung.previousElementSibling;
+      khung.innerHTML = N.khungCan({ nut: `data-bi="${i}_${j}"`, v: Number.isFinite(u.weighed) ? u.weighed : null, dv: l.unit, lan: u.weighings });
+      // Bao / hũ cạn đặt lên cân ra đúng bì là 0 — vẫn là số cân, không cần gõ.
+      khung.querySelector('[data-bi]').onclick = () => N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + u.code, allowZero: true, onXong: (g, lan) => {
+        o.value = g; o.dispatchEvent(new Event('input')); u.weighings = lan.map(x => ({ ...x })); veCanMa(khung); } });
+    };
+    $('ca-cuon').querySelectorAll('[data-oi]').forEach(veCanMa);
     $('ca-cuon').querySelectorAll('[data-mat]').forEach(n => { n.onclick = () => {
       const [i, j] = n.dataset.mat.split('_').map(Number), u = lines[i].units[j], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
-      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; u.weighings = []; o.value = ''; o.disabled = bat;
-      n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('dam', bat); xet();
+      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; u.weighings = []; o.value = '';
+      const khung = $('ca-cuon').querySelector(`[data-khung="${i}_${j}"]`), oi = khung.querySelector('[data-oi]');
+      khung.hidden = bat; if (oi) veCanMa(oi);
+      n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('chon', bat); xet();
     }; });
     const seed = 'k' + Date.now().toString(36);
     N.kiemKe = { lines, moc: (i, j) => moc(lines[i], lines[i].units[j]) };   // engine hỏi lại mốc qua đây
@@ -757,7 +765,7 @@
         if (l.mode !== 'tem') {
           const so = soGo($('ca-cuon').querySelector(`input[data-k="${i}"]`));
           if (!Number.isFinite(so) || so < 0 || (P.shiftInventoryCountIntegerPOS(l.unit) && !Number.isInteger(so))) return toast('Số đếm chưa hợp lệ: ' + l.itemName);
-          out.push({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so, countedAt: nowIso(), weighings: [] });
+          out.push({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so, countedAt: nowIso(), weighings: N.lanCan('k' + i) });
           continue;
         }
         for (const u of l.units) {
@@ -982,24 +990,25 @@
   });
   // Mỗi món một thẻ: bán thành phẩm cân từng lô đang mở; nguyên liệu nhập tổng (cả gói chưa mở), ghi sẵn các mã đang mở.
   async function veNhom(t) {
+    await N.napCan();
     const me = (t.items || []).some(x => x.kind === 'prep') ? await P.computePrepCountLinesPOS() : [];
     const ds = await Promise.all((t.items || []).map(async x => {
       if (x.kind === 'prep') {
         const lo = (me.find(l => l.prepId === x.id) || {}).activeBatches || [];
-        return { x, o: lo.length ? lo.map(b => 'Mã lô ' + (b.batchCode || b.id)) : ['Tổng đang có'], phu: lo.length ? 'Cân từng lô đang mở' : 'Không thấy lô đang mở — nhập 0 nếu hết' };
+        return { x, o: lo.length ? lo.map(b => 'Mã lô ' + (b.batchCode || b.id)) : ['Tổng đang có'], phu: lo.length ? 'Cân từng lô đang mở' : 'Không thấy lô đang mở — hết thì ghi 0' };
       }
       const ma = Object.values((await U.units.ref(x.id).once('value')).val() || {}).map(u => u.code).filter(Boolean);
       return { x, o: ['Tổng đang có'], phu: 'Gồm cả gói chưa mở' + (ma.length ? ' · đang mở: ' + ma.join(', ') : '') };
     }));
-    caTrang('Cân nhóm dễ nhầm', `<div class="ca-phu">${esc(nhomTen(t))} — ${esc(nhomAi(t))}. Cân lúc không pha chế. Chỉ để kiểm tra, không đổi kho.</div>${ds.map((d, i) => `<div class="the"><div class="the-t"><b>${esc(sach(d.x.name))}</b></div><div class="ca-phu">${esc(sach(d.phu))}</div>${d.o.map((ten, j) => `
-      <div class="dem-l"><b>${esc(sach(ten))}</b><div class="o-nhap o-dv"><input data-o="${i}" id="nh-${i}-${j}" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><em>${esc(sach(d.x.unit || ''))}</em></div>${d.x.unit === 'g' ? `<div class="hai btp-nut" style="grid-template-columns:1fr"><button class="bt-can" data-can="nh-${i}-${j}">Cân trừ bì</button></div>` : ''}</div>`).join('')}</div>`).join('')}`,
+    caTrang('Cân nhóm dễ nhầm', `<div class="ca-phu">${esc(nhomTen(t))} — ${esc(nhomAi(t))}. Cân lúc không pha chế. Chỉ để kiểm tra, không đổi kho.</div>${ds.map((d, i) => `<div class="the"><div class="the-t"><b>${esc(sach(d.x.name))}</b></div><div class="ca-phu">${esc(sach(d.phu))}</div>${d.o.map((ten, j) =>
+      N.dongSo({ ma: `nh-${i}-${j}`, [d.x.kind === 'prep' ? 'prepId' : 'itemId']: d.x.id, ten: sach(ten), dv: sach(d.x.unit || ''), cho: '0', thuoc: `data-o="${i}" id="nh-${i}-${j}"` })).join('')}</div>`).join('')}`,
       `<button class="nut" id="nh-ok">Xác nhận</button>`, 'veCa()');
-    $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => { const x = ds[Number(n.dataset.can.split('-')[1])].x; N.can({ [x.kind === 'prep' ? 'prepId' : 'itemId']: x.id, ten: 'Cân nhóm dễ nhầm · ' + sach(x.name), onXong: g => { $(n.dataset.can).value = Math.round(g * 100) / 100; } }); }; });
+    N.noiSo();
     $('nh-ok').onclick = () => {
       const counts = {};
       for (let i = 0; i < ds.length; i++) {
         const o = [...$('ca-cuon').querySelectorAll(`[data-o="${i}"]`)].map(n => n.value.trim().replace(',', '.'));
-        if (o.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return toast('Cân đủ các món trong danh sách — hết thì nhập 0');
+        if (o.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return toast('Cân đủ các món trong danh sách — hết thì bấm «Đã hết» hoặc nhập 0');
         counts[ds[i].x.id] = Math.round(o.reduce((a, v) => a + Number(v), 0) * 100) / 100;
       }
       N.xinKy(nhomTen(t), t.assigneeName ? 'Nhập PIN của ' + sach(t.assigneeName) + '.' : 'Nhập PIN người cân.', false, chay(async e => {

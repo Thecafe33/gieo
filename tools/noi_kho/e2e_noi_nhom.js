@@ -30,7 +30,8 @@ const HOM_NAY = khoa(VN()), HOM_QUA = khoa(VN(Date.now() - 86400000));
 const E2 = 'duty_digests_gieogieo/_engine2';
 const caLam = (id, ten, ngay, ra) => ({ employeeId: id, employeeName: ten, businessDate: ngay, roles: ['barista'], checkedInAt: new Date(Date.now() - (ra ? 86400000 : 3600000)).toISOString(), checkedOutAt: ra ? new Date(Date.now() - 50000000).toISOString() : null });
 const DU_LIEU = () => ({
-  inventory_items_gieogieo: { tea: { name: 'Trà', unit: 'g', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 1000, nhomDeNham: 'Cốt', packagingUnits: [{ name: 'gói', baseQty: 1000 }] } },
+  inventory_items_gieogieo: { tea: { name: 'Trà', unit: 'g', vesselIds: ['v1'], trackingMode: 'unit', stockManaged: true, active: true, currentStock: 1000, nhomDeNham: 'Cốt', packagingUnits: [{ name: 'gói', baseQty: 1000 }] } },
+  prep_vessels_gieogieo: { v1: { name: 'Khay thử', variants: [{ id: 'a', label: 'Mặc định', tareG: 200 }] } },
   prep_items_gieogieo: { sg: { name: 'Cốt sữa gạo', unit: 'g', currentStock: 500, active: true, nhomDeNham: 'Cốt' } },
   prep_batches_gieogieo: Object.fromEntries([['b1', 'SG-01'], ['b2', 'SG-02']].map(([id, ma]) => [id, { prepId: 'sg', prepName: 'Cốt sữa gạo', unit: 'g', status: 'active', qtyInitial: 250, qtyRemaining: 250, unitBase: 250, batchCode: ma, finishedAt: new Date(Date.now() - 7200000).toISOString(), expiresAt: new Date(Date.now() + 36000000).toISOString() }])),
   employees_gieogieo: { e1: { fullName: 'Chi Thử', pin: '1111', active: true }, e2: { fullName: 'Minh Thử', pin: '2222', active: true } },
@@ -100,7 +101,12 @@ const DU_LIEU = () => ({
   await anh('nhom-can');
   await bam('#nh-ok'); await ngu(300);
   kiem('chưa cân đủ thì không hỏi PIN', await p.evaluate(() => $('o-pin').classList.contains('an')), null);
-  await nhapO('nh-0-0', '200'); await nhapO('nh-0-1', '290'); await nhapO('nh-1-0', '1000');
+  await nhapO('nh-0-0', '200'); await nhapO('nh-0-1', '290');
+  kiem('món cân được: nút cân + ô đếm gói chưa mở, không có ô gõ gam', await p.evaluate(() => $('nh-1-0').type === 'hidden' && !!document.querySelector('[data-oc="nh-1-0"] .oc-nut') && !!document.querySelector('[data-oc="nh-1-0"] .oc-goi input') && $('nh-0-0').type !== 'hidden'), await chu());
+  await bam('[data-oc="nh-1-0"] .oc-nut'); await ngu(500); await p.evaluate(() => { '200'.split('').forEach(canPhim); canXong(); });      // gói đang mở đã cạn: đúng bằng bì
+  await bam('#nh-ok'); await ngu(300);
+  kiem('cân rồi mà chưa đếm gói chưa mở: chưa cho xác nhận', await p.evaluate(() => $('o-pin').classList.contains('an') && $('nh-1-0').value === ''), null);
+  await p.evaluate(() => { const o = document.querySelector('[data-oc="nh-1-0"] .oc-goi input'); o.value = '1'; o.dispatchEvent(new Event('input')); });      // + 1 gói 1.000 g
   await bam('#nh-ok'); await pin('2222');
   await ngu(500);
   kiem('người khác (Minh) không xác nhận được', (await viec())[0].pending === true, await viec());

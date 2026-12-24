@@ -2972,7 +2972,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #khoTxScreen .hh-chip{display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:800;background:rgba(255,255,255,.8);border:1.5px solid color-mix(in srgb,var(--c) 18%,#fff);color:var(--hh-sub);margin-left:4px}
 #khoTxScreen .hh-chip.bad{color:#a8453a;border-color:#e6cfcb}
 /* nút lô huỷ — ĐỒNG BỘ bước kết ca (đếm BTP): viên thuốc bo tròn hết cỡ, 14,5px/800 */
-#khoTxScreen .hh-row3{display:flex;gap:8px;margin-top:12px}
+#khoTxScreen .hh-row3{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#khoTxScreen .hh-pl[id$="_weigh"]{flex:1 0 100%;min-height:72px;font-size:19px}#khoTxScreen .hh-pl[id$="_weigh"].dark{background:var(--gd);border-color:var(--gd)}#khoTxScreen .hh-pl[id$="_weigh"].out{min-height:48px;font-size:15px}
 #khoTxScreen .hh-pl{flex:1;min-width:0;padding:19px 4px;border-radius:999px;font:800 14.5px 'Google Sans',sans-serif;cursor:pointer;border:1.5px solid #1f1f1f;background:#fff;color:#1f1f1f;white-space:nowrap;line-height:1.1}
 #khoTxScreen .hh-pl.dark{background:#1f1f1f;color:#fff}
 #khoTxScreen .hh-pl.soft{border:none;background:#f1eee4;color:#8a5a5a;font-size:13.5px}
@@ -3126,7 +3126,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .kho-tiles .kho-tile-badge{top:auto;bottom:12px;left:12px;right:auto;text-align:center;line-height:25px}
 .kho-tile-go{color:var(--gd)}
 #khoTxScreen .hh-w,#poReceiveScreen .rc-w,.ds-sheet{border-radius:32px}
-#khoTxScreen .hh-pl,#khoTxScreen .hh-tile,#khoTxScreen .hh-row,.ds-sheet-list button{border-radius:22px!important}
+#khoTxScreen .hh-pl,#khoTxScreen .hh-row,#khoTxScreen .hh-chk,#khoTxScreen .hh-pin .wal-input-group,.ds-sheet-list button,.ds-sheet .ds-sheet-search input{border-radius:999px!important}#khoTxScreen .hh-chk,#khoTxScreen .hh-pin .wal-input-group{padding-left:20px}#khoTxScreen .hh-pin,#prepBatchBody div[style*="border-radius:16px"]{border-radius:26px!important}
 :is(#stockUseBody,#reportMissingLabelBody,#stockLabelBody,#stockCountBody,#refillBody,#poReceiveBody,#stockScanSheetBody) div:is([style*="border-radius:12px"],[style*="border-radius:14px"],[style*="border-radius:16px"]){border-radius:22px!important}
 :is(#stockCountBody,#stockUseBody,#reportMissingLabelBody,#stockLabelBody,#stockScanSheetBody,#refillBody) :is(input,select){min-width:0}
 #stockScanSheetBody{border-radius:34px!important}
@@ -3136,8 +3136,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #demo-scan button{display:flex;justify-content:space-between;color:var(--gd);background:var(--gl);border:0;width:100%;font-size:16px;margin-top:9px;padding:14px;cursor:pointer}
 #demo-scan button:last-child{justify-content:center;background:var(--gd);color:white}
 #demo-scan p{color:var(--gt);font-size:14px;margin:6px 0 16px}
-#stockUseBody button[onclick^="scanTo"],#stockCountBody button[onclick="stockCountScan()"]{border-radius:30px!important}
-#khoTxScreen .hh-tile{border-radius:30px!important}
+#stockUseBody button[onclick^="scanTo"]{border-radius:26px!important}#stockCountBody button[onclick="stockCountScan()"]{border-radius:999px!important}#stockCountBody button[onclick="stockCountScan()"]&gt;span:first-child{border-radius:50%!important}#prepBatchBody .wal-input-group{border-radius:999px!important}
+#khoTxScreen .hh-tile{border-radius:26px!important}
 #poReceiveScreen .rc-cta,#poReceiveScreen .rc-units button.on{background:var(--gd);border-color:var(--gd)}
 #khoTxScreen .hh-tile .ic{background:var(--gl)}
 #khoTxScreen .hh-tile.primary .ic{background:#ffffff26}
@@ -4001,15 +4001,14 @@ function openPrepFinishForm(batchId) {
       &lt;div style="font-size:13px;color:#5f6875;margin-bottom:10px;"&gt;Bắt đầu lúc ${fmtDateTimeShort(b.startedAt)} · ${Number(b.batchRatio).toLocaleString('vi-VN')} mẻ&lt;/div&gt;
       &lt;div class="wal-input-label" style="margin:0 0 6px;"&gt;Thực tế thu được (cân/đong)&lt;/div&gt;
       ${prepCanWeighPOS(b.prepId)
-        ? weighBtnWide('openPrepFinishWeigh()', 'Cân cả khay vừa nấu', 'Đặt nguyên khay/nồi lên cân — máy tự trừ bì') + '&lt;div style="height:9px;"&gt;&lt;/div&gt;'
+        ? '&lt;div id="prepFinishWeighBtn"&gt;' + weighBtnWide('openPrepFinishWeigh()', 'Cân trừ bì', 'Chia nhiều khay, nồi thì cân từng cái — máy tự cộng') + '&lt;/div&gt;'
         : prepWeighHintHTML(b.prepId)}
-      &lt;div class="wal-input-group" style="margin-bottom:2px;display:flex;align-items:center;gap:8px;"&gt;
-        ${prepCanWeighPOS(b.prepId) ? '&lt;span style="font-size:13px;color:#5f6875;font-weight:600;flex-shrink:0;"&gt;hoặc&lt;/span&gt;' : ''}
+      &lt;div class="wal-input-group" style="margin-bottom:2px;display:${prepCanWeighPOS(b.prepId) ? 'none' : 'flex'};align-items:center;gap:8px;"&gt;
         &lt;input id="prepFinishQty" type="number" inputmode="decimal" step="0.01" placeholder="Gõ tay số đã cân" oninput="onPrepFinishQtyInput(true)" style="flex:1;"&gt;
         &lt;span style="font-size:13px;font-weight:700;color:var(--gd);white-space:nowrap;"&gt;${b.unit || ''}&lt;/span&gt;
       &lt;/div&gt;
       &lt;div id="prepFinishWeighInfo"&gt;&lt;/div&gt;
-      &lt;div style="font-size:13px;color:#5f6875;margin:4px 2px 0;"&gt;&lt;b&gt;Cân/đong rồi gõ số thật.&lt;/b&gt; Số này là số cộng vào kho VÀ là số dùng để tính giá vốn mỗi ${b.unit || 'đơn vị'}.&lt;/div&gt;
+      &lt;div style="font-size:13px;color:#5f6875;margin:4px 2px 0;"&gt;&lt;b&gt;${prepCanWeighPOS(b.prepId) ? 'Số lấy từ cân.' : 'Đong rồi gõ số thật.'}&lt;/b&gt; Số này là số cộng vào kho VÀ là số dùng để tính giá vốn mỗi ${b.unit || 'đơn vị'}.&lt;/div&gt;
       &lt;div id="prepFinishCompare"&gt;&lt;/div&gt;
       ${renderPinInput('prepFinishStaff')}
     &lt;/div&gt;
@@ -4033,6 +4032,7 @@ function openPrepFinishWeigh() {
       if (el) el.value = total;
       const info = document.getElementById('prepFinishWeighInfo');
       if (info) info.innerHTML = weighSummaryHTML(lines, b.unit, 'openPrepFinishWeigh()');
+      const nut = document.getElementById('prepFinishWeighBtn'); if (nut) nut.style.display = 'none';
       onPrepFinishQtyInput();
     },
     onManual: () =&gt; { const el = document.getElementById('prepFinishQty'); if (el) el.focus(); }
@@ -4381,10 +4381,10 @@ function weighBtnHTML(onclickExpr, size) {
 // Nút cân CHÍNH — to, đầy dòng, có câu giải thích bên dưới. Dùng ở chỗ cân là
 // việc chính; ô gõ tay lùi xuống thành phương án phụ, đúng thứ tự thật.
 function weighBtnWide(onclickExpr, label, sub) {
-  return `&lt;button type="button" onclick="${onclickExpr}" style="width:100%;padding:13px 14px;background:var(--gl);color:var(--gm);border:1.5px solid var(--gd);border-radius:14px;font-family:'Google Sans',sans-serif;cursor:pointer;text-align:left;display:flex;align-items:center;gap:11px;"&gt;
+  return `&lt;button type="button" onclick="${onclickExpr}" style="width:100%;min-height:72px;padding:12px 24px;background:var(--gd);color:#fff;border:0;border-radius:999px;font-family:'Google Sans',sans-serif;cursor:pointer;text-align:left;display:flex;align-items:center;gap:11px;"&gt;
       ${icScalePOS(24)}
       &lt;span style="flex:1;min-width:0;"&gt;
-        &lt;span style="display:block;font-size:14.5px;font-weight:700;"&gt;${label}&lt;/span&gt;
+        &lt;span style="display:block;font-size:19px;font-weight:700;"&gt;${label}&lt;/span&gt;
         ${sub ? `&lt;span style="display:block;font-size:13px;font-weight:500;opacity:.9;margin-top:1px;"&gt;${sub}&lt;/span&gt;` : ''}
       &lt;/span&gt;
       &lt;span style="font-size:17px;opacity:.55;"&gt;&amp;rsaquo;&lt;/span&gt;
@@ -4763,7 +4763,7 @@ function weighSummaryHTML(lines, unit, onRedo) {
   if (!lines || !lines.length) return '';
   const chi = lines.map(l =&gt; `${wpEsc(l.vesselName)}${l.variantLabel &amp;&amp; l.variantLabel !== 'Mặc định' ? ' (' + wpEsc(l.variantLabel) + ')' : ''} ${fmtG(l.net)}`).join(' + ');
   return `&lt;div style="display:flex;align-items:center;gap:8px;margin:7px 2px 0;font-size:13px;color:#16a34a;font-weight:700;"&gt;
-      &lt;span style="flex:1;min-width:0;"&gt;${lines.length} lần cân: ${chi} ${unit || ''}&lt;/span&gt;
+      &lt;span style="flex:1;min-width:0;"&gt;&lt;span style="display:block;font-size:30px;line-height:1.2;color:#14532d;"&gt;${fmtG(lines.reduce((a, l) =&gt; a + l.net, 0))} ${unit || ''}&lt;/span&gt;${lines.length &gt; 1 ? lines.length + ' phần: ' : ''}${chi}&lt;/span&gt;
       ${onRedo ? `&lt;button type="button" onclick="${onRedo}" style="flex-shrink:0;padding:5px 10px;border-radius:9px;border:1px solid var(--gd);background:#fff;color:var(--gd);font-family:'Google Sans',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;"&gt;Cân lại&lt;/button&gt;` : ''}
     &lt;/div&gt;`;
 }
@@ -5976,8 +5976,9 @@ function renderStockCountForm() {
         return `
         &lt;div style="padding:14px 0;${i ? 'border-top:1px solid #F0EDE6;' : ''}"&gt;
           &lt;div style="font-weight:800;font-size:18px;line-height:1.25;color:var(--td);margin-bottom:10px;"&gt;${escHtmlPos(l.name || '')}&lt;/div&gt;
-          &lt;div style="display:flex;gap:8px;align-items:stretch;"&gt;
-            &lt;input type="number" step="0.01" inputmode="decimal" placeholder="Số đếm" value="${l.countedInput === null || l.countedInput === undefined ? '' : l.countedInput}" oninput="stockCountLineChange(${idx}, this.value)" style="flex:1.1;min-width:0;height:56px;box-sizing:border-box;text-align:right;border:2px solid #dfe5ec;border-radius:16px;padding:0 14px;font-size:19px;font-weight:800;color:var(--td);font-family:'Google Sans',sans-serif;"&gt;
+          &lt;div id="scCan${idx}"&gt;${vesselsForItemPOS(l.itemId).length ? canKiemKeHTML(idx) : ''}&lt;/div&gt;
+          &lt;div style="display:${vesselsForItemPOS(l.itemId).length ? 'none' : 'flex'};gap:8px;align-items:stretch;"&gt;
+            &lt;input type="number" step="0.01" inputmode="decimal" placeholder="Số đếm" value="${l.countedInput === null || l.countedInput === undefined ? '' : l.countedInput}" oninput="stockCountLineChange(${idx}, this.value)" style="flex:1.1;min-width:0;height:56px;box-sizing:border-box;text-align:right;border:2px solid #dfe5ec;border-radius:999px;padding:0 22px;font-size:19px;font-weight:800;color:var(--td);font-family:'Google Sans',sans-serif;"&gt;
             &lt;select onchange="stockCountUnitChange(${idx}, this.value)" style="flex:1;min-width:0;height:56px;box-sizing:border-box;border:2px solid #dfe5ec;border-radius:16px;padding:0 12px;font-size:16px;font-weight:800;background:#fff;color:var(--td);font-family:'Google Sans',sans-serif;"&gt;
               ${l.unitOptions.map(o =&gt; `&lt;option value="${o.baseQty}" ${o.baseQty === l.unitFactor ? 'selected' : ''}&gt;${o.label}&lt;/option&gt;`).join('')}
             &lt;/select&gt;
@@ -6557,6 +6558,8 @@ async function missingLabelSubmitAnomalyLog() {
 }
 
 async function submitStockCount() {
+  const doDang = stockCountState.items.find(l =&gt; l.countedBase === null &amp;&amp; (Number.isFinite(l._can) || l._goi !== undefined));
+  if (doDang) { toast('⚠️ ' + doDang.name + ': cần đủ số cân và số gói chưa mở (không còn gói thì ghi 0)'); return; }
   if (_posSubmitBusy) { toast('⏳ Đang xử lý, vui lòng đợi giây lát...'); return; }
   _posSubmitBusy = true;
   try { await _doSubmitStockCount(); } finally { _posSubmitBusy = false; }
@@ -6741,7 +6744,7 @@ function renderStockUseRows() {
             &lt;/div&gt;
             &lt;div style="font-size:13px;color:#9A9AA0;margin-top:7px;"&gt;${moStr ? 'Mở ' + moStr : ''}${c.openedBy ? ' · ' + escHtmlPos(c.openedBy) : ''}&lt;/div&gt;
           &lt;/div&gt;
-          &lt;button onclick="startFinishContainer('${c.id}')" style="flex-shrink:0;height:56px;padding:0 16px;background:#FFF0F2;color:var(--gd);border:none;border-radius:16px;font-family:'Google Sans',sans-serif;font-size:14.5px;font-weight:800;line-height:1.2;cursor:pointer;"&gt;Báo&lt;br&gt;đã hết&lt;/button&gt;
+          &lt;button onclick="startFinishContainer('${c.id}')" style="flex-shrink:0;height:56px;padding:0 16px;background:#FFF0F2;color:var(--gd);border:none;border-radius:999px;font-family:'Google Sans',sans-serif;font-size:14.5px;font-weight:800;line-height:1.2;cursor:pointer;"&gt;Báo&lt;br&gt;đã hết&lt;/button&gt;
         &lt;/div&gt;`;
   }).join('');
 }
@@ -7363,7 +7366,7 @@ function renderPrepWasteForm() {
   const boBaNut = (key, con) =&gt; `
           &lt;div class="hh-row3"&gt;
             ${coCan ? `&lt;button type="button" id="pwBtn_${key}_weigh" class="hh-pl dark" onclick="pwChoose('${key}','weigh',${con})"&gt;Cân trừ bì&lt;/button&gt;` : ''}
-            &lt;button type="button" id="pwBtn_${key}_manual" class="hh-pl soft" onclick="pwChoose('${key}','manual',${con})"&gt;Nhập tay&lt;/button&gt;
+            ${coCan ? '' : `&lt;button type="button" id="pwBtn_${key}_manual" class="hh-pl soft" onclick="pwChoose('${key}','manual',${con})"&gt;Nhập tay&lt;/button&gt;`}
             &lt;button type="button" id="pwBtn_${key}_all" class="hh-pl soft" onclick="pwChoose('${key}','all',${con})"&gt;Bỏ hết&lt;/button&gt;
           &lt;/div&gt;`;
   const khoiCan = coCan ? '' : prepWeighHintHTML(p.id);
@@ -7464,6 +7467,7 @@ function pwChoose(key, mode, con) {
   if (info) info.innerHTML = '';
   if (row) row.style.display = 'flex';
   if (inp) {
+    inp.readOnly = mode === 'all' &amp;&amp; prepCanWeighPOS(khoTxState.prepId);
     if (mode === 'all') inp.value = con;
     else { inp.value = ''; inp.focus(); }
   }
@@ -7679,7 +7683,7 @@ function wasteNoTemFilter(v) {
 }
 function wasteNoTemSetUnit(factor) {
   const st = khoTxState.ntw; if (!st) return;
-  st.factor = Number(factor) || 1; renderKhoTxForm();
+  st.factor = Number(factor) || 1; st.qty = ''; renderKhoTxForm();
 }
 function wasteNoTemQty(v) { if (khoTxState.ntw) khoTxState.ntw.qty = v; }
 function _wasteNoTemRowsHtml() {
@@ -7707,7 +7711,8 @@ function renderNoTemWasteForm() {
       &lt;div class="hh-wt"&gt;NL không dán tem&lt;/div&gt;
       &lt;button type="button" class="hh-row on" onclick="wasteNoTemBack()"&gt;${escHtmlPos(it.name || '')}&lt;span&gt;đổi&lt;/span&gt;&lt;/button&gt;
       &lt;div class="hh-lb"&gt;Số lượng huỷ&lt;/div&gt;
-      &lt;div class="hh-qty"&gt;&lt;input id="ntwQty" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${st.qty === '' ? '' : escHtmlPos(String(st.qty))}" oninput="wasteNoTemQty(this.value)"&gt;&lt;span class="u"&gt;${un}&lt;/span&gt;&lt;/div&gt;
+      ${cur.baseQty === 1 &amp;&amp; vesselsForItemPOS(it.id).length ? `&lt;div id="ntwCan"&gt;${canKhoHTML('canHuyKhongTem()', Number(st.qty) || null, it.unit, [])}&lt;/div&gt;` : ''}
+      &lt;div class="hh-qty" ${cur.baseQty === 1 &amp;&amp; vesselsForItemPOS(it.id).length ? 'style="display:none"' : ''}&gt;&lt;input id="ntwQty" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="${st.qty === '' ? '' : escHtmlPos(String(st.qty))}" oninput="wasteNoTemQty(this.value)"&gt;&lt;span class="u"&gt;${un}&lt;/span&gt;&lt;/div&gt;
       ${units.length &gt; 1 ? `&lt;div class="hh-pills" style="margin-top:12px"&gt;${units.map(u =&gt; `&lt;button type="button" class="${u.baseQty === cur.baseQty ? 'on' : ''}" onclick="wasteNoTemSetUnit(${u.baseQty})"&gt;${escHtmlPos(u.name)}${u.baseQty &gt; 1 ? `&lt;small&gt;= ${fmtPrepQty(u.baseQty)} ${escHtmlPos(it.unit || '')}&lt;/small&gt;` : ''}&lt;/button&gt;`).join('')}&lt;/div&gt;` : ''}
       &lt;div class="hh-lb"&gt;Lý do hủy (bắt buộc)&lt;/div&gt;
       ${WASTE_REASONS_CACHE.length ? `&lt;div class="hh-sel"&gt;&lt;select id="ntwReasonSelect" onchange="document.getElementById('ntwReasonOtherWrap').style.display=this.value==='__other__'?'block':'none'"&gt;
@@ -7724,6 +7729,39 @@ function renderNoTemWasteForm() {
       &lt;label class="hh-chk"&gt;&lt;input id="ntwAck" type="checkbox" onchange="this.parentNode.classList.toggle('on', this.checked)"&gt;&lt;i&gt;&lt;/i&gt;&lt;div&gt;Tôi xác nhận hủy nguyên liệu này&lt;span&gt;Hao hụt được ghi vào kho ngay và không thể tự hoàn tác.&lt;/span&gt;&lt;/div&gt;&lt;/label&gt;
     &lt;/section&gt;
     &lt;button type="button" class="hh-cta" onclick="submitNoTemWaste()"&gt;Xác nhận hủy&lt;/button&gt;`;
+}
+function canKhoHTML(viec, so, dv, lan) {
+  if (so === null) return weighBtnWide(viec, 'Cân trừ bì', 'Đựng nhiều khay, hũ thì cân từng cái — máy tự cộng');
+  return '&lt;div style="display:flex;align-items:center;gap:12px;min-height:72px;box-sizing:border-box;padding:12px 12px 12px 24px;border-radius:36px;background:#e7f6ec;color:#14532d;font-weight:700;"&gt;&lt;span style="flex:1;min-width:0;"&gt;&lt;span style="font-size:28px;"&gt;' + fmtG(so) + '&lt;/span&gt; ' + escHtmlPos(dv || '')
+    + (lan.length ? '&lt;span style="display:block;font-size:13px;font-weight:600;"&gt;' + (lan.length &gt; 1 ? lan.length + ' phần: ' : '') + lan.map(l =&gt; escHtmlPos(l.vesselName + ' ' + (l.variantLabel || '')) + ' ' + fmtG(l.net)).join(' + ') + '&lt;/span&gt;' : '')
+    + '&lt;/span&gt;&lt;button type="button" onclick="' + viec + '" style="flex:none;height:48px;padding:0 18px;border-radius:999px;border:1.5px solid #15803d;background:#fff;color:#14532d;font-size:15px;font-weight:700;"&gt;Cân lại&lt;/button&gt;&lt;/div&gt;';
+}
+function canHuyKhongTem() {
+  const st = khoTxState.ntw, it = st &amp;&amp; KHO_ITEMS_CACHE.find(x =&gt; x.id === st.itemId); if (!it) return;
+  openWeighPad({ itemId: it.id, unit: it.unit, title: 'Cân phần huỷ · ' + (it.name || ''), onDone: (g, lan) =&gt; {
+    if (khoTxState.ntw !== st) return;
+    st.qty = g; document.getElementById('ntwQty').value = g;
+    document.getElementById('ntwCan').innerHTML = canKhoHTML('canHuyKhongTem()', g, it.unit, lan || []);
+  } });
+}
+function canKiemKeGoi(l) { return l.unitOptions.filter(o =&gt; o.baseQty &gt; 1).sort((a, b) =&gt; a.baseQty - b.baseQty)[0] || null; }
+function canKiemKeHTML(idx) {
+  const l = stockCountState.items[idx], goi = canKiemKeGoi(l), g = Number.isFinite(l._can) ? l._can : null;
+  return (l._het ? '' : canKhoHTML('canKiemKe(' + idx + ')', g, l.unit, l._lan || []))
+    + (g === null || l._het ? '&lt;button type="button" onclick="canKiemKeHet(' + idx + ')" style="width:100%;height:48px;margin-top:8px;border-radius:999px;border:1.5px solid ' + (l._het ? '#c8232c;background:#c8232c;color:#fff' : '#d5dbe4;background:#fff;color:var(--gd)') + ';font-size:15px;font-weight:700;"&gt;' + (l._het ? '✓ ' : '') + (goi ? 'Không có phần đang mở' : 'Đã hết') + '&lt;/button&gt;' : '')
+    + (goi ? '&lt;label style="display:flex;align-items:center;gap:10px;margin-top:8px;padding:6px 6px 6px 24px;border:1.5px solid #dfe5ec;border-radius:999px;font-size:15px;"&gt;&lt;span style="flex:1;"&gt;Số ' + escHtmlPos(goi.label) + ' chưa mở&lt;/span&gt;&lt;input id="scGoi' + idx + '" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="' + (l._goi === undefined ? '' : l._goi) + '" oninput="canKiemKeTinh(' + idx + ',this.value)" style="width:92px;height:48px;border:0;border-radius:999px;background:#f2f3f5;text-align:center;font-size:20px;font-weight:700;"&gt;&lt;/label&gt;' : '');
+}
+function canKiemKeVe(idx) { document.getElementById('scCan' + idx).innerHTML = canKiemKeHTML(idx); }
+function canKiemKeTinh(idx, goiSo) {
+  const l = stockCountState.items[idx], goi = canKiemKeGoi(l);
+  if (goiSo !== undefined) l._goi = /^[0-9]+$/.test(goiSo) ? Number(goiSo) : undefined;
+  l.unitFactor = 1;
+  stockCountLineChange(idx, !Number.isFinite(l._can) || (goi &amp;&amp; l._goi === undefined) ? '' : Math.round((l._can + (goi ? l._goi * goi.baseQty : 0)) * 100) / 100);
+}
+function canKiemKeHet(idx) { const l = stockCountState.items[idx]; l._het = !l._het; l._can = l._het ? 0 : undefined; l._lan = []; canKiemKeVe(idx); canKiemKeTinh(idx); }
+function canKiemKe(idx) {
+  const l = stockCountState.items[idx];
+  openWeighPad({ itemId: l.itemId, unit: l.unit, title: 'Kiểm kê · ' + l.name, allowZero: true, onDone: (g, lan) =&gt; { l._can = g; l._lan = lan || []; canKiemKeVe(idx); canKiemKeTinh(idx); } });
 }
 async function submitNoTemWaste() {
   if (_posSubmitBusy) { toast('⏳ Đang xử lý, vui lòng đợi...'); return; }
@@ -8356,6 +8394,9 @@ document.addEventListener('click',e=>{
 .tach.tang{opacity:.6;cursor:default}.tach.tang .tick{visibility:hidden}
 .bill .nhom-b.tang,.nhom-b.tang{border-color:#cfd6df!important}.nhom-b.tang .dau{color:#475569!important}
 /* 2. Dán tem gia hạn */
+/* Góc bo: nút, ô một hàng = viên thuốc; khối chứa = 26px */
+.can-che button,.luoi-dm button,#m-ca .ca-chon,#m-cp .luoi-dm button,#m-cp #cp-dm button{border-radius:999px}
+#m-ca .ca-chon{padding:0 20px}#m-ca .lech,.ca-go{border-radius:26px}.ca-go .tron{border-radius:50%}
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}
 .dan-tem canvas{display:block;width:100%;max-width:270px;margin:0 auto;border-radius:8px;background:#fff;box-shadow:0 3px 12px #0f172a26}

@@ -81,8 +81,17 @@ const DU_LIEU = {
   t = await the();
   kiem('bán thành phẩm chỉ hiện khay đã gắn; một dụng cụ hai cỡ thì chọn cỡ ngay', t.length === 0 ? /Khay/.test(await chu()) && !/Nồi|Ca inox/.test(await chu()) : t.map(x => x.ten).join() === 'Khay', await chu());
   await can({ itemId: 'duong' });
-  t = await the();
-  kiem('món chưa gắn dụng cụ: hiện tất cả kèm lời nhắc', t.length === 3 && /chưa gắn dụng cụ/.test(await chu()), t);
+  kiem('món chưa gắn dụng cụ: gõ tay, không mượn dụng cụ của món khác', (await the()).length === 0 && /không trừ bì/.test(await chu()), await chu());
+  // Một mã đựng ở nhiều vật: cân từng phần, mỗi lần chọn lại vật đựng.
+  await can({ itemId: 'siro' });
+  await p.evaluate(() => canVat(1)); await go('440'); await p.evaluate(() => canThem());   // ca: 440 − 310 = 130 g = 100 ml
+  kiem('cân phần khác: quay về chọn vật đựng, phần đã cân còn đó', (await the()).length === 3 && /Ca inox[\s\S]*100 ml[\s\S]*Tổng 1 phần/.test(await chu()) && await p.evaluate(() => /Xong · 100/.test($('can-chan').innerText)), await chu());
+  await p.evaluate(() => { canVat(0); document.querySelector('.can-nap button').click(); }); await go('680');   // chai có nắp: 680 − 420 = 260 g = 200 ml
+  kq = await xong();
+  kiem('nhiều vật đựng: cộng đủ, mỗi phần trừ đúng bì của nó', !!kq && kq.g === 300 && kq.lan.map(l => l.tareG).join() === '310,420', kq);
+  await can({ itemId: 'siro' });
+  kiem('khung cân không có đường gõ tay thay cân', !/Nhập tay/.test(await p.evaluate(() => $('o-can').innerText)), '');
+  kiem('biết món nào bắt buộc cân', await p.evaluate(() => NoiKho.canDuoc({ itemId: 'siro' }) && NoiKho.canDuoc({ prepId: 'tc' }) && !NoiKho.canDuoc({ itemId: 'duong' }) && !NoiKho.canDuoc({ itemId: 'ly' }) && !NoiKho.canDuoc({ prepId: 'tra' })), '');
   await can({ prepId: 'tra' });
   kiem('bán thành phẩm đơn vị ml: gõ tay, không trừ bì', /không trừ bì/.test(await chu()), await chu());
   await go('850'); kq = await xong();
