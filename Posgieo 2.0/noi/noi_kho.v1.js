@@ -126,7 +126,7 @@
   const xacNhanCK = (tay, nguoi) => tay ? { bankConfirmMethod: 'manual_staff', bankConfirmedBy: nguoi || '' } : { bankConfirmMethod: 'auto' };
   // Một lần thu của «Tính riêng» (splitGroups).
   const nhomTra = g => ({
-    method: g.method, total: g.total, paid: true, items: g.items.map(x => ({ name: x.ten, size: x.size, price: x.gia })),
+    method: g.method, total: g.total, paid: true, items: g.items.map(x => ({ name: x.ten, size: x.size, price: x.gia, ...(x.seq ? { seq: x.seq } : {}) })),   // seq = số ly trên tem
     ...(g.method === 'TIỀN MẶT' ? { cashGiven: g.cashGiven || g.total, cashChange: g.cashChange || 0 } : {}),
     ...(g.ck ? { bankOrderId: g.ck, ...xacNhanCK(!!g.nguoi, g.nguoi) } : {})
   });

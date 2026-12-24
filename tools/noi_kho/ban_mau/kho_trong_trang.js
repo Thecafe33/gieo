@@ -16,7 +16,9 @@
     cu.replaceWith(hop);
     const goc = hop.attachShadow({ mode: 'open' }), SUA = JSON.parse(document.getElementById('mau-sua').textContent);
     const dau = document.createElement('div'), cuon = document.createElement('div'), than = document.createElement('div');
-    cuon.style.cssText = 'width:100%;height:100%;overflow:auto'; than.className = 'k-than'; cuon.append(than); goc.append(dau, cuon);
+    cuon.style.cssText = 'width:100%;height:100%;overflow:auto;-webkit-overflow-scrolling:touch'; than.className = 'k-than';
+    // Trong iframe, cuộn của <body> là cuộn của cả khung. Ở đây body chỉ là khối thường: để nó tự nhận cuộn thì ngón tay vuốt không tới được `cuon`.
+    than.style.cssText = 'overflow:visible!important;overscroll-behavior:auto!important'; cuon.style.overscrollBehavior = 'none'; cuon.append(than); goc.append(dau, cuon);
 
     // ── Cửa sổ và document riêng ──
     const tui = Object.create(null), buoc = new Map(), RIENG = new Set(['eval', '__K', '__s']);      // tên của chính lớp bọc

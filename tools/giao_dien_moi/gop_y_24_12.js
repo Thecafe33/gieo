@@ -1,6 +1,7 @@
 // Góp ý của chủ dự án sau khi bấm thử (24/12) — dung_v35.js gọi trên vỏ quầy mới.
 //   1 check-in hiện rõ ngay ô PIN · 2 hộp dán tem gia hạn · 3 các bước của giỏ nằm sát đáy · 4 chỉ hỏi đá ly chưa có đá
 //   5 tên khách nổi bật · 6 một ly thì không tách bill · 7 một ly thì khỏi chọn ly khi thêm topping · 8 topping bổ sung nằm dưới món
+//   9 đơn tính riêng thêm topping được · 10 một kiểu ô chọn · 11 ly 0đ không thành một lần thu · 12 chỉ hiện món tặng chọn được
 'use strict';
 exports.vo = s => {
   const doi = (cu, moi, lan = 1) => {
@@ -53,8 +54,8 @@ function moDa(tuMH){daNext=tuMH?'sua':'tt';daTungLy=false;daDs=tuMH?cups():thieu
   // ── 6. Một ly thì không có gì để tách ──
   doi('<div class="muc" onclick="moTach()">', '<div class="muc" id="muc-tach" onclick="moTach()">');
   doi('<b>Tách bill</b><small>Chia bill cho từng khách</small>', '<b>Tách bill</b><small id="tach-chu">Chia bill cho từng khách</small>');
-  doi('function moTach(){if(chanTangTp())return;', "function moTach(){if(soLy()<2)return;if(chanTangTp())return;");
-  doi("$('gat-app').classList.toggle('on',app);veGy()\n}", "$('gat-app').classList.toggle('on',app);veGy();\n  const mot=soLy()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?'Cần từ 2 ly trở lên':'Chia bill cho từng khách'\n}");
+  doi('function moTach(){if(chanTangTp())return;', "function moTach(){if(lyTra()<2)return;if(chanTangTp())return;");
+  doi("$('gat-app').classList.toggle('on',app);veGy()\n}", "$('gat-app').classList.toggle('on',app);veGy();\n  const mot=lyTra()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?(soLy()<2?'Cần từ 2 ly trở lên':'Chỉ có một ly phải trả tiền'):'Chia bill cho từng khách'\n}");
 
   // ── 7. Bill một ly: vào thẳng chọn topping ──
   doi("AD={buoc:1,ly:null,tops:{},ht:'TIỀN MẶT',dua:0};", "const mot=lyCuaDon(donOf(deId)).length===1;AD={buoc:mot?2:1,ly:mot?0:null,tops:{},ht:'TIỀN MẶT',dua:0};");
@@ -73,6 +74,43 @@ function monBill(its,bs=[]){let dau=0;return its.map((it,i)=>{const tu=dau;dau+=
   { const a = s.indexOf('  ${d.addons.length?`<div class="the"><div class="the-t"><b style="color:#1d4ed8">Đã bổ sung sau khi bấm bill</b>'), b = s.indexOf('  <div class="meta3">', a);
     if (a < 0 || b < 0) throw new Error('Góp ý 24/12: không thấy thẻ «Đã bổ sung»');
     s = s.slice(0, a) + s.slice(b); }
+
+  // ── 9. Đơn tính riêng cũng thêm topping sau bill được ──
+  // Mỗi ly của một lần thu nhớ `seq` = số thứ tự ly trong đơn (đúng số trên tem) để biết topping thêm thuộc nhóm nào.
+  doi("{ten:c.l.ten,size:c.l.size,gia:c.gia,sl:1,da:'c',tops:[]}));\n      return {method:l.method", "{seq:soLyTach(c),ten:c.l.ten,size:c.l.size,gia:c.gia,sl:1,da:'c',tops:[]}));\n      return {method:l.method");
+  doi('function taoDon(cach,thua,ck){', `// Dòng món lẫn đá thì tem xếp ly theo loại đá (như N.dongBill) → đếm theo đúng thứ tự đó.
+function soLyTach(c){let truoc=0;for(const l of gio){if(l===c.l)break;truoc+=l.sl}
+  const da=Array.from({length:c.l.sl},(_,i)=>c.l.ice[i]||'c'),loai=[...new Set(da)],thu=da.map((m,i)=>i).sort((a,b)=>loai.indexOf(da[a])-loai.indexOf(da[b])||a-b);
+  return truoc+thu.indexOf(+c.id.slice(c.l.k.length+1))+1}
+function taoDon(cach,thua,ck){`);
+  doi('function conPhutAddon(d){if(d.groups||d.bs)return 0;', `// Ly của từng nhóm thu, kèm đá và topping gốc lấy từ dòng món. Đơn cũ chưa có seq: ghép theo tên món + size.
+function lyNhom(d){const ds=lyCuaDon({...d,addons:[]}),con=new Set(ds.map((_,i)=>i+1));
+  d.groups.forEach(g=>g.items.forEach(x=>con.delete(x.seq)));
+  return d.groups.map(g=>g.items.map(x=>{let seq=x.seq;if(!seq){seq=[...con].find(n=>ds[n-1].it.ten===x.ten&&ds[n-1].it.size===x.size)||0;con.delete(seq)}
+    const c=ds[seq-1];return {...x,seq,...(c?{da:c.it.da,tops:c.it.tops.map(t=>({...t,gia:0}))}:{})}}))}   // giá ly của nhóm đã gồm topping gốc
+function billNhom(its,adds){return monBill(its,adds.flatMap(a=>{const i=its.findIndex(x=>x.seq===a.seq);return i<0?[]:[{...a,seq:i+1}]}))}
+function conPhutAddon(d){if(d.bs)return 0;`);
+  doi('${d.groups?d.groups.map(g=>`<div class="nhom-b', '${d.groups?d.groups.map((g,gi)=>`<div class="nhom-b');
+  doi('</span></div>${monBill(g.items)}${g.cashGiven?', '</span></div>${billNhom(lyNhom(d)[gi],d.addons)}${g.cashGiven?');
+  doi("function veAddon(){const d=donOf(deId),ds=lyCuaDon(d),h=$('addon-hop');", "function veAddon(){const d=donOf(deId),ds=lyCuaDon(d),h=$('addon-hop'),nhom=d.groups?lyNhom(d):[];\n  const cuaNhom=n=>{const g=nhom.findIndex(its=>its.some(x=>x.seq===n));return g<0?(d.groups?'Ly tặng · ':''):`Nhóm ${g+1} · ${PT_TEN[d.groups[g].method]} · `};");
+  doi("${c.it.size}</b><small>${c.it.tops.length?c.it.tops.map(t=>esc(t.ten)).join(', '):'Chưa có topping'}</small></span><svg class=\"ico mui\"", "${c.it.size}</b><small>${cuaNhom(i+1)}${c.it.tops.length?c.it.tops.map(t=>esc(t.ten)).join(', '):'Chưa có topping'}</small></span><svg class=\"ico mui\"");
+
+  // ── 11. Ly 0đ không phải một khoản thu: không đưa vào tách bill, trên bill nằm riêng ở «Ly tặng» ──
+  doi('let tachDs=[],tachLan=[];', 'let tachDs=[],tachLan=[],tachTang=[];\nconst lyTra=()=>gio.reduce((a,l)=>a+(giaLy(l)>0?l.sl:0),0);');
+  doi('if(tachDs.length)tachDs[tachDs.length-1].gia+=', "tachTang=tachDs.filter(c=>!(c.gia>0));tachDs=tachDs.filter(c=>c.gia>0);if(!tachDs.length)return toast('Đơn 0đ, không có gì để tách');tachDs[tachDs.length-1].gia+=");
+  doi("<span>${fmt(c.gia)}</span></div>`}).join('');\n  const chon=tachDs", "<span>${fmt(c.gia)}</span></div>`}).join('')+tachTang.map(c=>`<div class=\"tach tang\"><span class=\"tick\"></span><span class=\"chu\"><b>${esc(c.l.ten)}</b><small>${c.l.size} · ly tặng, không phải thu tiền</small></span><span>0đ</span></div>`).join('');\n  const chon=tachDs");
+  doi("`:''}</div>`).join(''):monBill(d.items,d.addons)}</div>", "`:''}</div>`).join('')+billTang(d):monBill(d.items,d.addons)}</div>");
+  doi('function conPhutAddon(d){', `function lyTang(d){const da=new Set(lyNhom(d).flat().map(x=>x.seq));return lyCuaDon({...d,addons:[]}).flatMap((c,i)=>da.has(i+1)?[]:[{...c.it,sl:1,seq:i+1}])}
+function billTang(d){const ds=lyTang(d);return ds.length?\`<div class="nhom-b tang"><div class="dau"><span>Ly tặng · \${ds.length} món</span><span>0đ</span></div>\${billNhom(ds,d.addons)}</div>\`:''}
+function conPhutAddon(d){`);
+  doi("else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}", "else if(!(tongCuoi()>0)){pt=null;veTT();toast('Đơn 0đ, không có gì để chuyển khoản · chọn Tiền mặt để xong bill')}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}");
+
+  // ── 12. Chọn ly tặng: chỉ hiện món được chọn (bản nối kho làm ở noi_menu.v1.js) ──
+  doi("$('qua-ds').innerHTML=MENU.slice(0,7).map(m=>{const chan=kieu==='tem'&&m.M>35000;", "$('qua-ds').innerHTML=MENU.slice(0,7).filter(m=>!(kieu==='tem'&&m.M>35000)).map(m=>{const chan=false;");
+
+  // ── 10. Một kiểu ô chọn duy nhất: không chép kiểu riêng của từng <select>, khung bọc ngoài nhường viền và mũi tên ──
+  doi("b.className=(s.className+' chon-nut').trim();b.style.cssText=s.style.cssText;", "b.className='chon-nut';['flex','minWidth','margin','marginTop','marginBottom'].forEach(k=>b.style[k]=s.style[k]);");
+  doi('border:1px solid #dfe5ec;border-radius:18px;background:#fff;color:#111;font-family:inherit;font-size:16px;text-align:left;cursor:pointer}\n', 'border:1px solid #dfe5ec;border-radius:18px;background:#fff;color:#111;font-family:inherit;font-size:17px;line-height:1.25;text-align:left;cursor:pointer}\n.chon-nut{min-height:56px}\n:is(.hh-sel,.wal-input-group):has(>.chon-nut){display:block!important;min-height:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}\n:is(.hh-sel,.wal-input-group):has(>.chon-nut)::after{display:none!important}\n');
 
   // ── 2. Hộp dán tem gia hạn (phần chạy ở noi_han.v1.js) ──
   doi('<div class="pp an" id="o-chan"', `<div class="pp an" id="o-dan"><div class="pp-hop pp-giua">
@@ -126,6 +164,9 @@ function monBill(its,bs=[]){let dau=0;return its.map((it,i)=>{const tu=dau;dau+=
 .bs-l+.bs-l::before{top:-34px;height:54px}
 .bs-t{display:flex;justify-content:space-between;gap:10px;font-size:16px;line-height:1.35}.bs-t b{white-space:nowrap}
 .bs-l small{display:block;font-size:13px;color:#6b4257;margin-top:2px}
+/* 11. Ly tặng */
+.tach.tang{opacity:.6;cursor:default}.tach.tang .tick{visibility:hidden}
+.bill .nhom-b.tang,.nhom-b.tang{border-color:#cfd6df!important}.nhom-b.tang .dau{color:#475569!important}
 /* 2. Dán tem gia hạn */
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}

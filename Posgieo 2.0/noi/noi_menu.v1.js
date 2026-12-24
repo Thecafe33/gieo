@@ -105,10 +105,10 @@
     quaKieu = kieu; quaChon = '';
     const tran = kieu === 'tem' && khach ? Number(khach.tran) || 0 : 0;
     $('qua-phu').textContent = 'Bạn được tặng ' + (kieu === 'tem' ? 1 : duocTang() - daTang()) + ' ly miễn phí!' + (tran ? ' (tối đa ' + fmt(tran) + ')' : '');
-    $('qua-ds').innerHTML = dsQua().map(m => {
-      const chan = lyDoChanQua(m, tran), [size, p] = sizeTang(m);
-      return `<button class="qua" ${chan ? 'disabled' : `onclick="chonQua(this,'${m.id}')"`}><i style="background:${m.mau}"></i><span class="chu"><b>${m.ten}</b><small>${chan || 'Size ' + size + ' · ' + fmt(p) + ' → 0đ'}</small></span></button>`;
-    }).join('') || '<div class="gio-rong">Không có món phù hợp trong menu quà tặng</div>';
+    $('qua-ds').innerHTML = dsQua().filter(m => !lyDoChanQua(m, tran)).map(m => {          // chỉ hiện món khách chọn được
+      const [size, p] = sizeTang(m);
+      return `<button class="qua" onclick="chonQua(this,'${m.id}')"><i style="background:${m.mau}"></i><span class="chu"><b>${m.ten}</b><small>Size ${size} · ${fmt(p)} → 0đ</small></span></button>`;
+    }).join('') || '<div class="gio-rong">Chưa có món nào tặng được trong đơn này</div>';
     $('qua-sau').classList.remove('an'); $('qua-ok').disabled = true; moLop('o-qua');
   };
   window.xacQua = function () {

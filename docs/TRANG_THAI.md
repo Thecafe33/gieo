@@ -1,3 +1,8 @@
+# 24/12 — Quầy mới: góp ý sau lần bấm thử thứ hai (chủ dự án) — CHƯA deploy
+- Đơn tính riêng thêm topping được; ly tặng 0đ không còn thành một lần thu (hết «Chuyển khoản 0đ»); chọn ly tặng chỉ hiện món chọn được. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối.
+- Ô chọn: một kiểu duy nhất cho mọi màn (`gop_y_24_12.js` mục 10), khung bọc cũ nhường viền và mũi tên.
+- Tab con của Kho không vuốt được: chỉ ở khung xem trước, do bản dựng Kho trong trang; đã sửa và có bài kiểm bằng thao tác vuốt.
+
 # 24/12 — Quầy mới: «Bỏ đi» nguyên liệu hết hạn ra màn xám (chủ dự án báo) — CHƯA deploy
 - Nguyên liệu «Bỏ đi» giờ báo hết ngay tại chỗ (đầu ca, check-out, chuông), không nhảy sang Kho. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục hạn dùng.
 - Màn xám chỉ có ở bản bấm thử mở trong khung xem trước của app: khung đó cấm trang chạm vào iframe con. `ban_mau/kho_trong_trang.js` + `tach_khai_bao.js` dựng Kho ngay trong trang khi bị cấm; Chrome và bản nối thật vẫn dùng iframe như cũ.

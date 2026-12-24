@@ -1432,7 +1432,7 @@ let quaKieu='tem',quaChon='';
 const theDoiTem=()=>khach&&khach.mienPhi&&!gio.some(l=>l.tang==='tem')?`<div class="doi-tem"><span class="chu"><b>${khach.mienPhi} ly miễn phí</b><small>Tích đủ 6 tem · thêm vào giỏ bằng nút Đổi ngay</small></span><button class="chip-nut dam" onclick="moQua('tem')">Đổi ngay</button></div>`:'';
 function moQua(kieu){quaKieu=kieu;quaChon='';
   $('qua-phu').textContent='Bạn được tặng 1 ly miễn phí!'+(kieu==='tem'?' (tối đa 35.000đ)':'');
-  $('qua-ds').innerHTML=MENU.slice(0,7).map(m=>{const chan=kieu==='tem'&&m.M>35000;
+  $('qua-ds').innerHTML=MENU.slice(0,7).filter(m=>!(kieu==='tem'&&m.M>35000)).map(m=>{const chan=false;
     return `<button class="qua" ${chan?'disabled':`onclick="chonQua(this,'${m.id}')"`}><i style="background:${m.mau}"></i><span class="chu"><b>${m.ten}</b><small>${chan?'Vượt trần ly tem 35.000đ':'Size M · '+fmt(m.M)+' → 0đ'}</small></span></button>`}).join('');
   $('qua-sau').classList.remove('an');$('qua-ok').disabled=true;moLop('o-qua')}
 function chonQua(nut,id){quaChon=id;[...$('qua-ds').children].forEach(b=>b.classList.toggle('on',b===nut));$('qua-ok').disabled=false}
@@ -1688,7 +1688,7 @@ function veTT(){
   $('kh-info').innerHTML=(khach?`<div class="kh-co"><span class="chu"><b class="ten-kh">${esc(khach.ten)}</b><small>${khach.so}${khach.moi?' · thành viên mới':''} · ${khach.tem}/6 tem</small></span><button class="bo" onclick="hoiBoKhach()">✕ Bỏ</button></div><div class="tem-cham" style="padding:6px 16px 6px">${Array.from({length:6},(_,i)=>`<i class="${i<khach.tem?'on':''}"></i>`).join('')}</div>`:'')+theDoiTem();
   $('pt-cash').classList.toggle('on',pt==='cash');$('pt-bank').classList.toggle('on',pt==='bank');
   $('gat-app').classList.toggle('on',app);veGy();
-  const mot=soLy()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?'Cần từ 2 ly trở lên':'Chia bill cho từng khách'
+  const mot=lyTra()<2;$('muc-tach').classList.toggle('khoa',mot);$('muc-tach').setAttribute('aria-disabled',mot);$('tach-chu').textContent=mot?(soLy()<2?'Cần từ 2 ly trở lên':'Chỉ có một ly phải trả tiền'):'Chia bill cho từng khách'
 }
 function batApp(){app=!app;veTT();toast(app?'Bán qua App: khấu trừ phí sàn '+phiApp()+'%':'Đã tắt Bán qua App')}
 // ===== v6: ô SĐT như posgieo cũ (onPhoneInput / lookupCustomer / openAddMemberPopup) =====
@@ -1739,7 +1739,7 @@ function doiTangTp(){const ds=lyKhongLay();if(!ds.length)return;freeDs=ds.map(l=
 // cổng chặn thanh toán: còn ly chưa chọn thì mở hộp, không đi tiếp
 function chanTangTp(){if(!khach||!lyDuocTang().length)return false;kiemTangTp();toast('Chọn topping tặng trước đã');return true}
 
-function chonPT(m){if(chanTangTp())return;pt=m;veTT();if(m==='cash'){moTienMat()}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}
+function chonPT(m){if(chanTangTp())return;pt=m;veTT();if(m==='cash'){moTienMat()}else if(!(tongCuoi()>0)){pt=null;veTT();toast('Đơn 0đ, không có gì để chuyển khoản · chọn Tiền mặt để xong bill')}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}
 
 // ===================== CHUYỂN KHOẢN (như openVietQRPopup / submitManualBankConfirm của app thật) =====================
 // Đường chính: ngân hàng báo → tự xong. Đường phụ: nhân viên tự kiểm tài khoản rồi xác nhận bằng PIN, bill ghi tên.
@@ -1776,11 +1776,12 @@ function veThua(){const t=tongCuoi(),thua=khachDua-t,el=$('tm-thua');el.classNam
 function xongTien(){xongDon('Tiền mặt',khachDua-tongCuoi())}
 
 // ===================== TÁCH BILL =====================
-let tachDs=[],tachLan=[];
-function moTach(){if(soLy()<2)return;if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});if(tachDs.length)tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
+let tachDs=[],tachLan=[],tachTang=[];
+const lyTra=()=>gio.reduce((a,l)=>a+(giaLy(l)>0?l.sl:0),0);
+function moTach(){if(lyTra()<2)return;if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});tachTang=tachDs.filter(c=>!(c.gia>0));tachDs=tachDs.filter(c=>c.gia>0);if(!tachDs.length)return toast('Đơn 0đ, không có gì để tách');tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
 function veTach(){const da=tachDs.filter(c=>tachDa[c.id]).reduce((a,c)=>a+c.gia,0),con=tachDs.reduce((a,c)=>a+c.gia,0)-da;
   $('tach-da').textContent=fmt(da);$('tach-con').textContent=fmt(con);
-  $('tach-ds').innerHTML=tachDs.map(c=>{const d=tachDa[c.id],ch=tachChon[c.id];return `<div class="tach ${d?'xong':ch?'on':''}" onclick="${d?'':`tachChon['${c.id}']=!tachChon['${c.id}'];veTach()`}"><span class="tick">${d||ch?'<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>':''}</span><span class="chu"><b>${c.l.ten}</b><small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}${d?' · đã trả '+d:''}</small></span><span>${fmt(c.gia)}</span></div>`}).join('');
+  $('tach-ds').innerHTML=tachDs.map(c=>{const d=tachDa[c.id],ch=tachChon[c.id];return `<div class="tach ${d?'xong':ch?'on':''}" onclick="${d?'':`tachChon['${c.id}']=!tachChon['${c.id}'];veTach()`}"><span class="tick">${d||ch?'<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>':''}</span><span class="chu"><b>${c.l.ten}</b><small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}${d?' · đã trả '+d:''}</small></span><span>${fmt(c.gia)}</span></div>`}).join('')+tachTang.map(c=>`<div class="tach tang"><span class="tick"></span><span class="chu"><b>${esc(c.l.ten)}</b><small>${c.l.size} · ly tặng, không phải thu tiền</small></span><span>0đ</span></div>`).join('');
   const chon=tachDs.filter(c=>tachChon[c.id]&&!tachDa[c.id]);$('tach-chon-sl').textContent=chon.length?`Đã chọn ${chon.length} món`:'Chưa chọn món';$('tach-chon-tien').textContent=fmt(chon.reduce((a,c)=>a+c.gia,0));
   $('tach-tm').disabled=$('tach-ck').disabled=!chon.length}
 function traTach(m){const ds=tachDs.filter(c=>tachChon[c.id]&&!tachDa[c.id]);if(!ds.length)return;const ids=ds.map(c=>c.id);
@@ -1853,13 +1854,17 @@ function tongItems(items,app){const t=items.reduce((a,it)=>a+(it.gia+it.tops.red
 let soBillHomNay=101+DON.length;
 
 // đơn thật từ luồng bán trong bản thử → vào Lịch sử / Doanh thu / Đối soát
+// Dòng món lẫn đá thì tem xếp ly theo loại đá (như N.dongBill) → đếm theo đúng thứ tự đó.
+function soLyTach(c){let truoc=0;for(const l of gio){if(l===c.l)break;truoc+=l.sl}
+  const da=Array.from({length:c.l.sl},(_,i)=>c.l.ice[i]||'c'),loai=[...new Set(da)],thu=da.map((m,i)=>i).sort((a,b)=>loai.indexOf(da[a])-loai.indexOf(da[b])||a-b);
+  return truoc+thu.indexOf(+c.id.slice(c.l.k.length+1))+1}
 function taoDon(cach,thua,ck){const ts=Date.now();
   const items=gio.map(l=>({ten:l.ten,size:l.size,gia:l.gia,sl:l.sl,da:l.ice[0]||'c',tops:l.tops.map(t=>({ten:t.ten,gia:t.gia,sl:t.sl,mien:!!t.mien}))}));
   const d={id:'s'+ts,ts,created:ts,phone:khach?khach.so:'',items,app,ship:false,addons:[],total:tongCuoi()};
   if(cach==='Tiền mặt'){d.method='TIỀN MẶT';d.cashGiven=d.total+(thua||0);d.change=thua||0}
   else if(cach==='Chuyển khoản'){d.method='CHUYỂN KHOẢN';d.ck=ck.ma;if(ck.nv){d.ckThuCong=true;d.ckNguoi=ck.nv}}
   else{d.method='TÍNH RIÊNG';   // mỗi lần thu là một nhóm, như splitGroups của app thật
-    d.groups=tachLan.map(l=>{const its=tachDs.filter(c=>l.ids.includes(c.id)).map(c=>({ten:c.l.ten,size:c.l.size,gia:c.gia,sl:1,da:'c',tops:[]}));
+    d.groups=tachLan.map(l=>{const its=tachDs.filter(c=>l.ids.includes(c.id)).map(c=>({seq:soLyTach(c),ten:c.l.ten,size:c.l.size,gia:c.gia,sl:1,da:'c',tops:[]}));
       return {method:l.method,items:its,total:its.reduce((a,x)=>a+x.gia,0),...(l.ck?{ck:l.ck,nguoi:l.nguoi}:{})}});
     if(d.groups.some(g=>g.nguoi))d.ckThuCong=true}
   if(BS.on){d.bs={ngay:BS.ngay,tru:BS.tru,tien:BS.tien};d.bill=maBill(900+DON.filter(x=>x.bs).length,BS.ngay)}else d.bill=maBill(soBillHomNay++,ts);
@@ -1985,7 +1990,15 @@ function bsDong(a,nhieu){return a.tops.map((t,i)=>`<div class="bs-t"><span>+ ${e
   +`<small>${nhieu?`Ly ${a.seq}/${a.tongLy} · `:''}Thêm lúc ${hm(a.at)} · ${PT_TEN[a.method]||esc(a.method)}${a.method==='TIỀN MẶT'&&a.change>0?` (đưa ${fmt(a.cashGiven)}, thối ${fmt(a.change)})`:''}</small>`}
 function monBill(its,bs=[]){let dau=0;return its.map((it,i)=>{const tu=dau;dau+=it.sl;const con=bs.filter(a=>(a.seq>tu||!i)&&(a.seq<=dau||i===its.length-1));
   return `<div class="mon-b${con.length?' co-bs':''}"><span class="s">${i+1}</span><span class="chu"><b>${esc(it.ten)}${it.sl>1?` <small style="color:var(--c)">×${it.sl}</small>`:''}</b>${chipMon(it)}</span><span class="tien">${fmt((it.gia+it.tops.reduce((a,t)=>a+(t.mien?0:t.gia*t.sl),0))*it.sl)}</span></div>${con.length?`<div class="bs-nhom">${con.map(a=>`<div class="bs-l">${bsDong(a,it.sl>1)}</div>`).join('')}</div>`:''}`}).join('')}
-function conPhutAddon(d){if(d.groups||d.bs)return 0;return Math.max(0,Math.ceil((d.created+ADDON_WINDOW_MIN*60000-Date.now())/60000))}
+// Ly của từng nhóm thu, kèm đá và topping gốc lấy từ dòng món. Đơn cũ chưa có seq: ghép theo tên món + size.
+function lyNhom(d){const ds=lyCuaDon({...d,addons:[]}),con=new Set(ds.map((_,i)=>i+1));
+  d.groups.forEach(g=>g.items.forEach(x=>con.delete(x.seq)));
+  return d.groups.map(g=>g.items.map(x=>{let seq=x.seq;if(!seq){seq=[...con].find(n=>ds[n-1].it.ten===x.ten&&ds[n-1].it.size===x.size)||0;con.delete(seq)}
+    const c=ds[seq-1];return {...x,seq,...(c?{da:c.it.da,tops:c.it.tops.map(t=>({...t,gia:0}))}:{})}}))}   // giá ly của nhóm đã gồm topping gốc
+function billNhom(its,adds){return monBill(its,adds.flatMap(a=>{const i=its.findIndex(x=>x.seq===a.seq);return i<0?[]:[{...a,seq:i+1}]}))}
+function lyTang(d){const da=new Set(lyNhom(d).flat().map(x=>x.seq));return lyCuaDon({...d,addons:[]}).flatMap((c,i)=>da.has(i+1)?[]:[{...c.it,sl:1,seq:i+1}])}
+function billTang(d){const ds=lyTang(d);return ds.length?`<div class="nhom-b tang"><div class="dau"><span>Ly tặng · ${ds.length} món</span><span>0đ</span></div>${billNhom(ds,d.addons)}</div>`:''}
+function conPhutAddon(d){if(d.bs)return 0;return Math.max(0,Math.ceil((d.created+ADDON_WINDOW_MIN*60000-Date.now())/60000))}
 function veDe(){const d=donOf(deId);if(!d)return;const sl=d.items.reduce((a,i)=>a+i.sl,0),con=conPhutAddon(d);
   const k=d.phone&&KHACH[d.phone]?esc(KHACH[d.phone].ten):'';
   const ly=lyCuaDon(d),tong=tongDaThu(d);
@@ -1993,7 +2006,7 @@ function veDe(){const d=donOf(deId);if(!d)return;const sl=d.items.reduce((a,i)=>
   $('de-noi').innerHTML=`<div class="bill"><div class="ten-q">Gieo Gieo</div><div class="loai"><i></i>Hoá đơn điện tử</div>
     <div class="ma">${d.bill} ${hiNhan(d)}</div>
     ${d.ck?`<div class="the-ck">Mã CK: ${d.ck}${d.ckThuCong?' · NV tự xác nhận: '+esc(d.ckNguoi||''):''}</div>`:''}
-    ${d.groups?d.groups.map(g=>`<div class="nhom-b ${g.method==='TIỀN MẶT'?'tm':''}"><div class="dau"><span>${PT_TEN[g.method]} · ${g.items.reduce((a,i)=>a+i.sl,0)} món${g.ck?' · CK '+g.ck:''}${g.nguoi?' · NV tự xác nhận: '+esc(g.nguoi):''}</span><span>${fmt(g.total)}</span></div>${monBill(g.items)}${g.cashGiven?`<div class="chi-l"><span>Khách đưa</span><span>${fmt(g.cashGiven)}</span></div><div class="chi-l"><span>Tiền thừa</span><span>${fmt(g.change)}</span></div>`:''}</div>`).join(''):monBill(d.items,d.addons)}</div>
+    ${d.groups?d.groups.map((g,gi)=>`<div class="nhom-b ${g.method==='TIỀN MẶT'?'tm':''}"><div class="dau"><span>${PT_TEN[g.method]} · ${g.items.reduce((a,i)=>a+i.sl,0)} món${g.ck?' · CK '+g.ck:''}${g.nguoi?' · NV tự xác nhận: '+esc(g.nguoi):''}</span><span>${fmt(g.total)}</span></div>${billNhom(lyNhom(d)[gi],d.addons)}${g.cashGiven?`<div class="chi-l"><span>Khách đưa</span><span>${fmt(g.cashGiven)}</span></div><div class="chi-l"><span>Tiền thừa</span><span>${fmt(g.change)}</span></div>`:''}</div>`).join('')+billTang(d):monBill(d.items,d.addons)}</div>
     ${con&&ly.length?`<div class="addon-o"><button class="nut" onclick="moAddon()">+ Thêm topping · còn ${con} phút</button><small>${ly.length>1?'Chọn một ly để bổ sung':'Thêm vào ly này'}. Giữ nguyên bill gốc.</small></div>`:''}
   <div class="meta3">
     <div><small>Thời gian</small><b>${hm(d.ts)}<br>${dmy(d.bs?d.bs.ngay:d.ts)}</b></div>
@@ -2036,8 +2049,9 @@ function inTemDaChon(){const n=Object.values(temChon).filter(Boolean).length;don
 let AD=null;
 function moAddon(){if(!addonConHan()||!duocBan())return;const mot=lyCuaDon(donOf(deId)).length===1;AD={buoc:mot?2:1,ly:mot?0:null,tops:{},ht:'TIỀN MẶT',dua:0};veAddon();moLop('o-addon')}
 function tienAddon(){return TOP.reduce((a,t)=>a+(AD.tops[t.id]||0)*t.gia,0)}
-function veAddon(){const d=donOf(deId),ds=lyCuaDon(d),h=$('addon-hop');let x=`<button class="x pp-x" onclick="dongLop('o-addon')">${X_SVG}</button>`;
-  if(AD.buoc===1){x+=`<div class="pp-tieu">Thêm topping · chọn ly</div><div class="pp-phu">${d.bill} · còn ${conPhutAddon(d)} phút</div><div style="margin-top:10px">`+ds.map((c,i)=>`<div class="ly-ds" onclick="AD.ly=${i};AD.buoc=2;veAddon()"><span class="chu"><b>Ly ${i+1}/${ds.length} · ${esc(c.it.ten)} ${c.it.size}</b><small>${c.it.tops.length?c.it.tops.map(t=>esc(t.ten)).join(', '):'Chưa có topping'}</small></span><svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`).join('')+'</div>'}
+function veAddon(){const d=donOf(deId),ds=lyCuaDon(d),h=$('addon-hop'),nhom=d.groups?lyNhom(d):[];
+  const cuaNhom=n=>{const g=nhom.findIndex(its=>its.some(x=>x.seq===n));return g<0?(d.groups?'Ly tặng · ':''):`Nhóm ${g+1} · ${PT_TEN[d.groups[g].method]} · `};let x=`<button class="x pp-x" onclick="dongLop('o-addon')">${X_SVG}</button>`;
+  if(AD.buoc===1){x+=`<div class="pp-tieu">Thêm topping · chọn ly</div><div class="pp-phu">${d.bill} · còn ${conPhutAddon(d)} phút</div><div style="margin-top:10px">`+ds.map((c,i)=>`<div class="ly-ds" onclick="AD.ly=${i};AD.buoc=2;veAddon()"><span class="chu"><b>Ly ${i+1}/${ds.length} · ${esc(c.it.ten)} ${c.it.size}</b><small>${cuaNhom(i+1)}${c.it.tops.length?c.it.tops.map(t=>esc(t.ten)).join(', '):'Chưa có topping'}</small></span><svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`).join('')+'</div>'}
   else if(AD.buoc===2){const c=ds[AD.ly],t=tienAddon();x+=`<div class="pp-tieu">${ds.length>1?'<span class="lui" onclick="AD.buoc=1;veAddon()">‹ Chọn topping</span>':'Thêm topping'}</div><div class="pp-phu">${ds.length>1?`Ly ${AD.ly+1}/${ds.length} · `:''}${esc(c.it.ten)} ${c.it.size} — chỉ THÊM, không xoá topping cũ</div><div class="tp-list" style="margin-top:10px">`+TOP.map(tp=>{const q=AD.tops[tp.id]||0;return `<div class="tp ${q?'co':''}"><span class="chu"><b>${tp.ten}</b><small>${fmt(tp.gia)}</small></span><div class="sl-nut"><button onclick="AD.tops['${tp.id}']=Math.max(0,${q}-1);veAddon()">−</button><span>${q}</span><button onclick="AD.tops['${tp.id}']=${q}+1;veAddon()">+</button></div></div>`}).join('')+`</div><button class="nut" style="margin-top:16px" ${t?'':'disabled'} onclick="AD.buoc=3;AD.dua=tienAddon();veAddon()">${t?'Tiếp · thu +'+fmt(t):'Chọn ít nhất 1 topping'}</button>`}
   else{const t=tienAddon(),thua=AD.dua-t;x+=`<div class="pp-tieu"><span class="lui" onclick="AD.buoc=2;veAddon()">‹ Thu tiền bổ sung</span></div><div class="tong2" style="padding:14px 0 4px"><small>Cần thu thêm</small><b style="font-size:46px">${fmt(t)}</b></div>
     <div class="seg" style="margin:8px 0 12px"><button class="${AD.ht==='TIỀN MẶT'?'on':''}" onclick="AD.ht='TIỀN MẶT';veAddon()">Tiền mặt</button><button class="${AD.ht==='CHUYỂN KHOẢN'?'on':''}" onclick="AD.ht='CHUYỂN KHOẢN';veAddon()">Chuyển khoản</button></div>
@@ -2333,7 +2347,10 @@ let manHienTai='m-ban';
 // Mọi màn Kho dùng chung một phiên thử, tách CSS khỏi màn bán hàng.
 // [CHỌN] thay danh sách xổ mặc định của máy bằng hộp chọn giữa màn hình. <select> vẫn ở đó, giữ giá trị và onchange.
 const CHON_CSS=`.chon-an{display:none!important}
-.chon-nut{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 16px;border:1px solid #dfe5ec;border-radius:18px;background:#fff;color:#111;font-family:inherit;font-size:16px;text-align:left;cursor:pointer}
+.chon-nut{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 16px;border:1px solid #dfe5ec;border-radius:18px;background:#fff;color:#111;font-family:inherit;font-size:17px;line-height:1.25;text-align:left;cursor:pointer}
+.chon-nut{min-height:56px}
+:is(.hh-sel,.wal-input-group):has(>.chon-nut){display:block!important;min-height:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+:is(.hh-sel,.wal-input-group):has(>.chon-nut)::after{display:none!important}
 .chon-nut span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chon-nut svg{width:18px;height:18px;flex:none;fill:none;stroke:#0c3f79;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .chon-nut[hidden]{display:none!important}
@@ -2368,7 +2385,7 @@ function ganChon(doc){
     (doc.getElementById('dt')||doc.body).appendChild(nen);
   }
   function gan(s){
-    const b=doc.createElement('button');b.type='button';b.className=(s.className+' chon-nut').trim();b.style.cssText=s.style.cssText;
+    const b=doc.createElement('button');b.type='button';b.className='chon-nut';['flex','minWidth','margin','marginTop','marginBottom'].forEach(k=>b.style[k]=s.style[k]);
     b.innerHTML='<span></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
     const ve=()=>{b.firstChild.textContent=s.options[s.selectedIndex]?.textContent.trim()||'Chọn';b.disabled=s.disabled;b.hidden=s.style.display==='none'};
     s.classList.add('chon-an');s.after(b);ve();b.onclick=e=>{e.preventDefault();mo(s)};s.addEventListener('change',ve);
@@ -8335,6 +8352,9 @@ document.addEventListener('click',e=>{
 .bs-l+.bs-l::before{top:-34px;height:54px}
 .bs-t{display:flex;justify-content:space-between;gap:10px;font-size:16px;line-height:1.35}.bs-t b{white-space:nowrap}
 .bs-l small{display:block;font-size:13px;color:#6b4257;margin-top:2px}
+/* 11. Ly tặng */
+.tach.tang{opacity:.6;cursor:default}.tach.tang .tick{visibility:hidden}
+.bill .nhom-b.tang,.nhom-b.tang{border-color:#cfd6df!important}.nhom-b.tang .dau{color:#475569!important}
 /* 2. Dán tem gia hạn */
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}

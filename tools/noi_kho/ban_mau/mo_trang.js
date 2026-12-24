@@ -8,7 +8,7 @@ module.exports = async page => {
     await page.goto('file://' + encodeURI(F));
     return { p: page, kho: () => page.frames().find(x => x.url() === 'about:srcdoc') };
   }
-  await page.setContent('<body style="margin:0"><iframe id="x" sandbox="allow-scripts" style="border:0;width:100vw;height:100vh;display:block"></iframe>');
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><iframe id="x" sandbox="allow-scripts" style="border:0;width:100vw;height:100vh;display:block"></iframe>');
   await page.evaluate(h => { document.getElementById('x').srcdoc = h; }, fs.readFileSync(F, 'utf8'));
   const f = () => page.frames().find(x => x.parentFrame() === page.mainFrame());
   await f().waitForFunction(() => !!window.FB_MAU);

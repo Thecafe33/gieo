@@ -220,3 +220,9 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js`.
 - **Dán tem gia hạn** (`noi_han.v1.js`, `N.temHan`): gia hạn ghi ngay với `dan:false` trên phần tử cuối của `expiryExtensions`, không tự in. Hộp `#o-dan` cho xem tem, «Đã dán tem» chỉ sáng sau khi in được, ghi `dan:true, danLuc, danBoi`. «Để dán sau» hoặc đóng app giữa chừng → mục «Tem gia hạn · còn N chưa dán» ở Kho ▸ Tem kho (cả nguyên liệu lẫn bán thành phẩm, cộng vào số đỏ ô Tem kho). Bản ghi cũ không có `dan` coi như đã dán. Áp cho kiểm hạn đầu ca, trước check-out và chuông.
 - **In lại tem gia hạn**: Kho ▸ Tem kho ▸ «Tem gia hạn» liệt kê mã đang mở đã gia hạn (`noi_kho_man`), in lại không đổi hạn. Bán thành phẩm in lại ở màn Chế biến như cũ. 
 - **Dùng bù khi giao két rồi check-out** (`hoiBu` trong `giaoXong`): két sang tay trước, rồi hỏi người giao «đã dùng gì thay», rồi hàng quá hạn, rồi tự check-out. «Để sau» = còn trong ca, bấm Check-out thì hỏi lại. Lúc kết ca câu trả lời được điền sẵn.
+
+## Tính riêng: topping bổ sung, ly tặng (24/12)
+- **Thêm topping sau bill** áp cho cả đơn tính riêng (POS gốc: «chưa hỗ trợ»). Vẫn ghi vào `addons` + dòng món; `splitGroups` giữ nguyên tiền gốc — đúng cách kết ca, `manage` và Quản lý đang đọc. Mỗi ly trong `splitGroups[].items` có thêm `seq` = số ly trên tem để biết topping thuộc nhóm nào.
+- **Ly 0đ không phải một lần thu**: không vào danh sách tách bill, không có trong `splitGroups`; trên bill nằm ở khối «Ly tặng». «Tách bill» cần từ hai ly phải trả tiền. Đơn 0đ không mở chuyển khoản.
+- **Chọn ly tặng** (`moQua`): chỉ hiện món chọn được, không còn dòng mờ «Vượt trần…».
+- Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_gop_y.js`.

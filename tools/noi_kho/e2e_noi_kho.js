@@ -362,8 +362,8 @@ const DU_LIEU = () => {
   k = await khachDoc('0911111111');
   const tranThat = k.free_drink_caps[0];
   await tra('0911111111');
-  const chanHet = await p.evaluate(t => { moQua('tem'); const ds = [...document.querySelectorAll('#qua-ds .qua')]; return ds.length === MENU.length && ds.every((b, i) => b.disabled === (MENU[i].M || MENU[i].L) > t); }, tranThat);
-  kiem('ly đổi tem: chặn đúng theo trần trong hồ sơ, không còn số 35.000 viết cứng', chanHet && tranThat > 0 && tranThat < 35000, tranThat);
+  const chanHet = await p.evaluate(t => { moQua('tem'); const ds = [...document.querySelectorAll('#qua-ds .qua')]; const duoc = MENU.filter(m => (m.M || m.L) <= t); return duoc.length < MENU.length && !ds.some(b => b.disabled) && ds.map(b => b.querySelector('b').textContent).join() === duoc.map(m => m.ten).join(); }, tranThat);
+  kiem('ly đổi tem: chỉ hiện món trong trần trong hồ sơ, không còn số 35.000 viết cứng', chanHet && tranThat > 0 && tranThat < 35000, tranThat);
   await p.evaluate(() => dongLop('o-qua'));
   await p.evaluate(() => NoiKho.st.collection('customers').doc('0911111111').update({ free_drink_caps: [60000] }));
   await tra('0911111111');
@@ -429,10 +429,10 @@ const DU_LIEU = () => {
   const km = await p.evaluate(() => {
     for (let i = 0; i < 5; i++) { monDangChon = monOf('ts'); themMon('M'); }
     const duoc = conQuaKm(); moQua('km');
-    const chan = Object.fromEntries([...document.querySelectorAll('#qua-ds .qua')].map(b => [b.querySelector('b').textContent, b.disabled]));
-    dongLop('o-qua'); return { duoc, chan };
+    const ds = [...document.querySelectorAll('#qua-ds .qua')].map(b => b.querySelector('b').textContent);
+    dongLop('o-qua'); return { duoc, ds };
   });
-  kiem('mua 5 tặng 1: chặn món đắt hơn ly rẻ nhất đã mua', km.duoc && km.chan['Trà xanh nhài'] === false && km.chan['Trà sữa Gieo'] === false && km.chan['Matcha latte'] === true && km.chan['Trà chai'] === true, km);
+  kiem('mua 5 tặng 1: không hiện món đắt hơn ly rẻ nhất đã mua', km.duoc && km.ds.includes('Trà xanh nhài') && km.ds.includes('Trà sữa Gieo') && !km.ds.includes('Matcha latte') && !km.ds.includes('Trà chai'), km);
   const km10 = await p.evaluate(() => { for (let i = 0; i < 5; i++) { monDangChon = monOf('ts'); themMon('M'); }
     moQua('km'); const t = $('qua-phu').textContent; chonQua(document.querySelector('#qua-ds .qua:not([disabled])'), 'ts'); xacQua(); return { t, con: conQuaKm() }; });
   kiem('mua 10 được 2 ly (luật POS đang chạy)', /tặng 2 ly/.test(km10.t) && km10.con === true, km10);
