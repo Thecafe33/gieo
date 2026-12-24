@@ -74,10 +74,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 
 | Điểm | Ghi chú |
 |---|---|
-| Số % trên đầu màn («68%») | Số ví dụ; POS cũ không có con số này, chưa rõ nên hiện gì |
-| Tra đơn cũ hơn hôm qua | Chỉ đọc đơn hôm nay và hôm qua |
 | Số bill của đơn bổ sung khi mất mạng | Đếm tiếp trên máy, hai máy có thể trùng |
-| Bổ sung topping vào bill đã bán | Engine3 chưa có — lớp nối báo «chưa ghi kho» |
 
 ## Chủ dự án bỏ (23/12)
 
@@ -116,7 +113,6 @@ Kiểm: `tools/noi_kho/e2e_noi_review.js` (18) và các ca thêm trong `e2e_noi_
 
 Chưa làm / giữ nguyên:
 - Đối soát chuyển khoản cuối ca vẫn lấy số dự kiến làm số thực nhận, như POS đang chạy.
-- Phân công kiểm kê của Engine 2 (cấp 6, đang mặc định tắt) chưa nối vào màn Ca.
 - Các điểm tối ưu lượt đọc ở mục 4 của review chưa đo.
 
 ## Sửa theo review lần 2, 23/12 (`../REVIEW_NOI_ENGINE3_V34_LAN_2.md`)
@@ -138,7 +134,7 @@ Cầu nối nằm sẵn trong `engine3` (bản chép `gieo_engine2_pos_v5.js`); 
 - Engine 2 bật: thêm món cần cân vào danh sách cuối ca; giao cân độc lập thì màn đầu ca có dòng cân theo mã.
 - Màn kiểm kê không còn hiện lý do cân (POS đang chạy cũng không hiện).
 - «Cân trừ bì» ghi mã dụng cụ, mã bì; món ml quy theo tỷ trọng, không có tỷ trọng thì không có nút cân.
-- Chưa thử với bộ xử lý nền chạy thật.
+- Đã thử với bộ xử lý nền thật (`functions/automation`) trên máy giả lập (24/12): lượt cân, chia hao hụt khi báo hết, tự đóng vụ phản đối quá 7 ngày — `e2e_noi_e2.js` (cần `ADMIN_SDK_DIR` có `firebase-admin`). Lần thử này lộ lỗi ở `functions/automation/engine.js` (bản đang phát hành cũng có): giao dịch engine trên máy chủ luôn bị Firestore từ chối. Đã sửa, chờ deploy Functions; máy chủ chỉ chạy quán trong `stores.json` (hiện `gg01`).
 - Còn lệch: đếm bán thành phẩm đơn vị ml vẫn ghi số gam làm số ml (POS cũ không cân món ml, cho gõ tay).
 
 ## Bổ sung bill thiếu (23/12)

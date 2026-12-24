@@ -4,7 +4,8 @@ const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),cryp
 function createEngine({storeId,fstore,db,FieldValue,now=Date.now,items=[],rules=[]}){
  const suffix=storeId==='gg01'?'':'__'+storeId;
  const map=p=>String(p).split('/').map(x=>/_gieogieo$/.test(x)?x+suffix:x).join('/');
- const scopedFs={collection:p=>fstore.collection(map(p)),runTransaction:f=>fstore.runTransaction(f),batch:()=>fstore.batch()};
+ // Engine chạy trong vm: Promise của nó không phải Promise của máy chủ, Firestore admin từ chối («You must return a Promise») → bọc thêm một lớp async của máy chủ.
+ const scopedFs={collection:p=>fstore.collection(map(p)),runTransaction:f=>fstore.runTransaction(async t=>f(t)),batch:()=>fstore.batch()};
  const ctx={console,crypto:crypto.webcrypto,setTimeout,clearTimeout};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'shared/unit_engine.v22.js'),'utf8'),ctx,{filename:'unit_engine.v22.js'});
  const engine=ctx.UnitEngine;

@@ -157,6 +157,55 @@ const DU_LIEU = () => {
   const cuoi = luot.find(x => viec && x.taskId === viec.id);
   kiem('cuối ca: tạo việc cân và Engine 2 nhận lượt', !!viec && !!cuoi && cuoi.status === 'queued' && cuoi.staff.id === 'e2' && cuoi.line.units[0].weighed === 250, [viec, luot.map(x => [x.taskId, x.status, x.lastError])]);
 
+  // ── Bộ xử lý nền THẬT (functions/automation) chạy trên đúng dữ liệu quầy mới vừa ghi ──
+  const ADMIN = process.env.ADMIN_SDK_DIR || path.join(ROOT, 'functions/automation/node_modules');
+  if (!fs.existsSync(path.join(ADMIN, 'firebase-admin'))) console.log('(bỏ qua phần máy chủ: chưa cài firebase-admin — đặt ADMIN_SDK_DIR)');
+  else {
+    // Báo hết tem sữa còn 100 ml trên sổ → phần dư thành hao hụt «finish_M_WASTE».
+    await p.evaluate(() => NoiKho.baoHet('M', { id: 'e2', fullName: 'Minh Thử' }, 'hết hộp', false));
+    await cho(async () => !!(await doc('stock_transactions_gieogieo', 'finish_M_WASTE')), 15000);
+    const hut = await doc('stock_transactions_gieogieo', 'finish_M_WASTE');
+    kiem('quầy mới báo hết: ghi hao hụt đúng dạng máy chủ đọc', !!hut && hut.type === 'WASTE' && hut.qty === -100 && hut.referenceId === 'M', hut);
+
+    process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:' + FS; process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:' + RT;
+    const adm = m => require(path.join(ADMIN, 'firebase-admin/lib', m));
+    const app = adm('app').initializeApp({ projectId: 'demo-gieo', databaseURL: 'http://127.0.0.1:' + RT + '?ns=' + NS });
+    const F = adm('firestore'), D = adm('database'), db = F.getFirestore(app), rtdb = D.getDatabase(app);
+    const { createEngine2Worker } = require(path.join(ROOT, 'functions/automation/engine2.js'));
+    const loiNen = [], ce = console.error; console.error = (...x) => { const m = x.map(String).join(' '); if (!m.includes('MetadataLookupWarning')) loiNen.push(m.slice(0, 300)); };
+    const w = createEngine2Worker({ db, rt: { ref: x => rtdb.ref(x) }, FieldValue: F.FieldValue, documentId: F.FieldPath.documentId(), onDue: async () => {} });
+    const goc = db.doc('duty_digests_gieogieo/_engine2');
+    // Đúng các trigger của index.js: tài liệu mới / đổi → source(); lượt cân → xếp hàng; rồi chạy hàng đợi tới khi rỗng.
+    for (const kind of ['employee_shifts', 'stock_containers', 'stock_transactions']) for (const d of (await db.collection(kind + '_gieogieo').get()).docs) await w.source('gg01', kind, d.id, null, d.data());
+    for (const d of (await goc.collection('measurements').get()).docs) await w.service('gg01').enqueue('measurement', d.id, false, true);
+    for (let vong = 0; vong < 8; vong++) {
+      const cho_ = (await goc.collection('requests').where('dirty', '==', true).get()).docs;
+      if (!cho_.length) break;
+      for (const d of cho_) await w.drain('gg01', d.id).catch(e => loiNen.push(d.id + ' ' + e.message));
+      for (const kind of ['duty_cases', 'alerts']) for (const d of (await db.collection(kind + '_gieogieo').get()).docs) await w.source('gg01', kind, d.id, vong ? d.data() : null, d.data());
+    }
+    console.error = ce;
+    const ds = async n => (await goc.collection(n).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+    const luotSau = await ds('measurements'), vuAn = await ds('cases'), hang = await ds('requests');
+    kiem('máy chủ: xử lý xong mọi lượt cân quầy gửi', luotSau.length >= 2 && luotSau.every(x => x.status !== 'queued' && !x.lastError), luotSau.map(x => [x.id, x.status, x.lastError]));
+    const vu = vuAn.find(x => x.sourceId === 'finish_M_WASTE');
+    kiem('máy chủ: báo hết được chia cho người có ca, chạy thật', !!vu && vu.mode === 'active' && vu.status === 'decided' && (vu.allocations || []).length > 0
+      && Math.abs(vu.allocations.reduce((n, a) => n + a.qty, 0) - 100) < 0.01, vu || vuAn.map(x => [x.sourceId, x.status, x.mode]));
+    kiem('máy chủ: hàng đợi không kẹt, không lỗi nền', hang.filter(x => x.dirty).length === 0 && loiNen.length === 0, [hang.filter(x => x.dirty).map(x => [x.id, x.lastError]), loiNen.slice(0, 5)]);
+    // «Công việc tự động»: vụ bị phản đối quá 7 ngày được máy chủ đóng qua giao dịch của engine.
+    const { createWorker } = require(path.join(ROOT, 'functions/automation/worker.js')), { createEngine } = require(path.join(ROOT, 'functions/automation/engine.js'));
+    let may = null;
+    const worker = createWorker(db, { documentId: F.FieldPath.documentId(), getEngine: () => may || (may = createEngine({ storeId: 'gg01', fstore: db, db: { ref: x => rtdb.ref(x) }, FieldValue: F.FieldValue })) });
+    const cu = new Date(Date.now() - 10 * 86400000).toISOString(), vuCu = db.doc('duty_cases_gieogieo/cu1');
+    await db.doc('duty_digests_gieogieo/_automation_config').set({ enabled: true, mode: 'active', fleet20Confirmed: true, disputeDays: 7, startDate: HOM_QUA, updatedAt: cu, owners: {}, backups: {} });
+    await vuCu.set({ status: 'contested', contest: { at: cu, byId: 'e1' }, createdAt: cu, businessDate: HOM_QUA, prepId: 'tea', variance: -5, value: -5, revision: 1, allocations: [{ employeeId: 'e1', qty: -5, value: -5 }], pool: [] });
+    let loiTuDong = '';
+    await worker.processSource('gg01', 'duty_cases', 'cu1').catch(e => { loiTuDong = e.message; });
+    const sauDong = (await vuCu.get()).data();
+    kiem('máy chủ: vụ phản đối quá 7 ngày tự đóng, không ai bị trừ', sauDong.status === 'closed_pool' && sauDong.allocations.length === 0, [loiTuDong, sauDong.status]);
+    await app.delete();
+  }
+
   console.log(dat_ + ' đạt, ' + loi + ' hỏng');
   await br.close(); web.close();
   process.exit(loi ? 1 : 0);
