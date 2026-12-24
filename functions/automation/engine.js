@@ -1,8 +1,8 @@
 'use strict';
 // A separate Engine instance per store: no mutable GieoData.withStore context.
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-// Quán ghi trong engine3.json chạy bằng engine3 (đọc được bill và nhật ký lô của quầy mới). CHỈ thêm quán khi mọi app của quán đó
-// đã bỏ unit_engine.v22: app cũ không đọc được nhật ký lô kiểu mới. Để trống = chạy như cũ.
+// Quán ghi trong engine3.json chạy bằng engine3 (đọc được bill và nhật ký lô của quầy mới). CHỈ thêm quán khi đã ngừng posgieo và
+// quanlygieo cũ của quán đó: chúng không đọc được nhật ký lô kiểu mới. Để trống = chạy như cũ.
 const engine3=require('./engine3.json');
 const dungEngine3=store=>engine3.stores.includes(store);
 function createEngine({storeId,fstore,db,FieldValue,now=Date.now,items=[],rules=[]}){

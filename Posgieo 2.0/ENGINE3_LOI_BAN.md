@@ -46,7 +46,8 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 ## Máy chủ dùng `engine3` (24/12)
 
 - `functions/automation/engine3.json` = `{"stores": []}`. Thêm `"gg01"` rồi deploy Functions (`firebase deploy --only functions:gieo-automation`) thì quán đó dùng `engine3` cho cả bộ xử lý Engine 2 và công việc tự động.
-- **Chỉ bật khi mọi app của quán đã bỏ `unit_engine.v22`** (POS cũ, `quanlygieo` cũ, `manage`): app cũ không đọc được nhật ký lô kiểu mới.
+- **Chỉ bật khi đã ngừng POS cũ (`posgieo.html`) và `quanlygieo` cũ**: chúng không đọc được nhật ký lô kiểu mới. `manage.html` không ghi dữ liệu lô (chỉ ghi chú lên dòng sổ kho) nên không vướng.
+- Deploy lần đầu cần đủ: `engine.js`, `engine2.js`, `engine3.json`, `shared/engine3.v1.js`.
 - `shared/engine3.v1.js` là bản chép do `tools/automation/sync.js` sinh — không sửa tay.
 - Kiểm: `tests/engine3_may_chu.test.js`; `tools/noi_kho/e2e_noi_e2.js` (cần `ADMIN_SDK_DIR`, chạy cả `MAY_CU=1`).
 
