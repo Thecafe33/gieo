@@ -179,6 +179,17 @@ const DU_LIEU = () => {
   kiem('in ở Tem kho: đúng hạn mới, không gia hạn thêm', await cho(() => p.evaluate(() => INTEM.length === 3)) && await p.evaluate(h => INTEM[2][0] === 'printOpenLabel' && INTEM[2][1] === 'SB' && INTEM[2][2] === h && INTEM[2][3] === 1, sb.expiresAt) && (await doc(TEM, 'SB')).expiresAt === sb.expiresAt, await p.evaluate(() => INTEM));
   await ngu(300); await bamKho('temGiaHanCho', 'Đã dán');
   kiem('bấm «Đã dán»: rời mục chờ, ghi vào mã', await cho(async () => (await doc(TEM, 'SB')).expiryExtensions[0].dan === true && !(await khoi('temGiaHanCho')) && /SB/.test(await khoi('temGiaHan'))), [await doc(TEM, 'SB'), await khoi('temGiaHanCho')]);
+  // Danh sách đổi khi màn đang mở (máy khác dán xong, chai vừa bán hết): nút trên dòng nào chỉ được đụng đúng mã dòng đó.
+  const chuaDanDat = (id, v) => p.evaluate(async ([id, v]) => { const ref = NoiKho.st.collection('stock_containers_gieogieo').doc(id), e = (await ref.get()).data().expiryExtensions; e[e.length - 1].dan = v; await ref.update({ expiryExtensions: e }); }, [id, v]);
+  await chuaDanDat('SA', false); await chuaDanDat('SB', false);
+  await p.evaluate(() => moKhoMan('openStockLabelScreen'));
+  await cho(async () => /SA[\s\S]*SB/.test(await khoi('temGiaHanCho')));
+  await chuaDanDat('SA', true);
+  await cho(() => p.evaluate(() => $('warehouse').contentWindow.eval("(cartons.find(c => c.id === 'SA').expiryExtensions.at(-1).dan) === true")));
+  await bamKho('temGiaHanCho', 'Đã dán'); await ngu(1200);
+  kiem('dòng đã đổi chỗ: bấm «Đã dán» ở dòng SA không ghi nhầm sang SB', (await doc(TEM, 'SB')).expiryExtensions.at(-1).dan === false && /SB/.test(await khoi('temGiaHanCho')) && !/SA/.test(await khoi('temGiaHanCho')), [await doc(TEM, 'SB'), await khoi('temGiaHanCho')]);
+  await chuaDanDat('SB', true);
+
   await p.evaluate(async () => { const w = $('warehouse').contentWindow; await w.openPrepBatchScreen(); await w.loadPrepBatchesPOS(); w.printPrepBatchLabelNow('cu'); });
   kiem('lô bán thành phẩm: in lại ở màn Chế biến cũng ra hạn mới', await cho(() => p.evaluate(() => INTEM.length === 4)) && await p.evaluate(h => INTEM[3][1] === 'CU' && INTEM[3][2] === h, cu.expiresAt), await p.evaluate(() => INTEM));
 

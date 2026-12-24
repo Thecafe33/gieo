@@ -85,6 +85,17 @@ const duong = k => k.replace(/-/g, '/');
     await rest('PUT', 'orders_gieogieo/' + duong(HOM_QUA) + '/bu', bill(HOM_QUA, '#09-BU', 30000));
     await p.evaluate(d => NoiKho.noDau('orders_gieogieo/' + d + '/bu'), duong(HOM_QUA));
     kiem('bill ghi bù ngày cũ: chỉ tiêu tháng đọc lại ngày đó', await cho(async () => (await doanhThu()) === truoc + 30000), [truoc, await doanhThu()]);
+
+    // Bill bù tới đúng lúc chỉ tiêu đang tải: lượt đang tải đã đọc dấu cũ nên phải tải lại thêm một lượt.
+    await p.evaluate(() => { const st = NoiKho.st, goc = st.collection.bind(st); window.traLai = () => { st.collection = goc; };
+      st.collection = n => { const c = goc(n); if (n !== 'staff_target_config_gieogieo') return c; const d = c.doc.bind(c);
+        c.doc = id => { const r = d(id), g = r.get.bind(r); r.get = () => new Promise(ok => setTimeout(ok, 3000)).then(g); return r; }; return c; };
+      NoiKho.napChiTieu(true); });
+    await ngu(500);
+    await rest('PUT', 'orders_gieogieo/' + duong(HOM_QUA) + '/bu2', bill(HOM_QUA, '#10-BU', 20000));
+    await p.evaluate(d => NoiKho.noDau('orders_gieogieo/' + d + '/bu2'), duong(HOM_QUA));
+    kiem('bill bù tới lúc chỉ tiêu đang tải: vẫn đọc lại ngày đó', await cho(async () => (await doanhThu()) === truoc + 50000), [truoc, await doanhThu()]);
+    await p.evaluate(() => traLai());
   }
 
   // tháng này chưa đặt chỉ tiêu → dùng cấu hình tháng gần nhất trước đó

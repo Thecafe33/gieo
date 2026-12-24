@@ -352,9 +352,14 @@ const DU_LIEU = () => ({
   await bam('#dc-ok'); await pin('2222'); await ngu(2500);
   kiem('chưa ghi được dòng cho quản lý thì chưa đóng ngày', (await doc('daily_closings_gieogieo', HOM_NAY)).status !== 'closed' && await p.evaluate(() => CA.tt !== 'dong'));
   await p.evaluate(() => { UnitEngine.anomaly.log = logGoc; });
+  // Khách chuyển khoản sau khi đã đối soát: không phải đếm lại tiền, nhưng sổ kết ca phải gồm cả khoản đó.
+  const ckTruoc = (await doc('daily_closings_gieogieo', HOM_NAY)).finalExpectedBank;
+  const ckThem = await p.evaluate(async () => { monDangChon = monOf('ts'); themMon('M'); const t = tongCuoi(); await xongDon('Chuyển khoản', 0, { ma: 'GGSAUDS' }); return t; });
+  await ngu(1500);
   await bam('#dc-ok'); await pin('2222');
   await cho(async () => (await doc('daily_closings_gieogieo', HOM_NAY)).status === 'closed');
   dg = await doc('daily_closings_gieogieo', HOM_NAY);
+  kiem('bill chuyển khoản sau đối soát vẫn vào số chuyển khoản lúc đóng ngày', ckThem > 0 && dg.finalExpectedBank === ckTruoc + ckThem && dg.finalActualBank === dg.finalExpectedBank && dg.finalBankVariance === 0, [ckTruoc, ckThem, dg.finalExpectedBank, dg.finalActualBank]);
   const mh = (await tat('stock_anomalies_gieogieo')).filter(x => x.kind === 'mat_ho_so');
   kiem('tem mất hồ sơ: không chặn đóng ngày, để một dòng cho quản lý ở «Lệch tem»', mh.length === 1 && mh[0].status === 'open' && mh[0].itemId === 'tea' && mh[0].itemName && /MAT_HS còn mở \(60\)/.test(mh[0].note), mh);
   kiem('đóng ngày: chốt sổ có chữ ký', dg.status === 'closed' && dg.closedByEmployeeId === 'e2', dg);

@@ -105,7 +105,7 @@
   const stPct = (revenue, target) => (target > 0 ? Math.floor((Number(revenue) || 0) / target * 100) : null);
   const CFG = 'staff_target_config_gieogieo', NGAY = 'staff_target_days_gieogieo';
   const cong = v => Object.values(v || {}).filter(o => o && o.trangThai !== 'huy' && !o.boSungCua).reduce((a, o) => ({ revenue: a.revenue + (Number(o.total) || 0), bills: a.bills + 1 }), { revenue: 0, bills: 0 });
-  let C = null, homNay = 0, nghe = null, ngheNgay = '', dangNap = null;
+  let C = null, homNay = 0, nghe = null, ngheNgay = '', dangNap = null, napLai = false;
   async function docCfg(ym) {
     const d = await N.st.collection(CFG).doc(ym).get();
     if (d.exists) return stPickConfig(ym, [{ id: d.id, ...d.data() }]);
@@ -150,13 +150,14 @@
       nghe.on('value', s => { homNay = cong(s.val()).revenue; veVien(); }, e => console.warn('[chỉ tiêu]', e));
     }
     if (!ep && C && C.today === today && Date.now() - C.at < 30 * 60000) return Promise.resolve(veVien());
-    if (dangNap) return dangNap;
+    // Lượt đang tải có thể đã đọc dấu cũ (bill bù vừa tới) → tải xong thì tải lại thêm một lượt.
+    if (dangNap) { if (ep) napLai = true; return dangNap; }
     dangNap = (async () => {
       const [cfg, d] = await Promise.all([docCfg(ym), N.st.collection(NGAY).doc(ym).get()]);
       const x = d.exists ? d.data() : {}, r = cfg ? await chup(ym, x.days || {}, x.dau || {}, today) : { days: {}, cu: [] };
       C = { today, ym, cfg, days: r.days, cu: r.cu, targets: stDailyTargets(ym, cfg), at: Date.now() };
       veVien();
-    })().catch(e => console.warn('[chỉ tiêu] chưa tải được', e)).finally(() => { dangNap = null; });
+    })().catch(e => console.warn('[chỉ tiêu] chưa tải được', e)).finally(() => { dangNap = null; if (napLai) { napLai = false; napChiTieu(true); } });
     return dangNap;
   }
   const veCbTruoc = window.veCb;

@@ -173,7 +173,7 @@ function conPhutAddon(d){`);
 #m-ca .ca-chon{padding:0 20px}#m-ca .lech,.ca-go{border-radius:26px}.ca-go .tron{border-radius:50%}
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}
-.dan-tem canvas{display:block;width:100%;max-width:270px;margin:0 auto;border-radius:8px;background:#fff;box-shadow:0 3px 12px #0f172a26}
+.dan-tem canvas{display:block;width:100%;max-width:270px;margin:0 auto;border-radius:8px;background:#fff;border:1px solid #d6dbe3}
 .dan-chu{background:#fff;border-radius:8px;padding:14px;text-align:left;font-size:15px;line-height:1.5}.dan-chu b{display:block;font-size:19px}
 .dan-bao{min-height:44px;display:grid;place-items:center;padding:8px 6px;font-size:14.5px;line-height:1.4;color:#374151}
 .dan-bao.tot{color:#166534;font-weight:700}.dan-bao.hong{color:#b91c1c;font-weight:700}
