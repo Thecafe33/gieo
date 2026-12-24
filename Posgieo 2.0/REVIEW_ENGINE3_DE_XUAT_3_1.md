@@ -6,6 +6,63 @@ Nhánh `Phan-tach-unit-engine` · [Mốc mã đã kiểm tra 71a1378](https://gi
 
 Đây là báo cáo và đề xuất. Chưa thay đổi mã chạy, quy tắc Firebase, dữ liệu hay cấu hình cửa hàng. Các số dưới đây đến từ dữ liệu giả. Chưa đo tần suất ở quán.
 
+## 0. Phương án gộp (rà lần 2, 24/12)
+
+Gộp báo cáo này với lần chấm Engine 3 cùng ngày (70/100, bốn lỗi L1–L4). Phần này thay mức ưu tiên ở mục 1 và cách sửa ở mục 2, 3. Các mục sau giữ làm bằng chứng.
+
+Kịch bản 01–08 chạy lại ra đúng như bảng ở mục 4. Các mục ghi «đã thử» có bản vá nháp [`REVIEW_ENGINE3_DE_XUAT_3_1.patch`](REVIEW_ENGINE3_DE_XUAT_3_1.patch), thử bằng SDK thật trên Firebase Emulator. **Bản vá chưa áp vào `engine3.v1.js`.**
+
+### Sửa trước khi chạy ở quán
+
+| Việc | Gốc từ | Sửa thế nào | Bản gốc → bản vá |
+|---|---|---|---|
+| **A. Thiếu luật RTDB thì sai mà không báo** | L1 | Luật có thêm `gieo_luat/{quán}/v1` luôn từ chối ghi. `sale.checkRules()` ghi thử: bị từ chối = có luật, ghi được = thiếu, mất mạng = chưa biết | Không biết → nhận đúng cả hai trường hợp, không để lại rác |
+| **B. Luật chưa phủ `gg02`** | L2 | Chép khối luật cho từng quán, theo đúng tên nhánh `__gg02` | Gửi lại bill 30g: còn 940 → 970. Trùng mã: giữ 1 bill → 2 bill |
+| **C. Huỷ chen giữa lúc bán** | 01 | Huỷ luôn để lại dấu `…_huy`, kể cả khi chưa thấy dấu bán. Lượt bán đọc dấu này trong cùng transaction rồi mới trừ | Ly 99, trân châu −20, một dòng lệch → 100, 0, không dòng nào |
+| **D. Hạn dùng về chậm hoặc thiếu hồ sơ** | L3, 02 | Ghi hạn ngay trong tem ở RTDB (`han`) lúc mở tem, nấu xong, gia hạn. Xét từng mã. Tem cũ chưa có `han` thì hỏi Firestore, chờ tối đa 15 giây | Hạn về chậm 4 giây: không trừ → trừ đúng. Mã thiếu hồ sơ: vẫn trừ → chờ xác nhận |
+| **E. Kho lưu trên máy bị đóng** | L4 | Tự mở lại kết nối IndexedDB rồi ghi lại | Không bán được → bán được |
+| **F. Món mất hồ sơ** | 04 | Ghi một dòng Sổ lệch loại `mat_ho_so`, huỷ bill thì đóng dòng đó | Không dấu vết → hai dòng cho hai món |
+| **G. Chốt tồn bỏ qua tem thiếu hồ sơ** | 03 | `syncStock` đọc lại RTDB. Tem còn mở thì trả trong `thieuHoSo` | Báo xong → báo rõ tem `lost` còn 40g |
+
+### Sửa kèm vì nhỏ
+
+| Việc | Gốc từ | Sửa thế nào |
+|---|---|---|
+| **H. Huỷ bill trùng mã** | 05 | Dò tới khi hết bill, bỏ mức 5. Hậu tố đánh số liên tục và bill không bị xoá nên không cần bảng ánh xạ. Đã thử |
+| **I. Báo «Đã hoàn kho» khi còn chờ** | 07 | Trong `noi_vo.v1.js`, `kq.pending` thì báo «Đã nhận lệnh huỷ, đang chờ gửi». Chưa làm nháp |
+| **J. Giờ hẹn của worker** | 08 | Lúc nhận việc, đẩy luôn `nextTryAt` tới giờ hết quyền giữ. Không cần chỉ mục mới hay chuyển dữ liệu. Đã thử |
+
+### Chưa nên làm
+
+- **06 · Cùng mã khác nội dung.** Quầy v35 chụp giỏ và chặn chạm trong lúc lưu. Mã giao dịch gắn với đúng đơn đó, «Thử lại» gửi lại y nguyên. Chưa thấy đường nào trong quầy tạo ra lỗi này.
+- **09 · Tối ưu hộp chờ.** Khi có 1.000 việc đang chờ, từ bấm thu đến lưu xong mất 45 ms (trung vị) và 54 ms (p95). 200 việc: 12 và 13 ms. Chưa cần sửa.
+- **Sinh bản lõi máy chủ.** Đã có `tools/automation/sync.js`, chạy trong `tools/sinh_lai_tat_ca.sh`.
+
+### Vì sao khác đề xuất cũ
+
+- **01:** không cần thêm hồ sơ trạng thái. Phần tồn quầy trong chính Engine 3 đã dùng hai dấu bán / huỷ, chỉ cần làm giống cho nguyên liệu và bán thành phẩm. Lỗi chỉ xảy ra khi máy bán khựng đúng giữa hai lượt ghi: thả hai máy đua tự nhiên 15 lần không gặp.
+- **02:** nếu chỉ siết theo từng mã mà vẫn đọc hạn từ Firestore thì tem vừa mở ở máy khác dễ bị coi là thiếu hồ sơ, bill bị đẩy sang Sổ lệch. Đưa hạn vào RTDB tránh được việc này, và bill bán từ tem mới không phải hỏi Firestore.
+- **08:** mức thấp. Thời gian giữ quyền là 120 giây, chỉ kẹt khi worker tắt ngang. Cùng đoạn này có trong `unit_engine2_store_v6.js`, bản vá chưa đụng tới.
+
+### Kết quả thử bản vá
+
+- `engine3_thu.js`: 44 đạt, 1 hỏng, giống bản gốc. Ca hỏng ghi cứng ngày 22/12.
+- Quầy v35 trên trình duyệt: `e2e_noi_kho`, `e2e_noi_ca`, `e2e_noi_e2`, `e2e_noi_review5`, `e2e_noi_review6` đạt 129/129.
+- 3 máy × 40 bill × 12 nguyên liệu: không sai tổng, không tem cũ nào âm.
+- Chưa thử: Firebase thật, máy tính bảng, APK, toàn bộ `tests/` và các màn Quản lý.
+
+### Cần chủ dự án quyết
+
+1. **Thiếu luật thì làm gì?** Đề nghị: chặn mở ca và báo rõ, không chặn giữa ca đang bán. Mất mạng nên chưa kiểm được thì vẫn cho bán.
+2. **Đóng ngày khi còn tem thiếu hồ sơ?** Đề nghị: vẫn cho đóng, tạo việc cho quản lý.
+
+### Thứ tự làm
+
+1. Áp bản vá vào `engine3.v1.js`. Bản này chưa deploy, chưa có trong sổ phát hành nên không phải tạo v2. Chạy `sh tools/sinh_lai_tat_ca.sh` để sinh bản máy chủ.
+2. Nối lớp `noi/`: gọi `checkRules()` lúc mở ca, xử lý `thieuHoSo` lúc đóng ngày, sửa câu báo huỷ (I), thêm `mat_ho_so` vào danh sách loại lệch trong `pos_ca_goc.v1.js`, lưu đường dẫn cuối của bill sau `done`.
+3. Chuyển 01–05, 08 và L1–L4 thành ca riêng trong `engine3_thu.js`. Sửa ca đang ghi cứng ngày.
+4. Gộp luật vào luật đang chạy thật rồi mới thử một quán. Repo không có bản luật đang chạy.
+
 ## 1. Quyết định và phạm vi
 
 Giữ thao tác lưu bill vào IndexedDB trước khi in và lượt ghi chung bill với phân bổ tem trên Realtime Database (RTDB). Điểm cần bảo vệ là khoảng thời gian giữa lượt ghi RTDB và các giao dịch Firestore tiếp theo. Một máy khác có thể nhìn thấy và hủy bill ngay trong khoảng đó.
