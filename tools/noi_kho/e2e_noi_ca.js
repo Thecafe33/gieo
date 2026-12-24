@@ -128,6 +128,14 @@ const DU_LIEU = () => ({
   // ── Mở ca: lệch quỹ so với hôm qua → bắt ghi lý do ──
   await ngu(400);
   await nutChu('Bắt đầu ca');
+  // Máy chủ thiếu luật kho: dừng TRƯỚC khi mở ca. Mất mạng (chưa biết) thì vẫn cho mở.
+  await demTien({ 500000: 2 });
+  await rest('PUT', '.settings/rules', '{"rules":{".read":"auth != null",".write":"auth != null"}}');
+  await p.evaluate(() => moCaXong());
+  await pin('1111');
+  kiem('thiếu luật máy chủ: báo rõ, chưa mở ca', await toiMan(/Chưa mở ca được[\s\S]*chưa cài luật kho/) && !(await doc('daily_openings_gieogieo', HOM_NAY)), await chu());
+  await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
+  await nutChu('Thử lại');
   await demTien({ 500000: 2 });
   await p.evaluate(() => moCaXong());
   await pin('1111');
@@ -307,9 +315,12 @@ const DU_LIEU = () => ({
   await ngu(1500);
   kiem('còn đơn chưa gửi thì chưa đóng ngày', (await doc('daily_closings_gieogieo', HOM_NAY)).status !== 'closed' && await p.evaluate(() => CA.tt !== 'dong'), await doc('daily_closings_gieogieo', HOM_NAY));
   await p.evaluate(() => { UnitEngine.sale.pending = pendGoc; });
+  await rest('PUT', 'active_units_gieogieo/tea/MAT_HS', { code: 'MAT_HS', unitBase: 60, openedAt: 1, capacity: 100, unit: 'g', chgBase: 60, rev: 1 });   // tem mất hồ sơ
   await bam('#dc-ok'); await pin('2222');
   await cho(async () => (await doc('daily_closings_gieogieo', HOM_NAY)).status === 'closed');
   dg = await doc('daily_closings_gieogieo', HOM_NAY);
+  const mh = (await tat('stock_anomalies_gieogieo')).filter(x => x.kind === 'mat_ho_so');
+  kiem('tem mất hồ sơ: không chặn đóng ngày, để một dòng cho quản lý ở «Lệch tem»', mh.length === 1 && mh[0].status === 'open' && mh[0].itemId === 'tea' && mh[0].itemName && /MAT_HS còn mở \(60\)/.test(mh[0].note), mh);
   kiem('đóng ngày: chốt sổ có chữ ký', dg.status === 'closed' && dg.closedByEmployeeId === 'e2', dg);
   await ngu(800);
   kiem('đã đóng ngày thì chặn bán', await p.evaluate(() => duocBan() === false && CA.tt === 'dong'));

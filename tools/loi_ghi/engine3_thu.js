@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const { spawn } = require('child_process');
 const proxy = require('./proxy');
 const SDK = process.env.FIREBASE_SDK || path.join(__dirname, '../../node_modules/firebase');
-const EMU = 9123, FSP = 8188, NS = 'demo-gieo-default-rtdb', DAY = '2026-12-22', NGAY = '2026/12/22';
+const EMU = 9123, FSP = 8188, NS = 'demo-gieo-default-rtdb', DAY = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), NGAY = DAY.replace(/-/g, '/');   // hôm nay, giờ VN
 const RULES = fs.readFileSync(path.join(__dirname, 'rules_thu.json'), 'utf8');
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 const rest = async (method, p, body) => {
@@ -37,7 +37,7 @@ async function khoiTao(page, port) {
     const db = firebase.database(), st = firebase.firestore();
     db.useEmulator('127.0.0.1', port, { mockUserToken: { sub: 'pos' } });
     st.useEmulator('127.0.0.1', fsp, { mockUserToken: { sub: 'pos' } });
-    window.db = db; window.st = st;
+    window.db = db; window.st = st; window.DAY = day;
     UnitEngine.init({ app: 'pos', storeId: 'gg01', fstore: st, db, saleCore: true, businessDate: () => day });
     window.ban = async b => { const r = await UnitEngine.sale.sell(b); return { path: r.path, gui: r.gui, ...(await r.done) }; };
     window.huy = async o => { const r = await UnitEngine.sale.cancel(o); return r.done; };
@@ -83,17 +83,17 @@ async function khoiTao(page, port) {
     await p.evaluate(() => ban({ id: 'bill_1001_b', total: 1, need: { tra: 1200 } }));
     const k2 = await kho('tra');
     kiem('thiếu hàng: mã cũ về 0, nợ nằm ở mã mới nhất', k2.A.unitBase === 0 && k2.B.unitBase === -130 && !!k2.B.noOk, k2);
-    const c = await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_1001_b', staff: 'Lan' }));
+    const c = await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_1001_b', staff: 'Lan' }));
     const k3 = await kho('tra');
     kiem('huỷ: hoàn đúng từng mã', k3.A.unitBase === 70 && k3.B.unitBase === 1000, k3);
-    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_1001_b' }));
-    const q = await may(); await q.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_1001_b' }));
+    await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_1001_b' }));
+    const q = await may(); await q.evaluate(() => huy({ businessDate: DAY, id: 'bill_1001_b' }));
     const k4 = await kho('tra'), b4 = (await bills())['bill_1001_b'];
     kiem('huỷ lại (cùng máy, máy khác): chỉ hoàn một lần, bill còn đó', k4.A.unitBase === 70 && k4.B.unitBase === 1000 && b4.trangThai === 'huy' && b4.huy.boi === 'Lan' && !!c, { k4, b4 });
     // phân công hao hụt đọc được lượng bán từ bill
     const dung = await p.evaluate(async () => UnitEngine.duty.usageSince('tc', Date.now() - 3600000, Date.now() + 1000));
     kiem('phân công hao hụt: thấy lượng BTP bán từ bill', Math.abs(dung.reduce((s, e) => s + e.qty, 0) - 50) < 1e-9, dung);
-    const rows = await p.evaluate(() => UnitEngine.sale.rows({ itemId: 'tra', day: '2026-12-22' }));
+    const rows = await p.evaluate(() => UnitEngine.sale.rows({ itemId: 'tra', day: DAY }));
     kiem('đọc bill thành dòng sổ: bill huỷ có dòng hoàn', so(rows.reduce((s, r) => s + r.qty, 0)) === -30 && rows.some(r => r.reversal), rows);
     const tt = await p.evaluate(async () => { await UnitEngine.sale.syncStock(); return [(await doc('inventory_items_gieogieo/tra')).currentStock, (await doc('inventory_items_gieogieo/sua')).currentStock, (await doc('prep_items_gieogieo/tc')).currentStock, (await doc('stock_containers_gieogieo/A')).unitBase, (await doc('prep_batches_gieogieo/L')).unitBase]; });
     kiem('đồng bộ tồn cuối ca: tồn và bản sao khớp mã', JSON.stringify(tt) === JSON.stringify([1070, 900, 450, 70, 450]), tt);
@@ -106,7 +106,7 @@ async function khoiTao(page, port) {
     const r = await q.evaluate(() => ban({ id: 'GG5', total: 2, need: { tra: 20 } }));
     const b = await bills();
     kiem('hai máy trùng mã: bill sau lưu sang mã~2, trừ đủ', r.path.endsWith('GG5~2') && b['GG5~2'].tong === 2 && (await kho('tra')).A.unitBase === 970, { r, b });
-    await q.evaluate(() => huy({ path: 'orders_gieogieo/2026/12/22/GG5', gui: null }));
+    await q.evaluate(() => huy({ path: 'orders_gieogieo/' + DAY.replace(/-/g, '/') + '/GG5', gui: null }));
     await nap({ tra: { A: tem(1000, 1) } });
     const s = await may();
     await s.evaluate(async () => { await Promise.all([ban({ id: 'bill_2_x', total: 1, need: { tra: 10 } }), ban({ id: 'bill_2_x', total: 1, need: { tra: 10 } })]); await ban({ id: 'bill_2_x', total: 1, need: { tra: 10 } }); });
@@ -132,7 +132,7 @@ async function khoiTao(page, port) {
     await p.evaluate(() => ban({ id: 'bill_4_a', total: 1, need: { tra: 30 } }));
     await rest('DELETE', 'active_units_gieogieo/tra/A');
     await ngu(200);
-    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_4_a' }));
+    await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_4_a' }));
     const k = await kho('tra');
     kiem('huỷ khi mã gốc đã đóng: hoàn về mã mở cũ nhất, không dựng mã ma', !k.A && k.B.unitBase === 1030, k);
   }
@@ -147,7 +147,7 @@ async function khoiTao(page, port) {
     kiem('bán lúc khoá cân: vẫn bán, ghi saleHeld và mẻ', k.A.unitBase === 465 && k.A.saleHeld === 25 && b.canMe.tra === 'me1', { k, b });
     const ws = await p.evaluate(() => UnitEngine.prep.reconWindowSales('me1', 'tra'));
     kiem('cân mẻ thấy lượng bán trong lúc khoá', ws.length === 1 && ws[0].qty === 25, ws);
-    const e = await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_5_b' }).then(() => 'huỷ được', x => x.message));
+    const e = await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_5_b' }).then(() => 'huỷ được', x => x.message));
     kiem('huỷ lúc đang khoá cân: từ chối, không hoàn', e !== 'huỷ được' && (await kho('tra')).A.unitBase === 465, e);
   }
 
@@ -161,7 +161,7 @@ async function khoiTao(page, port) {
     await p.evaluate(async () => { await st.doc('stock_containers_gieogieo/T1').set({ itemId: 'bot', status: 'open', baseQty: 500, unitBase: 500, code: 'T1' }); await UnitEngine.lifecycle.open('T1', { itemId: 'bot', code: 'T1', itemName: 'Bột', unit: 'g', baseQty: 500 }); });
     const k = await kho('bot'); an = await p.evaluate(() => coll('stock_anomalies_gieogieo'));
     kiem('mở mã mới gánh khoản đã bán', k.T1.unitBase === 460 && an[0].status === 'absorbed', { k, an });
-    const rr = await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_6_a' }));
+    const rr = await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_6_a' }));
     kiem('huỷ bill đã được gánh: trả về mã đã gánh', (await kho('bot')).T1.unitBase === 500, { rr, k: await kho('bot') });
   }
 
@@ -170,7 +170,7 @@ async function khoiTao(page, port) {
     const p = await nap({ sua: { S: tem(100, 1) } });
     await p.evaluate(async () => { await ban({ id: 'bill_7_a', total: 1, needPrep: { tc: 60 } }); await UnitEngine.sale.flush(); });
     const a = await p.evaluate(() => doc('prep_items_gieogieo/tc'));
-    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_7_a' }));
+    await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_7_a' }));
     const b = await p.evaluate(() => doc('prep_items_gieogieo/tc'));
     kiem('BTP chưa có lô: ghi «âm chờ đối chiếu» một lần, huỷ thì trả', a.untrackedPendingDelta === -60 && b.untrackedPendingDelta === 0, { a, b });
   }
@@ -183,8 +183,8 @@ async function khoiTao(page, port) {
       await st.doc('stock_containers_gieogieo/CU').update({ expiresAt: qua });
       await st.doc('stock_containers_gieogieo/MOI').update({ expiresAt: con });
       await st.doc('stock_containers_gieogieo/S').update({ expiresAt: qua });
-      await st.doc('prep_batches_gieogieo/L1').update({ shelfLifeType: 'endOfDay', businessDate: '2026-12-21' });
-      await st.doc('prep_batches_gieogieo/L2').update({ shelfLifeType: 'endOfDay', businessDate: '2026-12-22' });
+      await st.doc('prep_batches_gieogieo/L1').update({ shelfLifeType: 'endOfDay', businessDate: new Date(Date.parse(DAY) - 86400000).toISOString().slice(0, 10) });
+      await st.doc('prep_batches_gieogieo/L2').update({ shelfLifeType: 'endOfDay', businessDate: DAY });
     });
     await p.evaluate(() => ban({ id: 'bill_han_1', total: 1, need: { tra: 20, sua: 10 }, needPrep: { tc: 30 } }));
     const k = await kho(), b = (await bills())['bill_han_1'];
@@ -193,7 +193,7 @@ async function khoiTao(page, port) {
     kiem('quá hạn: không còn mã hợp lệ → vẫn lưu bill, ghi thiếu', k.sua.S.unitBase === 100 && b && b.trangThai === 'xong' && b.thieu.nl.sua === 10 && b.truKho.nl.tra.MOI === 20, b);
     const lech = await p.evaluate(async () => coll('stock_anomalies_gieogieo'));
     kiem('quá hạn: Sổ lệch ghi rõ cần xác nhận đã dùng mã nào', lech.length === 1 && lech[0].itemId === 'sua' && /quá hạn/.test(lech[0].note), lech);
-    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_han_1' }));
+    await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_han_1' }));
     const k2 = await kho();
     kiem('quá hạn: huỷ bill hoàn đúng mã đã trừ', k2.tra.MOI.unitBase === 160 && k2.tra.CU.unitBase === 35 && k2.sua.S.unitBase === 100 && k2.tc.L2.unitBase === 500, k2);
     await p.evaluate(() => st.doc('stock_containers_gieogieo/CU').update({ expiresAt: new Date(Date.now() + 3600000).toISOString() }));   // gia hạn
@@ -290,7 +290,7 @@ async function khoiTao(page, port) {
     delete chan.rules['.read'];
     for (const k of Object.keys(chan.rules)) if (k !== 'rev_marks_gieogieo' && !k.startsWith('.')) chan.rules[k]['.read'] = 'auth != null';
     await rest('PUT', '.settings/rules', JSON.stringify(chan));
-    await p.evaluate(() => huy({ businessDate: '2026-12-22', id: 'bill_s3' }).catch(() => {}));
+    await p.evaluate(() => huy({ businessDate: DAY, id: 'bill_s3' }).catch(() => {}));
     const giua = (await kho('bot')).T1.unitBase, con = await p.evaluate(() => UnitEngine.sale.pending());
     await rest('PUT', '.settings/rules', RULES);
     await p.evaluate(() => UnitEngine.sale.flush());
@@ -298,7 +298,7 @@ async function khoiTao(page, port) {
   }
   {
     const p = await nap({ tra: { A: tem(1000, 1) } });
-    await p.evaluate(async () => { await ban({ id: 'bill_s4', total: 1, businessDate: '2026-12-20', need: { tra: 25 } }); });
+    await p.evaluate(async () => { await ban({ id: 'bill_s4', total: 1, businessDate: new Date(Date.parse(DAY) - 2 * 86400000).toISOString().slice(0, 10), need: { tra: 25 } }); });
     await p.evaluate(() => UnitEngine.sale.syncStock());
     const c = await p.evaluate(() => doc('stock_containers_gieogieo/A'));
     kiem('chốt tồn gồm cả bill bổ sung ngày cũ', c.unitBase === 975, c.unitBase);
@@ -356,6 +356,77 @@ async function khoiTao(page, port) {
     });
     kiem('mốc tự động: đổi món khác nguyên liệu / đổi thứ tự dòng thì giữ mốc', r.a === r.doiThu, r);
     kiem('mốc tự động: đổi số phần topping hoặc lượng dùng thì đặt mốc mới', r.doiSoPhan !== r.a && r.doiLuong !== r.doiSoPhan, r);
+  }
+
+  // ── Rà soát 24/12 (REVIEW_ENGINE3_DE_XUAT_3_1.md mục 0): 01–05, L1–L4 ──
+  {
+    const a = await nap(null), b = await may();
+    await a.evaluate(() => st.doc('inventory_items_gieogieo/cup').set({ name: 'Ly', unit: 'cái', stockManaged: true, currentStock: 100 }));
+    // Máy A khựng ngay trước lượt ghi Firestore đầu tiên, máy B huỷ xong rồi A mới chạy tiếp.
+    await a.evaluate(() => { const P = firebase.firestore.Firestore.prototype, g = P.runTransaction, cho = new Promise(r => { window.tha = r; }); P.runTransaction = async function (f) { await cho; return g.call(this, f); }; });
+    await a.evaluate(async () => { window.xong = (await UnitEngine.sale.sell({ id: 'ra01', total: 1, need: { cup: 1, tra: 10 }, needPrep: { tc: 20 } })).done; });
+    for (let i = 0; i < 400 && !(await bills()).ra01; i++) await ngu(10);
+    await b.evaluate(() => huy({ businessDate: DAY, id: 'ra01' }));
+    await a.evaluate(() => { tha(); return xong; });
+    const r = await b.evaluate(async () => [(await doc('inventory_items_gieogieo/cup')).currentStock, (await doc('prep_items_gieogieo/tc')).untrackedPendingDelta || 0, (await coll('stock_anomalies_gieogieo')).filter(x => x.status === 'open').length]);
+    kiem('01 huỷ chen giữa lúc bán: ly, trân châu, Sổ lệch đều về như cũ', JSON.stringify(r) === '[100,0,0]', r);
+  }
+  {
+    const p = await nap({ tra: { A: tem(100, 1) } });
+    await rest('PUT', 'active_units_gieogieo/sua/MA', tem(500, 1));                  // tem có ở RT, không có hồ sơ Firestore
+    await p.evaluate(() => ban({ id: 'ra02', total: 1, need: { sua: 10 } }));
+    kiem('02 tem thiếu hồ sơ: không tự trừ, chờ xác nhận', (await kho('sua')).MA.unitBase === 500, await kho('sua'));
+    const kq = await p.evaluate(() => UnitEngine.sale.syncStock());
+    kiem('03 chốt tồn báo rõ tem thiếu hồ sơ', kq.thieuHoSo.length === 1 && kq.thieuHoSo[0].unitId === 'MA' && kq.thieuHoSo[0].unitBase === 500, kq);
+    await p.evaluate(() => ban({ id: 'ra04', total: 1, need: { khong_co: 5 }, needPrep: { btp_mat: 7 } }));
+    const l = () => p.evaluate(async () => (await coll('stock_anomalies_gieogieo')).filter(x => x.kind === 'mat_ho_so').map(x => [x.itemId, x.qty, x.status]).sort());
+    const l1 = await l(); await p.evaluate(() => huy({ businessDate: DAY, id: 'ra04' })); const l2 = await l();
+    kiem('04 món mất hồ sơ: có dòng Sổ lệch, huỷ bill thì đóng dòng', JSON.stringify(l1) === '[["btp_mat",-7,"open"],["khong_co",-5,"open"]]' && l2.every(x => x[2] === 'resolved'), { l1, l2 });
+    const m = await may(); await m.evaluate(() => { const P = firebase.firestore.Query.prototype, g = P.onSnapshot; P.onSnapshot = function (...a) { return g.apply(this, a.map(x => typeof x === 'function' ? v => setTimeout(() => x(v), 4000) : x)); }; });
+    await m.evaluate(() => ban({ id: 'raL3', total: 1, need: { tra: 30 } }));
+    kiem('L3 hạn dùng về chậm 4 giây: vẫn trừ đúng tem', (await kho('tra')).A.unitBase === 70, await kho('tra'));
+  }
+  {
+    const p = await nap({ tra: { A: { ...tem(1000, 1), han: 0 } } });
+    for (let i = 0; i < 7; i++) { const q = await may(); const r = await q.evaluate(i => ban({ id: 'trung', total: i, need: { tra: 10 } }), i);
+      if (i < 6) await q.context().close(); else await q.evaluate(g => huy({ path: UnitEngine.sale.pathOf(DAY, 'trung'), gui: g }), r.gui); }   // quầy còn giữ đường dẫn lúc bấm thu
+    const b = await bills(), h = Object.keys(b).filter(k => b[k].trangThai === 'huy');
+    kiem('05 bill trùng mã lần thứ 7: huỷ đúng bill của máy mình', Object.keys(b).length === 7 && h.join() === 'trung~7' && (await kho('tra')).A.unitBase === 940, { h, n: Object.keys(b).length, k: await kho('tra') });
+    await p.evaluate(() => ban({ id: 'i1', total: 1, need: { tra: 1 } }));
+    const cdp = await p.context().newCDPSession(p); await cdp.send('Storage.clearDataForOrigin', { origin: new URL(WEB).origin, storageTypes: 'indexeddb' }); await ngu(300);
+    kiem('L4 trình duyệt đóng kho trên máy: mở lại và bán tiếp', await p.evaluate(() => ban({ id: 'i2', total: 1, need: { tra: 1 } }).then(() => true, e => e.message)) === true);
+  }
+  {
+    const HO = '{"rules":{".read":"auth != null",".write":"auth != null"}}', o = {};
+    for (const [ten, luat] of [['co', RULES], ['thieu', HO]]) {
+      await rest('PUT', '.settings/rules', luat);
+      for (const q of ['gg01', 'gg02']) { const p = await may(); o[q + ten] = await p.evaluate(q => { UnitEngine.init({ app: 'pos', storeId: q, fstore: st, db, rootRef: () => db.ref(), saleCore: true }); return UnitEngine.sale.checkRules(); }, q); await p.context().close(); }
+    }
+    await rest('PUT', '.settings/rules', RULES);
+    kiem('L1, L2 tự biết máy chủ thiếu luật (gg01, gg02), không để lại rác', o.gg01co === true && o.gg02co === true && o.gg01thieu === false && o.gg02thieu === false && !(await rest('GET', 'gieo_luat')), o);
+  }
+
+  // ── Dự báo: gom lượng bán theo giờ từ bill mới + sổ cũ ──
+  {
+    const p = await nap({ tc: { L: { ...tem(5000, 1), han: 0 } }, tra: { A: { ...tem(5000, 1), han: 0 } } });
+    const lui = n => new Date(Date.parse(DAY + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+    const bill = (day, gio, q, huy) => ({ gui: 'g' + day + gio, ngay: day, luc: Date.parse(day + 'T' + gio + ':20:00+07:00'), tong: 1, trangThai: huy ? 'huy' : 'xong', truKho: { btp: { tc: { L: q } }, nl: { tra: { A: 5 } } }, ...(huy ? { huy: { luc: Date.parse(day + 'T21:00:00+07:00') } } : {}) });
+    const dat = (day, ds) => rest('PUT', 'orders_gieogieo/' + day.replace(/-/g, '/'), Object.fromEntries(ds.map((b, i) => ['b' + i, b])));
+    await dat(lui(1), [bill(lui(1), '09', 100), bill(lui(1), '15', 60), bill(lui(1), '16', 40, true)]);
+    await dat(lui(6), [bill(lui(6), '10', 80)]);
+    await p.evaluate(async ([d8, d7]) => {
+      await st.doc('prep_transactions_gieogieo/cu1').set({ prepId: 'tc', type: 'CONSUMPTION', qty: -50, businessDate: d8, createdAt: d8 + 'T03:00:00Z' });      // app cũ, 10 giờ
+      await st.doc('ledger_day_summaries_gieogieo/prep_' + d7).set({ v: 1, kind: 'prep', date: d7, h: Array.from({ length: 24 }, (_, i) => i === 9 || i === 18 ? 50 : 0), prep: [{ p: 'tc', c: 90 }] });
+    }, [lui(8), lui(7)]);
+    const doc = () => p.evaluate(async ds => { const r = await UnitEngine.sale.daySums(ds); return { btp: r.btp.map(x => [x.q.tc || null, x.approx]), nl: r.nl.map(x => x.q.tra || null) }; }, [lui(8), lui(7), lui(6), lui(1)]);
+    const r = await doc();
+    kiem('dự báo: gom đúng bill mới, bỏ bill huỷ, đọc được ngày của app cũ', JSON.stringify(r.btp) === '[[{"10":50},false],[{"9":45,"18":45},true],[{"10":80},false],[{"9":100,"15":60},false]]' && JSON.stringify(r.nl) === '[null,null,{"10":5},{"9":5,"15":5}]', r);
+    await ngu(500);
+    const luu = await p.evaluate(async () => (await coll('ledger_day_summaries_gieogieo')).map(d => d.id).filter(i => /^ban_/.test(i)).sort());
+    kiem('dự báo: chỉ lưu ngày đã chốt (quá 3 ngày), không lưu bản ước', luu.join() === ['ban_' + lui(8), 'ban_' + lui(6)].join(), luu);
+    await rest('DELETE', 'orders_gieogieo');
+    const r2 = await (await may()).evaluate(async d => (await UnitEngine.sale.daySums([d])).btp[0].q, lui(6));
+    kiem('dự báo: máy sau dùng lại bản đã lưu', JSON.stringify(r2) === '{"tc":{"10":80}}', r2);
   }
 
   await br.close(); web.close();

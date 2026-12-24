@@ -172,7 +172,8 @@
     // Từ đây bill đã được nhận: không bước nào được ném lỗi ra ngoài.
     bills.set(don.id, { path: r.path, gui: r.gui, done: r.done });
     if (!khongTru) nhoTon(t.need, t.needPrep);
-    r.done.then(x => noDau((x && x.path) || r.path), () => {});
+    // Trùng mã với máy khác thì lõi lưu sang mã khác: nhớ đường dẫn cuối để huỷ / thêm topping đúng bill.
+    r.done.then(x => { if (x && x.path && x.path !== r.path) { const b = bills.get(don.id); if (b) b.path = x.path; } noDau((x && x.path) || r.path); }, () => {});
     if (bs) {
       // Ghi tiền / giá vốn khi bill đã tới máy chủ; mất mạng thì vòng 30 giây làm từ bản trên máy.
       r.done.catch(() => {}).then(() => (dangViec.get(ma) || Promise.resolve()).catch(() => {})).then(() => lamViec(ma))
@@ -531,7 +532,16 @@
     const con = await U.sale.pending();
     if (con) throw new Error('còn ' + con + ' đơn chưa gửi xong lên máy chủ');
   };
-  N.ketCa = async function () { await N.guiHet(); return han(U.sale.syncStock()); };
+  // Tem còn mở mà mất hồ sơ: vẫn cho đóng ngày, để lại một dòng ở «Lệch tem» của Quản lý (mỗi tem một dòng, bấm lại không thêm).
+  N.ketCa = async function () {
+    await N.guiHet();
+    const kq = await han(U.sale.syncStock());
+    for (const x of kq.thieuHoSo || []) await han(U.anomaly.log('mat_ho_so_' + x.unitId, { itemId: x.itemId, itemName: (D.items[x.itemId] || {}).name || x.itemId,
+      unit: (D.items[x.itemId] || {}).unit || '', qty: 0, kind: 'mat_ho_so', note: 'Tem ' + x.unitId + ' còn mở (' + tron(x.unitBase) + ') nhưng không thấy hồ sơ — kiểm lại tem này' }));
+    return kq;
+  };
+  // Thiếu luật máy chủ thì hai máy bán cùng lúc trừ sai mà không báo. Mất mạng (null) = chưa biết, vẫn cho làm.
+  N.coLuat = () => U.sale.checkRules().catch(() => null);
   // Trước khi đếm bán thành phẩm: số trừ khi bán nằm ở realtime, đưa về bản lô rồi mới so với số cân.
   N.dongBoBtp = async function (preps) { await N.guiHet(); return han(U.sale.syncStock({ preps })); };
   // Bán không ghi tồn hiển thị: mở màn Kho thì chốt lại theo mã cho đúng số đã bán (tối đa một lần mỗi phút, không chặn màn).

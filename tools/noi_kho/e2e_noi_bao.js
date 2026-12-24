@@ -68,6 +68,9 @@ const DU_LIEU = () => {
     pearl: { lo1: { code: 'LO1', unitBase: 100, openedAt: Date.now() - 3600000, capacity: 1500, unit: 'g', chgBase: 100, rev: 1 } }
   });
 
+  // Hôm nay bán đúng nhịp mọi ngày (mỗi 2 giờ 200 g) → có gợi ý bất kể chạy bài lúc mấy giờ.
+  const nayBan = {}; for (let h = 0; h <= VN().getUTCHours(); h += 2) { const luc = Date.parse(HOM_NAY + 'T' + p2(h) + ':00:00+07:00'); if (luc <= Date.now()) nayBan['bill_' + luc + '_n'] = { gui: 'n' + h, ngay: HOM_NAY, luc, tong: 0, trangThai: 'xong', truKho: { btp: { pearl: { lo0: 200 } } } }; }
+  await rest('PUT', 'orders_gieogieo/' + HOM_NAY.replace(/-/g, '/'), nayBan);
   const br = await chromium.launch();
   const c = await br.newContext({ viewport: { width: 420, height: 860 } });
   await c.route('**/*', route => {
@@ -88,7 +91,7 @@ const DU_LIEU = () => {
   await p.evaluate(async () => NoiKho.st.collection('duty_digests_gieogieo').doc('_automation').set({ enabled: true, ready: true, mode: 'active', heartbeatAt: new Date().toISOString(), countsVerifiedVersion: 3 }));
   await p.evaluate(async () => NoiKho.st.collection('duty_digests_gieogieo').doc('_automation').collection('cases').doc('g1').set({ group: 'working', visible: true, updatedAt: new Date().toISOString(), title: 'Xác minh mẻ trân châu', reason: 'Cân lại mẻ lệch', kind: 'prep_batches' }));
   // Lần mở đầu (chưa có dữ liệu) đã lưu bản tổng hợp ngày rỗng — xoá để máy tính lại từ sổ vừa gieo.
-  await p.evaluate(async () => { localStorage.removeItem('prepSugHist_v1'); const s = await NoiKho.st.collection('ledger_day_summaries_gieogieo').get(); for (const d of s.docs) await d.ref.delete(); });
+  await p.evaluate(async () => { localStorage.removeItem('duBao_v1'); const s = await NoiKho.st.collection('ledger_day_summaries_gieogieo').get(); for (const d of s.docs) await d.ref.delete(); });
   await p.goto(URL_);
   await p.waitForFunction(() => window.NoiKho && NoiKho.baoSanSang, null, { timeout: 30000 });
   await p.evaluate(() => { const g = window.toast; window.toast = m => { console.log('TOAST ' + m); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); });

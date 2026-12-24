@@ -1,3 +1,7 @@
+# 24/12 — Engine 3: vá rà soát 3.1 + dự báo «Nên nấu» — CHƯA deploy
+
+Chỉ quầy mới (Posgieo 2.0) dùng; các app đang chạy không đổi. Vá xong A–J của `Posgieo 2.0/REVIEW_ENGINE3_DE_XUAT_3_1.md`. «Nên nấu» học theo thứ, giờ và nhịp trong ngày, tự chấm với cách cũ; chưa chấm trên số bán thật. Chi tiết `Posgieo 2.0/ENGINE3_LOI_BAN.md`.
+
 # 22/12 — Sổ doanh thu: không ghi đè số đang có thành 0đ khi chưa hỏi lại (chủ dự án duyệt) — CHƯA deploy
 
 Ngày tính ra 0đ mà sổ đang có số khác 0 (thường do đơn cũ đã dọn) → hàm `gieoSoDoanhThu` từ chối cả lượt, chưa ghi gì (`so_se_ve_0`, `kiemVe0` / `core.ngayVe0`). Bấm tay: `manage.html` (`sdtGhiHoi`) và `ghi_so_doanh_thu.html` (`goiHoi`) hỏi lại kèm số đang ghi, đồng ý mới gửi `choPhepVe0`. Tự ghi thì chỉ hiện lỗi. Áp cho cả ba quán. Gói `giao_file/dot_22-12_chan_ghi_0d/` (Hosting 2 file + hàm, gồm luôn bản tab theo năm 21/12). Phải deploy TRƯỚC khi dọn dữ liệu Gieo cũ (kế hoạch `Posgieo 2.0/KE_HOACH_TAC_VU_NEN_B.md`).

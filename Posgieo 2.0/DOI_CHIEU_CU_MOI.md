@@ -68,14 +68,14 @@ Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa ch�
 ## G. Điểm cần biết (chưa sửa)
 
 - App cũ `posgieo.html`: câu hỏi mục tiêu ngày có thể lấy sai phiên bản (cách sắp ngược); hệ mới đã sửa, app cũ giữ nguyên.
+- «Nên nấu» đã đổi sang bộ dự báo của Engine 3 ([chi tiết](ENGINE3_LOI_BAN.md)); chưa chấm trên số bán thật.
 - Lò có hơn 10 mẻ thì gợi ý nấu có thể lệch (giống app cũ).
 - 4 bài trong `tests/` hỏng sẵn vì bài kiểm cũ (đòi engine 21, trích thiếu hàm phụ, đòi tên biến cũ): `gieo_automation_queue`, `manage_hao_hut_tru_luong`, `manage_tong_chi_lai`, `xuyen_app_thanh_toan_ngay`.
 - `tools/ql_giao_dien/e2e_manage_bed.js` hỏng sẵn một mục («1366: only waiting and active»).
-- `tools/noi_kho/e2e_noi_bao.js`, mục «nên nấu theo nhịp bán 14 ngày», đạt hay hỏng tuỳ giờ chạy (dữ liệu thử không có lượt bán hôm nay).
 - **`posgieo.html` đang chạy** đối soát tiền chi theo *ngày dùng*, không theo *ngày trả* (lỗi A của review 7) — mới sửa ở quầy mới, chưa đụng app đang chạy.
 - Nhân viên thêm ở `manage.html` trước hôm nay chưa có vai trò (danh sách ghi «chưa chọn vai trò»): mở hồ sơ chọn Pha chế / Order, nếu không quầy coi là pha chế.
 - Ca trùng giờ của TC33 / XOFA chưa bị chặn (mới làm cho Gieo).
-- Hai mục kiểm hỏng sẵn (bản trước khi sửa cũng hỏng): `e2e_store_dropdown` «Escape closes», `engine3_thu` «phân công hao hụt: thấy lượng BTP bán từ bill» (bài thử ghi cứng ngày).
+- Một mục kiểm hỏng sẵn (bản trước khi sửa cũng hỏng): `e2e_store_dropdown` «Escape closes».
 
 ## H. Đã sửa theo Review lần 7 (24/12)
 

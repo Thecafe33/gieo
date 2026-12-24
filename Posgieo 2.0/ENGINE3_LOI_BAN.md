@@ -27,6 +27,8 @@ Còn bất kỳ app nào chạy `unit_engine.v22.js` (POS cũ, `quanlygieo.html`
 | `sale.pending()` | Số việc còn trong hộp chờ |
 | `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã của bill hôm nay và mọi món máy này đã bán / huỷ mà chưa chốt; cắt nhật ký lô còn 30 dòng. Gọi lúc đóng ca, trước khi đặt hàng |
 | `sale.rows({ itemId \| prepId, day })` | Đọc bill thành dòng sổ |
+| `sale.checkRules()` | `true` có luật, `false` thiếu luật, `null` chưa biết (mất mạng). Quầy gọi lúc mở ca |
+| `sale.daySums(days)` | Lượng dùng theo giờ của các ngày đã qua: `{nl:[{date,q}], btp:[…]}`. Ngày của app cũ đọc từ sổ cũ. Ngày quá 3 ngày lưu lại ở `ledger_day_summaries_gieogieo/ban_{ngày}` |
 
 Bill nằm ở `orders_gieogieo/{năm}/{tháng số}/{ngày}/{mã}` (vd `2026/12/23`). Phân công hao hụt, tóm tắt ngày, ghép pha nhầm và cân mẻ đã tự đọc thêm bill khi lõi bật.
 
@@ -40,8 +42,39 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 
 ## Đã thử
 
-- `tools/loi_ghi/engine3_thu.js`: 33/33 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
+- `tools/loi_ghi/engine3_thu.js`: 56/56 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
 - `tools/loi_ghi/chay_thu.js`: 23/23 ca cũ với bộ luật đã sửa.
+
+## Dự báo bán thành phẩm — «Nên nấu» (24/12)
+
+`GieoEngine.forecast` (khối `[E3-DỰ BÁO]`): chỉ tính, không đọc ghi gì. Quầy nối ở `tools/noi_kho/nau_du_bao.js`, ghép vào `pos_ca_goc.v1.js` bằng `node tools/noi_kho/trich_ca.js`.
+
+**Vì sao phải làm.** Cách cũ lấy lịch sử từ `prep_transactions_gieogieo`, mà lõi bán mới không ghi sổ đó nữa. Chạy quầy mới khoảng 17 ngày thì «Nên nấu» tắt hẳn.
+
+| | Cách cũ | Cách mới |
+|---|---|---|
+| Mức bán một ngày | Trung vị 14 ngày, mọi thứ như nhau | Học theo từng thứ, ngày gần nặng hơn |
+| Nhịp trong ngày | Một nhịp cho mọi món | Nhịp riêng từng món, ít số thì dựa vào nhịp chung |
+| Hôm nay đông / vắng | Không xét | Chỉnh theo lượng đã bán, tính bill của mọi máy |
+| Phần dư ra | Cố định 10% | Theo sai số thật của chính món đó, nấu ít hơn khi hàng sắp hết hạn |
+| Lý do | Không có | «thứ Bảy thường bán hơn 48%», giờ hết hàng dự kiến và sớm nhất |
+| Lô khó bán kịp | Không có | Mục «Nên bán trước» trong chuông, không cộng vào số trên chuông |
+
+**Tự chấm mỗi ngày.** Máy học trên các ngày cũ, thử trên 7 ngày gần nhất rồi so với cách cũ. Chỉ dùng cách mới khi sai ít hơn. Dưới 14 ngày có số, hoặc không hơn, thì giữ công thức cũ (vẫn đọc lịch sử từ bill).
+
+**Đo trên quán giả lập** (`node tools/automation/engine3_du_bao.js`, 5 kiểu quán × 3 lần × 21 ngày, nhân viên làm đúng gợi ý):
+
+| Kiểu quán | Sai số dự báo | Khách gọi mà hết | Đổ bỏ | Số mẻ |
+|---|---:|---:|---:|---:|
+| Cuối tuần đông gấp rưỡi | 30,8 → 22,7% | 2,4 → 1,6% | 8,1 → 6,0% | 537 → 597 |
+| Quán văn phòng, cuối tuần vắng nửa | 31,4 → 23,7% | 2,4 → 1,8% | 12,7 → 6,3% | 495 → 586 |
+| Bán đều | 27,2 → 23,7% | 2,7 → 1,9% | 6,9 → 5,6% | 527 → 598 |
+| Khách tăng 1,5% mỗi ngày | 22,9 → 20,3% | 1,8 → 1,6% | 5,4 → 3,7% | 590 → 636 |
+| Thất thường | 31,9 → 29,3% | 2,4 → 1,9% | 9,9 → 9,4% | 511 → 536 |
+
+Đổi lại phải nấu nhiều mẻ nhỏ hơn: thêm 5–18%. **Chưa chấm trên số bán thật.** Có tệp xuất từ `kiem_toan_kho.html` thì chạy `node tools/automation/engine3_du_bao.js <tệp>`. Các ngưỡng trong `LIMITS` chọn trên quán giả lập, nên xem lại sau khi có số thật.
+
+Kiểm: `tests/engine3_du_bao.test.js`, `tools/noi_kho/e2e_noi_du_bao.js`. Ý tưởng tham khảo, không chép mã: [Nixtla statsforecast](https://nixtlaverse.nixtla.io/statsforecast/docs/tutorials/conformalprediction.html), [demand-forecast](https://github.com/nickbitzis/demand-forecast).
 
 ## Máy chủ dùng `engine3` (24/12)
 

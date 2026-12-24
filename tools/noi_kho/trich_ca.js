@@ -70,7 +70,8 @@ const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔN
   + '  renderPinInput = khong;\n'
   + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n')
   + '\n' + fs.readFileSync(path.join(__dirname, 'chi_ket.js'), 'utf8')
-  + '\nreturn { raKetPOS: raKetPOS, docChiNgayPOS: docChiNgayPOS, ' + DE.filter(t => !/^_prep(Sug|ShortAsk|UntrackedAsk)$/.test(t)).join(', ') + ',\n  shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; },\n  goiY: function () { return _prepSug; }, hoiKet: function () { return _prepShortAsk; }, hoiRa: function () { return _prepUntrackedAsk; },\n  boHoiRa: function () { _prepUntrackedAsk = null; } };\n};\n';
+  + '\n' + fs.readFileSync(path.join(__dirname, 'nau_du_bao.js'), 'utf8')
+  + '\nreturn { duBanText: duBanText, duBaoNap: duBaoNap, raKetPOS: raKetPOS, docChiNgayPOS: docChiNgayPOS, ' + DE.filter(t => !/^_prep(Sug|ShortAsk|UntrackedAsk)$/.test(t)).join(', ') + ',\n  shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; },\n  goiY: function () { return _prepSug; }, hoiKet: function () { return _prepShortAsk; }, hoiRa: function () { return _prepUntrackedAsk; },\n  boHoiRa: function () { _prepUntrackedAsk = null; } };\n};\n';
 new Function('window', out);
 fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_ca_goc.v1.js'), out);
 console.log(lay.size + ' tên, ' + out.split('\n').length + ' dòng');

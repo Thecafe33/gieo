@@ -55,6 +55,9 @@
   const veCbGoc = window.veCb;
   window.veCb = function () {
     veCbGoc();
+    // Bán thành phẩm khó bán kịp hạn (dự báo): chỉ để biết mà ưu tiên bán, không tính vào số trên chuông.
+    const du = (P && P.goiY().du) || [], nut = [...$('cb-than').children].pop();
+    if (du.length && nut) nut.insertAdjacentHTML('beforebegin', `<div class="nhan-o">Nên bán trước (${du.length})</div>` + du.map(x => { const t = P.duBanText(x); return `<div class="dong-c"><span class="chu"><b>${sach(t.title)}</b><small>${sach(t.why)}</small></span></div>`; }).join(''));
     // Bấm «Nên nấu» mở Chế biến đúng món được gợi ý.
     $('cb-than').querySelectorAll('button.ca-go').forEach((b, i) => {
       b.onclick = () => { const v = nau[i]; dongLop('o-cb'); moKhoMan('openPrepBatchScreen', 'ban', w => v && w.prepBatchSelect && w.prepBatchSelect(v.x.prepId)); };
@@ -315,6 +318,7 @@
     };
     setInterval(() => { napHan().catch(() => {}); if (Date.now() - P.goiY().lastAt > 10 * 60000) { donHomNay().catch(() => {}); P.prepSugRefresh(); } }, 10 * 60000);
     N.goiY = () => P.goiY();
+    N.duBao = () => P.duBaoNap();
     N.baoSanSang = true;
     gomChuong();
   }).catch(e => console.warn('[chuông]', e));

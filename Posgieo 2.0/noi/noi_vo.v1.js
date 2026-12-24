@@ -205,6 +205,7 @@
   sauPin('hoiXoaDon', () => donOf(deId), d => {
     if (d && N.billCua(d.id)) N.huyBill(d, 'quản lý')
       .then(kq => {
+        if (kq && kq.pending) return bao('Đã nhận lệnh huỷ đơn ' + d.bill + ', đang chờ gửi — có mạng sẽ tự hoàn kho');
         if (kq && kq.choHoan) return bao('Đã huỷ đơn ' + d.bill + ', đang chờ hoàn kho ' + kq.choHoan);
         if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay');
       })

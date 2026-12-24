@@ -4,13 +4,13 @@ Nhánh `Phan-tach-unit-engine` · [Mốc mã đã kiểm tra 71a1378](https://gi
 
 **Nên nâng cấp theo từng bước. Ưu tiên giữ đúng tồn sau khi hủy và phát hiện hồ sơ kho bị thiếu trước khi chốt ngày.** Trong mô phỏng, sau khi hủy một bill, cả hai máy đều báo còn 0 việc nhưng kho vẫn mất 10 ly, trà còn một dòng Sổ lệch mở và trân châu còn thiếu 20g. Không nên dùng các chênh lệch chưa đối soát này để tự động quy trách nhiệm cho nhân viên.
 
-Đây là báo cáo và đề xuất. Chưa thay đổi mã chạy, quy tắc Firebase, dữ liệu hay cấu hình cửa hàng. Các số dưới đây đến từ dữ liệu giả. Chưa đo tần suất ở quán.
+Mục 0 ghi phần đã sửa. Từ mục 1 trở đi là báo cáo gốc, viết trước khi sửa mã. Các số dưới đây đến từ dữ liệu giả. Chưa đo tần suất ở quán.
 
 ## 0. Phương án gộp (rà lần 2, 24/12)
 
 Gộp báo cáo này với lần chấm Engine 3 cùng ngày (70/100, bốn lỗi L1–L4). Phần này thay mức ưu tiên ở mục 1 và cách sửa ở mục 2, 3. Các mục sau giữ làm bằng chứng.
 
-Kịch bản 01–08 chạy lại ra đúng như bảng ở mục 4. Các mục ghi «đã thử» có bản vá nháp [`REVIEW_ENGINE3_DE_XUAT_3_1.patch`](REVIEW_ENGINE3_DE_XUAT_3_1.patch), thử bằng SDK thật trên Firebase Emulator. **Bản vá chưa áp vào `engine3.v1.js`.**
+Kịch bản 01–08 chạy lại ra đúng như bảng ở mục 4. **Đã áp hết các mục A–J vào `engine3.v1.js`, luật thử và lớp `noi/` (24/12, chưa deploy)**; bản nháp trước đó xem ở commit `f6c00db`.
 
 ### Sửa trước khi chạy ở quán
 
@@ -29,7 +29,7 @@ Kịch bản 01–08 chạy lại ra đúng như bảng ở mục 4. Các mục 
 | Việc | Gốc từ | Sửa thế nào |
 |---|---|---|
 | **H. Huỷ bill trùng mã** | 05 | Dò tới khi hết bill, bỏ mức 5. Hậu tố đánh số liên tục và bill không bị xoá nên không cần bảng ánh xạ. Đã thử |
-| **I. Báo «Đã hoàn kho» khi còn chờ** | 07 | Trong `noi_vo.v1.js`, `kq.pending` thì báo «Đã nhận lệnh huỷ, đang chờ gửi». Chưa làm nháp |
+| **I. Báo «Đã hoàn kho» khi còn chờ** | 07 | Trong `noi_vo.v1.js`, `kq.pending` thì báo «Đã nhận lệnh huỷ, đang chờ gửi» |
 | **J. Giờ hẹn của worker** | 08 | Lúc nhận việc, đẩy luôn `nextTryAt` tới giờ hết quyền giữ. Không cần chỉ mục mới hay chuyển dữ liệu. Đã thử |
 
 ### Chưa nên làm
@@ -44,24 +44,22 @@ Kịch bản 01–08 chạy lại ra đúng như bảng ở mục 4. Các mục 
 - **02:** nếu chỉ siết theo từng mã mà vẫn đọc hạn từ Firestore thì tem vừa mở ở máy khác dễ bị coi là thiếu hồ sơ, bill bị đẩy sang Sổ lệch. Đưa hạn vào RTDB tránh được việc này, và bill bán từ tem mới không phải hỏi Firestore.
 - **08:** mức thấp. Thời gian giữ quyền là 120 giây, chỉ kẹt khi worker tắt ngang. Cùng đoạn này có trong `unit_engine2_store_v6.js`, bản vá chưa đụng tới.
 
-### Kết quả thử bản vá
+### Kết quả thử sau khi áp
 
-- `engine3_thu.js`: 44 đạt, 1 hỏng, giống bản gốc. Ca hỏng ghi cứng ngày 22/12.
-- Quầy v35 trên trình duyệt: `e2e_noi_kho`, `e2e_noi_ca`, `e2e_noi_e2`, `e2e_noi_review5`, `e2e_noi_review6` đạt 129/129.
-- 3 máy × 40 bill × 12 nguyên liệu: không sai tổng, không tem cũ nào âm.
-- Chưa thử: Firebase thật, máy tính bảng, APK, toàn bộ `tests/` và các màn Quản lý.
+- `engine3_thu.js`: 56/56, gồm ca riêng cho 01–05, L1–L4 và ca từng ghi cứng ngày.
+- 21 bài `tools/noi_kho/e2e_noi_*.js` trên quầy v35: đạt hết.
+- `tests/`: 193/198 tệp đạt. 5 tệp hỏng là các tệp đã hỏng sẵn trước đó.
+- 08 (giờ hẹn worker) và 3 máy × 40 bill thử ở lần vá nháp bằng kịch bản rời, chưa thành bài thường trực.
+- Chưa thử: Firebase thật, máy tính bảng, APK, các màn Quản lý trên trình duyệt.
 
-### Cần chủ dự án quyết
+### Đã chốt theo đề nghị
 
-1. **Thiếu luật thì làm gì?** Đề nghị: chặn mở ca và báo rõ, không chặn giữa ca đang bán. Mất mạng nên chưa kiểm được thì vẫn cho bán.
-2. **Đóng ngày khi còn tem thiếu hồ sơ?** Đề nghị: vẫn cho đóng, tạo việc cho quản lý.
+1. **Thiếu luật máy chủ:** chặn ở bước mở ca và báo rõ, không chặn giữa ca. Mất mạng nên chưa kiểm được thì vẫn cho mở.
+2. **Đóng ngày khi còn tem thiếu hồ sơ:** vẫn cho đóng, mỗi tem để một dòng ở Quản lý ▸ «Lệch tem». Không hỏi nhân viên, vì món không có hồ sơ thì nhân viên không trả lời được.
 
-### Thứ tự làm
+### Còn lại
 
-1. Áp bản vá vào `engine3.v1.js`. Bản này chưa deploy, chưa có trong sổ phát hành nên không phải tạo v2. Chạy `sh tools/sinh_lai_tat_ca.sh` để sinh bản máy chủ.
-2. Nối lớp `noi/`: gọi `checkRules()` lúc mở ca, xử lý `thieuHoSo` lúc đóng ngày, sửa câu báo huỷ (I), thêm `mat_ho_so` vào danh sách loại lệch trong `pos_ca_goc.v1.js`, lưu đường dẫn cuối của bill sau `done`.
-3. Chuyển 01–05, 08 và L1–L4 thành ca riêng trong `engine3_thu.js`. Sửa ca đang ghi cứng ngày.
-4. Gộp luật vào luật đang chạy thật rồi mới thử một quán. Repo không có bản luật đang chạy.
+Gộp `tools/loi_ghi/rules_thu.json` vào luật đang chạy thật rồi mới thử một quán. Repo không có bản luật đang chạy.
 
 ## 1. Quyết định và phạm vi
 

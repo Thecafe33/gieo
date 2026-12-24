@@ -216,6 +216,8 @@
   function moCaXongThat() {
     const quy = tongMenh('mo'), to = { ...MENH.mo };
     hoiNv('Mở ca · ' + fmt(quy), 'Nhập PIN của người giữ két đã check-in.', dangCa, async e => {
+      if (await N.coLuat() === false) return caTrang('Chưa mở ca được', '<div class="ca-phu">Máy chủ của quán chưa cài luật kho. Bán lúc này có thể trừ sai tồn mà không báo.</div><div class="ca-phu">Gọi người quản lý hệ thống, cài xong bấm «Thử lại».</div>',
+        chamBuoc(1, 4, 'dauCa') + '<button class="nut" onclick="caMo()">Thử lại</button>');
       const prev = await P.loadPrevRetainedInfo(), nguong = await P.getCashTolerancePOS();
       cho = { e, quy, to, prev };
       const l = prev ? quy - prev.retainedAmount : 0;
