@@ -104,7 +104,16 @@ const DU_LIEU = () => ({
   const chu = () => p.evaluate(() => $('ca-cuon').innerText);
   const toiMan = async (re, ms) => cho(async () => re.test(await chu()), ms);
   const pin = async v => { await p.waitForFunction(() => !$('o-pin').classList.contains('an'), null, { timeout: 8000 }); await p.evaluate(v => { $('pin-nhap').value = v; xacPin(); }, v); await ngu(250); };
-  const bam = sel => p.evaluate(s => { const n = document.querySelector(s); if (!n) throw new Error('không thấy ' + s); if (n.disabled) throw new Error('nút đang tắt ' + s); n.click(); }, sel);
+  // App báo «đợi giây lát» (lần lưu trước chưa xong, máy chậm) thì bấm lại như nhân viên.
+  const bam = async sel => {
+    for (let lan = 0; ; lan++) {
+      const doi = await p.evaluate(s => {
+        const n = document.querySelector(s); if (!n) throw new Error('không thấy ' + s); if (n.disabled) throw new Error('nút đang tắt ' + s);
+        const g = window.toast; let doi = false; window.toast = m => { if (/^Đang xử lý/.test(m)) doi = true; else g(m); };
+        try { n.click(); } finally { window.toast = g; } return doi; }, sel);
+      if (!doi || lan > 40) return; await ngu(250);
+    }
+  };
   const nutChu = t => p.evaluate(t => { const n = [...document.querySelectorAll('#m-ca button')].find(b => b.textContent.trim().startsWith(t)); if (!n) throw new Error('không thấy nút ' + t); if (n.disabled) throw new Error('nút đang tắt ' + t); n.click(); }, t);
   const go = (sel, v) => p.evaluate(([s, v]) => { const i = document.querySelector(s); if (!i) throw new Error('không thấy ô ' + s); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, [sel, v]);
   const demTien = obj => p.evaluate(o => { for (const [d, n] of Object.entries(o)) { $('ms-' + d).value = n; $('ms-' + d).dispatchEvent(new Event('input', { bubbles: true })); } }, obj);
@@ -162,8 +171,8 @@ const DU_LIEU = () => ({
   // ── Kiểm kê đầu ca ──
   await toiMan(/Kiểm kê đầu ca/);
   await go('#ca-cuon input[data-k="0"]', '20');
-  // Máy chậm thì lần lưu trước chưa xong, app báo «đợi giây lát» và giữ nguyên số: bấm lại như nhân viên.
-  await cho(async () => { await p.evaluate(() => { const b = $('dem-ok'); if (b) b.click(); }); await ngu(400); return !!(await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')); });
+  await bam('#dem-ok');
+  await cho(async () => !!(await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')));
   kiem('kiểm kê đầu ca: lưu số đếm', (await doc('daily_openings_gieogieo', HOM_NAY)).shiftInventoryOpenLines[0].countedQty === 20);
 
   // ── Hạn dùng ──

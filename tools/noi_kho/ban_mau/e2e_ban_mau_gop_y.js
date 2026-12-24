@@ -80,6 +80,42 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await E(() => { AD.ly = 1; }); await thu([[0, 1], [1, 2]], 'CHUYỂN KHOẢN'); await E(() => moAddon()); await E(() => { AD.ly = 2; }); await thu([[2, 1]], 'TIỀN MẶT');
   const nh = await E(() => [...document.querySelectorAll('#de-noi .mon-b')].map(m => m.nextElementSibling && m.nextElementSibling.classList.contains('bs-nhom') ? m.nextElementSibling.innerText.replace(/\s+/g, ' ') : ''));
   kiem('bổ sung ly 2, ly 3 nằm đúng dưới ly đó, không lẫn sang ly 1', nh.length === 3 && !nh[0] && /Trân châu trắng ×2/.test(nh[1]) && /Chuyển khoản/.test(nh[1]) && /Kem cheese/.test(nh[2]) && /Tiền mặt/.test(nh[2]), nh); await chup('bill_ba_ly');
+
+  // 9 + 11 + 12. Tính riêng: ly tặng không thành lần thu, thêm topping được đúng nhóm
+  await don(); await them('ts', 'M', 5); await E(() => { gio[0].ice = ['c', 'r', 'c', 'k', 'c']; veTT(); moMan('m-tt'); moQua('km'); }); await ngu(350);
+  const qua = await E(() => ({ tat: document.querySelectorAll('#qua-ds .qua[disabled]').length, gia: [...document.querySelectorAll('#qua-ds .qua small')].map(x => +x.textContent.match(/([\d.]+)đ →/)[1].replace(/\./g, '')), tran: monOf('ts').M }));
+  kiem('chọn ly tặng: chỉ hiện món chọn được', qua.gia.length > 0 && !qua.tat && qua.gia.every(g => g <= qua.tran), qua); await chup('ly_tang');
+  await p.click('#qua-ds .qua'); await p.click('#qua-ok'); await cho(() => hien('o-da')); await ngu(350); await p.click('.da3 .rieng'); await ngu(500);
+  await E(() => moTach()); await ngu(350);
+  kiem('tách bill: 5 ly phải trả, ly tặng chỉ ghi chú, không chọn được', await E(() => tachDs.length === 5 && tachDs.every(c => c.gia > 0) && !document.querySelector('.tach.tang').onclick && /không phải thu tiền/.test(document.querySelector('.tach.tang').innerText)), await E(() => $('tach-ds').innerText)); await chup('tach');
+  await E(() => { [0, 1].forEach(i => { tachChon[tachDs[i].id] = true; }); traTach('cash'); }); await ngu(300);
+  await E(() => { tachDs.slice(2).forEach(c => { tachChon[c.id] = true; }); traTach('bank'); ckTay(); const o = $('ck-pin'); if (o) o.value = '1111'; ckXacNhan(); });
+  kiem('thu xong 5 ly là xong bill, không đòi thu 0đ', await cho(() => E(() => DON[0].method === 'TÍNH RIÊNG' && !!NoiKho.billCua(DON[0].id))));
+  const may = () => E(() => { const S = FB_MAU.xem(), v = Object.values(S.rt.orders_gieogieo).flatMap(Object.values).flatMap(Object.values).flatMap(Object.values); const mang = x => !x || typeof x !== 'object' ? x : Object.keys(x).every((k, i) => k === String(i)) ? Object.values(x).map(mang) : Object.fromEntries(Object.entries(x).map(([k, y]) => [k, mang(y)])); return mang(v.filter(o => o.method === 'TÍNH RIÊNG').pop() || null); });
+  await cho(async () => !!await may()); let o = await may();
+  kiem('máy chủ: hai lần thu, không lần nào 0đ, đủ 6 ly trong đơn', o.splitGroups.length === 2 && o.splitGroups.every(g => g.total > 0) && o.splitGroups.reduce((a, g) => a + g.total, 0) === o.total && o.itemsArray.reduce((a, x) => a + x.qty, 0) === 6, o);
+  const lyThu = o.itemsArray.flatMap(x => Array(x.qty).fill(x.ice)), nhom = o.splitGroups.map(g => g.items.map(x => lyThu[x.seq - 1]));
+  kiem('từng ly của nhóm khớp đúng ly trên tem, kể cả đá', JSON.stringify(nhom) === JSON.stringify([['chung', 'rieng'], ['chung', 'khong', 'chung']]), [nhom, o.splitGroups, lyThu]);
+  await E(() => { dongXong(); moDe(DON[0].id); }); await ngu(400);
+  kiem('bill: ly tặng nằm riêng, không ghi cách thu', await E(() => { const t = document.querySelector('.nhom-b.tang'); return getComputedStyle(t).borderTopColor === 'rgb(207, 214, 223)' && document.querySelectorAll('.nhom-b').length === 3 && /Ly tặng · 1 món/.test(t.innerText) && !/Chuyển khoản|Tiền mặt/.test(t.innerText); }), await E(() => $('de-noi').innerText));
+  await p.click('#m-de .addon-o .nut'); await ngu(350);
+  kiem('đơn tính riêng: thêm topping được, ghi rõ ly thuộc nhóm nào', await E(() => { const x = [...document.querySelectorAll('#addon-hop .ly-ds')].map(e => e.innerText); return x.length === 6 && x.filter(t => /Nhóm 1 · Tiền mặt/.test(t)).length === 2 && x.filter(t => /Nhóm 2 · Chuyển khoản/.test(t)).length === 3 && x.filter(t => /Ly tặng/.test(t)).length === 1; }), await E(() => $('addon-hop').innerText)); await chup('rieng_chon_ly');
+  const s2 = o.splitGroups[1].items[1].seq; await E(n => { AD.ly = n - 1; }, s2); await thu([[0, 1]], 'TIỀN MẶT');
+  await cho(async () => Object.keys((await may()).addons || {}).length === 1); const o2 = await may();
+  kiem('topping nằm đúng dưới ly thứ 2 của nhóm chuyển khoản', await E(() => { const g = document.querySelectorAll('.nhom-b'); return g[1].querySelectorAll('.mon-b')[1].nextElementSibling.classList.contains('bs-nhom') && document.querySelectorAll('#de-noi .bs-l').length === 1; }), await E(() => $('de-noi').innerText)); await chup('rieng_bo_sung');
+  kiem('tiền: tổng tăng đúng, hai lần thu cũ giữ nguyên', o2.total === o.total + 5000 && JSON.stringify(o2.splitGroups) === JSON.stringify(o.splitGroups) && o2.itemsArray.reduce((a, x) => a + x.qty, 0) === 6, o2);
+const nguon = require('fs').readFileSync(require('path').join(__dirname, '../../../Posgieo 2.0/noi/pos_ca_goc.v1.js'), 'utf8');       // đúng hai hàm kết ca đang dùng
+  const lay = t => { const i = nguon.indexOf('function ' + t + '('); return nguon.slice(i, nguon.indexOf('\n}', i) + 2); };
+  const dt = new Function('o', lay('orderCashAmountPOS') + lay('orderBankAmountPOS') + 'return [orderCashAmountPOS(o), orderBankAmountPOS(o)]')(o2);
+  kiem('kết ca: tiền mặt = nhóm tiền mặt + topping, chuyển khoản giữ nguyên', dt[0] === 65000 && dt[1] === 90000, dt);
+
+  // 10. Một kiểu ô chọn; vuốt được trong Kho
+  await E(() => kho.home()); await cho(() => E(() => { try { return !!$('warehouse').contentWindow.khoSanSang; } catch (e) { return false; } })); await E(() => $('warehouse').contentWindow.khoSanSang); await E(() => $('warehouse').contentWindow.openWasteScreen()); await ngu(900);
+  const kieu = await E(() => { const d = $('warehouse').contentDocument; return [...d.querySelectorAll('.chon-nut')].filter(x => x.offsetParent).map(b => { const w = b.parentElement, c = getComputedStyle(w), a = getComputedStyle(w, '::after'); return { v: c.borderTopWidth, m: a.display === 'none' || a.content === 'none', r: getComputedStyle(b).borderRadius, h: Math.round(b.getBoundingClientRect().height) }; }); });
+  kiem('ô chọn trong Kho: một viền, một mũi tên, cùng một kiểu', kieu.length > 0 && kieu.every(k => k.v === '0px' && k.m && k.r === kieu[0].r && k.h === kieu[0].h), kieu); await chup('o_chon');
+  const c = await trang.context().newCDPSession(trang), T = (type, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }] });
+  await E(() => $('warehouse').contentWindow.openStockCountScreen()); await ngu(900); await T('touchStart', 700); for (let y = 680; y > 300; y -= 20) { await T('touchMove', y); await ngu(16); } await T('touchEnd'); await ngu(400);
+  kiem('vuốt tay trong tab con của Kho: cuộn được', await E(() => { const w = $('warehouse'), r = w.shadowRoot; return (r ? r.lastElementChild : w.contentDocument.scrollingElement).scrollTop > 100; }));
   await br.close();
   console.log(loi ? 'HỎNG ' + loi : 'ĐẠT'); process.exit(loi ? 1 : 0);
 })().catch(e => { console.error('LỖI', e); process.exit(1); });

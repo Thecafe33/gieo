@@ -109,6 +109,7 @@ const DU_LIEU = () => ({
   kiem('Chi xác nhận → việc đóng đúng mã gốc', await cho(async () => (await viec())[0].status === 'done' || (await viec())[0].pending === false), await viec());
   const bc = (await tat(E2 + '/evidence'))[0];
   kiem('bằng chứng: cộng đủ các lô', bc && bc.byEmployeeId === 'e1' && bc.result.counts.sg === 490 && bc.result.counts.tea === 1000, bc);
+  await cho(async () => ((await tat(E2 + '/mixup_watch'))[0].log || []).length > 0);        // theo dõi ghi ngay sau bằng chứng
   const w = (await tat(E2 + '/mixup_watch'))[0];
   kiem('kết quả về đúng theo dõi của nhóm', w.log && w.log.length === 1 && w.clean === 1, w);
   kiem('việc biến mất khỏi màn Ca', await cho(async () => !/Cân nhóm dễ nhầm/.test(await chu())), await chu());

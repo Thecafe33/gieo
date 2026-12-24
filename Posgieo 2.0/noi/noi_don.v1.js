@@ -48,7 +48,7 @@
       tops: dsTop(x.toppings), amount: so(x.amount), method: sach(x.method), at: Date.parse(x.at) || 0, cashGiven: so(x.cashGiven), change: so(x.cashChange) }));
     const daThem = addons.reduce((t, x) => t + x.amount, 0);
     const groups = o.splitGroups && o.splitGroups.map(g => ({ method: sach(g.method), total: so(g.total), ck: sach(g.bankOrderId), nguoi: sach(g.bankConfirmedBy),
-      cashGiven: so(g.cashGiven), change: so(g.cashChange), items: (g.items || []).map(x => ({ ten: sach(x.name), size: sach(x.size), gia: so(x.price), sl: 1, da: 'c', tops: [] })) }));
+      cashGiven: so(g.cashGiven), change: so(g.cashChange), items: (g.items || []).map(x => ({ seq: so(x.seq), ten: sach(x.name), size: sach(x.size), gia: so(x.price), sl: 1, da: 'c', tops: [] })) }));
     const [dd, mm, yy] = String(o.date || '').split('/');
     return { id, khoaRT, ts, created: ts, phone: sach(o.phone), items, app: !!o.isAppSale, ...(o.appFeePct != null ? { phiApp: Number(o.appFeePct) } : {}), ship: !!o.isShip, method: sach(o.method), total: so(o.total) - daThem,
       bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
