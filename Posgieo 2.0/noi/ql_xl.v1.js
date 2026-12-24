@@ -62,7 +62,8 @@
     D.lech.filter(r => !String(r.status || '').startsWith('explained') && r.itemId).forEach(r => { (theoMon[r.itemId] = theoMon[r.itemId] || []).push(r); });
     Object.entries(theoMon).forEach(([id, rs]) => {
       const tong = rs.reduce((s, r) => s + (Number(r.qty) || 0), 0), m = item(id) || prep(id);
-      ds.push(viec('tem', `${m?.name || rs[0].itemName || id}: ${tong > 0 ? '+' : ''}${so(tong)} ${m?.unit || rs[0].unit || ''} không gắn được tem`, `Sổ lệch · ${rs.length} khoản trong 7 ngày`,
+      const chiSoat = rs.every(r => !Number(r.qty));        // mất hồ sơ / thiếu hạn: không có số lệch, chỉ nhờ kiểm lại
+      ds.push(viec('tem', chiSoat ? `${m?.name || rs[0].itemName || id}: cần kiểm lại tem / lô` : `${m?.name || rs[0].itemName || id}: ${tong > 0 ? '+' : ''}${so(tong)} ${m?.unit || rs[0].unit || ''} không gắn được tem`, `Sổ lệch · ${rs.length} khoản trong 7 ngày`,
         [['Mở sổ', `xlSoLech(${q(id)})`], ...(item(id) && isTemTrackedItem(item(id)) ? [['Tính lại theo tem', `ghi(()=>xlTinhLai(${q(id)}))`]] : [])]));
     });
     D.ly.forEach(a => ds.push(viec('vu', `Lệch ${a.itemName}: ${a.variance > 0 ? '+' : ''}${so(a.variance)} ${a.unit || ''}`,

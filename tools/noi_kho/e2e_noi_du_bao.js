@@ -42,6 +42,9 @@ const DU_LIEU = () => ({
   },
   prep_batches_gieogieo: {
     lo1: { prepId: 'pearl', prepName: 'Trân châu', status: 'active', qtyInitial: 1500, qtyRemaining: 100, batchCode: 'LO1', shelfLifeType: 'endOfDay', businessDate: HOM_NAY, unit: 'g' },
+    // Hai lô hôm qua chưa ai đổ bỏ (một lô mở từ trước khi tem mang hạn): không phải hàng để bán, không được làm mất lời nhắc nấu.
+    cu1: { prepId: 'pearl', prepName: 'Trân châu', status: 'active', qtyInitial: 5000, qtyRemaining: 5000, batchCode: 'CU1', shelfLifeType: 'endOfDay', businessDate: HOM_QUA, unit: 'g' },
+    cu2: { prepId: 'pearl', prepName: 'Trân châu', status: 'active', qtyInitial: 5000, qtyRemaining: 5000, batchCode: 'CU2', shelfLifeType: 'endOfDay', businessDate: HOM_QUA, unit: 'g' },
     fl1: { prepId: 'flan', prepName: 'Bánh flan', status: 'active', qtyInitial: 30, qtyRemaining: 30, batchCode: 'FL1', shelfLifeType: 'hours', expiresAt: new Date(GIO_THU + 8 * 3600000).toISOString(), unit: 'cái' }
   }
 });
@@ -54,7 +57,8 @@ const DU_LIEU = () => ({
   await fetch(`http://127.0.0.1:${FS}/emulator/v1/projects/demo-gieo/databases/(default)/documents`, { method: 'DELETE' });
   await rest('PUT', 'menu_togo_gieogieo', { ts: { name: 'Trà sữa Gieo', priceM: 30000, priceL: 35000, type: 'Trà sữa' } });
   await rest('PUT', 'active_units_gieogieo', {
-    pearl: { lo1: { code: 'LO1', unitBase: 100, openedAt: GIO_THU - 86400000, capacity: 1500, unit: 'g', chgBase: 100, rev: 1, han: HOM_NAY } },
+    pearl: { cu1: { code: 'CU1', unitBase: 5000, openedAt: GIO_THU - 90000000, capacity: 5000, unit: 'g', chgBase: 5000, rev: 1, han: HOM_QUA },
+      cu2: { code: 'CU2', unitBase: 5000, openedAt: GIO_THU - 90000001, capacity: 5000, unit: 'g', chgBase: 5000, rev: 1 }, lo1: { code: 'LO1', unitBase: 100, openedAt: GIO_THU - 86400000, capacity: 1500, unit: 'g', chgBase: 100, rev: 1, han: HOM_NAY } },
     flan: { fl1: { code: 'FL1', unitBase: 30, openedAt: GIO_THU - 7200000, capacity: 30, unit: 'cái', chgBase: 30, rev: 1, han: GIO_THU + 8 * 3600000 } }
   });
   await rest('PUT', 'orders_gieogieo/' + HOM_NAY.replace(/-/g, '/'), Object.fromEntries(Object.entries(BILL(0)).filter(([, b]) => b.luc < GIO_THU)));   // 8h30, 9h30 đã bán ở máy KHÁC
@@ -84,6 +88,8 @@ const DU_LIEU = () => ({
   const K = await p.evaluate(async () => { const K = await NoiKho.duBao(); return { use: K.use, days: K.days, err: K.err, errOld: K.errOld, why: K.why }; });
   kiem('học được từ bill mới dù sổ BTP cũ trống', K.days === 28, K);
   kiem('tự chấm: hơn cách cũ nên được dùng', K.use === 'moi' && K.err < K.errOld, K);
+  const ton = await p.evaluate(() => NoiKho.goiY().list.map(x => [x.prepId, x.stock]));
+  kiem('lô hết hạn không tính là còn hàng (cả lô chưa mang hạn trên tem)', JSON.stringify(ton) === '[["pearl",100]]', ton);
   const g = await p.evaluate(() => ({ list: NoiKho.goiY().list, du: NoiKho.goiY().du, chu: CB.nau }));
   const tc = g.list.find(x => x.prepId === 'pearl');
   // Cả ngày hôm nay thật cần 14 giờ × 400 = 5.600 g; trung vị kiểu cũ chỉ ra 2.800 g.

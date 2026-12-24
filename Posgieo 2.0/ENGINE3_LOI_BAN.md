@@ -25,7 +25,9 @@ Còn bất kỳ app nào chạy `unit_engine.v22.js` (POS cũ, `quanlygieo.html`
 | `sale.sell({ id, total, need, needPrep, data, staff })` | `need` = `{nguyênLiệu: lượng}`, `needPrep` = `{bánThànhPhẩm: lượng}`, `data` = các trường bill. Trả `{path, gui, done}` ngay khi bill đã nằm trên máy (in được). `done` xong khi máy chủ nhận |
 | `sale.cancel({ path, gui })` hoặc `({ businessDate, id })` | Đánh dấu huỷ và hoàn về đúng mã. Đang cân mẻ thì từ chối |
 | `sale.pending()` | Số việc còn trong hộp chờ |
-| `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã của bill hôm nay và mọi món máy này đã bán / huỷ mà chưa chốt; cắt nhật ký lô còn 30 dòng. Gọi lúc đóng ca, trước khi đặt hàng |
+| `sale.syncStock()` | Chốt lại tồn hiển thị và bản sao mã của bill hôm nay và mọi món máy này đã bán / huỷ mà chưa chốt; cắt nhật ký lô còn 30 dòng. Gọi lúc đóng ca, trước khi đặt hàng. Trả `thieuHoSo` (tem / lô còn mở mà mất hồ sơ) và `thieuHan` (lô hạn theo giờ chưa ghi hạn, vẫn bán) để nơi gọi báo Quản lý |
+| `sale.hanOf(id, prep)` | Hạn của một mã / lô theo hồ sơ, cho node chưa mang `han` |
+| `anomaly.log(id, dòng, { moi })` | Ghi Sổ lệch, trả `true` / `false`. Ghi lỗi thì giữ trên máy (`gieo_cho_lech_{quán}`), lần chốt tồn sau ghi lại; còn dòng chưa ghi thì lần chốt cả ngày báo lỗi. `moi`: không mở lại dòng đã xử lý |
 | `sale.rows({ itemId \| prepId, day })` | Đọc bill thành dòng sổ |
 | `sale.checkRules()` | `true` có luật, `false` thiếu luật, `null` chưa biết (mất mạng). Quầy gọi lúc mở ca |
 | `sale.daySums(days)` | Lượng dùng theo giờ của các ngày đã qua: `{nl:[{date,q}], btp:[…]}`. Ngày của app cũ đọc từ sổ cũ. Ngày quá 3 ngày lưu lại ở `ledger_day_summaries_gieogieo/ban_{ngày}` |
@@ -42,7 +44,7 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 
 ## Đã thử
 
-- `tools/loi_ghi/engine3_thu.js`: 56/56 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
+- `tools/loi_ghi/engine3_thu.js`: 62/62 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
 - `tools/loi_ghi/chay_thu.js`: 23/23 ca cũ với bộ luật đã sửa.
 
 ## Dự báo bán thành phẩm — «Nên nấu» (24/12)
@@ -75,6 +77,29 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 Đổi lại phải nấu nhiều mẻ nhỏ hơn: thêm 5–18%. **Chưa chấm trên số bán thật.** Có tệp xuất từ `kiem_toan_kho.html` thì chạy `node tools/automation/engine3_du_bao.js <tệp>`. Các ngưỡng trong `LIMITS` chọn trên quán giả lập, nên xem lại sau khi có số thật.
 
 Kiểm: `tests/engine3_du_bao.test.js`, `tools/noi_kho/e2e_noi_du_bao.js`. Ý tưởng tham khảo, không chép mã: [Nixtla statsforecast](https://nixtlaverse.nixtla.io/statsforecast/docs/tutorials/conformalprediction.html), [demand-forecast](https://github.com/nickbitzis/demand-forecast).
+
+## Sửa theo báo cáo độc lập (24/12)
+
+Báo cáo `DANH_GIA_ENGINE3_843851c.md`, mục A–F, sửa đủ sáu:
+
+- **A** Lô hạn theo giờ thiếu ngày hết hạn: vẫn bán bình thường, lúc đóng ngày để một dòng «chưa ghi hạn dùng» cho Quản lý.
+- **B** Huỷ bill khi hồ sơ món đã mất: để một dòng Sổ lệch `mat_ho_so` với số chưa cộng lại. Không tự cộng khi hồ sơ trở lại.
+- **C** Lô bán thành phẩm mất hồ sơ được báo như tem nguyên liệu. Dòng Sổ lệch ghi lỗi thì giữ trên máy và ghi lại sau; quầy chưa đóng ngày khi còn dòng chưa ghi.
+- **D** Số mẻ theo đúng hạn dùng khai cho món (trước đó hạn dưới 12 giờ bị tính là 12), cả công thức cũ (`hanNganCu`). Mẻ nhỏ nhất vẫn quá sức bán thì gợi ý mẻ nhỏ nhất.
+- **E** Lô quá hạn không tính là còn hàng, cũng không đẩy lô sau vào «Nên bán trước».
+- **F** Việc đang có máy xử lý mà được xếp lại thì hẹn đúng lúc hết hạn giữ.
+
+Đo món hạn ngắn (1 quán giả lập, 14 ngày, 5 món cùng hạn; 3 món còn lại giữ hạn trong ngày):
+
+| Hạn | Khách gọi mà hết, trước → sau | Đổ bỏ, trước → sau | Số mẻ |
+|---|---:|---:|---:|
+| 2 giờ | 11,2 → 5,1% | 99,9 → 41,3% | 509 → 764 |
+| 4 giờ | 5,9 → 3,1% | 55,2 → 23,1% | 371 → 505 |
+| 8 giờ | 3,1 → 2,7% | 27,0 → 15,5% | 293 → 304 |
+
+Đã thử thêm việc nhắc nấu trước khi lô hết hạn: hạn 2 giờ giảm hụt còn 2,7% nhưng đổ lên 92,1%, nên không dùng.
+
+Kiểm: `tests/engine3_hang_doi.test.js`, `tests/engine3_du_bao.test.js`, `tools/loi_ghi/engine3_thu.js`, `tools/noi_kho/e2e_noi_ca.js`, `tools/noi_kho/e2e_noi_du_bao.js`.
 
 ## Máy chủ dùng `engine3` (24/12)
 

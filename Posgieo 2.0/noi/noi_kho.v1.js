@@ -532,12 +532,18 @@
     const con = await U.sale.pending();
     if (con) throw new Error('còn ' + con + ' đơn chưa gửi xong lên máy chủ');
   };
-  // Tem còn mở mà mất hồ sơ: vẫn cho đóng ngày, để lại một dòng ở «Lệch tem» của Quản lý (mỗi tem một dòng, bấm lại không thêm).
+  // Tem / lô còn mở mà mất hồ sơ, lô thiếu hạn dùng: vẫn bán, vẫn cho đóng ngày, để lại một dòng ở «Lệch tem» của Quản lý
+  // (mỗi tem một dòng; bấm lại không thêm, không mở lại dòng đã xử lý). Dòng chưa vào sổ thì báo lỗi, chưa đóng ngày.
   N.ketCa = async function () {
     await N.guiHet();
     const kq = await han(U.sale.syncStock());
-    for (const x of kq.thieuHoSo || []) await han(U.anomaly.log('mat_ho_so_' + x.unitId, { itemId: x.itemId, itemName: (D.items[x.itemId] || {}).name || x.itemId,
-      unit: (D.items[x.itemId] || {}).unit || '', qty: 0, kind: 'mat_ho_so', note: 'Tem ' + x.unitId + ' còn mở (' + tron(x.unitBase) + ') nhưng không thấy hồ sơ — kiểm lại tem này' }));
+    const bao = async (x, kind, note) => {
+      const m = (x.btp ? D.preps : D.items)[x.itemId] || {};
+      if (!await han(U.anomaly.log(kind + '_' + x.unitId, { itemId: x.itemId, itemName: m.name || x.itemId, unit: m.unit || '', qty: 0, kind, note }, { moi: true })))
+        throw new Error('chưa ghi được «' + (m.name || x.itemId) + '» vào Lệch tem');
+    };
+    for (const x of kq.thieuHoSo || []) await bao(x, 'mat_ho_so', (x.btp ? 'Lô ' : 'Tem ') + x.unitId + ' còn mở (' + tron(x.unitBase) + ') nhưng không thấy hồ sơ — kiểm lại ' + (x.btp ? 'lô' : 'tem') + ' này');
+    for (const x of kq.thieuHan || []) await bao(x, 'thieu_han', 'Lô ' + x.unitId + ' còn mở (' + tron(x.unitBase) + ') chưa ghi hạn dùng — vẫn bán bình thường, kiểm lại hạn của lô này');
     return kq;
   };
   // Thiếu luật máy chủ thì hai máy bán cùng lúc trừ sai mà không báo. Mất mạng (null) = chưa biết, vẫn cho làm.

@@ -1,3 +1,7 @@
+# 24/12 — Engine 3: sửa A–F theo báo cáo độc lập (chủ dự án duyệt) — CHƯA deploy
+
+Hạn dùng dưới 12 giờ và lô quá hạn được tính đúng khi gợi ý «Nên nấu»; lô mất hồ sơ / thiếu hạn, huỷ bill khi mất hồ sơ món và Sổ lệch ghi lỗi đều để lại dấu cho Quản lý. Chi tiết `Posgieo 2.0/ENGINE3_LOI_BAN.md`. Các app đang chạy không đổi.
+
 # 24/12 — Quầy mới: đếm / cân mù và bớt nhập PIN (chủ dự án duyệt nhóm 1, 2) — CHƯA deploy
 
 Không màn nào ở quầy hiện số trên sổ; hết 2 lần đếm tiền thì khoá, đếm lại cần mã quản lý; một người trong ca chỉ nhập PIN ở bước tiền; việc đầu / cuối ca ký một lần. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`, kiểm `tools/noi_kho/e2e_noi_mu.js`. Chỉ quầy mới, `posgieo.html` không đổi.

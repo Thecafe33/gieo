@@ -47,15 +47,16 @@ const tongCu=d=>{const h=new Array(24).fill(0),prep=[];for(const [p,o] of Object
 // Một ngày bán: cứ 30 phút xem gợi ý, nhân viên làm đúng gợi ý, mẻ xong sau 45 phút. Hụt = khách gọi mà không còn; đổ = quá hạn.
 function chayNgay(goiY,d,lo,kq,ngayMs){
  const LEAD=45,cho=[],used={},nau={};
+ const hanCua=m=>HAN[m.id]??m.han;
  for(let t=7*60;t<23*60;t+=10){
   for(const c of cho.filter(c=>c.t<=t)){lo[c.id].push({q:c.q,het:c.het});cho.splice(cho.indexOf(c),1);}
   const now=ngayMs+t*60000;
   for(const m of MON){const L=lo[m.id];for(const x of L.filter(x=>x.het<=now)){kq.do+=x.q/m.g;L.splice(L.indexOf(x),1);}}
   if(t%30===0)for(const m of MON){
    const stock=lo[m.id].reduce((s,x)=>s+x.q,0),pending=cho.filter(c=>c.id===m.id).reduce((s,c)=>s+c.q,0);
-   const prep={id:m.id,batchYield:m.me,shelfLifeType:m.han==='day'?'endOfDay':'hours',shelfLifeHours:m.han==='day'?0:m.han};
+   const han=hanCua(m),prep={id:m.id,batchYield:m.me,shelfLifeType:han==='day'?'endOfDay':'hours',shelfLifeHours:han==='day'?0:han};
    const r=goiY({prep,date:d.date,nowMin:t,leadMin:LEAD,used,stock,pending,cookedToday:!!nau[m.id],pickRatio:chon});
-   if(r){nau[m.id]=true;kq.me++;cho.push({id:m.id,t:t+LEAD,q:r.qty,het:m.han==='day'?ngayMs+1440*60000:now+(LEAD+m.han*60)*60000});}
+   if(r){nau[m.id]=true;kq.me++;cho.push({id:m.id,t:t+LEAD,q:r.qty,het:han==='day'?ngayMs+1440*60000:now+(LEAD+han*60)*60000});}
   }
   const h=Math.floor(t/60);
   for(const m of MON){
@@ -64,10 +65,12 @@ function chayNgay(goiY,d,lo,kq,ngayMs){
    kq.hut+=lay/m.g;used[m.id]=(used[m.id]||0)+can;
   }
  }
- for(const m of MON)if(m.han==='day'){kq.do+=lo[m.id].reduce((s,x)=>s+x.q,0)/m.g;lo[m.id]=[];}
+ for(const m of MON)if(hanCua(m)==='day'){kq.do+=lo[m.id].reduce((s,x)=>s+x.q,0)/m.g;lo[m.id]=[];}
 }
+let HAN={};   // {món: số giờ} — thử hạn dùng khác bảng MON
 const trong=()=>({ban:0,hut:0,do:0,me:0});
-async function moPhong({seeds=[11,23,37],hoc=35,chay=21,chi=null}={}){
+async function moPhong({seeds=[11,23,37],hoc=35,chay=21,chi=null,han={}}={}){
+ HAN=han;
  const ra=[];
  for(const kb of KICH_BAN.filter(k=>!chi||chi.includes(k.ten))){
   const cu=trong(),moi=trong();let e=0,eo=0,dem=0,hon=0,phu=0,ms=0;

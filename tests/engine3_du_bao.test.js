@@ -43,12 +43,23 @@ const gan=(a,b,e)=>Math.abs(a-b)<=e,ngay=(n,q)=>({date:F.shift('2026-03-02',n),q
  kiem('thứ Bảy nấu nhiều hơn thứ Ba, có nói lý do',nhieu.qty>it.qty&&/thứ Bảy thường bán hơn/.test(nhieu.reasons.join()),[nhieu,it]);
  const ngan=F.cook(K,{...o,prep:{id:'suong_sao',batchYield:600,shelfLifeType:'hours',shelfLifeHours:12}}),ban=F.demand(K,'suong_sao',t2,525,{},525+720,.5);
  kiem('hàng hạn ngắn: không nấu quá lượng bán kịp (trừ khi 1/4 mẻ đã là ít nhất)',ngan&&(ngan.qty<=ban*1.35||ngan.ratio===.25),[ngan,ban]);
+ // Hạn 2–12 giờ (soát 24/12): dùng đúng số giờ khai cho món; mẻ nhỏ nhất vẫn quá sức bán thì gợi ý mẻ nhỏ nhất, không nấu cả mẻ to.
+ const theoHan=[2,4,8,12].map(h=>{const p={id:'tran_chau',batchYield:600,shelfLifeType:'hours',shelfLifeHours:h};return {h,sl:F.cook(K,{...o,prep:p}).qty,ban:F.demand(K,'tran_chau',t2,525,{},525+h*60,.5)};});
+ kiem('hạn 2 / 4 / 8 / 12 giờ: không nấu quá lượng bán kịp, hạn dài hơn không nấu ít hơn',theoHan.every((x,i)=>x.sl<=x.ban&&x.sl>0&&(!i||x.sl>=theoHan[i-1].sl))&&theoHan[0].sl<theoHan[3].sl,theoHan);
+ const to=F.cook(K,{...o,prep:{id:'tran_chau',batchYield:4000,shelfLifeType:'hours',shelfLifeHours:2}});kiem('hạn 2 giờ, mẻ to: chỉ gợi ý mẻ nhỏ nhất',to.ratio===.25&&to.capped,to);
+ // Công thức cũ (dùng khi bộ dự báo chưa chứng minh được là hơn) cũng bị chặn theo đúng số giờ: tools/noi_kho/nau_du_bao.js.
+ const nd=require('node:fs').readFileSync(require('node:path').join(__dirname,'../tools/noi_kho/nau_du_bao.js'),'utf8'),hanNganCu=new Function('prepSugPickRatio',nd.match(/function hanNganCu[\s\S]*?\n}\n/)[0]+'return hanNganCu;')(M.CU.prepSugPickRatio);
+ const rem=Array.from({length:1441},(_,m)=>Math.max(0,Math.min(1,(1320-m)/840))),oCu=h=>({prep:{id:'x',batchYield:600,shelfLifeType:'hours',shelfLifeHours:h},rem,dest:1960,nDays:14,nowMin:480,used:0,stock:0,pending:0,leadMin:45,khoItems:[],isAtomic:()=>false});
+ const cu=h=>{const x=oCu(h);return hanNganCu(M.CU.prepSugEvaluate(x),x);};
+ kiem('công thức cũ: hạn 2 / 4 giờ bị chặn theo lượng bán kịp, hạn 24 giờ giữ nguyên',cu(2).qty<=280&&cu(4).qty<=560&&cu(4).qty>cu(2).qty&&cu(2).capped&&cu(24).qty===M.CU.prepSugEvaluate(oCu(24)).qty,[cu(2),cu(4),cu(24)]);
  kiem('món lạ, công thức thiếu sản lượng → không đoán',F.cook(K,{...o,prep:{id:'la',batchYield:1000}})===null&&F.cook(K,{...o,prep:{...prep,batchYield:0}})===null);
  // ── Lô khó bán kịp ──
  const x={id:'tran_chau',date:t2,nowMin:1200,used:giua(1),toMin:1440};
  kiem('tồn gấp nhiều lần lượng bán được → báo dư; vừa đủ → không báo',F.leftover(K,{...x,stock:9000}).atLeast>5000&&F.leftover(K,{...x,stock:50})===null);
  // ── Làm theo gợi ý thì hụt / đổ thế nào (bản ngắn; bản đủ: node tools/automation/engine3_du_bao.js) ──
  const mp=await M.moPhong({seeds:[83],chay:7,chi:['cuoi_tuan_vang']}),k=mp[0],chi=z=>3*z.hut/z.ban+z.do/z.ban;
+ const ng=(await M.moPhong({seeds:[11],chay:7,chi:['cuoi_tuan'],han:Object.fromEntries(['kem_cheese','flan','thach','suong_sao','sot_cacao'].map(k=>[k,4]))}))[0];
+ kiem('món hạn 4 giờ: hụt ít hơn cách cũ mà không đổ nhiều hơn',ng.moi.hut<ng.cu.hut&&ng.moi.do<=ng.cu.do*1.05,ng);
  kiem('quán giả lập cuối tuần vắng: sai ít hơn, hụt + đổ thấp hơn cách cũ',k.saiMoi<k.saiCu&&chi(k.moi)<chi(k.cu),k);
  console.log(`\n${dat} đạt, ${hong} hỏng`);process.exit(hong?1:0);
 })();

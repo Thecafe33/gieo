@@ -406,6 +406,44 @@ async function khoiTao(page, port) {
     kiem('L1, L2 tự biết máy chủ thiếu luật (gg01, gg02), không để lại rác', o.gg01co === true && o.gg02co === true && o.gg01thieu === false && o.gg02thieu === false && !(await rest('GET', 'gieo_luat')), o);
   }
 
+  // ── Báo cáo độc lập 24/12 (DANH_GIA_ENGINE3_843851c.md): A thiếu hạn, B huỷ khi hồ sơ món đã mất, C lô mất hồ sơ / Sổ lệch ghi lỗi ──
+  {
+    const p = await nap({ tc: { L: tem(500, 1), KHAN: { ...tem(300, 2), han: 0 } } });
+    await rest('PUT', 'active_units_gieogieo/tc/MATHS', { ...tem(200, 3), han: 0 });          // lô có ở RT, không có hồ sơ
+    await p.evaluate(() => st.doc('prep_batches_gieogieo/KHAN').update({ shelfLifeType: 'hours', shelfLifeHours: 4 }));
+    await p.evaluate(() => ban({ id: 'bc1', total: 1, need: {}, needPrep: { tc: 600 } }));
+    const k = await kho('tc'), kq = await p.evaluate(() => UnitEngine.sale.syncStock());
+    kiem('A lô hạn theo giờ thiếu hạn: vẫn bán bình thường, chốt tồn báo ra', k.L.unitBase === 0 && k.KHAN.unitBase === 200 && kq.thieuHan.length === 1 && kq.thieuHan[0].unitId === 'KHAN' && kq.thieuHan[0].btp, { k, kq });
+    kiem('C lô BTP mất hồ sơ: chốt tồn báo ra như tem nguyên liệu', kq.thieuHoSo.length === 1 && kq.thieuHoSo[0].unitId === 'MATHS' && kq.thieuHoSo[0].itemId === 'tc' && kq.thieuHoSo[0].btp, kq);
+  }
+  {
+    const p = await nap({ tra: { A: tem(100, 1) } });
+    await p.evaluate(() => st.doc('inventory_items_gieogieo/cup').set({ name: 'Ly', unit: 'cái', trackingMode: 'none', stockManaged: true, currentStock: 100 }));
+    await p.evaluate(() => ban({ id: 'bc2', total: 1, need: { cup: 10 }, needPrep: { tc: 20 } }));
+    await p.evaluate(async () => { await st.doc('inventory_items_gieogieo/cup').delete(); await st.doc('prep_items_gieogieo/tc').delete(); });
+    const sl = () => p.evaluate(async () => (await coll('stock_anomalies_gieogieo')).map(x => [x.itemId, x.qty, x.kind, x.status, /^sale_/.test(x.id) && x.businessDate === DAY]).sort());
+    await p.evaluate(() => huy({ businessDate: DAY, id: 'bc2' })); const s1 = await sl();
+    kiem('B huỷ bill khi hồ sơ món đã mất: có dòng Sổ lệch để đối chiếu', JSON.stringify(s1) === '[["cup",10,"mat_ho_so","open",true],["tc",20,"mat_ho_so","open",true]]', s1);
+    await p.evaluate(async () => { await st.doc('inventory_items_gieogieo/cup').set({ name: 'Ly', currentStock: 90, stockManaged: true }); await huy({ businessDate: DAY, id: 'bc2' }); });
+    kiem('B hồ sơ trở lại: huỷ lần nữa không tự cộng, không thêm dòng', (await sl()).length === 2 && await p.evaluate(async () => (await doc('inventory_items_gieogieo/cup')).currentStock) === 90, await sl());
+  }
+  {
+    const p = await nap({ tra: { A: tem(100, 1) } });
+    const r = await p.evaluate(async () => {
+      const P = firebase.firestore.Firestore.prototype, D = firebase.firestore.DocumentReference.prototype, g = P.runTransaction, s = D.set, U = UnitEngine, o = {};
+      const hong = b => { P.runTransaction = b ? () => Promise.reject(new Error('mất mạng thử')) : g; D.set = b ? () => Promise.reject(new Error('mất mạng thử')) : s; };
+      const dong = id => ({ itemId: 'tra', qty: 0, kind: 'mat_ho_so', note: id });
+      hong(true); o.ghi1 = await U.anomaly.log('thu_1', dong('a')); o.cho = Object.keys(JSON.parse(localStorage.getItem('gieo_cho_lech_gg01')));
+      o.chot = await U.sale.syncStock().then(() => 'xong', e => e.message); hong(false);
+      o.chot2 = await U.sale.syncStock().then(() => 'xong', e => e.message); o.con = localStorage.getItem('gieo_cho_lech_gg01'); o.d1 = (await doc('stock_anomalies_gieogieo/thu_1')).status;
+      await st.doc('stock_anomalies_gieogieo/thu_1').update({ status: 'resolved' });
+      o.ghi2 = await U.anomaly.log('thu_1', dong('b'), { moi: true }); o.d2 = await doc('stock_anomalies_gieogieo/thu_1').then(x => [x.status, x.note]);
+      return o;
+    });
+    kiem('C Sổ lệch ghi lỗi: giữ trên máy, chưa cho chốt ngày; có mạng thì tự ghi lại', r.ghi1 === false && r.cho.join() === 'thu_1' && /Sổ lệch/.test(r.chot) && r.chot2 === 'xong' && r.con === '{}' && r.d1 === 'open', r);
+    kiem('C dòng Quản lý đã xử lý không bị mở lại', r.ghi2 === true && r.d2.join() === 'resolved,a', r);
+  }
+
   // ── Dự báo: gom lượng bán theo giờ từ bill mới + sổ cũ ──
   {
     const p = await nap({ tc: { L: { ...tem(5000, 1), han: 0 } }, tra: { A: { ...tem(5000, 1), han: 0 } } });

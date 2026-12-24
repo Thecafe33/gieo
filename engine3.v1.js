@@ -311,11 +311,12 @@ function makeInventory(root,route) {
   // [v14] ĐỒNG BỘ LÔ BTP — một hàm chung: bản sao Firestore của lô chỉ nhận số tuyệt đối từ RT khi `rev` bằng hoặc mới hơn `rtRev` đang giữ (lượt đồng bộ chậm mang số cũ
   // bị bỏ qua, không ghi đè số mới). Node chưa có rev (dựng bằng set) → ghi không điều kiện và đặt lại rtRev 0. `extra` (usageEvents, trạng thái đóng…) luôn được áp dụng.
   // `extra`: trường trạng thái CHỈ áp dụng khi số được nhận (đóng lô…); `always`: nhật ký/ghi chú luôn áp dụng (usageEvents, số liệu cân).
+  // Trả 'mat' = không thấy hồ sơ lô; 'thieuHan' = món có hạn theo giờ mà hồ sơ lô chưa ghi hạn.
   async function _ueSyncPrepLot(prepId, lotId, node, extra, always) {
     const ref = C.fstore.collection('prep_batches_gieogieo').doc(lotId);
-    await C.fstore.runTransaction(async t => {
+    return C.fstore.runTransaction(async t => {
       const d = await t.get(ref);
-      if (!d.exists) return;
+      if (!d.exists) return 'mat';
       const upd = Object.assign({}, always || {});
       const rev = node && node.rev !== undefined ? Number(node.rev) : null, cur = Number(d.data().rtRev);
       // Số THIẾU phiên bản chỉ được ghi khi bản sao lô CHƯA từng có phiên bản (rtRev) — không bao giờ đè bản đã có phiên bản.
@@ -325,6 +326,7 @@ function makeInventory(root,route) {
         if (rev !== null) upd.rtRev = rev;
       }
       if (Object.keys(upd).length) t.update(ref, upd);
+      return d.data().shelfLifeType === 'hours' && !d.data().expiresAt ? 'thieuHan' : '';
     });
   }
   // Thay cho fifoAllocateConsumption — trả về ĐÚNG shape cũ ({containerId, code, itemName,
@@ -1418,18 +1420,39 @@ function makeInventory(root,route) {
   }
 
   // kind: 'atomic_unscanned' | 'no_open_tem' | 'rt_error' (v22) | 'waste_no_tem' | 'reversal_outside_tem'
-  async function logStockAnomalyPOS(docId, a) {
+  // Ghi lỗi → giữ trên máy, lần chốt tồn sau ghi lại (saleSyncStock). Trả true = đã vào sổ.
+  // `opt.moi`: đã có dòng cùng mã thì để nguyên, không mở lại dòng Quản lý đã xử lý.
+  const _lechKey = () => 'gieo_cho_lech_' + C.storeId;
+  const _lechCho = () => { try { return JSON.parse(root.localStorage.getItem(_lechKey())) || {}; } catch (e) { return {}; } };
+  const _lechLuu = o => { try { root.localStorage.setItem(_lechKey(), JSON.stringify(o)); } catch (e) {} };
+  const _lechGhiMoi = (ref, dong) => C.fstore.runTransaction(async t => { if (!(await t.get(ref)).exists) t.set(ref, dong); });
+  async function _lechGuiLai() {
+    const loi = [];
+    for (const [id, dong] of Object.entries(_lechCho())) {
+      try { await _lechGhiMoi(C.fstore.collection(STOCK_ANOMALY_COLL).doc(id), dong); const o = _lechCho(); delete o[id]; _lechLuu(o); }
+      catch (e) { loi.push('dòng Sổ lệch ' + (dong.itemName || dong.itemId || id) + ': ' + ((e && e.message) || e)); }
+    }
+    return loi;
+  }
+  async function logStockAnomalyPOS(docId, a, opt) {
+    let ref = null, dong = null;
     try {
-      const ref = docId ? C.fstore.collection(STOCK_ANOMALY_COLL).doc(docId) : C.fstore.collection(STOCK_ANOMALY_COLL).doc();
-      await ref.set(_st({
+      ref = docId ? C.fstore.collection(STOCK_ANOMALY_COLL).doc(docId) : C.fstore.collection(STOCK_ANOMALY_COLL).doc();
+      dong = _st({
         itemId: a.itemId, itemName: a.itemName || '', unit: a.unit || '',
         qty: Number(a.qty) || 0, kind: a.kind, txType: a.txType || '',
         note: a.note || '', referenceId: a.referenceId || '', staff: a.staff || '',
         businessDate: a.businessDate || C.businessDate(), createdAt: new Date(C.now()).toISOString(),
         source: _src(), status: 'open',
         ...(a.kind === 'no_open_tem' ? { ue: 22 } : {})   // [v22 F2] chỉ dòng «bán khi chưa có tem mở» ghi từ v22 mới được mở tem gánh (dữ liệu cũ không tự sửa)
-      }), { merge: true });
-    } catch (err) { console.warn('[Sổ lệch] ghi lỗi', a && a.itemId, err); }
+      });
+      if (opt && opt.moi) await _lechGhiMoi(ref, dong); else await ref.set(dong, { merge: true });
+      return true;
+    } catch (err) {
+      console.warn('[Sổ lệch] ghi lỗi', a && a.itemId, err);
+      if (ref && dong) { const o = _lechCho(); o[ref.id] = dong; _lechLuu(o); }
+      return false;
+    }
   }
 
   function isAtomicUnitItem(it) {
@@ -6607,6 +6630,11 @@ function makeInventory(root,route) {
       nghe(C.fstore.collection(STOCK_CONTAINERS_COLL).where('status','==','open'),'nl',d=>_hanCua(d,false)),
       nghe(C.fstore.collection('prep_batches_gieogieo').where('status','==','active'),'btp',d=>_hanCua(d,true))]);
   }
+  // Hạn của một lô / mã theo hồ sơ (undefined = chưa biết). Chỉ gọi khi node RT chưa mang `han`.
+  async function saleHanOf(id,prep){
+    const S=_saleState();await Promise.race([_saleHan(S),new Promise(r=>setTimeout(r,5000))]);
+    return ((S.han||{})[prep?'btp':'nl']||{})[id];
+  }
   // Chia lượng cần trừ lên tem / lô đang mở (FIFO theo openedAt — B3; thiếu thì nợ dồn mã mở gần nhất — B4).
   // Tem / lô đã QUÁ HẠN mà còn mở thì bỏ qua (số trong đó giữ nguyên chờ đổ bỏ); không còn mã hợp lệ → «thiếu», chờ xác nhận nguồn.
   function _salePlan(S,up,need,e,prep,tok){
@@ -6847,8 +6875,9 @@ function makeInventory(root,route) {
           if(d.absorbedBy&&Number(d.absorbedQty)>0)absorbed={containerId:d.absorbedBy,qty:Number(d.absorbedQty)};   // mã mới đã gánh → hoàn về mã đó
           if(d.status==='open'||d.status==='absorbed')t.update(aRef,{status:'resolved',resolution:'bill_deleted',resolvedAt:at,resolvedBy:e.by||'unit_engine'});
         }
-        if(m.exists&&!x.exists&&it.exists){                    // món không theo mã đã trừ thẳng tồn → cộng lại
-          t.update(itemRef,{currentStock:round2((Number(it.data().currentStock)||0)+Number(m.data().qty)),updatedAt:at});
+        if(m.exists&&!x.exists){                               // món không theo mã đã trừ thẳng tồn → cộng lại
+          if(it.exists)t.update(itemRef,{currentStock:round2((Number(it.data().currentStock)||0)+Number(m.data().qty)),updatedAt:at});
+          else t.set(C.fstore.collection(STOCK_ANOMALY_COLL).doc(key+'_huy_mat'),_saleHoanMat(e,id,Number(m.data().qty),ref,at));
         }
         if(!x.exists)t.set(done,_st({type:'sale_item_reversed',itemId:id,createdAt:at}));   // huỷ tới trước vẫn để dấu
       });
@@ -6860,6 +6889,9 @@ function makeInventory(root,route) {
       await C.fstore.collection(STOCK_ANOMALY_COLL).doc(_saleMarkKey(e,id)+'_hoan').set(_st({itemId:id,qty:q,kind:'reversal_outside_tem',txType:'ADJUSTMENT',
         note:'Huỷ bill nhưng không còn mã đang mở để hoàn',referenceId:ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open'}),{merge:true});
   }
+  // Huỷ bill mà hồ sơ món đã mất: chưa cộng lại được → để một dòng cho Quản lý đối chiếu, không tự cộng về sau.
+  const _saleHoanMat=(e,itemId,qty,ref,at)=>_st({itemId,itemName:itemId,unit:'',qty,kind:'mat_ho_so',txType:'ADJUSTMENT',
+    note:'Huỷ bill nhưng không thấy hồ sơ món — chưa cộng lại kho',referenceId:ref,staff:e.by||'',businessDate:e.day,createdAt:at,source:_src(),status:'open'});
   // Hoàn phần mã mới đã gánh. Chưa chắc đã hoàn (đọc dấu / transaction lỗi) → ném lỗi để việc huỷ còn trong hộp chờ;
   // không còn mã mở nào để nhận → ghi Sổ lệch.
   async function _saleBackAbsorbed(e,itemId,phan,key,ref){
@@ -6877,7 +6909,10 @@ function makeInventory(root,route) {
       const aRef=C.fstore.collection(STOCK_ANOMALY_COLL).doc(key),[p,s,x,a]=await Promise.all([t.get(pRef),t.get(sold),t.get(done),t.get(aRef)]);
       if(x.exists)return;
       if(needSale&&a.exists&&a.data().status==='open')t.update(aRef,{status:'resolved',resolution:'bill_deleted',resolvedAt:new Date(C.now()).toISOString(),resolvedBy:e.by||'unit_engine'});
-      if(p.exists&&(!needSale||s.exists))t.update(pRef,{untrackedPendingDelta:C.FieldValue.increment(qty),updatedAt:new Date(C.now()).toISOString()});
+      if(!needSale||s.exists){
+        if(p.exists)t.update(pRef,{untrackedPendingDelta:C.FieldValue.increment(qty),updatedAt:new Date(C.now()).toISOString()});
+        else t.set(C.fstore.collection(STOCK_ANOMALY_COLL).doc(key+suffix+'_mat'),_saleHoanMat(e,prepId,qty,ref,new Date(C.now()).toISOString()));
+      }
       t.set(done,_st({type:'sale_prep_reversed',prepId,qty,referenceId:ref,createdAt:new Date(C.now()).toISOString()}));
     });
     await _ueRecomputeCurrentStock(prepId,'prep_batches_gieogieo').catch(()=>{});
@@ -7048,8 +7083,8 @@ function makeInventory(root,route) {
     return r.snapshot.val();
   }
   async function saleSyncStock(o={}){
-    const S=_saleState(),items=new Set(o.items||[]),preps=new Set(o.preps||[]),cho={nl:{},btp:{}};
-    if(!items.size&&!preps.size){
+    const S=_saleState(),items=new Set(o.items||[]),preps=new Set(o.preps||[]),cho={nl:{},btp:{}},caNgay=!items.size&&!preps.size;
+    if(caNgay){
       const day=o.day||C.businessDate();
       S.days={};
       const bills=await _saleDayBills(S,day),d=_saleDirty(S);
@@ -7060,7 +7095,7 @@ function makeInventory(root,route) {
     }
     // Chỉ xoá mốc nhớ khi hộp chờ rỗng và không có lượt bán mới chạm món đó trong lúc đang chốt.
     const rong=!(await _saleBox(S).all()).length,xong=(k,id)=>{const d=_saleDirty(S);if(rong&&cho[k][id]&&d[k][id]===cho[k][id])delete d[k][id];};
-    const chot=[],loi=[],thieuHoSo=[];
+    const loiLech=await _lechGuiLai(),chot=[],loi=caNgay?loiLech:[],thieuHoSo=[],thieuHan=[];
     // Mã / lô chưa ghi được thì giữ mốc nhớ và báo lỗi ra ngoài (đóng ca không được coi là đã chốt).
     const ghi=(p,ten)=>p.catch(e=>{if((e&&e.code)!=='not-found'&&!/No document to update/i.test(String(e&&e.message)))loi.push(ten+': '+((e&&e.message)||e));else return 'mat';});
     for(const id of items){
@@ -7079,14 +7114,16 @@ function makeInventory(root,route) {
       for(let [k,n] of Object.entries(rt)){
         if(k==='__prepLock'||!n)continue;
         if(n.chg&&Object.keys(n.chg).length>CHG_MAX)n=(await _saleTrimChg(id,k).catch(()=>null))||n;
-        await ghi(_ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}),'lô '+k);
+        const r=await ghi(_ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}),'lô '+k);
+        if(r&&!n.discardPending&&await _saleRead('active_units_gieogieo/'+id+'/'+k))
+          (r==='mat'?thieuHoSo:thieuHan).push({itemId:id,unitId:k,unitBase:round2(n.unitBase),btp:true});
       }
       await ghi(_ueRecomputeCurrentStock(id,'prep_batches_gieogieo',true),'tồn '+id);
       if(loi.length===truoc)xong('btp',id);
     }
     _saleDirtySave(S);
     if(loi.length)throw new Error('chưa ghi được '+loi.length+' mã / lô ('+loi[0]+')');
-    return {items:chot,preps:[...preps],thieuHoSo};
+    return {items:chot,preps:[...preps],thieuHoSo,thieuHan};
   }
 
   const fn = { _ueActiveUnitsRef, _ueRetryAsync, _ueComputeAllocation, missingUnitsWarning, unitEngineAllocateConsumption, _ueMaybeWarnUntrackedConsumption, _ueWarnAllocateRtdbError, _ueRecomputeCurrentStock, _ueSyncQtyRemainingClamped, unitEngineReverseAllocations, _ueClaimedReverseAllocations, unitEngineOnOpen, unitEngineFinishOpenUnit, isTemTrackedNL, isAtomicUnitItem, prepReconRecoverOrphan, prepReconAcquire, prepReconRelease, prepReconAssertFree, prepReconSetUnit, applyPrepConsumptionPOS, applyStockTransactionPOS, applyStockTransferPOS, setLocationStockFromCountPOS, logStockAnomalyPOS, createContainersForReceipt, findContainerByCode, loadOpenContainers, sinhMaNgauNhien, capMaKhoDuyNhat, genStockContainerCode, genPrepBatchCode, prepareOrderReversalNetPOS, reverseSalesConsumptionPOS, _voidBackfillConsumptionPOS, _ueWarnReverseFailed, _reverseIngredientConsumptionPOS, _reversePrepConsumptionPOS, _applyFifoNotEmpty, writeAtomicContainerFinish, _reverseAtomicContainerFinish, _wastePrepQtyPOS, prepShortageClearAll, shiftWeighErr, shiftWeighAbsSig, shiftWeighResetUnitPOS, shiftWeighResFromRtPOS, shiftWeighFinishPOS, shiftWeighHealPendingPOS, shiftWeighReclassToConsumptionPOS, shiftWeighApplyLinePOS, setLocationStock, prepBatchSetQtyCore, prepBatchRestoreCore, approvePendingLostReportsForItem, ctnAdjustCore, prepReconIsLow, prepReconReadUnits, prepReconCheckpointAtStart, prepReconAttachOpenUnit };
@@ -7094,7 +7131,7 @@ function makeInventory(root,route) {
     VERSION, init, P, fn, get storeId(){return C?.storeId;},
     isReady: () => !!C,
     // [E3-BÁN] lõi ghi một lượt khi bán
-    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, daySums: saleDaySums, syncStock: saleSyncStock, checkRules: saleRules },
+    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, daySums: saleDaySums, hanOf: saleHanOf, syncStock: saleSyncStock, checkRules: saleRules },
     consts: { STOCK_CONTAINERS_COLL, STOCK_ANOMALY_COLL, PREP_RECON_LOCK_COLL, REVERSAL_CLAIM_STALE_MS },
     consume: { progress:fifoProgress, markOrderCancelled: consumeMarkOrderCancelled, compensateDuplicate: consumeCompensateDuplicate, recoverDuplicates: consumeRecoverDuplicates, reverseIngredient: _reverseIngredientConsumptionPOS, reversePrep: _reversePrepConsumptionPOS, allocate: unitEngineAllocateConsumption, reverse: unitEngineReverseAllocations, reverseClaimed: _ueClaimedReverseAllocations, prepSale: applyPrepConsumptionPOS,
       reverseOrder, reverseSales: reverseSalesConsumptionPOS, voidBackfill: _voidBackfillConsumptionPOS, backfillNoStock: consumeBackfillNoStock, writeTrace: consumeWriteTrace },
@@ -8690,12 +8727,13 @@ function create(opts){
  }
  async function enqueue(kind,id,resumeCursor=false,onlyNew=false){
   if(!['finish','measurement','handover','bootstrap','reprice','recompute_shift','discover_shift','opened','prep_review','mixup_day','alert_review','sub_review'].includes(kind))throw Error('Engine2: loại việc không hợp lệ');
+  // Việc đang có người xử lý: hẹn đúng lúc hết hạn giữ, kẻo chiếm chỗ của việc làm được trong lượt quét 30 việc (retryDue).
   const ref=sub('requests').doc(E.key(kind,id));
   return fs.runTransaction(async t=>{
    const [c,s]=await Promise.all([t.get(base),t.get(ref)]);const cfg=c.exists?c.data():{};
    if(onlyNew&&s.exists)return false;   // [v4-2] đã có trong hàng (POS tự xếp lúc gửi lượt cân) → không xếp lại
    if(!cfg.enabled){if(kind!=='measurement')return false;const accepted=await t.get(sub('measurements').doc(id));if(!accepted.exists||accepted.data().acceptedProtocol!==1)return false;}const old=s.exists?s.data():{};
-   t.set(ref,{...old,cursor:resumeCursor?old.cursor||null:null,kind,sourceId:id,storeId:store,dirty:true,revision:(old.revision||0)+1,nextTryAt:now(),leaseUntil:old.leaseUntil||0,updatedAt:iso()});return ref.id;
+   t.set(ref,{...old,cursor:resumeCursor?old.cursor||null:null,kind,sourceId:id,storeId:store,dirty:true,revision:(old.revision||0)+1,nextTryAt:Math.max(now(),old.leaseUntil||0),leaseUntil:old.leaseUntil||0,updatedAt:iso()});return ref.id;
   });
  }
  async function prices(itemId,day,source,item,memo={}){
@@ -9310,7 +9348,7 @@ function create(opts){
    t.set(lockRef,{measurementId:ref.id,createdAt:at});
    const start=E.taskStart(ts.data().status);t.set(taskRef,{status:start.status,statusEvents:start.events,measurementId:ref.id,byEmployeeId:staff.id,startedAt:line.startedAt||null,updatedAt:at},{merge:true});
    // [v5-B2] Xếp hàng cho worker NGAY trong transaction này (tài liệu giống hệt enqueue('measurement') ghi) — bớt một vòng mạng mỗi dòng.
-   const oj=job.exists?job.data():{};t.set(jobRef,{...oj,cursor:null,kind:'measurement',sourceId:ref.id,storeId:store,dirty:true,revision:(oj.revision||0)+1,nextTryAt:now(),leaseUntil:oj.leaseUntil||0,updatedAt:at});
+   const oj=job.exists?job.data():{};t.set(jobRef,{...oj,cursor:null,kind:'measurement',sourceId:ref.id,storeId:store,dirty:true,revision:(oj.revision||0)+1,nextTryAt:Math.max(now(),oj.leaseUntil||0),leaseUntil:oj.leaseUntil||0,updatedAt:at});
    return {id:ref.id,status:'queued',operationId,lastError:'',queuedInline:true};
   });}catch(e){
    // Ca người cân vừa đổi so với bản nhớ → bỏ nhớ, xác thực lại đúng một lần (v4 luôn hỏi mới nên không gặp).
@@ -10023,8 +10061,9 @@ const forecast=(function(){
   }else{kind='restock';need=dm(2880,q)-dm(now+L,0.5)-(avail-mat);}
   let ratio=o.pickRatio(o.prep,Math.max(0.01,need)/Y,'up');
   if(!eod){
-   const han=o.prep.shelfLifeType==='hours'?Math.max(12,num(o.prep.shelfLifeHours))*60:7*1440,ban=dm(now+L+han,0.5)-dm(now+L,0.5);
-   if(ratio!=null&&ratio*Y>ban){const d=o.pickRatio(o.prep,ban/Y,'down');if(d!=null){ratio=d;capped=true;}}
+   // Đúng hạn dùng khai cho món; chưa khai số giờ thì tạm lấy 12. Mẻ nhỏ nhất vẫn hơn lượng bán kịp → gợi ý mẻ nhỏ nhất.
+   const han=o.prep.shelfLifeType==='hours'?(num(o.prep.shelfLifeHours)>0?num(o.prep.shelfLifeHours):12)*60:7*1440,ban=dm(now+L+han,0.5)-dm(now+L,0.5);
+   if(ratio!=null&&ratio*Y>ban){const d=o.pickRatio(o.prep,ban/Y,'down')??o.pickRatio(o.prep,0.01,'up');if(d!=null&&d<ratio){ratio=d;capped=true;}}
   }
   if(ratio==null)return null;
   const r=runout(K,id,o.date,now,o.used,avail,1440,ps);

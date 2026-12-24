@@ -318,6 +318,10 @@ const DU_LIEU = () => ({
   kiem('còn đơn chưa gửi thì chưa đóng ngày', (await doc('daily_closings_gieogieo', HOM_NAY)).status !== 'closed' && await p.evaluate(() => CA.tt !== 'dong'), await doc('daily_closings_gieogieo', HOM_NAY));
   await p.evaluate(() => { UnitEngine.sale.pending = pendGoc; });
   await rest('PUT', 'active_units_gieogieo/tea/MAT_HS', { code: 'MAT_HS', unitBase: 60, openedAt: 1, capacity: 100, unit: 'g', chgBase: 60, rev: 1 });   // tem mất hồ sơ
+  await p.evaluate(async () => { const g = UnitEngine.anomaly.log; window.logGoc = g; UnitEngine.anomaly.log = async () => false; });
+  await bam('#dc-ok'); await pin('2222'); await ngu(2500);
+  kiem('chưa ghi được dòng cho quản lý thì chưa đóng ngày', (await doc('daily_closings_gieogieo', HOM_NAY)).status !== 'closed' && await p.evaluate(() => CA.tt !== 'dong'));
+  await p.evaluate(() => { UnitEngine.anomaly.log = logGoc; });
   await bam('#dc-ok'); await pin('2222');
   await cho(async () => (await doc('daily_closings_gieogieo', HOM_NAY)).status === 'closed');
   dg = await doc('daily_closings_gieogieo', HOM_NAY);

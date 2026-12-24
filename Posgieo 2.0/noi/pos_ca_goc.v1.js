@@ -1997,6 +1997,15 @@ function duBaoNap() {
     return K;
   })().finally(function () { _duBao.p = null; });
 }
+// Công thức cũ coi hạn dưới 12 giờ là 12 giờ: chặn lại theo lượng bán kịp trong đúng số giờ khai cho món.
+function hanNganCu(r, o) {
+  const gio = o.prep.shelfLifeType === 'hours' ? Number(o.prep.shelfLifeHours) || 0 : 0;
+  if (!r || !(gio > 0 && gio < 12)) return r;
+  const Y = Number(o.prep.batchYield), con = m => o.rem[Math.min(1440, Math.round(m))], xong = o.nowMin + o.leadMin, ban = r.dayEst * (con(xong) - con(xong + gio * 60));
+  if (r.qty <= ban) return r;
+  const chon = (raw, dir) => prepSugPickRatio(o.prep, raw, dir, o.khoItems, o.isAtomic), d = chon(ban / Y, 'down') ?? chon(0.01, 'up');
+  return d != null && d < r.ratio ? { ...r, ratio: d, qty: d * Y, capped: true } : r;
+}
 // Đã dùng hôm nay = bill của CẢ QUÁN (mọi máy), đọc lại mỗi lượt làm mới đủ; giữa hai lượt cộng dần bill của máy này.
 _prepSugInitUsed = async function () {
   const today = posDateKey(), used = {}, cu = _prepSug.usedDay === today ? _prepSug.used : {};
@@ -2015,17 +2024,23 @@ _prepSugRefreshImpl = async function () {
   const touched = _prepSug.touched; _prepSug.touched = new Set(); _prepSug.full = false;
   if (full) _prepSug.rtAt = Date.now();
   if (full || !_prepSug.usedReady || _prepSug.usedDay !== today) await _prepSugInitUsed().catch(e => { if (!_prepSug.usedReady || _prepSug.usedDay !== today) throw e; });
-  const tinh = o => moi ? F.cook(K, { ...o, date: today, used: _prepSug.used, pickRatio: (p, raw, dir) => prepSugPickRatio(p, raw, dir, KHO_ITEMS_CACHE, UnitEngine.classify.isAtomic) }) : prepSugEvaluate(o);
-  const found = [], du = [];
+  const tinh = o => moi ? F.cook(K, { ...o, date: today, used: _prepSug.used, pickRatio: (p, raw, dir) => prepSugPickRatio(p, raw, dir, KHO_ITEMS_CACHE, UnitEngine.classify.isAtomic) }) : hanNganCu(prepSugEvaluate(o), o);
+  const found = [], du = []; let hoiHan = true;
   for (const prep of POS_PREP_CON_DUNG()) {
     const dm = prepSugDemand(_prepSug.sums, prep.id);
     if (moi ? !K.M.items[prep.id] : dm.n < PREP_SUG.minDays || !(dm.d > 0)) continue;
     if (full || touched.has(prep.id) || !_prepSug.rt[prep.id]) {
       const lots = Object.entries((await UnitEngine.units.ref(prep.id).once('value')).val() || {})
-        .filter(([id, u]) => id !== '__prepLock' && u && !u.finishedDebt && !u.discardPending).map(([id, u]) => u);
-      _prepSug.rt[prep.id] = { stock: lots.reduce((s, u) => s + Math.max(0, Number(u.unitBase) || 0), 0), cooked: lots.some(u => Number(u.openedAt) >= dayStart.getTime()), lots };
+        .filter(([id, u]) => id !== '__prepLock' && u && !u.finishedDebt && !u.discardPending).map(([id, u]) => ({ ...u, _id: id }));
+      // Lô mở từ trước khi tem mang hạn: hỏi hồ sơ. Vẫn không rõ thì tạm coi là còn dùng được.
+      for (const u of lots) if (hoiHan && u.han === undefined) { const t = Date.now(); u.han = await UnitEngine.sale.hanOf(u._id, true).catch(() => undefined); hoiHan = Date.now() - t < 4000; }   // mạng chậm: lượt sau hỏi tiếp
+      _prepSug.rt[prep.id] = { cooked: lots.some(u => Number(u.openedAt) >= dayStart.getTime()), lots };
     }
-    const { stock, cooked, lots } = _prepSug.rt[prep.id];
+    const { cooked } = _prepSug.rt[prep.id];
+    // Phút hết hạn tính từ 0 giờ hôm nay. Lô quá hạn không phải hàng để bán: không tính vào tồn, không đẩy lô sau vào diện «nên bán trước».
+    const hetPhut = h => typeof h === 'number' && h > 0 ? Math.floor((h - dayStart.getTime()) / 60000) : typeof h !== 'string' || h > today ? null : h === today ? 1440 : 0;
+    const lots = _prepSug.rt[prep.id].lots.map(u => ({ ...u, toMin: hetPhut(u.han) })).filter(u => u.toMin === null || u.toMin > nowMin);
+    const stock = lots.reduce((s, u) => s + Math.max(0, Number(u.unitBase) || 0), 0);
     const o = { prep, rem: _prepSug.hist.rem, dest: dm.d, nDays: dm.n, nowMin, used: _prepSug.used[prep.id] || 0,
       stock, pending: 0, cookedToday: cooked, leadMin: _prepSugLead(prep), khoItems: KHO_ITEMS_CACHE, isAtomic: UnitEngine.classify.isAtomic };
     if (tinh(o)) found.push(o);
@@ -2033,8 +2048,8 @@ _prepSugRefreshImpl = async function () {
     if (moi) { let don = 0, xau = null;
       for (const u of lots.slice().sort((a, b) => (Number(a.openedAt) || 0) - (Number(b.openedAt) || 0))) {
         const con = Math.max(0, Number(u.unitBase) || 0); don += con;
-        const toi = u.han === today ? 1440 : typeof u.han === 'number' && u.han > 0 ? Math.round((u.han - dayStart.getTime()) / 60000) : null;
-        if (!con || toi === null || toi <= nowMin || toi > nowMin + 2880) continue;
+        const toi = u.toMin;
+        if (!con || toi === null || toi > nowMin + 2880) continue;
         const r = F.leftover(K, { id: prep.id, date: today, nowMin, used: _prepSug.used, toMin: toi, stock: don });
         if (r) { const it = Math.min(con, r.atLeast), nhieu = Math.min(con, r.likely); if (it > 0.1 * con && (!xau || nhieu > xau.likely)) xau = { atLeast: it, likely: nhieu, toi }; }
       }
