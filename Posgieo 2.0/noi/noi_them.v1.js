@@ -4,9 +4,9 @@
   'use strict';
   const q = new URLSearchParams(location.search), N = window.NoiKho;
   if (!N || q.get('kho') !== 'emu') return;
-  const khoa = ts => new Date((ts || Date.now()) + 7 * 3600000).toISOString().slice(0, 10);   // ngày theo giờ VN
+  const khoa = ts => vnDate((ts || Date.now()) + 7 * 3600000).toISOString().slice(0, 10);   // ngày theo giờ VN
   const duong = k => k.replace(/-/g, '/');
-  const bay = () => (window.PosGoc ? window.PosGoc.vnDate() : new Date());
+  const bay = () => (window.PosGoc ? window.PosGoc.vnDate() : vnDate());
 
   const css = document.createElement('style');
   css.textContent = `.ct-dong{display:flex;justify-content:space-between;align-items:baseline;margin:8px 6px 4px;font-size:15px}.ct-dong b{font-size:26px;color:var(--c)}
@@ -80,7 +80,7 @@
 
   // ── Chỉ tiêu ngày / tháng cho nhân viên (chỉ hiện %, không hiện tiền) ────
   // stPickConfig / stDailyTargets / stPct chép nguyên từ posgieo — cùng cấu hình Quản lý đặt.
-  const vnD = window.PosGoc ? window.PosGoc.vnDate : (...a) => new Date(...a);
+  const vnD = window.PosGoc ? window.PosGoc.vnDate : (...a) => vnDate(...a);
   function stPickConfig(ym, docs) {
     let best = null;
     (docs || []).forEach(x => { if (x && x.id && x.id <= ym && (!best || x.id > best.id)) best = x; });
@@ -91,14 +91,14 @@
   function stDailyTargets(ym, cfg) {
     const out = {};
     if (!cfg) return out;
-    const [y, m] = ym.split('-').map(Number), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const [y, m] = ym.split('-').map(Number), n = vnDate(Date.UTC(y, m, 0)).getUTCDate();
     const off = new Set(cfg.offDays || []), keys = [];
     for (let i = 1; i <= n; i++) keys.push(ym + '-' + String(i).padStart(2, '0'));
     const soNgayBan = keys.filter(k => !off.has(k)).length;
     keys.forEach(k => {
       if (off.has(k)) out[k] = 0;
       else if (cfg.mode === 'month') out[k] = soNgayBan ? (Number(cfg.monthTotal) || 0) / soNgayBan : 0;
-      else out[k] = Number((cfg.weekday || {})[String(new Date(k + 'T12:00:00Z').getUTCDay())]) || 0;
+      else out[k] = Number((cfg.weekday || {})[String(vnDate(k + 'T12:00:00Z').getUTCDay())]) || 0;
     });
     return out;
   }

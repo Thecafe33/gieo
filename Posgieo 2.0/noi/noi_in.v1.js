@@ -13,7 +13,7 @@
 
   // ── Đơn của vỏ → dạng máy in đọc (đúng tên trường của đơn POS đang chạy) ──
   function donIn(d) {
-    const luc = new Date(d.created || d.ts), ngay = new Date(d.bs ? d.bs.ngay : d.ts);
+    const luc = vnDate(d.created || d.ts), ngay = vnDate(d.bs ? d.bs.ngay : d.ts);
     const itemsArray = d.dong || d.items.map(c => ({ name: c.ten, size: c.size, qty: c.sl, price: c.gia, ice: DA[c.da] || 'chung',
       toppings: c.tops.map(t => ({ name: t.ten, qty: t.sl || 1, price: t.mien ? 0 : t.gia })) }));
     return { id: d.id, billCode: d.bill, phone: d.phone || '', customerName: d.tenKhach || '', createdAt: luc.toISOString(),
@@ -203,7 +203,7 @@
     const r = xongAddonVo.apply(this, a);
     if (P && d && d.addons.length > truoc) {
       const x = d.addons[d.addons.length - 1];
-      const bs = { at: new Date(x.at).toISOString(), seq: x.seq, totalCups: x.tongLy, itemName: x.ten, itemSize: x.size, amount: x.amount,
+      const bs = { at: vnDate(x.at).toISOString(), seq: x.seq, totalCups: x.tongLy, itemName: x.ten, itemSize: x.size, amount: x.amount,
         method: x.method, cashGiven: x.cashGiven, cashChange: x.change, staff: (typeof CA !== 'undefined' && CA.giuKet) || '',
         toppings: x.tops.map(t => ({ name: t.ten, qty: t.sl || 1, price: t.gia })) };
       In.printAddonReceipt(donIn(d), bs);

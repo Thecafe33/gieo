@@ -36,8 +36,8 @@
     isFreeTpEligibleItem: id => { const f = khuyenMai().freeTopping; return !!(f.enabled && f.itemIds.includes(id)); },
     ICE_LABELS: { chung: 'Đá chung', rieng: 'Đá riêng', khong: 'Không đá' }, iceMode: c => (c && c.ice) || 'chung',
     tpQty: t => Math.max(1, Number(t && t.qty) || 1), fmt: n => fmt(n),
-    vnDate: (d) => d != null ? new Date(d) : new Date(),
-    loyaltyTodayStr: () => { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); },
+    vnDate: (d) => d != null ? vnDate(d) : vnDate(),
+    loyaltyTodayStr: () => { const d = vnDate(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); },
     posDateKey: () => g.loyaltyTodayStr(),
     get _employeeShiftsTodayCache() { return window._employeeShiftsTodayCache || []; },
     // Hành động gợi ý → thao tác sẵn có của vỏ.

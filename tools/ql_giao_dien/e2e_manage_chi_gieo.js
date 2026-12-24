@@ -36,6 +36,11 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   let t=await chi.innerText();
   check(await rows().count()===2&&t.includes('Gas')&&t.includes('POS')&&t.includes('2 bao <b>đá</b>')&&t.includes('Đã trả')&&!t.includes('Chưa trả'),width+': liệt kê khoản chi Gieo, chữ được escape, bản ghi cũ coi là đã trả');
   check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': không cuộn ngang');
+  // Không còn app quản lý cũ: tab Chi phí tự tính ngày Gieo chưa có số, không bảo mở app khác.
+  // GG02 đủ dữ liệu → có số; GG01 có người thiếu lịch → nói rõ lý do.
+  await p.waitForFunction(()=>!live.plBusy&&Object.keys(__FS.pl_days_gieogieo__gg02||{}).length>0,null,{timeout:20000});await p.waitForTimeout(100);
+  check(await p.evaluate(()=>/Thiếu lịch làm/.test($('#view').innerText)&&/Cần bổ sung lịch/.test($('#view').innerText)),width+': quán thiếu lịch ghi rõ lý do');
+  check(await p.evaluate(()=>!$('#view').innerText.includes('mở Quản lý Gieo để cập nhật')&&!$('#view').innerText.includes('Mở Quản lý Gieo để cập nhật')),width+': tự tính số Gieo trong tab Chi phí');
   if(process.env.SCREENSHOT_DIR)await p.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'chi_gieo_'+width+'.png'),fullPage:true});
   // Thêm khoản ngày cũ, trả bằng tiền mặt.
   await chi.getByRole('button',{name:'Thêm chi'}).click();

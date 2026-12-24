@@ -57,7 +57,7 @@
       root.GieoData.install({ fstore: st, db, storeId: N.quan.storeId });
       U.init({
         app: 'pos', storeId: N.quan.storeId, fstore: st, db, rootRef: () => goc(), FieldValue: root.firebase.firestore.FieldValue, saleCore: true,
-        businessDate: () => ngayKey(new Date()),
+        businessDate: () => ngayKey(vnDate()),
         getItems: () => Object.values(D.items), getPreps: () => Object.values(D.preps),
         getRefillRule: () => null,        // cả quán là một kho: không có quầy, không refill
         getBiggestPackagingUnit: item => root.PosGoc.getBiggestPackagingUnitPOS(item),
@@ -136,7 +136,7 @@
   N.banHang = async function (don, gio, nv) {
     canBat();
     const dong = N.dongBill(gio), t = tinh(dong);
-    const bs = don.bs, ngay = new Date(bs ? bs.ngay : don.ts), luc = new Date(don.created || don.ts);
+    const bs = don.bs, ngay = vnDate(bs ? bs.ngay : don.ts), luc = vnDate(don.created || don.ts);
     const khongTru = !!bs && bs.tru === 'before';             // vỏ ghi bs.tru = 'before' | 'after' (trừ trước / sau kết ca)
     const data = {
       time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()),
@@ -237,7 +237,7 @@
   }
   N.tienSauDong = function (don, bs) {                  // topping bổ sung bằng chuyển khoản tới sau khi ngày đã chốt
     const b = bills.get(don.id); if (!b) return;
-    themViec(b.path.split('/').pop() + '_' + Date.parse(bs.at).toString(36), { path: b.path, day: ngayKey(new Date()), bill: don.bill, kho: null,
+    themViec(b.path.split('/').pop() + '_' + Date.parse(bs.at).toString(36), { path: b.path, day: ngayKey(vnDate()), bill: don.bill, kho: null,
       tien: { billCode: don.bill, cash: 0, bank: bs.amount, timing: 'after_close', at: bs.at, staff: bs.staff || '', total: bs.amount } });
   };
   async function goBoSung(id, don) {
@@ -245,7 +245,7 @@
     await (dangViec.get(id) || Promise.resolve()).catch(() => {});
     luuViec(id);
     if (don.bs.tru === 'before') { const x = await U.consume.voidBackfill(id); if (!x.ok) throw new Error('huỷ dòng giá vốn lỗi'); }
-    const ref = hoSoNgay(ngayKey(new Date(don.bs.ngay))), cl = await ref.get();
+    const ref = hoSoNgay(ngayKey(vnDate(don.bs.ngay))), cl = await ref.get();
     if (cl.exists && ((cl.data() || {}).postCloseBills || {})[id]) await ref.update({ ['postCloseBills.' + id]: root.firebase.firestore.FieldValue.delete() });
   }
   // manage / Quản lý chỉ tính lại một ngày đã qua khi có dấu pl_dirty. Lõi ghi một lượt từ gốc RT nên data_access
@@ -258,7 +258,7 @@
   let dangXaDau = null;
   function noDau(path) {
     const day = String(path || '').split('/').slice(1, 4).join('-');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= ngayKey(new Date())) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= ngayKey(vnDate())) return;
     const d = dsDau(); d[day] = Date.now() + '_' + Math.random().toString(36).slice(2, 6); luuDau(d);
     xaDau();
   }
@@ -272,7 +272,7 @@
         const [day, v] = viec;
         try {
           await han(Promise.all([
-            st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: new Date().toISOString() }, at: new Date().toISOString() }, { merge: true }),
+            st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: vnDate().toISOString() }, at: vnDate().toISOString() }, { merge: true }),
             st.collection('daily_sales_cache_gieogieo').doc(day).delete()
           ]));
           const d = dsDau(); if (d[day] === v) { delete d[day]; luuDau(d); }        // có bill mới cùng ngày thì ghi lại lần nữa
@@ -365,7 +365,7 @@
         try { await (await U.sale.cancel({ path: duong, staff: x.staff || '' })).done; nhoTon(x.kho && x.kho.need, x.kho && x.kho.needPrep); }
         catch (e) { if (!/không thấy bill/.test(e.message)) throw e; }        // chưa từng trừ thì không có gì để hoàn
       } else if (!luot && x.may === MAY) {                                     // chỉ máy đã thu mới trừ — tránh hai máy trừ đôi
-        const luc = new Date(x.at);
+        const luc = vnDate(x.at);
         const r = await U.sale.sell({ id: x.kho.id, businessDate: ngayDon, total: 0, need: x.kho.need || {}, needPrep: x.kho.needPrep || {}, staff: x.staff || '',
           data: { boSungCua: path.split('/').pop(), itemsArray: [], total: 0, method: '', billCode: o.billCode || '', createdAt: x.at, isToGo: true,
             time: p2(luc.getHours()) + ':' + p2(luc.getMinutes()), date: o.date || '' } });
@@ -461,7 +461,7 @@
     return U.lifecycle.requestDiscard(ctn(id), { reason: lyDo, staffEmp: nv, note: o.ghiChu || '', atSource: !!o.taiKho });
   };
   N.timLai = (id, nv) => { canBat(); return U.lifecycle.markFound(id, nv); };
-  N.inLai = (id, nv, lyDo) => { canBat(); return U.codes.reprint(id, { staffId: nv.id, reason: lyDo, nowISO: new Date().toISOString() }); };
+  N.inLai = (id, nv, lyDo) => { canBat(); return U.codes.reprint(id, { staffId: nv.id, reason: lyDo, nowISO: vnDate().toISOString() }); };
   N.daIn = (id, coIn) => { canBat(); return U.containers.annotate(id, { labelPrinted: !!coIn }); };
 
   // ── Sổ kho · hao hụt ─────────────────────────────────────────────────────

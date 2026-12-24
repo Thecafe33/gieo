@@ -1413,6 +1413,7 @@ so-c{display:inline-block}
 </div>
 </div></div>
 
+<script src="../noi/gio_vn.v1.js"></script>
 <script>
 // =================== v20: LY TẶNG · GỢI Ý BÁN THÊM · HỎI TOPPING DÙNG BÙ — CHỈ VỎ, dữ liệu ví dụ ===================
 const icoQua='<path d="M20 12v10H4V12M22 7H2v5h20zM12 22V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/>';
@@ -1542,7 +1543,7 @@ let _tt;function toast(m){const t=$('toast'),pill=document.querySelector('.bnp')
 
 // ===================== 2027: màn chào + ly bay vào giỏ =====================
 let _chao;
-function moChao(){const e=$('chao27'),h=new Date().getHours();
+function moChao(){const e=$('chao27'),h=vnDate().getHours();
   $('c-loi').textContent=(h<11?'Chào buổi sáng':h<14?'Chào buổi trưa':h<18?'Chào buổi chiều':'Chào buổi tối')+' · GG01';
   e.classList.add('an');e.classList.remove('di');void e.offsetWidth;e.classList.remove('an');clearTimeout(_chao);_chao=setTimeout(dongChao,2200)}
 function dongChao(){const e=$('chao27');if(e.classList.contains('an')||e.classList.contains('di'))return;clearTimeout(_chao);e.classList.add('di');
@@ -1800,10 +1801,10 @@ const MA_QL='3337';                                   // mã quản lý thử (d
 const NV={'1111':'Lan','2222':'Minh','3333':'Hà'};    // PIN nhân viên thử
 const HISTORY_VISIBLE_MIN=60, ADDON_WINDOW_MIN=10;
 const pad=n=>String(n).padStart(2,'0');
-const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
-const dmy=ts=>{const d=new Date(ts);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
-const dm=ts=>{const d=new Date(ts);return pad(d.getDate())+'/'+pad(d.getMonth()+1)};
-const khoaNgay=d=>{d=new Date(d);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const hm=ts=>{const d=vnDate(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const dmy=ts=>{const d=vnDate(ts);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+const dm=ts=>{const d=vnDate(ts);return pad(d.getDate())+'/'+pad(d.getMonth()+1)};
+const khoaNgay=d=>{d=vnDate(d);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const cungNgay=(a,b)=>khoaNgay(a)===khoaNgay(b);
 const fmtK=v=>v>=1e6?(Math.round(v/1e5)/10+'tr').replace('.',','):v>=1000?Math.round(v/1000)+'K':String(v);
 const X_SVG='<svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -1813,8 +1814,8 @@ const PT_TEN={'TIỀN MẶT':'Tiền mặt','CHUYỂN KHOẢN':'Chuyển khoản
 
 // ---------- đơn giả hôm nay (các đơn > 60 phút chỉ tra được bằng ĐÚNG mã bill / ĐỦ SĐT) ----------
 let DON=[];
-function maBill(n,ts){const d=new Date(ts);return `#${n}-${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)}`}
-function maCK(ts){const d=new Date(ts||Date.now());return 'GG'+pad(d.getDate())+pad(d.getMonth()+1)+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())}
+function maBill(n,ts){const d=vnDate(ts);return `#${n}-${pad(d.getDate())}.${pad(d.getMonth()+1)}.${String(d.getFullYear()).slice(2)}`}
+function maCK(ts){const d=vnDate(ts||Date.now());return 'GG'+pad(d.getDate())+pad(d.getMonth()+1)+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())}
 function tongItems(items,app){const t=items.reduce((a,it)=>a+(it.gia+it.tops.reduce((b,tp)=>b+(tp.mien?0:tp.gia*tp.sl),0))*it.sl,0);return app?Math.round(t*0.9):t}
 (function(){let s=11;const r=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648};
   const now=Date.now(),phut=[4,13,27,44,57,75,96,130,170,215,260,320,385,450,520,610];
@@ -1875,24 +1876,24 @@ function soNgay(key){ // một ngày: hôm nay lấy từ đơn thật, ngày kh
       ds.forEach(g=>{const tm=g.method==='TIỀN MẶT';o.tong+=g.total;o[tm?'tm':'ck']+=g.total});
       d.addons.forEach(a=>{o.tong+=a.amount;o[a.method==='TIỀN MẶT'?'tm':'ck']+=a.amount})});return o}
   if(key>khoaNgay(Date.now()))return {tong:0,tm:0,ck:0};
-  const r=bam(key),cn=[0,6].includes(new Date(key).getDay());let tong=Math.round((1600000+r*1600000)*(cn?1.25:1)/1000)*1000;
+  const r=bam(key),cn=[0,6].includes(vnDate(key).getDay());let tong=Math.round((1600000+r*1600000)*(cn?1.25:1)/1000)*1000;
   const tm=Math.round(tong*(.52+bam(key+'t')*.14)/1000)*1000;
   return {tong,tm,ck:tong-tm}}
 function cong(ds){return ds.reduce((a,k)=>{const o=soNgay(k);for(const x in o)a[x]=(a[x]||0)+o[x];return a},{})}
-function dayNgay(tu,den){const ds=[];for(let d=new Date(tu);d<=den;d.setDate(d.getDate()+1))ds.push(khoaNgay(d));return ds}
-function khoangRv(){const n=new Date();n.setHours(0,0,0,0);
-  if(rvLoc)return {ds:dayNgay(new Date(rvLoc[0]),new Date(rvLoc[1])),nhan:dm(rvLoc[0])+' → '+dm(rvLoc[1])};
+function dayNgay(tu,den){const ds=[];for(let d=vnDate(tu);d<=den;d.setDate(d.getDate()+1))ds.push(khoaNgay(d));return ds}
+function khoangRv(){const n=vnDate();n.setHours(0,0,0,0);
+  if(rvLoc)return {ds:dayNgay(vnDate(rvLoc[0]),vnDate(rvLoc[1])),nhan:dm(rvLoc[0])+' → '+dm(rvLoc[1])};
   if(rvTab==='today')return {ds:[khoaNgay(n)],nhan:'Hôm nay · '+dmy(n)};
-  if(rvTab==='week'){const t2=new Date(n);t2.setDate(n.getDate()-((n.getDay()+6)%7));const cn=new Date(t2);cn.setDate(t2.getDate()+6);return {ds:dayNgay(t2,cn),nhan:'Tuần này · '+dm(t2)+' – '+dm(cn)}}
-  if(rvTab==='month'){const d1=new Date(n.getFullYear(),n.getMonth(),1),dc=new Date(n.getFullYear(),n.getMonth()+1,0);return {ds:dayNgay(d1,dc),nhan:'Tháng '+(n.getMonth()+1)+'/'+n.getFullYear()}}
-  return {ds:dayNgay(new Date(n.getFullYear(),0,1),new Date(n.getFullYear(),11,31)),nhan:'Năm '+n.getFullYear()}}
+  if(rvTab==='week'){const t2=vnDate(n);t2.setDate(n.getDate()-((n.getDay()+6)%7));const cn=vnDate(t2);cn.setDate(t2.getDate()+6);return {ds:dayNgay(t2,cn),nhan:'Tuần này · '+dm(t2)+' – '+dm(cn)}}
+  if(rvTab==='month'){const d1=vnDate(n.getFullYear(),n.getMonth(),1),dc=vnDate(n.getFullYear(),n.getMonth()+1,0);return {ds:dayNgay(d1,dc),nhan:'Tháng '+(n.getMonth()+1)+'/'+n.getFullYear()}}
+  return {ds:dayNgay(vnDate(n.getFullYear(),0,1),vnDate(n.getFullYear(),11,31)),nhan:'Năm '+n.getFullYear()}}
 function veRv(){veTab('rv-tab',rvLoc?'':rvTab,'chonRvTab');const k=khoangRv(),o=cong(k.ds);
   $('rv-loc').innerHTML=rvLoc?`<span class="chip-loc">Lọc: ${dm(rvLoc[0])} → ${dm(rvLoc[1])}<button onclick="rvLoc=null;veRv()">✕</button></span>`:'';
   $('rv-nhan').textContent='Tổng cộng · '+k.nhan;const dai=fmt(o.tong).length;$('rv-tong').style.fontSize=dai>12?'44px':dai>10?'52px':'';[$('rv-tm'),$('rv-ck')].forEach(e=>e.style.fontSize=fmt(Math.max(o.tm,o.ck)).length>10?'19px':'');chaySo($('rv-tong'),o.tong);chaySo($('rv-tm'),o.tm);chaySo($('rv-ck'),o.ck);
   // biểu đồ
   let cot=[];
-  if(rvTab==='today'&&!rvLoc){for(let h=7;h<=22;h++)cot.push([h+'h',0]);DON.filter(d=>!d.bs&&cungNgay(d.ts,Date.now())).forEach(d=>{const h=new Date(d.ts).getHours();const c=cot[h-7];if(c)c[1]+=tongDaThu(d)})}
-  else if(k.ds.length<=31){const T=['CN','T2','T3','T4','T5','T6','T7'];cot=k.ds.map((key,i)=>{const o2=soNgay(key);return [k.ds.length<=7?T[new Date(key).getDay()]:((i%5===0||i===k.ds.length-1)?String(+key.slice(8)):''),o2.tong]})}
+  if(rvTab==='today'&&!rvLoc){for(let h=7;h<=22;h++)cot.push([h+'h',0]);DON.filter(d=>!d.bs&&cungNgay(d.ts,Date.now())).forEach(d=>{const h=vnDate(d.ts).getHours();const c=cot[h-7];if(c)c[1]+=tongDaThu(d)})}
+  else if(k.ds.length<=31){const T=['CN','T2','T3','T4','T5','T6','T7'];cot=k.ds.map((key,i)=>{const o2=soNgay(key);return [k.ds.length<=7?T[vnDate(key).getDay()]:((i%5===0||i===k.ds.length-1)?String(+key.slice(8)):''),o2.tong]})}
   else{const th={};k.ds.forEach(key=>{const m=key.slice(0,7),o2=soNgay(key);th[m]=(th[m]||0)+o2.tong});cot=Object.entries(th).map(([m,v])=>['T'+(+m.slice(5)),v])}
   const max=Math.max(1,...cot.map(c=>c[1])),it=cot.length<=12;
   $('rv-bieu').innerHTML=cot.map(([l,v],i)=>`<div class="cot">${it&&v?`<span>${fmtK(v)}</span>`:''}<i class="${v?'':'nhat'}" style="height:${Math.max(2,v/max*100)}%;animation-delay:${i*18}ms"></i><em>${l}</em></div>`).join('');
@@ -2294,7 +2295,7 @@ function moKet(){toast(IN.bill.ket?'Đã gửi lệnh mở két':'Két mở qua 
 // =================== BỔ SUNG BILL THIẾU (mã → chọn cách trừ → tiền → chế độ bổ sung) ===================
 const BS={on:false,ngay:0,tru:'',tien:''};
 function moBs(){hoiPin('Bổ sung bill thiếu','Chỉ dùng khi ca đã kết mà phát hiện thiếu 1 bill. Nhập mã để tiếp tục.',MA_QL,()=>{
-  toast('Đang tìm ngày gần nhất đã kết ca…');const d=new Date();if(CA.tt!=='dong')d.setDate(d.getDate()-1);d.setHours(21,30,0,0);BS.ngay=d.getTime();
+  toast('Đang tìm ngày gần nhất đã kết ca…');const d=vnDate();if(CA.tt!=='dong')d.setDate(d.getDate()-1);d.setHours(21,30,0,0);BS.ngay=d.getTime();
   setTimeout(()=>{$('bs1-tieu').textContent='Bổ sung bill cho ngày '+dmy(BS.ngay);moLop('o-bs1')},500)})}
 function bsChonTru(m){BS.tru=m;dongLop('o-bs1');$('bs2-tieu').textContent='Tiền của bill bổ sung ngày '+dmy(BS.ngay);
   $('bs2-sau').textContent='Khách đến sau khi đã kết ca. Tiền mặt phải nộp chung với tiền bàn giao của ngày '+dmy(BS.ngay)+', KHÔNG để lại két cho ca sau.';setTimeout(()=>moLop('o-bs2'),180)}
@@ -3316,7 +3317,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   &lt;div id="stockScanSheetBody" style="background:#fff;border-radius:24px 24px 0 0;width:100%;max-width:480px;padding:22px 20px 32px;max-height:85vh;overflow-y:auto;box-sizing:border-box;"&gt;&lt;/div&gt;
 &lt;/div&gt;
 
-&lt;script&gt;let PREP_ITEMS_CACHE_POS = [];
+&lt;script src="../noi/gio_vn.v1.js"&gt;&lt;/script&gt;&lt;script&gt;let PREP_ITEMS_CACHE_POS = [];
 
 // [NGỪNG SỬ DỤNG] PREP_ITEMS_CACHE_POS giữ ĐỦ mọi BTP, kể cả Quản lý đã "Ngừng sử dụng" (active === false): engine dò
 // "mã này là BTP?" qua getPreps (_ueIsPrepId) và mọi màn tra lô đang mở / đối chiếu / hao hụt tìm BTP theo mã — thiếu là
@@ -4797,7 +4798,7 @@ const batches=[];
 let _posSubmitBusy=false;
 const MANAGER_OVERRIDE_PIN=manager, _pinFieldForceAsk={};
 const byId=id=&gt;document.getElementById(id);
-const vnDate=(x=Date.now())=&gt;new Date(x);
+
 const escHtmlPos=s=&gt;String(s).replaceAll('&amp;','&amp;amp;').replaceAll('&lt;','&amp;lt;').replaceAll('&gt;','&amp;gt;');
 const currentSignerPOS=()=&gt;null;
 var ensurePrepVesselsPOS=async()=&gt;PREP_VESSELS_CACHE_POS;

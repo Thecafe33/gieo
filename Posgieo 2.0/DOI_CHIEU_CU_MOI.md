@@ -13,7 +13,7 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 - [x] **A4. Chỉ tiêu ngày cho nhân viên.** Con số «68%» trên đầu màn đang là số giả; app cũ tính từ mục tiêu ngày.
 - [x] **A5. Lịch sử** chỉ tra được đơn hôm nay và hôm qua; app cũ tra được cả tuần này. (Bản đối chiếu đầu ghi «app cũ chọn được ngày» là nhầm: chỗ chọn ngày nằm ở màn Doanh thu, quầy mới đã có.)
 - [x] **A6. Phí bán qua App** viết cứng 10%; app cũ chỉnh được trên máy.
-- [ ] **A7. Giờ Việt Nam** — bill và lịch sử của quầy mới lấy ngày theo giờ trên máy; app cũ luôn tính giờ Việt Nam dù máy để sai múi giờ. Máy đặt đúng múi giờ thì không sao.
+- [x] **A7. Giờ Việt Nam** — bill và lịch sử của quầy mới lấy ngày theo giờ trên máy; app cũ luôn tính giờ Việt Nam dù máy để sai múi giờ. Máy đặt đúng múi giờ thì không sao.
 
 ## B. Quản lý mới
 
@@ -45,7 +45,30 @@ Refill và quầy, mã giảm giá, chiến dịch bán hàng, đồ ăn, chế 
 
 ## F. Ngoài phần mã, trước khi chạy thật
 
-- Deploy Hosting và Functions (bạn làm).
+Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa chạy được với dữ liệu thật**.
+
+### F1. Phần mã còn thiếu để chạy thật (chờ bạn cho phép)
+
+- [ ] Quầy mới (v35) và Quản lý mới (v8) **chỉ nối máy giả lập** (`?kho=emu`); mở không có đuôi đó thì chỉ là vỏ bấm thử. Cần thêm: cấu hình project thật, đăng nhập tài khoản quán, SDK Storage (chưa nạp nên ảnh đang nhúng thẳng vào dữ liệu), đưa trang lên Hosting, mở được trong APK bọc.
+- [ ] `engine3.v1.js` chưa từng chạy với dữ liệu thật.
+- [ ] Hệ mới ghi vào đúng các nhánh hệ cũ đang dùng, nên **không chạy song song** hai quầy trên cùng một quán.
+
+### F2. `manage.html` (deploy được riêng)
+
+- [ ] Gửi kèm `bill_live.v2.js` và `lai_lo.v8.js` (tạo 23/12). Kiểm thêm `data_access.v9.js`, `nhac_quan.v8.js` đã ở trang thật chưa: `sh tools/predeploy_check.sh <thư mục deploy>`.
+- [ ] Bản này mang theo cả những thay đổi chưa deploy trước đó (sổ doanh thu cần hàm `gieo-sodoanhthu` bản mới, nhạc quán…).
+
+### F3. Việc của bạn
+
+- Deploy Hosting và Functions.
 - Luật Firestore / Realtime Database cho nhánh mới; repo không có bản luật đang chạy.
 - Thử máy in bill, in tem, két, máy quét trên máy tính bảng của quán.
 - Khi dọn dữ liệu cũ, **giữ lại** `prep_vessels_gieogieo`, `ingredient_original_packs_gieogieo` và ảnh trên Storage.
+
+## G. Điểm cần biết (chưa sửa)
+
+- App cũ `posgieo.html`: câu hỏi mục tiêu ngày có thể lấy sai phiên bản (cách sắp ngược); hệ mới đã sửa, app cũ giữ nguyên.
+- Lò có hơn 10 mẻ thì gợi ý nấu có thể lệch (giống app cũ).
+- 4 bài trong `tests/` hỏng sẵn vì bài kiểm cũ (đòi engine 21, trích thiếu hàm phụ, đòi tên biến cũ): `gieo_automation_queue`, `manage_hao_hut_tru_luong`, `manage_tong_chi_lai`, `xuyen_app_thanh_toan_ngay`.
+- `tools/ql_giao_dien/e2e_manage_bed.js` hỏng sẵn một mục («1366: only waiting and active»).
+- `tools/noi_kho/e2e_noi_bao.js`, mục «nên nấu theo nhịp bán 14 ngày», đạt hay hỏng tuỳ giờ chạy (dữ liệu thử không có lượt bán hôm nay).

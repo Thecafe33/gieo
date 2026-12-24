@@ -6,7 +6,7 @@
   if (!N || q.get('kho') !== 'emu') return;
   const sach = s => String(s == null ? '' : s).replace(/[<>"'`&\\]/g, '');
   const so = v => Number(v) || 0, hai = n => String(n).padStart(2, '0');
-  const khoa = ts => new Date((ts || Date.now()) + 7 * 3600000).toISOString().slice(0, 10);   // ngày theo giờ VN
+  const khoa = ts => vnDate((ts || Date.now()) + 7 * 3600000).toISOString().slice(0, 10);   // ngày theo giờ VN
   const duong = k => k.replace(/-/g, '/');
   const DA = { chung: 'c', rieng: 'r', khong: 'k' };
   DON = [];                              // bỏ đơn ví dụ
@@ -54,7 +54,7 @@
       bill: sach(o.billCode), cashGiven: so(o.cashGiven), change: so(o.cashChange), ck: sach(o.bankOrderId),
       ckThuCong: o.bankConfirmMethod === 'manual_staff', ckNguoi: sach(o.bankConfirmedBy), addons,
       tenKhach: sach(o.customerName), giam: so(o.discountAmt), voucher: sach(o.voucherUsed),
-      ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: new Date(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming, tru: o.backfillMode === 'before_close' ? 'before' : 'after' } } : {}) };
+      ...(groups ? { groups } : {}), ...(o.backfilled ? { bs: { ngay: vnDate(+yy, +mm - 1, +dd, 12).getTime(), tien: o.backfillCashTiming, tru: o.backfillMode === 'before_close' ? 'before' : 'after' } } : {}) };
   }
   const conHieuLuc = v => Object.entries(v || {}).filter(([, o]) => o && o.trangThai !== 'huy' && !o.boSungCua);   // lượt trừ kho bổ sung không phải bill
 
@@ -101,7 +101,7 @@
   window.moHi = function () {
     moHiGoc();
     if (!N.bat) return;
-    const thu = (new Date(Date.now() + 7 * 3600000).getUTCDay() + 6) % 7;          // 0 = thứ Hai
+    const thu = (vnDate(Date.now() + 7 * 3600000).getUTCDay() + 6) % 7;          // 0 = thứ Hai
     for (let i = 2; i <= thu; i++) {                                               // hôm nay và hôm qua đã nghe sẵn
       const k = khoa(Date.now() - i * 86400000);
       if (!ngayDon[k]) N.db.ref('orders_gieogieo/' + duong(k)).once('value').then(s => gopDon(k, s.val())).catch(e => toast('Không tải được đơn cũ: ' + esc(e.message)));
@@ -118,7 +118,7 @@
     if (!N.bat || !N.billCua(d.id)) return toast('Đơn chưa gửi lên máy chủ — chờ giây lát rồi thêm');
     const tienMat = AD.ht === 'TIỀN MẶT';
     if (tienMat && !duocBan()) return;                   // ngày vừa đóng: chưa thu tiền thì không nhận thêm
-    const bs = { at: new Date().toISOString(), staff: (typeof CA !== 'undefined' && CA.giuKet) || '', itemName: c.it.ten, itemSize: c.it.size,
+    const bs = { at: vnDate().toISOString(), staff: (typeof CA !== 'undefined' && CA.giuKet) || '', itemName: c.it.ten, itemSize: c.it.size,
       seq: AD.ly + 1, totalCups: ds.length, amount: t, method: AD.ht, cashGiven: tienMat ? AD.dua : t, cashChange: tienMat ? AD.dua - t : 0,
       toppings: TOP.filter(tp => AD.tops[tp.id]).map(tp => ({ id: tp.id, name: tp.ten, qty: AD.tops[tp.id], price: tp.gia })) };
     dangBs = true;
@@ -168,7 +168,7 @@
   window.soNgay = k => { const o = cua(k); return { tong: o.tong, tm: o.tm, ck: o.ck }; };
   const lui = n => khoa(Date.now() - n * 86400000);
   function veShip() {
-    const nay = new Date(), thu = (nay.getDay() + 6) % 7;
+    const nay = vnDate(), thu = (nay.getDay() + 6) % 7;
     const dem = ds => ds.reduce((a, k) => a + cua(k).ship, 0);
     const tuan = Array.from({ length: thu + 1 }, (_, i) => lui(i)), thg = Array.from({ length: nay.getDate() }, (_, i) => lui(i));
     $('rv-ship').innerHTML = `<div class="the-t"><b>Đơn ship</b></div><div class="so-4">${[['Hôm nay', [lui(0)]], ['Hôm qua', [lui(1)]], ['Tuần này', tuan], ['Tháng này', thg]]
@@ -178,16 +178,16 @@
   window.veRv = function () {
     const ve = () => { veRvGoc(); veShip(); };
     ve();
-    napThang([...khoangRv().ds, lui(0), lui(1), lui(7), lui(new Date().getDate() - 1)])
+    napThang([...khoangRv().ds, lui(0), lui(1), lui(7), lui(vnDate().getDate() - 1)])
       .then(moi => moi && ve()).catch(e => toast('Không tải được doanh thu: ' + esc(e.message)));
   };
   const moRvGoc = window.moRv;
   window.moRv = function () { thang = {}; moRvGoc(); };     // mở lại là đọc số mới
   window.veRvm = function () {
     veTab('rvm-tab', rvmTab, 'chonRvmTab');
-    const n = new Date(), dau = rvmTab === 'today' ? new Date() : rvmTab === 'week' ? new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7)
-      : rvmTab === 'month' ? new Date(n.getFullYear(), n.getMonth(), 1) : new Date(n.getFullYear(), 0, 1);
-    const ds = rvLoc && rvmTab === 'today' ? dayNgay(new Date(rvLoc[0]), new Date(rvLoc[1])) : dayNgay(dau, n);
+    const n = vnDate(), dau = rvmTab === 'today' ? vnDate() : rvmTab === 'week' ? vnDate(n.getFullYear(), n.getMonth(), n.getDate() - (n.getDay() + 6) % 7)
+      : rvmTab === 'month' ? vnDate(n.getFullYear(), n.getMonth(), 1) : vnDate(n.getFullYear(), 0, 1);
+    const ds = rvLoc && rvmTab === 'today' ? dayNgay(vnDate(rvLoc[0]), vnDate(rvLoc[1])) : dayNgay(dau, n);
     const ve = () => {
       const g = {};
       for (const k of ds) for (const [ten, x] of Object.entries(cua(k).mon)) { const y = g[ten] || (g[ten] = { sl: 0, tien: 0 }); y.sl += x.sl; y.tien += x.tien; }

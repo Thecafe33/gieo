@@ -57,5 +57,11 @@ doi("   ['Máy in',`Bill", "   ['Phí bán qua App',`Đang trừ ${phiApp()}%`,'
 
 doi("<small>Khấu trừ phí sàn 10%</small>", "<small id=\"phi-chu\">Khấu trừ phí sàn</small>");
 
+// ── Giờ Việt Nam (A7): nạp vnDate trước mọi mã ở vỏ và khung Kho, bỏ vnDate giả theo giờ máy, đọc ngày giờ qua vnDate. ──
+doi('const vnDate=(x=Date.now())=&gt;new Date(x);', '');
+const chenTruoc = (moc, them, tu = 0) => { const i = s.indexOf(moc, tu); if (i < 0) throw new Error('Không thấy chỗ chèn: ' + moc); s = s.slice(0, i) + them + s.slice(i); };
+chenTruoc('\n<script>\n', '\n<script src="../noi/gio_vn.v1.js"></script>');
+chenTruoc('&lt;script&gt;', '&lt;script src="../noi/gio_vn.v1.js"&gt;&lt;/script&gt;', s.indexOf('id="warehouse-source"'));
+s = s.split('new Date(').join('vnDate(');
 fs.writeFileSync(path.join(D, 'thu_posgieo_moi_v35.html'), s);
 console.log('thu_posgieo_moi_v35.html');

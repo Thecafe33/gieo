@@ -16,7 +16,7 @@ Hạn của chủ dự án: **08:00 ngày 24/12** có bản hoàn chỉnh, trừ
 | 5 | xong 24/12 | C3, C7, C10 | `manage`: chấm công, lương cố định, bảng lương |
 | 6 | xong 24/12 | C4, C6 | `manage`: tài sản, vốn và hoà vốn |
 | 7 | xong 24/12 | C5 | `manage`: mục tiêu |
-| 8 | 07:00 | rà soát | Kiểm thử toàn bộ, việc trước khi deploy, báo cáo trước 08:00 |
+| 8 | xong 24/12 | rà soát | Kiểm thử toàn bộ, việc trước khi deploy, báo cáo trước 08:00 |
 
 C5 là màn mới, lẽ ra chờ duyệt mẫu. Vì hạn 08:00 nên làm thẳng theo dáng `manage`, gửi ảnh để duyệt sau.
 
@@ -36,6 +36,7 @@ Chủ dự án bỏ (tối 23/12): C8 ngày đặc biệt, C9 phân tích bán h
 - 24/12 09:00: nhắc bạn gửi ảnh dụng cụ đựng và bì gốc.
 
 ## Chờ quyết
+- **Chạy thật**: hệ mới chỉ nối máy giả lập (xem `DOI_CHIEU_CU_MOI.md` mục F1). Có làm đường nối dữ liệu thật không, và ngày nào ngừng app cũ?
 - Người lương cố định MỚI thêm được tính đủ từ đầu tháng (kể cả ngày trước khi vào làm) — giữ đúng như quanlygieo. Có cần ô «tính từ ngày»?
 
 - Gấu Noel trên quầy mới (mặc định: chưa làm).

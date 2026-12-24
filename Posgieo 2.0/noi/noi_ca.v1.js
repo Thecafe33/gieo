@@ -447,7 +447,7 @@
   let btpDs = [], btpO = 0;
   const r2 = v => Math.round(v * 100) / 100;
   // «Quá hạn» xét theo một mốc giờ: số sổ, số cân và số đổ bỏ của một lượt chốt phải cùng mốc.
-  const quaHan = (b, luc = Date.now()) => b.shelfLifeType === 'endOfDay' || (!!b.expiresAt && new Date(b.expiresAt) <= new Date(luc));
+  const quaHan = (b, luc = Date.now()) => b.shelfLifeType === 'endOfDay' || (!!b.expiresAt && vnDate(b.expiresAt) <= vnDate(luc));
   const soConHan = (l, luc) => r2(l.activeBatches.filter(b => !quaHan(b, luc)).reduce((s, b) => s + (Number(b.qtyRemaining) || 0), 0));
   // Sổ của lô ngay lúc đọc số cân (số trừ khi bán nằm ở realtime) — để bán thêm sau khi cân không bị tính thành lệch.
   const mocLo = (prepId, lotId) => U.units.ref(prepId).child(lotId).once('value')
@@ -964,7 +964,7 @@
     ngheNhom();
     N.caSanSang = true;
     // Tóm tắt vài ngày gần đây còn «đang xử lý phân bổ» → lập lại nếu đã có kết quả.
-    for (let i = 1; i <= 3; i++) U.duty.refreshDigest(new Date(Date.parse(ngay() + 'T12:00:00Z') - i * 86400000).toISOString().slice(0, 10)).catch(e => console.warn('[duty] lập lại tóm tắt', e));
+    for (let i = 1; i <= 3; i++) U.duty.refreshDigest(vnDate(Date.parse(ngay() + 'T12:00:00Z') - i * 86400000).toISOString().slice(0, 10)).catch(e => console.warn('[duty] lập lại tóm tắt', e));
     setInterval(() => { if (!ban && P.shiftState.businessDate !== ngay()) napHet().then(ngheCa).catch(e => console.warn('[ca] sang ngày', e)); }, 60000);
   }).catch(e => { console.error(e); toast('Không tải được dữ liệu ca: ' + (e.message || e)); });
 })();

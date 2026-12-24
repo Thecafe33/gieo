@@ -39,7 +39,7 @@
   const canDem = async luot => ds().length > 0 && !(await daDem(luot));
 
   async function phieuTruoc() {
-    const tu = new Date(Date.parse(M.ngay() + 'T12:00:00Z') - 14 * 86400000).toISOString().slice(0, 10);
+    const tu = vnDate(Date.parse(M.ngay() + 'T12:00:00Z') - 14 * 86400000).toISOString().slice(0, 10);
     const s = await M.F.collection(COLL).where('businessDate', '>=', tu).get();
     return s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.phase === 'ly')
       .sort((a, b) => String(b.countedAt).localeCompare(String(a.countedAt)))[0] || null;

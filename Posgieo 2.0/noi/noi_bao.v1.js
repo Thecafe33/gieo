@@ -8,8 +8,8 @@
   const so = v => Number(v) || 0;
   let P = null, U = null, F = null;
   let het = [], nau = [], han = [];
-  const gioPhut = iso => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(11, 16).replace(':', 'h');
-  const ngayGio = iso => { const s = new Date(Date.parse(iso) + 7 * 3600000).toISOString(); return s.slice(11, 16) + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7); };
+  const gioPhut = iso => vnDate(Date.parse(iso) + 7 * 3600000).toISOString().slice(11, 16).replace(':', 'h');
+  const ngayGio = iso => { const s = vnDate(Date.parse(iso) + 7 * 3600000).toISOString(); return s.slice(11, 16) + ' ' + s.slice(8, 10) + '/' + s.slice(5, 7); };
   let ban = false;
   const chay = f => async function (...a) {
     if (ban) return toast('Đang xử lý, đợi giây lát');
@@ -164,7 +164,7 @@
   // Sổ của lô tại đúng mốc đọc số cân (cân giữa lúc đang bán) — không đọc được thì không nhận số.
   async function chup(d, batchId) {
     const at = U.clock.now();
-    try { const k = await U.duty.lotBookAtExact(d.prepId, batchId, at); d.snaps[batchId] = { book: k.book, exact: k.exact === true, at: new Date(at).toISOString() };
+    try { const k = await U.duty.lotBookAtExact(d.prepId, batchId, at); d.snaps[batchId] = { book: k.book, exact: k.exact === true, at: vnDate(at).toISOString() };
       if (k.exact !== true && k.reason === 'chua_xac_nhan_moi_may_da_cap_nhat') toast('Quản lý chưa xác nhận mọi máy đã cập nhật — chưa chốt được số cân lại');
       return true; }
     catch (e) { delete d.snaps[batchId]; toast('Không đọc được sổ của lô — chưa nhận số cân, thử lại khi có mạng'); return false; }
@@ -210,7 +210,7 @@
   async function veToi() {
     moMan('m-ca');
     caTrang('Trách nhiệm của tôi', '<div class="ca-phu">Đang tải…</div>');
-    const den = P.posDateKey(), tu = new Date(Date.now() - 30 * 86400000 + 7 * 3600000).toISOString().slice(0, 10);
+    const den = P.posDateKey(), tu = vnDate(Date.now() - 30 * 86400000 + 7 * 3600000).toISOString().slice(0, 10);
     const ds = (await U.duty.listCases(tu, den)).filter(c => (c.allocations || []).some(a => a.employeeId === toi.id) || (c.countedBy && c.countedBy.id === toi.id && c.status === 'dispute'));
     caTrang('Trách nhiệm của tôi', `<div class="ca-phu">${esc(sach(toi.fullName))} · 30 ngày gần nhất</div>` + (ds.map((c, i) => {
       const a = (c.allocations || []).find(x => x.employeeId === toi.id);
