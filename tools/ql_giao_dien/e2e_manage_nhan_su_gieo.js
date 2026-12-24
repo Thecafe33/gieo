@@ -50,8 +50,22 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   await p.getByRole('button',{name:'Bổ sung ca'}).click();
   check(await p.evaluate(()=>$('#shiftStore').value==='gg01'&&[...$('#shiftStore').options].map(o=>o.value).join()==='tc33,xofa,gg01,gg02'&&[...$('#shiftEmployee').options].map(o=>o.textContent).join('|')==='Hà Cứng|Lan <Giờ>'),width+': form ca bù có các quán Gieo và nhân viên Gieo');
   await p.selectOption('#shiftEmployee',{label:'Lan <Giờ>'});
-  await p.evaluate(()=>{const f=document.querySelector('#dialog form');f.elements.start.value='18:00';f.elements.end.value='20:00';f.requestSubmit()});await cho('cc');
+  const dien=(a,b,vai)=>p.evaluate(([a,b,vai])=>{const f=document.querySelector('#dialog form');f.elements.start.value=a;f.elements.end.value=b;f.querySelectorAll('[name=roles]').forEach(i=>i.checked=vai.includes(i.value));f.requestSubmit()},[a,b,vai]);
+  const soCa=()=>p.evaluate(()=>Object.keys(__FS.employee_shifts_gieogieo).length);
+  // [Review 7 · B, C] không chọn vai trò → không ghi; trùng giờ (cùng quán hoặc quán khác) → không ghi.
+  await dien('18:00','20:00',[]);await p.waitForTimeout(300);
+  check(await soCa()===1&&(await chu('#toast')).includes('Chọn vai trò'),width+': ca bù Gieo phải chọn vai trò');
+  await dien('09:00','11:00',['order']);await p.waitForTimeout(400);
+  check(await soCa()===1&&(await chu('#toast')).includes('Trùng giờ với ca 08:00–12:00'),width+': chặn ca trùng giờ');
+  await dien('14:00','16:00',['order']);await p.waitForTimeout(400);
+  check(await soCa()===1&&(await chu('#toast')).includes('GG02'),width+': chặn ca trùng giờ ở quán Gieo khác');
+  await dien('18:00','20:00',['order']);await cho('cc');
   const moi=await p.evaluate(()=>Object.entries(__FS.employee_shifts_gieogieo).find(([,x])=>x.manualEntry));
+  check(moi&&JSON.stringify(moi[1].roles)==='["order"]'&&moi[1].payTerms?.payType==='hourly_part'&&moi[1].payTerms.hourlyRate===20000,width+': ca bù lưu vai trò và điều kiện lương');
+  // Hai ca nối tiếp 08–12 rồi 12–13 vẫn ghi được.
+  await p.getByRole('button',{name:'Bổ sung ca'}).click();await p.selectOption('#shiftEmployee',{label:'Lan <Giờ>'});await dien('12:00','13:00',['barista']);await cho('cc');
+  check(await soCa()===3,width+': ca nối tiếp được ghi');
+  await p.evaluate(()=>deleteAttendance(shifts.find(s=>s.start==='12:00').id));await p.waitForFunction(()=>Object.keys(__FS.employee_shifts_gieogieo).length===2);await cho('cc');
   check(moi&&moi[1].employeeId==='h1'&&moi[1].businessDate===await p.evaluate(()=>__Y)&&!('store' in moi[1])&&moi[1].checkedOutAt,width+': ca bù ghi đúng bảng quán Gieo '+JSON.stringify(moi));
   check(await p.evaluate(()=>__Y===__T||!!__FS.pl_dirty_gieogieo?.gg01?.m?.[__Y+'_'+__Y]),width+': ngày cũ đánh dấu tính lại lãi/lỗ');
   await p.evaluate(()=>editShift(shifts.find(s=>s.raw.manualEntry).id));
@@ -70,6 +84,10 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   check(t.includes('1 ca Gieo chưa có lịch')&&t.includes('Tổng kết tháng')&&t.includes('Lương cố định'),width+': báo ca thiếu lịch, chỉ sang Tổng kết tháng');
   check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+': không cuộn ngang');
   if(process.env.SCREENSHOT_DIR)await p.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'luong_gieo_'+width+'.png'),fullPage:true});
+  await p.evaluate(()=>{__FS.employee_shifts_gieogieo.cu={employeeId:'h1',employeeName:'Lan <Giờ>',businessDate:__Y,checkedInAt:new Date(__Y+'T09:00:00+07:00').toISOString(),checkedOutAt:new Date(__Y+'T11:00:00+07:00').toISOString()};invalidateViews('luong');navigate('cc')});await cho('cc');
+  await p.evaluate(()=>navigate('luong'));await cho('luong');
+  check(/1 chỗ ca Gieo trùng giờ/.test(await chu('.payroll-page')),width+': đánh dấu ca trùng đã có trước khi duyệt lương');
+  await p.evaluate(()=>{delete __FS.employee_shifts_gieogieo.cu;invalidateViews('luong');navigate('cc')});await cho('cc');await p.evaluate(()=>navigate('luong'));await cho('luong');
   await p.evaluate(()=>setStore('gg02'));await cho('luong');
   rows=await dong();check(!rows.some(r=>r.n==='Hà Cứng')&&!rows.some(r=>r.n==='Tí TC33'),width+': quán 2 không gánh lương cố định quán 1');
   await p.evaluate(()=>setStore('tc33'));await cho('luong');

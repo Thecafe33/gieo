@@ -72,3 +72,18 @@ Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa ch�
 - 4 bài trong `tests/` hỏng sẵn vì bài kiểm cũ (đòi engine 21, trích thiếu hàm phụ, đòi tên biến cũ): `gieo_automation_queue`, `manage_hao_hut_tru_luong`, `manage_tong_chi_lai`, `xuyen_app_thanh_toan_ngay`.
 - `tools/ql_giao_dien/e2e_manage_bed.js` hỏng sẵn một mục («1366: only waiting and active»).
 - `tools/noi_kho/e2e_noi_bao.js`, mục «nên nấu theo nhịp bán 14 ngày», đạt hay hỏng tuỳ giờ chạy (dữ liệu thử không có lượt bán hôm nay).
+- **`posgieo.html` đang chạy** đối soát tiền chi theo *ngày dùng*, không theo *ngày trả* (lỗi A của review 7) — mới sửa ở quầy mới, chưa đụng app đang chạy.
+- Form nhân viên của `manage.html` chưa có ô vai trò: người thêm mới ở đó chấm công ở quầy sẽ không có vai trò, và máy coi là pha chế.
+- Ca trùng giờ của TC33 / XOFA chưa bị chặn (mới làm cho Gieo).
+- Hai mục kiểm hỏng sẵn (bản trước khi sửa cũng hỏng): `e2e_store_dropdown` «Escape closes», `engine3_thu` «phân công hao hụt: thấy lượng BTP bán từ bill» (bài thử ghi cứng ngày).
+
+## H. Đã sửa theo Review lần 7 (24/12)
+
+- [x] A Tiền chi rời két theo ngày + giờ trả; chưa trả không trừ (`tools/noi_kho/chi_ket.test.js`, bảng tiền của review).
+- [x] B Ca Gieo bổ sung phải chọn vai trò, lưu điều kiện lương. [x] C Chặn ca trùng giờ, đánh dấu ca trùng đã có.
+- [x] D Màn giao két mở từ trước không đóng được đoạn của người khác.
+- [x] E Chưa tải được hạn dùng thì không tự trừ vào lô đó, ghi Sổ lệch chờ xác nhận.
+- [x] F Phiếu đếm ly «chờ giao két» tách khỏi «đã giao»; làm lại tiếp đúng phiếu.
+- [x] G Bill bù / huỷ / sửa ngày cũ thì chỉ tiêu tháng đọc lại ngày đó.
+- [ ] H Chốt tháng khi còn hao hụt chờ chia — chờ chủ dự án chốt quy tắc.
+

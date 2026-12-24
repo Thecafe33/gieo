@@ -78,6 +78,15 @@ const duong = k => k.replace(/-/g, '/');
   await p.evaluate(() => dongLop('o-cb')); await ngu(400);
   kiem('chụp doanh thu ngày đã qua để tính tháng', await cho(async () => Number(HOM_NAY.slice(8)) === 1 || !!(await p.evaluate(async ym => (await NoiKho.st.collection('staff_target_days_gieogieo').doc(ym).get()).data(), HOM_NAY.slice(0, 7)))), null);
 
+  // [Review 7 · G] ghi bù bill ngày cũ → đọc lại đúng ngày đó.
+  if (HOM_QUA.slice(0, 7) === HOM_NAY.slice(0, 7)) {
+    const doanhThu = () => p.evaluate(async ([ym, k]) => (((await NoiKho.st.collection('staff_target_days_gieogieo').doc(ym).get()).data() || {}).days || {})[k]?.revenue, [HOM_NAY.slice(0, 7), HOM_QUA]);
+    const truoc = await doanhThu();
+    await rest('PUT', 'orders_gieogieo/' + duong(HOM_QUA) + '/bu', bill(HOM_QUA, '#09-BU', 30000));
+    await p.evaluate(d => NoiKho.noDau('orders_gieogieo/' + d + '/bu'), duong(HOM_QUA));
+    kiem('bill ghi bù ngày cũ: chỉ tiêu tháng đọc lại ngày đó', await cho(async () => (await doanhThu()) === truoc + 30000), [truoc, await doanhThu()]);
+  }
+
   // tháng này chưa đặt chỉ tiêu → dùng cấu hình tháng gần nhất trước đó
   await p.evaluate(async ([cu, nay]) => { const col = NoiKho.st.collection('staff_target_config_gieogieo'), x = (await col.doc(nay).get()).data(); await col.doc(cu).set({ ...x, weekday: { 0: 200000, 1: 200000, 2: 200000, 3: 200000, 4: 200000, 5: 200000, 6: 200000 } }); await col.doc(nay).delete(); }, ['2026-01', HOM_NAY.slice(0, 7)]);
   await p.goto(URL_);

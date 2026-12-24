@@ -6558,14 +6558,16 @@ function makeInventory(root,route) {
     if(C.storeId!=='gg01')throw new Error('sale: quán '+C.storeId+' cần rootRef (lớp đường dẫn hiện chưa ghi được nhiều nhánh một lượt)');
     return C.db.ref().update(up);
   }
-  // Hạn dùng của tem / lô đang mở (Firestore giữ, RT không có). Đường bán không chờ lâu: chưa đọc được thì trừ như cũ.
+  // Hạn dùng của tem / lô đang mở (Firestore giữ, RT không có). «Chưa biết hạn» khác «không có hạn»: mã chưa thấy
+  // trong dữ liệu hạn (bản lưu tạm rỗng, máy chủ chưa trả lời) thì không tự trừ vào đó — bill vẫn lưu, chờ xác nhận nguồn.
   function _saleHan(S){
     if(S.han)return S.han.san;
-    const h=S.han={nl:{},btp:{}};
+    const h=S.han={nl:{},btp:{},chac:{nl:false,btp:false}};
     const nghe=(q,khoa,lay)=>new Promise(ok=>{
-      const nhan=s=>{const m={};s.docs.forEach(d=>{m[d.id]=lay(d.data());});h[khoa]=m;ok();};
+      const nhan=s=>{const m={};s.docs.forEach(d=>{m[d.id]=lay(d.data());});h[khoa]=m;
+        const tam=!!(s.metadata&&s.metadata.fromCache);if(!tam)h.chac[khoa]=true;if(!tam||s.docs.length)ok();};
       const hong=err=>{console.warn('[sale] không đọc được hạn dùng',err);if(S.han===h)S.han=null;ok();};
-      if(typeof q.onSnapshot==='function')q.onSnapshot(nhan,hong);else q.get().then(nhan,hong);
+      if(typeof q.onSnapshot==='function')q.onSnapshot({includeMetadataChanges:true},nhan,hong);else q.get().then(nhan,hong);
     });
     return h.san=Promise.all([
       nghe(C.fstore.collection(STOCK_CONTAINERS_COLL).where('status','==','open'),'nl',d=>({t:Date.parse(d.expiresAt||'')})),
@@ -6576,13 +6578,14 @@ function makeInventory(root,route) {
   // Tem / lô đã QUÁ HẠN mà còn mở thì bỏ qua (số trong đó giữ nguyên chờ đổ bỏ); không còn mã hợp lệ → «thiếu», chờ xác nhận nguồn.
   function _salePlan(S,up,need,e,prep,tok){
     const used={},thieu={},canMe={},canhBao=[],boHan={};
-    const han=(S.han||{})[prep?'btp':'nl']||{},quaHan=k=>{const h=han[k];return !!h&&(h.ngay?h.ngay<e.day:h.t<=e.luc);};
+    const khoaHan=prep?'btp':'nl',han=(S.han||{})[khoaHan]||{},chac=!!(S.han&&S.han.chac[khoaHan]);
+    const quaHan=k=>{const h=han[k];return !!h&&(h.ngay?h.ngay<e.day:h.t<=e.luc);},chuaRo=k=>!chac&&!han[k];
     for(const [id,qty] of Object.entries(need||{})){
       const map=S.cache[id]||{};
       const mo=Object.keys(map).filter(k=>k!=='__prepLock'&&map[k]&&!map[k].discardPending);
-      const units=mo.filter(k=>!quaHan(k)).map(k=>({id:k,openedAt:map[k].openedAt,unitBase:Number(map[k].unitBase)||0}));
+      const units=mo.filter(k=>!quaHan(k)&&!chuaRo(k)).map(k=>({id:k,openedAt:map[k].openedAt,unitBase:Number(map[k].unitBase)||0}));
       const {allocations,updates}=_ueComputeAllocation(units,qty);
-      if(!allocations.length){thieu[id]=qty;if(mo.length>units.length)boHan[id]=true;continue;}
+      if(!allocations.length){thieu[id]=qty;if(mo.length>units.length)boHan[id]=mo.some(chuaRo)?'chuaRo':'quaHan';continue;}
       const lock=!prep&&map.__prepLock;                       // B12: bán trong lúc nguyên liệu đang khoá cân cho một mẻ
       if(lock)canMe[id]=String(lock.batchId||'');
       for(const a of allocations){
@@ -6725,7 +6728,7 @@ function makeInventory(root,route) {
       }
       const atomic=isAtomicUnitItem(d);
       t.set(aRef,_st({itemId,itemName:d.name||'',unit:d.unit||'',qty:-qty,kind:atomic?'atomic_unscanned':'no_open_tem',txType:'CONSUMPTION',
-        note:(e.boHan&&e.boHan[itemId])?'Mã đang mở đã quá hạn nên không trừ vào đó — xác nhận đã dùng mã nào':'Bán khi chưa có mã đang mở',referenceId:e.ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open',...(atomic?{}:{ue:22})}));
+        note:(e.boHan&&e.boHan[itemId])==='chuaRo'?'Máy chưa tải được hạn dùng nên chưa trừ vào mã nào — xác nhận đã dùng mã nào':(e.boHan&&e.boHan[itemId])?'Mã đang mở đã quá hạn nên không trừ vào đó — xác nhận đã dùng mã nào':'Bán khi chưa có mã đang mở',referenceId:e.ref,staff:e.by,businessDate:e.day,createdAt:at,source:_src(),status:'open',...(atomic?{}:{ue:22})}));
     });
   }
   async function _saleShortPrep(e,prepId,qty){

@@ -130,7 +130,9 @@
         ban: dau === null ? null : so(dau + o.nhap - o.hong + o.khac - k.so) };
     }).sort((x, y) => hangSize({ name: x.itemName }) - hangSize({ name: y.itemName }) || x.itemName.localeCompare(y.itemName, 'vi'));
     const phieu = { businessDate: M.ngay(), phase: 'ly', luot: b.luot.startsWith('gk') ? 'giao' : b.luot, lines, countedAt: luc, staff: e.fullName, staffEmployeeId: e.id,
-      chiuTrach: b.chiuTrach || (truoc && truoc.staff) || '', nguoiCa: M.nguoiCa(truoc && truoc.countedAt), tuLuc: truoc ? truoc.countedAt : null, daChinh: false };
+      chiuTrach: b.chiuTrach || (truoc && truoc.staff) || '', nguoiCa: M.nguoiCa(truoc && truoc.countedAt), tuLuc: truoc ? truoc.countedAt : null, daChinh: false,
+      // [Review 7 · F] đếm xong chưa phải đã giao két: chuyển két xong mới đổi thành «da_giao».
+      ...(b.luot.startsWith('gk') ? { trangThai: 'cho_giao', giaoMa: b.luot } : {}) };
     await M.F.runTransaction(async t => {                // hai máy cùng đếm một lượt: phiếu đầu tiên là phiếu thật
       const ref = doc(COLL, id), s = await t.get(ref);
       if (s.exists) return;
@@ -145,11 +147,20 @@
     return b.sau;
   }
 
+  // Lượt giao đã đếm ly mà két chưa chuyển (lỗi mạng, tắt màn): cùng người giao, cùng người nhận, trong lúc đoạn két còn đó.
+  async function choGiao(tu, nhanId, tuLuc) {
+    const s = await M.F.collection(COLL).where('businessDate', '==', M.ngay()).get();
+    const p = s.docs.map(d => d.data()).filter(p => p.trangThai === 'cho_giao' && p.chiuTrach === tu && p.staffEmployeeId === nhanId && String(p.countedAt) >= String(tuLuc))
+      .sort((a, b) => String(b.countedAt).localeCompare(String(a.countedAt)))[0];
+    return p ? p.giaoMa : null;
+  }
+  const refPhieu = luot => doc(COLL, maPhieu(luot));
+
   // o: { luot: 'mo' | 'dong' | <mã lượt giao «gk…»>, tua, phu, chan, chiuTrach, nguoi (nhân viên đã ký) | xin(gui), sau }
   function mo(o) {
     man = { ...o, lan: 1, ve: ds(), kq: {} };
     veMan();
   }
 
-  window.NoiLy = { gan: moi => { M = moi; }, ds, laLy: id => laMonLy(N.du.items[id]), daDem, canDem, mo };
+  window.NoiLy = { gan: moi => { M = moi; }, ds, laLy: id => laMonLy(N.du.items[id]), daDem, canDem, mo, choGiao, refPhieu };
 })();

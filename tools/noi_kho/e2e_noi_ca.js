@@ -197,6 +197,10 @@ const DU_LIEU = () => ({
 
   // ── Lan check-out, Minh kết ca ──
   await toiMan(/Đã giao két/); await nutChu('Về ca làm việc'); await ngu(300);
+  // [Review 7 · D] lượt giao còn giữ «người trước» trong khi két đã sang người khác.
+  await p.evaluate(([ten]) => { giao = { ra: false, tu: ten, den: ten, k: 'giao', sai: 0, kiem: true, doan: 1 }; MENH.giao = { 500000: 2 }; MENH.nhan = { 500000: 2 }; caChuyen(); }, [s1.custodianName]);
+  await ngu(2500);
+  kiem('giao két bằng màn cũ bị từ chối, không mở đoạn mới', !(await doc('shift_segments_gieogieo', HOM_NAY + '_3')) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).status === 'open');
   await go('#cin-pin', '1111'); await nutChu('Check-out');
   await cho(async () => (await tat('employee_shifts_gieogieo')).filter(s => s.checkedOutAt).length === 1);
   await ngu(500);

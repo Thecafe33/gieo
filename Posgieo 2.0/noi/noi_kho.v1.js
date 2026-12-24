@@ -273,9 +273,11 @@
         try {
           await han(Promise.all([
             st.collection(root.GieoData.PL_DIRTY_COLL).doc(N.quan.storeId).set({ m: { [day + '_' + day]: vnDate().toISOString() }, at: vnDate().toISOString() }, { merge: true }),
-            st.collection('daily_sales_cache_gieogieo').doc(day).delete()
+            st.collection('daily_sales_cache_gieogieo').doc(day).delete(),
+            st.collection('staff_target_days_gieogieo').doc(day.slice(0, 7)).set({ dau: { [day]: v } }, { merge: true })   // [Review 7 · G] chỉ tiêu tháng đọc lại ngày này
           ]));
           const d = dsDau(); if (d[day] === v) { delete d[day]; luuDau(d); }        // có bill mới cùng ngày thì ghi lại lần nữa
+          if (N.napChiTieu) N.napChiTieu(true);
         } catch (e) { loi.add(day); ghiNhat('dau_lai_lo', day + ': ' + e.message); }
       }
     })().finally(() => { dangXaDau = null; }));
@@ -283,6 +285,7 @@
   // Gửi hộp chờ của lõi; bill nào vừa tới máy chủ mà thuộc ngày đã qua thì ghi dấu.
   const guiCho = () => U.sale.flush().then(kq => { kq.forEach(x => { if (x && !x.error) noDau(x.path); }); return kq; });
   N.guiCho = guiCho;
+  N.noDau = noDau;
   N.billCua = id => bills.get(id) || null;
   N.nhoBill = (id, path, gui) => {                                   // đơn đọc từ máy chủ cũng xoá được
     const cu = bills.get(id);

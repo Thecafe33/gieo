@@ -202,6 +202,19 @@ async function khoiTao(page, port) {
     kiem('gia hạn xong: trừ lại theo thứ tự mở', (await kho('tra')).CU.unitBase === 30);
   }
 
+  // ── 8b2. Máy chỉ có bản lưu tạm rỗng về hạn dùng (review lần 7, E) ──
+  {
+    const p = await nap({ tra: { CU: tem(35, 1), MOI: tem(165, 2) } });
+    await p.evaluate(async () => {
+      await st.doc('stock_containers_gieogieo/CU').update({ expiresAt: new Date(Date.now() - 60000).toISOString() });
+      firebase.firestore.Query.prototype.onSnapshot = function (...a) { a.filter(x => typeof x === 'function')[0]({ docs: [], metadata: { fromCache: true } }); return () => {}; };
+    });
+    await p.evaluate(() => ban({ id: 'bill_tam_1', total: 1, need: { tra: 40 } }));
+    const k = await kho(), b = (await bills())['bill_tam_1'], lech = await p.evaluate(async () => coll('stock_anomalies_gieogieo'));
+    kiem('chưa biết hạn: bill vẫn lưu, không trừ vào lô nào', b && b.trangThai === 'xong' && b.thieu.nl.tra === 40 && k.tra.CU.unitBase === 35 && k.tra.MOI.unitBase === 165, { b, k: k.tra });
+    kiem('chưa biết hạn: Sổ lệch ghi chờ xác nhận mã', lech.some(x => x.itemId === 'tra' && /chưa tải được hạn dùng/.test(x.note)), lech);
+  }
+
   // ── 8c. Tóm tắt ngày đọc cả hồ sơ phân bổ Engine 2 (review lần 6, ca 03) ──
   {
     const p = await nap({});

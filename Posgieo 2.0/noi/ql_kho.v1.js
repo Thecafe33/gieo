@@ -41,8 +41,9 @@
   const dau_ = (n, c = '') => (n === null || n === undefined ? `<td>—</td>` : `<td class="${c}">${so(n)}</td>`);
   const oLech = l => (l.dau === null ? `<td class="lech">mốc</td>` : !l.lech ? '<td class="lech ok">khớp</td>' : `<td class="lech ${Math.abs(l.lech) > 2 ? 'do-n' : ''}">${l.lech > 0 ? '+' : '−'}${so(Math.abs(l.lech))}</td>`);
   function thePhieu(p) {
-    const ten = p.luot === 'giao' ? `Giao két · ${esc(p.chiuTrach || '')} → ${esc(p.staff || '')}` : `${p.luot === 'mo' ? 'Đầu ca' : 'Đóng ngày'} · ${esc(p.staff || '')}`;
-    const phu = [gio(p.countedAt), p.luot === 'mo' ? (p.chiuTrach ? `từ lần đếm trước của ${esc(p.chiuTrach)}` : '') : `tính cho ${esc(p.chiuTrach || '')}`,
+    const cho = p.trangThai === 'cho_giao';               // đã đếm ly, két chưa chuyển
+    const ten = p.luot === 'giao' ? `${cho ? 'Đếm chờ giao két' : 'Giao két'} · ${esc(p.chiuTrach || '')} → ${esc(p.staff || '')}` : `${p.luot === 'mo' ? 'Đầu ca' : 'Đóng ngày'} · ${esc(p.staff || '')}`;
+    const phu = [gio(p.countedAt), cho ? 'két chưa chuyển' : '', p.luot === 'mo' ? (p.chiuTrach ? `từ lần đếm trước của ${esc(p.chiuTrach)}` : '') : `tính cho ${esc(p.chiuTrach || '')}`,
       (p.nguoiCa || []).length > 1 ? `trong ca: ${p.nguoiCa.map(esc).join(', ')}` : ''].filter(Boolean).join(' · ');
     const them = (p.lines || []).map(l => [l.khac ? `sửa tay ${l.khac > 0 ? '+' : ''}${so(l.khac)}` : '', l.lanDem === 2 ? 'đếm 2 lần' : ''].filter(Boolean).map(t => `${esc(l.itemName)}: ${t}`).join(' · ')).filter(Boolean);
     return `<div class="the"><div class="the-t ly-t"><b>${ten}</b><small>${phu}</small></div><table class="ly-bang"><tr><th>Ly</th><th>Đầu</th><th>Nhập</th><th>Bán</th><th>Hỏng</th><th>Đếm</th><th>Lệch</th></tr>`

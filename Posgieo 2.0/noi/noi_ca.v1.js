@@ -64,12 +64,15 @@
     });
   }
   async function napChi() {
-    const s = await F.collection('expenses_gieogieo').where('date', '==', ngay()).get();
-    C.chi = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    C.chi = await P.docChiNgayPOS(ngay());
     CHI.length = 0;
     C.chi.filter(e => e.status !== 'rejected' && e.status !== 'voided')
       .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-      .forEach(e => CHI.push({ dm: sach(e.category), tien: Number(e.amount) || 0, ht: P.isExpenseIncludedInCash(e) ? 'Tiền mặt' : 'Khác', gc: e.note || '', nv: sach(e.staff), ts: Date.parse(e.createdAt) || Date.now() }));
+      .forEach(e => {
+        const r = P.raKetPOS(e), homNay = !!r && r.ngay === ngay();   // [Review 7 · A] theo ngày tiền rời két
+        CHI.push({ dm: sach(e.category), tien: Number(e.amount) || 0, ht: e.paidDate === null ? 'Chưa trả' : homNay && P.isExpenseIncludedInCash(e) ? 'Tiền mặt' : 'Khác',
+          gc: e.note || '', nv: sach(e.staff), ts: (homNay ? r.luc : Date.parse(e.createdAt)) || Date.now() });
+      });
   }
   async function napDon() {
     await N.guiCho().catch(() => {});
@@ -698,9 +701,10 @@
   // Không ghi được thì người cũ vẫn giữ két, không có lúc nào quầy bán mà không ai giữ tiền.
   const giaoXong = chay(async () => {
     const { k, tu, den, ra: raCa } = giao, to = k === 'chung' ? 'chung' : null;
-    const ma = giao.ma || (giao.ma = 'gk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
     await tinhKet();
     const eTu = empTheoTen(tu), eDen = empTheoTen(den);
+    // Mở lại sau lỗi thì tiếp đúng lượt đã đếm ly, không đếm và không chỉnh tồn lần hai.
+    const ma = giao.ma || (giao.ma = (ket.seg && eDen && await L.choGiao(tu, eDen.id, ket.seg.startAt || '')) || 'gk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
     const daGhi = P.doan().find(s => s.handoverId === ma && s.status === 'open');   // lần trước đã ghi nhưng mất phản hồi
     let v, lech;
     if (daGhi) { v = Number(daGhi.startCash) || 0; lech = !!daGhi.startLech; }
@@ -710,6 +714,11 @@
       lech = Math.abs(l) > ket.nguong;
       if (lech && !giao.kiem && k !== 'chung') { giao.kiem = true; return caLuot('giao'); }
       if (!seg || !eTu || !eDen) return toast('Không đọc được đoạn ca — thử lại');
+      // [Review 7 · D] màn mở từ trước, két đã qua tay người khác → không đóng đoạn của họ.
+      if ((seg.custodianId && seg.custodianId !== eTu.id) || (giao.doan != null && Number(seg.seq) !== Number(giao.doan))) {
+        await napSo(); datCa(); veThe(); moMan('m-ca'); window.veCa();
+        return toast('Két đã đổi người giữ — mở lại màn Giao két');
+      }
       if (await L.canDem(ma)) return L.mo({ luot: ma, tua: 'Đếm ly · Giao két', phu: `Người nhận két (${den}) đếm số ly đang có. Máy không hiện số phải còn. Xác nhận xong két mới chuyển.`,
         nguoi: eDen, chiuTrach: tu, sau: () => giaoXong() });
       const m = ket.m || await P.computeSegmentExpectedPOS(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
@@ -718,9 +727,9 @@
       const cu = doc('shift_segments_gieogieo', P.segDocId(ngay(), seg.seq)), moi = doc('shift_segments_gieogieo', P.segDocId(ngay(), seq));
       try {
         await F.runTransaction(async tx => {
-          const a = await tx.get(cu), b = await tx.get(moi);
+          const a = await tx.get(cu), b = await tx.get(moi), ly = await tx.get(L.refPhieu(ma));
           if (b.exists && b.data().handoverId === ma) return;
-          if (!a.exists || a.data().status !== 'open' || b.exists) throw new Error('Két đã được giao hoặc đóng ở máy khác — mở lại màn Ca');
+          if (!a.exists || a.data().status !== 'open' || b.exists || (a.data().custodianId && a.data().custodianId !== eTu.id)) throw new Error('Két đã được giao hoặc đóng ở máy khác — mở lại màn Ca');
           tx.set(cu, {
             endAt: luc, endType: 'handover', endCash: v, expectedEndCash: m.expected, variance: l, withinTolerance: !lech,
             cashSales: m.cashSales, cashExpenses: m.cashExpenses, unattributedSales: m.unattributedSales || 0,
@@ -730,6 +739,7 @@
           tx.set(moi, { businessDate: ngay(), seq, custodianId: eDen.id, custodianName: eDen.fullName,
             startAt: luc, startType: 'handover', startCash: v, prevSeq: seg.seq, prevCustodianName: eTu.fullName, status: 'open', createdAt: luc,
             handoverId: ma, startLech: lech });
+          if (ly.exists) tx.set(L.refPhieu(ma), { trangThai: 'da_giao', giaoLuc: luc, nguoiNhan: eDen.fullName }, { merge: true });
           if (lech) tx.set(doc('alerts_gieogieo', 'handover_' + ngay() + '_' + seg.seq), { type: 'handover_cash_variance', title: 'Lệch tiền giao ca', businessDate: ngay(), seq: seg.seq,
             outgoingName: eTu.fullName, outgoingId: eTu.id, incomingName: eDen.fullName, incomingId: eDen.id, startCash: Number(seg.startCash) || 0,
             cashSales: m.cashSales, cashExpenses: m.cashExpenses, expectedCash: m.expected, countedCash: v, variance: l, tolerance: ket.nguong,
@@ -883,7 +893,10 @@
     DICH.dau = ['Việc đầu ca', () => { moMan('m-ca'); window.tiepDauCa(); }];           // quay lại đúng bước còn dở
     const lyGoc = window.lyDoChan;                          // như POS đang chạy: chưa ai check-in thì không bán
     window.lyDoChan = () => (N.daDong ? { tieu: 'Đã đóng ngày', phu: 'Hôm nay đã chốt sổ nên không tạo được bill mới.' } : null) || lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
+    const caGiaoVo = window.caGiao;
     Object.assign(window, {
+      // Nhớ đoạn két lúc mở màn giao, để lúc xác nhận biết có ai đã giao / đóng ở giữa.
+      caGiao: ra => { caGiaoVo(ra); const s = P.doan().filter(x => x.status === 'open').slice(-1)[0]; if (s) giao.doan = s.seq; },
       caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, dauCa: xem(dauCaThat),
       viecDauCa: xem(viecDauThat), dongViec: dongViecThat,
       viecXong: id => ghiViec(phaViec(id), id, ''),

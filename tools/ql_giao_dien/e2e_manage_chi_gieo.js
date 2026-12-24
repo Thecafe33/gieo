@@ -52,6 +52,13 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   const moi=await p.evaluate(()=>Object.entries(__FS.expenses_gieogieo).find(([,x])=>x.note==='mua thêm'));
   check(moi&&moi[1].category==='Đá cây'&&moi[1].amount===42000&&moi[1].periodType==='onetime'&&moi[1].date===await p.evaluate(()=>__Y)&&moi[1].status==='approved'&&moi[1].source==='management'&&moi[1].amountKind==='actual'&&moi[1].baseType==='cash'&&moi[1].paymentMethodId==='tm'&&moi[1].paidDate&&!('costType' in moi[1])&&!('startDate' in moi[1]),width+': ghi đúng dạng quanlygieo '+JSON.stringify(moi));
   check(await p.evaluate(()=>__Y===__T||!!__FS.pl_dirty_gieogieo?.gg01?.m?.[__Y+'_'+__Y]),width+': khoản ngày cũ đánh dấu tính lại lãi/lỗ');
+  // [Review 7 · A] khoản ngày cũ trả hôm nay: ghi giờ tiền rời két để quầy chia đúng ca; chọn giờ khác thì theo giờ đó.
+  const chiMoi=()=>p.evaluate(()=>Object.values(__FS.expenses_gieogieo).find(x=>x.note==='mua thêm'));
+  check(await p.evaluate(()=>{const x=Object.values(__FS.expenses_gieogieo).find(x=>x.note==='mua thêm');return x.paidDate===__T&&Math.abs(Date.now()-Date.parse(x.paidAt))<60000}),width+': trả hôm nay ghi giờ lấy tiền = lúc lưu');
+  await p.evaluate(()=>editExpense('gg01',Object.entries(__FS.expenses_gieogieo).find(([,x])=>x.note==='mua thêm')[0]));
+  check(await p.evaluate(()=>!$('#expTimeBox').hidden&&/^\d\d:\d\d$/.test($('#expPaidTime').value)),width+': form hiện giờ lấy tiền đã ghi');
+  await p.fill('#expPaidTime','09:15');await p.getByRole('button',{name:'Lưu',exact:true}).click();await cho();
+  check((await chiMoi()).paidAt===new Date((await chiMoi()).paidDate+'T09:15:00+07:00').toISOString(),width+': sửa giờ lấy tiền');
   check(await rows().count()===3,width+': danh sách cập nhật');
   // Sửa khoản POS có danh mục đã tắt: giữ danh mục và hình thức trả.
   await rows().filter({hasText:'Danh mục tắt'}).getByRole('button',{name:'Sửa'}).click();

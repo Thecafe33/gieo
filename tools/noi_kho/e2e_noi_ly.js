@@ -138,8 +138,16 @@ const DU_LIEU = () => ({
   await bam('#ly-ok');
   kiem('lệch quá 2: đếm lại riêng size lệch, ô trống lại', await toiMan(/Đếm lại/) && await soThe() === 1 && /Ly L/.test(await chu()) && !/111/.test(await chu()), await chu());
   await chup(p, 'ly_dem_lai');
-  await demLy({ 'Ly L': [2, 7] }); await bam('#ly-ok');
+  // [Review 7 · F] đếm ly lưu được nhưng ghi giao két hỏng.
+  await p.evaluate(() => { const goc = NoiKho.st.runTransaction.bind(NoiKho.st); window.__hong = true;
+    NoiKho.st.runTransaction = fn => goc(tx => fn({ get: r => tx.get(r), update: (...a) => tx.update(...a), delete: (...a) => tx.delete(...a),
+      set: (ref, ...a) => { if (window.__hong && ref.path.startsWith('shift_segments')) throw new Error('thử mất mạng'); return tx.set(ref, ...a); } })); });
+  await demLy({ 'Ly L': [2, 7] }); await bam('#ly-ok'); await ngu(4000);
+  const lyGiao = async () => (await tat('shift_inventory_counts_gieogieo')).filter(x => x.phase === 'ly' && x.luot === 'giao');
+  kiem('ghi giao két hỏng: phiếu ly ở «chờ giao», két chưa chuyển', !(await doc('shift_segments_gieogieo', HOM_NAY + '_2')) && (await lyGiao())[0]?.trangThai === 'cho_giao', await lyGiao());
+  await p.evaluate(() => { window.__hong = false; delete giao.ma; caChuyen(); });            // làm lại lượt giao
   await cho(async () => !!(await doc('shift_segments_gieogieo', HOM_NAY + '_2')), 15000);
+  kiem('làm lại: tiếp đúng phiếu đã đếm, đổi thành «đã giao», không đếm lại', (await lyGiao()).length === 1 && (await lyGiao())[0].trangThai === 'da_giao' && !!(await lyGiao())[0].giaoLuc, await lyGiao());
   const ds = (await tat('shift_inventory_counts_gieogieo')).filter(x => x.phase === 'ly' && x.luot === 'giao');
   const g = ds[0], M = g?.lines.find(l => l.itemId === 'lym'), L = g?.lines.find(l => l.itemId === 'lyl');
   kiem('phiếu giao két: đầu, nhập, bán, hỏng, đếm, lệch đúng', ds.length === 1 && M.dau === 237 && M.nhap === 500 && M.ban === 2 && M.hong === 1 && M.countedQty === 734 && M.lech === 0 && L.dau === 112 && L.ban === 1 && L.countedQty === 107 && L.lech === -4 && L.lanDem === 2, g);

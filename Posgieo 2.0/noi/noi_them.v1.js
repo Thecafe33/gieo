@@ -114,18 +114,20 @@
     const s = await N.st.collection(CFG).where(id, '<', ym).get();
     return stPickConfig(ym, s.docs.map(x => ({ id: x.id, ...x.data() })));
   }
-  // Chụp doanh thu các ngày đã qua trong tháng (chụp rồi không chụp lại); ngày đọc lỗi thì lượt sau chụp tiếp.
-  async function chup(ym, days, today) {
-    const out = { ...(days || {}) }, moi = {};
+  // Chụp doanh thu các ngày đã qua trong tháng. Ngày đã chụp chỉ đọc lại khi có bill bù / huỷ / sửa (dấu `dau` đổi);
+  // ngày đọc lỗi thì giữ số cũ, lượt sau chụp tiếp và báo «chưa cập nhật».
+  async function chup(ym, days, dau, today) {
+    const out = { ...(days || {}) }, moi = {}, cu = [];
     for (let i = 1; i <= 31; i++) {
       const k = ym + '-' + String(i).padStart(2, '0');
       if (k >= today) break;
-      if (out[k]) continue;
-      try { moi[k] = { ...cong((await N.db.ref('orders_gieogieo/' + duong(k)).once('value')).val()), at: bay().toISOString() }; out[k] = moi[k]; }
-      catch (e) { console.warn('[chỉ tiêu] chưa chụp được ngày', k, e); }
+      const m = (dau || {})[k] || null;
+      if (out[k] && (out[k].dau || null) === m) continue;
+      try { moi[k] = { ...cong((await N.db.ref('orders_gieogieo/' + duong(k)).once('value')).val()), at: bay().toISOString(), ...(m ? { dau: m } : {}) }; out[k] = moi[k]; }
+      catch (e) { cu.push(k); console.warn('[chỉ tiêu] chưa chụp được ngày', k, e); }
     }
     if (Object.keys(moi).length) await N.st.collection(NGAY).doc(ym).set({ days: moi }, { merge: true }).catch(e => console.warn('[chỉ tiêu] ghi số chụp', e));
-    return out;
+    return { days: out, cu };
   }
   function tienDo() {
     if (!C || !C.cfg) return null;
@@ -133,7 +135,7 @@
     const dich = Object.values(C.targets || {}).reduce((a, b) => a + b, 0);
     if (!(dich > 0)) return null;
     const nghi = (C.cfg.offDays || []).includes(C.today);
-    return { nghi, ngay: nghi ? null : stPct(homNay, C.targets[C.today] || 0), thang: stPct(thang, dich), so: Number(C.ym.slice(5)) };
+    return { nghi, ngay: nghi ? null : stPct(homNay, C.targets[C.today] || 0), thang: stPct(thang, dich), so: Number(C.ym.slice(5)), cu: (C.cu || []).length };
   }
   function veVien() {
     const chu = document.querySelector('.bnp .chu'), p = tienDo();
@@ -151,8 +153,8 @@
     if (dangNap) return dangNap;
     dangNap = (async () => {
       const [cfg, d] = await Promise.all([docCfg(ym), N.st.collection(NGAY).doc(ym).get()]);
-      const days = cfg ? await chup(ym, d.exists ? (d.data().days || {}) : {}, today) : {};
-      C = { today, ym, cfg, days, targets: stDailyTargets(ym, cfg), at: Date.now() };
+      const x = d.exists ? d.data() : {}, r = cfg ? await chup(ym, x.days || {}, x.dau || {}, today) : { days: {}, cu: [] };
+      C = { today, ym, cfg, days: r.days, cu: r.cu, targets: stDailyTargets(ym, cfg), at: Date.now() };
       veVien();
     })().catch(e => console.warn('[chỉ tiêu] chưa tải được', e)).finally(() => { dangNap = null; });
     return dangNap;
@@ -165,7 +167,8 @@
     const thanh = v => `<div class="ct-thanh${v >= 100 ? ' du' : ''}"><i style="width:${Math.min(100, Math.max(0, v || 0))}%"></i></div>`;
     $('cb-than').insertAdjacentHTML('afterbegin', `<div class="nhan-o">Chỉ tiêu</div>`
       + (p.nghi ? '<div class="ca-phu">Hôm nay là ngày nghỉ.</div>' : `<div class="ct-dong"><span>Hôm nay</span><b>${p.ngay == null ? '—' : p.ngay + '%'}</b></div>${thanh(p.ngay)}`)
-      + `<div class="ct-dong"><span>Tháng ${p.so}</span><b>${p.thang == null ? '—' : p.thang + '%'}</b></div>${thanh(p.thang)}`);
+      + `<div class="ct-dong"><span>Tháng ${p.so}</span><b>${p.thang == null ? '—' : p.thang + '%'}</b></div>${thanh(p.thang)}`
+      + (p.cu ? `<div class="ca-phu">Chưa cập nhật được ${p.cu} ngày có bill sửa — số tháng có thể thiếu.</div>` : ''));
   };
   const moCbTruoc = window.moCb;
   window.moCb = function () { napChiTieu().then(() => { if (!$('o-cb').classList.contains('an')) veCb(); }); moCbTruoc(); };
