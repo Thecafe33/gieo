@@ -1808,5 +1808,5 @@ function _guardMinsSince(iso) {
   if (isNaN(t)) return null;
   return Math.floor((Date.now() - t) / 60000);
 }
-return { POSPrinter, POSTemPrinter, posScanAvailable, posScan, posScanErrorText, startTemConnectionWatchdog, temEnsureConnected, syncPrinterLayoutFromCloud, orderCashAmountPOS, temReprintInfo, logReprint, printAddonReceipt, printAddonLabel, _scanPending, _temPrinterReady, _temSaveIp, _temSyncKeepAlive, _waitForTemReady, _temStatus };
+return { POSPrinter, POSTemPrinter, posScanAvailable, posScan, posScanErrorText, startTemConnectionWatchdog, temEnsureConnected, syncPrinterLayoutFromCloud, orderCashAmountPOS, temReprintInfo, logReprint, printAddonReceipt, printAddonLabel, _scanPending, _temPrinterReady, _temSaveIp, _temSyncKeepAlive, _waitForTemReady, _temStatus, renderTemCanvas };
 };

@@ -42,6 +42,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 4 && /Kiểm hạn dùng/.test(await chu()); i++) {
     const t = await chu(); await p.evaluate(() => (document.querySelector('#ca-cuon [data-giu]') || document.querySelector('#ca-cuon [data-han]')).click()); await kyNeu();
     await p.evaluate(() => { if (!$('o-xn').classList.contains('an')) [...document.querySelectorAll('#o-xn button')].find(b => b.textContent.trim() === 'Bỏ đi').click(); });   // bỏ hàng thì hỏi lại
+    if (await cho(() => p.evaluate(() => !$('o-dan').classList.contains('an')), 1200)) { if (!i) await chup('dan_tem'); await p.click('#dan-in'); await p.waitForFunction(() => !$('dan-xong').disabled); await p.click('#dan-xong'); }
     await cho(async () => (await chu()) !== t, 5000); await ngu(300);
   }
   kiem('xử lý xong hạn: tới việc đầu ca', await toi(/Việc đầu ca/), await chu());

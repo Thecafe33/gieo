@@ -1,3 +1,9 @@
+# 24/12 — Quầy mới: sửa 8 góp ý sau khi chủ dự án bấm thử — CHƯA deploy
+- Vỏ sửa bằng `tools/giao_dien_moi/gop_y_24_12.js` (gọi ở cuối `dung_v35.js`): ô PIN xanh có dấu tích sau check-in / check-out; giỏ hàng và các bước sau nó (topping, đá, ly tặng) sát đáy, popup thật vẫn ở giữa; đá chỉ hỏi ly chưa có; tên khách 25px; bill một ly không tách, thêm topping vào thẳng ly đó; topping bổ sung nằm dưới món, màu hồng tím.
+- Gia hạn «Còn dùng được» → hộp «Dán tem gia hạn» (`noi_han.v1.js`): xem tem, In, «Đã dán tem», «để dán sau» → Kho ▸ Tem kho. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`.
+- Sửa kèm (lộ ra khi xem tem): quầy mới chưa nạp thư viện QR nên tem in ra thiếu mã quét → `pos_qr.v1.js` (qrcode-generator 1.4.4, MIT, nguyên văn).
+- Kiểm: `tools/noi_kho/e2e_noi_han.js` (29), `tools/noi_kho/ban_mau/e2e_ban_mau_gop_y.js`.
+
 # 24/12 — Quầy mới: bản bấm thử một file, dữ liệu mẫu (chủ dự án yêu cầu) — KHÔNG phải bản deploy
 - `Posgieo 2.0/chay_thu/quay_moi_dung_thu.html` (sinh bằng `node tools/noi_kho/ban_mau/dong_goi.js`, không sửa tay): mở thẳng từ máy, không mạng, không Firebase thật. Engine3 và lớp nối giữ nguyên; `fb_mau.js` thay Firebase trong trang (áp đúng `rules_thu.json`), `du_lieu.js` = quán mẫu, `khung.js` = nút «Bản thử» + máy in / máy quét giả. Sửa quầy mới xong thì gói lại.
 - Sửa kèm (lỗi thật, lộ ra khi thử): mở thẳng một màn con của Kho lúc khung Kho chưa nối thì danh sách trống mãi → giờ đợi nối xong mới mở (`moKhoMan` trong `noi_vo.v1.js`, `khoSanSang` trong `noi_kho_man.v1.js`).

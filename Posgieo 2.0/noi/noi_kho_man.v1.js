@@ -127,13 +127,41 @@
     const ghiTem = async (id, d) => { try { await UnitEngine.containers.annotate(id, d); return true; } catch (e) { loi(e); return false; } };
     window.printOneStockLabel = async id => { const c = carton(id); if (c) toast(await inMot('printStockLabel', c) ? 'Đã gửi tem ' + c.code : HONG_IN); };
     window.printOnePendingOpenLabel = async id => { const c = carton(id); if (c) toast(await inMot('printOpenLabel', c) ? 'Đã gửi tem mở ' + c.code : HONG_IN); };
-    // Tem gia hạn: in hỏng / rách / rơi thì in lại ở đây, ngay cả khi máy in đã báo xong.
+    // Tem gia hạn chờ dán (chọn «để dán sau» hoặc đóng app giữa chừng): cả nguyên liệu đang mở lẫn lô bán thành phẩm.
+    let loChua = [];
+    const chuaDan = () => D.cartons.filter(c => c.status === 'open' && N.temHan.choDan(c)).map(o => ({ loai: 'item', o, ten: o.itemName, ma: o.code }))
+      .concat(loChua.map(o => ({ loai: 'prep', o, ten: o.prepName, ma: o.batchCode })));
+    const napLo = async () => { loChua = (await fstore.collection('prep_batches_gieogieo').where('status', '==', 'active').get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(b => N.temHan.choDan(b)); };
+    const napTemMo = loadPendingOpenLabels;
+    loadPendingOpenLabels = async function (...a) { try { await napLo(); } catch (e) { console.warn('[tem gia hạn]', e); } return napTemMo.apply(this, a); };
+    const veO = loadKhoScreen;
+    const soO = () => { const el = byId('stockLabelBadge'), n = live().filter(c => c.pending || c.openPending).length + chuaDan().length; el.style.display = n ? 'block' : 'none'; el.textContent = n; };
+    loadKhoScreen = function (...a) { const kq = veO.apply(this, a); if (noi) { soO(); napLo().then(soO).catch(e => console.warn('[tem gia hạn]', e)); } return kq; };
+    window.inTemGiaHan = async i => { const x = chuaDan()[i]; if (x) toast(await N.temHan.in(x.loai, x.o) ? 'Đã gửi tem ' + sachMa(x.ma) + ' — dán xong bấm «Đã dán»' : HONG_IN); };
+    window.daDanGiaHan = motLan(async i => {
+      const x = chuaDan()[i]; if (!x) return;
+      const ds = await N.temHan.daDan(x.loai, x.o.id, N.motNguoi && N.motNguoi());
+      x.o.expiryExtensions = ds; loChua = loChua.filter(b => b !== x.o);
+      toast('Đã ghi nhận dán tem ' + sachMa(x.ma)); renderStockLabelList();
+    });
+    const sachMa = m => String(m || '').replace(/[<>&]/g, '');
+    const NUT = "flex-shrink:0;height:44px;padding:0 14px;border-radius:12px;font-family:'Google Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;";
+    const khoiChoDan = () => { const ds = chuaDan(); return !ds.length ? '' : `<div class="wal-section" id="temGiaHanCho" style="margin:0 0 14px;background:#fff5f5;border:1.5px solid #fecaca;">
+        <div class="wal-section-title" style="color:#991b1b;">Tem gia hạn · còn ${ds.length} chưa dán</div>
+        <div style="font-size:13px;color:#7f1d1d;line-height:1.6;">Hàng đã gia hạn nhưng trên chai / khay vẫn là tem cũ. In, dán đè lên rồi bấm «Đã dán».</div>
+        ${ds.map((x, i) => `<div style="padding:11px 0;border-top:1px solid #fecaca;">
+          <div style="font-weight:700;font-size:16px;color:#111;">${escHtmlPos(x.ten || '')}</div>
+          <div style="font-size:13px;color:#5f6875;margin-bottom:8px;">${escHtmlPos(x.ma || '')} · ${escHtmlPos(stockExpiryLabel(x.o).text || '')}</div>
+          <div style="display:flex;gap:8px;"><button onclick="inTemGiaHan(${i})" style="flex:1;${NUT}background:var(--gd);color:#fff;border:0;">In tem</button>
+            <button onclick="daDanGiaHan(${i})" style="flex:1;${NUT}background:#fff;color:#15803d;border:1.5px solid #15803d;">Đã dán</button></div>
+        </div>`).join('')}</div>`; };
+    // Tem gia hạn đã dán: rách / rơi thì in lại ở đây.
     const temMoGoc = renderOpenLabelPendingSection;
     renderOpenLabelPendingSection = () => {
-      const ds = D.cartons.filter(c => c.status === 'open' && (c.expiryExtensions || []).length && !(c.openLabelNeeded && !c.openLabelPrinted));
-      return temMoGoc() + (ds.length ? `<div class="wal-section" id="temGiaHan" style="margin:0 0 14px;">
+      const ds = D.cartons.filter(c => c.status === 'open' && (c.expiryExtensions || []).length && !N.temHan.choDan(c) && !(c.openLabelNeeded && !c.openLabelPrinted));
+      return khoiChoDan() + temMoGoc() + (ds.length ? `<div class="wal-section" id="temGiaHan" style="margin:0 0 14px;">
         <div class="wal-section-title">Tem gia hạn</div>
-        <div style="font-size:13px;color:#5f6875;line-height:1.6;">Mã đang mở đã gia hạn. Tem hỏng hoặc chưa ra thì in lại.</div>
+        <div style="font-size:13px;color:#5f6875;line-height:1.6;">Mã đang mở đã gia hạn và đã dán tem. Tem rách hoặc rơi thì in lại.</div>
         ${ds.map(c => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #F0EDE6;">
           <div style="min-width:0;"><div style="font-weight:700;font-size:15px;">${escHtmlPos(c.itemName || '')}</div>
             <div style="font-size:13px;color:#5f6875;">${escHtmlPos(c.code || '')} · ${escHtmlPos(stockExpiryLabel(c).text || '')}</div></div>

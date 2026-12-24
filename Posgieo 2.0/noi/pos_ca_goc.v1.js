@@ -71,22 +71,20 @@ function _expSyncCaches(kind, id, patch) {
 async function prepExtendLotPOS(b, who, source) {
   if (b.shelfLifeType === 'endOfDay') throw new Error('Loại hết hạn cuối ngày không được gia hạn');
   const to = expiryExtendTo(b.expiresAt, Date.now());
-  const ext = { at: vnDate().toISOString(), by: who.fullName || '', byId: who.id || '', from: b.expiresAt || null, to, source: source || 'pos' };
+  const ext = { at: vnDate().toISOString(), by: who.fullName || '', byId: who.id || '', from: b.expiresAt || null, to, source: source || 'pos', dan: false };
   await UnitEngine.batches.annotate(b.id, { expiresAt: to, expiryExtensions: firebase.firestore.FieldValue.arrayUnion(ext) });
   const nb = { ...b, expiresAt: to, expiryExtensions: [...(b.expiryExtensions || []), ext] };
   _expSyncCaches('prep', b.id, { expiresAt: to, expiryExtensions: nb.expiryExtensions });
-  try { if (await POSTemPrinter.printPrepBatchLabel(nb, 1) === false) toast('⚠️ Đã gia hạn — chưa in được tem gia hạn, in lại ở màn Chế biến'); else toast('✅ Đã gia hạn tới ' + fmtPrepTime(to) + ' — dán tem gia hạn lên khay'); }
-  catch (e) { toast('⚠️ Đã gia hạn — chưa in được tem gia hạn'); }
+  return nb;
 }
 // ── js/posgieo/pos_expiry.v1.js
 async function nlExtendOpenUnitPOS(c, who, source) {
   const to = expiryExtendTo(c.expiresAt, Date.now());
-  const ext = { at: vnDate().toISOString(), by: who.fullName || '', byId: who.id || '', from: c.expiresAt || null, to, source: source || 'pos' };
+  const ext = { at: vnDate().toISOString(), by: who.fullName || '', byId: who.id || '', from: c.expiresAt || null, to, source: source || 'pos', dan: false };
   await UnitEngine.containers.annotate(c.id, { expiresAt: to, expiryExtensions: firebase.firestore.FieldValue.arrayUnion(ext) });
   const nc = { ...c, expiresAt: to, expiryExtensions: [...(c.expiryExtensions || []), ext] };
   _expSyncCaches('item', c.id, { expiresAt: to, expiryExtensions: nc.expiryExtensions });
-  try { if (await POSTemPrinter.printOpenLabel(nc, 1) === false) toast('⚠️ Đã gia hạn — chưa in được tem gia hạn, in lại ở Kho ▸ Tem kho'); else toast('✅ Đã gia hạn tới ' + fmtPrepTime(to) + ' — dán tem gia hạn lên chai / gói'); }
-  catch (e) { toast('⚠️ Đã gia hạn — chưa in được tem gia hạn, in lại ở Kho ▸ Tem kho'); }
+  return nc;
 }
 // ── js/posgieo/pos_expiry.v1.js
 async function prepDiscardExpiredLotPOS(b, left, who, reason) {

@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const R = path.join(__dirname, '../..');
 const DE = ['POSPrinter', 'POSTemPrinter', 'posScanAvailable', 'posScan', 'posScanErrorText', 'startTemConnectionWatchdog', 'temEnsureConnected',
   'syncPrinterLayoutFromCloud', 'orderCashAmountPOS', 'temReprintInfo', 'logReprint', 'printAddonReceipt', 'printAddonLabel',
-  '_scanPending', '_temPrinterReady', '_temSaveIp', '_temSyncKeepAlive', '_waitForTemReady', '_temStatus'];
+  '_scanPending', '_temPrinterReady', '_temSaveIp', '_temSyncKeepAlive', '_waitForTemReady', '_temStatus', 'renderTemCanvas'];
 // Lớp nối cấp: thông báo, dữ liệu, và những việc dính giao diện.
 const CAP = ['fstore', 'db', 'vnDate', 'toast', 'toastAutoReport', 'orders', 'firebase', 'UnitEngine', 'POS_STORE',
   '_updatePrinterStatusUI', '_updateTemStatusUI', '_updatePrinterQuickStatusUI', '_updateTemAppConnectUI', '_renderTemBridgeDiag',

@@ -117,7 +117,8 @@
     gio.push({ k: 'q' + (++seq), id: m.id, ten: m.ten, size, gia: 0, sl: 1, tops: [], ice: [], daChon: true, freeXong: true, tang: quaKieu });
     dongLop('o-qua'); toast((quaKieu === 'tem' ? 'Đã đổi ly miễn phí: ' : 'Đã thêm ly tặng: ') + m.ten + ' ' + size);
     veMenu(); veTT();
-    if (quaKieu === 'km') setTimeout(() => conQuaKm() ? moQua('km') : kiemTangTp(), 260);   // còn lượt thì hỏi tiếp, hết mới hỏi topping
+    const km = quaKieu === 'km';                             // hỏi đá ly vừa tặng → còn lượt thì hỏi tiếp, hết mới hỏi topping
+    setTimeout(() => hoiDaQua(km ? () => setTimeout(() => conQuaKm() ? moQua('km') : kiemTangTp(), 260) : null), 260);
   };
 
   // ── Giảm giá theo số ly (không cộng cùng ly tặng — như POS) ─────────────

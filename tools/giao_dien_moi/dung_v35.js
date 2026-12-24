@@ -65,5 +65,6 @@ chenTruoc('&lt;script&gt;', '&lt;script src="../noi/gio_vn.v1.js"&gt;&lt;/script
 s = s.split('new Date(').join('vnDate(');
 // ── Đếm / cân mù + ô PIN ở khung Kho (24/12): giấu số sổ, che PIN, cho lớp nối gán người ký khi chỉ một người trong ca. ──
 s = require('../noi_kho/che_so_kho.js').khung(s);
+s = require('./gop_y_24_12.js').vo(s);
 fs.writeFileSync(path.join(D, 'thu_posgieo_moi_v35.html'), s);
 console.log('thu_posgieo_moi_v35.html');

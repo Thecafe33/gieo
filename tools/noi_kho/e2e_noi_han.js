@@ -106,15 +106,23 @@ const DU_LIEU = () => {
   const the = (ma, giu) => p.evaluate(([ma, giu]) => { const t = [...document.querySelectorAll('#ca-cuon .the')].find(x => x.innerText.includes(ma)), n = t.querySelector(giu ? '[data-giu]' : '[data-han]:not([data-giu])'); if (n) n.click(); return !!n; }, [ma, giu]);
   kiem('loại hết hạn cuối ngày: chỉ có «Bỏ đi»', await p.evaluate(() => { const t = [...document.querySelectorAll('#ca-cuon .the')].find(x => x.innerText.includes('NGAY')); return !t.querySelector('[data-giu]') && !!t.querySelector('[data-han]'); }));
 
+  // Hộp «Dán tem gia hạn»: bấm in → «Đã dán tem» mới sáng; hoặc để dán sau.
+  const hop = () => cho(() => p.evaluate(() => !$('o-dan').classList.contains('an') && !!$('dan-in').onclick));
+  const dan = async () => { await hop(); await bam('#dan-in'); await cho(() => p.evaluate(() => !$('dan-xong').disabled)); await bam('#dan-xong'); return cho(() => p.evaluate(() => !$('dan-xong').onclick)); };
+  const coQr = () => p.evaluate(() => { const c = document.querySelector('#dan-tem canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height * .42).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 90) n++; return n; });
   const gan24 = iso => Math.abs(Date.parse(iso) - Date.now() - 24 * 3600000) < 120000;
   await the('SA', true); await pin('1111');
   await cho(async () => gan24((await doc('stock_containers_gieogieo', 'SA')).expiresAt));
   const sa = await doc('stock_containers_gieogieo', 'SA');
   kiem('nguyên liệu «Còn dùng được»: thêm 24 giờ từ bây giờ, ghi ai xác nhận', gan24(sa.expiresAt) && sa.expiryExtensions.length === 1 && sa.expiryExtensions[0].by === 'Lan Thử' && sa.status === 'open', sa);
-  await cho(() => p.evaluate(() => INTEM.length === 1));
-  kiem('nguyên liệu: tự in tem mới mang hạn mới', await p.evaluate(h => INTEM.length === 1 && INTEM[0][0] === 'printOpenLabel' && INTEM[0][1] === 'SA' && INTEM[0][2] === h && INTEM[0][3] === 1, sa.expiresAt), await p.evaluate(() => INTEM));
+  await hop();
+  kiem('mở hộp dán tem: chưa in thì chưa xác nhận dán được, đánh dấu «chưa dán»', await p.evaluate(() => INTEM.length === 0 && $('dan-xong').disabled) && sa.expiryExtensions[0].dan === false, sa);
+  kiem('tem xem trước có mã QR để quét', await coQr() > 400, await coQr());
+  await chup('hop_dan_tem');
+  kiem('in rồi bấm «Đã dán tem»: ghi ai dán, lúc nào', await dan() && await cho(async () => { const e = (await doc('stock_containers_gieogieo', 'SA')).expiryExtensions; return e.length === 1 && e[0].dan === true && e[0].danBoi === 'Lan Thử' && !!e[0].danLuc && e[0].to === sa.expiresAt; }), (await doc('stock_containers_gieogieo', 'SA')).expiryExtensions);
+  kiem('nguyên liệu: tem mới mang hạn mới, in đúng một lần', await p.evaluate(h => INTEM.length === 1 && INTEM[0][0] === 'printOpenLabel' && INTEM[0][1] === 'SA' && INTEM[0][2] === h && INTEM[0][3] === 1, sa.expiresAt), await p.evaluate(() => INTEM));
   await cho(async () => !/SA/.test(await chu()));
-  await the('CU', true); await pin('2222');
+  await the('CU', true); await pin('2222'); await dan();
   await cho(() => p.evaluate(() => INTEM.length === 2));
   const cu = await doc('prep_batches_gieogieo', 'cu');
   kiem('bán thành phẩm: cũng gia hạn 24 giờ và in tem lô mới', gan24(cu.expiresAt) && cu.expiryExtensions[0].by === 'Minh Thử' && await p.evaluate(h => INTEM[1][0] === 'printPrepBatchLabel' && INTEM[1][1] === 'CU' && INTEM[1][2] === h, cu.expiresAt), [cu, await p.evaluate(() => INTEM)]);
@@ -138,10 +146,12 @@ const DU_LIEU = () => {
   await go('#cin-pin', '2222'); await nutChu('Check-out'); await toiMan(/Còn hàng đã quá hạn/);
   await p.evaluate(() => { MAYIN = false; });
   await the('SB', true); await pin('2222');
-  await cho(async () => /in lại ở Kho ▸ Tem kho/.test(await loiBao()));
+  await hop(); await bam('#dan-in');
+  await cho(() => p.evaluate(() => /Chưa in được/.test($('dan-bao').textContent)));
   const sb = await doc(TEM, 'SB');
-  kiem('máy in hỏng: vẫn lưu gia hạn, lời báo chỉ chỗ in lại', gan24(sb.expiresAt) && sb.expiryExtensions[0].source === 'pos_checkout' && /in lại ở Kho ▸ Tem kho/.test(await loiBao()) && await p.evaluate(() => INTEM.length === 2), [sb, await loiBao()]);
-  await cho(async () => !/SB/.test(await chu()));
+  kiem('máy in hỏng: gia hạn vẫn lưu, báo chưa in được, không cho bấm «Đã dán»', gan24(sb.expiresAt) && sb.expiryExtensions[0].source === 'pos_checkout' && await p.evaluate(() => /Chưa in được/.test($('dan-bao').textContent) && $('dan-xong').disabled && INTEM.length === 2), [sb, await p.evaluate(() => $('dan-bao').textContent)]);
+  await bam('#dan-sau');
+  kiem('«Để dán sau»: vẫn nhớ là chưa dán, làm tiếp việc đang dở', await cho(async () => !/SB/.test(await chu())) && (await doc(TEM, 'SB')).expiryExtensions[0].dan === false);
   await the('XA', false); await pin('2222');
   kiem('xử lý xong thì tự check-out, không phải bấm lại', await cho(async () => await ca2('e2') === 0) && (await doc(LO, 'xa')).status !== 'active' && await ca2('e1') === 1, await chu());
 
@@ -149,12 +159,15 @@ const DU_LIEU = () => {
   await p.evaluate(() => { MAYIN = true; moKhoMan('openStockUseScreen'); });
   await cho(() => p.evaluate(() => { try { return $('warehouse').contentWindow.eval("cartons.some(c => c.code === 'SB' && (c.expiryExtensions || []).length)"); } catch (e) { return false; } }), 20000);
   await p.evaluate(() => moKhoMan('openStockLabelScreen'));
-  await cho(() => p.evaluate(() => { try { return !!$('warehouse').contentDocument.getElementById('temGiaHan'); } catch (e) { return false; } }), 20000);
-  const khoi = () => p.evaluate(() => $('warehouse').contentDocument.getElementById('temGiaHan')?.innerText || '');
-  kiem('Tem kho: có mục «Tem gia hạn» gồm đúng các mã nguyên liệu đã gia hạn', /SA/.test(await khoi()) && /SB/.test(await khoi()) && (await khoi()).match(/In lại tem/g).length === 2, await khoi());
+  await cho(() => p.evaluate(() => { try { return !!$('warehouse').contentDocument.getElementById('temGiaHanCho'); } catch (e) { return false; } }), 20000);
+  const khoi = id => p.evaluate(id => $('warehouse').contentDocument.getElementById(id)?.innerText || '', id);
+  const bamKho = (id, chu) => p.evaluate(([id, chu]) => [...$('warehouse').contentDocument.querySelectorAll('#' + id + ' button')].find(b => b.textContent.trim() === chu).click(), [id, chu]);
+  kiem('Tem kho: mã để dán sau nằm ở mục chờ dán, mã đã dán ở mục in lại', /SB/.test(await khoi('temGiaHanCho')) && !/SA|CU/.test(await khoi('temGiaHanCho')) && /SA/.test(await khoi('temGiaHan')) && !/SB/.test(await khoi('temGiaHan')), [await khoi('temGiaHanCho'), await khoi('temGiaHan')]);
   if (process.env.ANH_DIR) { await ngu(500); await p.screenshot({ path: process.env.ANH_DIR + '/tem_gia_han.png' }); }
-  await p.evaluate(() => { const b = [...$('warehouse').contentDocument.querySelectorAll('#temGiaHan button')].find(b => b.parentNode.innerText.includes('SB')); b.click(); });
-  kiem('in lại: đúng hạn mới, đúng lần gia hạn, không gia hạn thêm', await cho(() => p.evaluate(() => INTEM.length === 3)) && await p.evaluate(h => INTEM[2][0] === 'printOpenLabel' && INTEM[2][1] === 'SB' && INTEM[2][2] === h && INTEM[2][3] === 1, sb.expiresAt) && (await doc(TEM, 'SB')).expiresAt === sb.expiresAt, await p.evaluate(() => INTEM));
+  await bamKho('temGiaHanCho', 'In tem');
+  kiem('in ở Tem kho: đúng hạn mới, không gia hạn thêm', await cho(() => p.evaluate(() => INTEM.length === 3)) && await p.evaluate(h => INTEM[2][0] === 'printOpenLabel' && INTEM[2][1] === 'SB' && INTEM[2][2] === h && INTEM[2][3] === 1, sb.expiresAt) && (await doc(TEM, 'SB')).expiresAt === sb.expiresAt, await p.evaluate(() => INTEM));
+  await ngu(300); await bamKho('temGiaHanCho', 'Đã dán');
+  kiem('bấm «Đã dán»: rời mục chờ, ghi vào mã', await cho(async () => (await doc(TEM, 'SB')).expiryExtensions[0].dan === true && !(await khoi('temGiaHanCho')) && /SB/.test(await khoi('temGiaHan'))), [await doc(TEM, 'SB'), await khoi('temGiaHanCho')]);
   await p.evaluate(async () => { const w = $('warehouse').contentWindow; await w.openPrepBatchScreen(); await w.loadPrepBatchesPOS(); w.printPrepBatchLabelNow('cu'); });
   kiem('lô bán thành phẩm: in lại ở màn Chế biến cũng ra hạn mới', await cho(() => p.evaluate(() => INTEM.length === 4)) && await p.evaluate(h => INTEM[3][1] === 'CU' && INTEM[3][2] === h, cu.expiresAt), await p.evaluate(() => INTEM));
 
@@ -175,7 +188,7 @@ const DU_LIEU = () => {
   await cho(async () => !!(await phieu()));
   kiem('câu trả lời ghi đúng người giao két', Object.values((await phieu()).checkoutAnswers).map(a => a.employeeId + a.choice).join() === 'e1sub:prep:pearl', await phieu());
   kiem('trả lời xong thì hỏi tiếp hàng quá hạn, người giao chưa ra ca', await toiMan(/Còn hàng đã quá hạn/) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1, await chu());
-  await the('CU', true); await pin('1111');
+  await the('CU', true); await pin('1111'); await dan();
   kiem('giao két: xử lý xong thì người giao tự check-out', await cho(async () => await ca2('e1') === 0) && await ca2('e2') === 1, await chu());
 
   // Người cuối kết ca (một mình: không hỏi PIN). Nguyên liệu «Bỏ đi» → báo hết ở Kho → quay lại làm tiếp.

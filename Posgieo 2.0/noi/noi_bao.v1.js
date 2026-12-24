@@ -103,9 +103,8 @@
       if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', 'ban');
       if (!giu && N.motNguoi() && !await N.hoiLai('Bỏ ' + sach(x.name) + '?', 'Mã ' + sach(x.code) + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;
       N.xinKy(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', true, chay(async e => {
-        if (x.kind === 'item') await P.nlExtendOpenUnitPOS(x.ref, e, 'pos_soon');
-        else if (giu) await P.prepExtendLotPOS(x.ref, e, 'pos_soon');
-        else await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được');
+        if (giu) return N.giaHan(x, e, 'pos_soon', chay(async () => { await napHan(); await hanRanh(); }));
+        await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được');
         await napHan(); await hanRanh();
       }));
     }; });

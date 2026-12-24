@@ -166,6 +166,7 @@
   }
   const pinO = () => {
     const v = $('cin-pin').value, e = empTheoPin(v);
+    if (!v && cinHien()) { cinMo(); return null; }
     if (!e) { $('cin-loi').textContent = v ? 'Sai mã PIN nhân viên' : 'Nhập mã PIN nhân viên'; rungO($('cin-o')); }
     return e;
   };
@@ -175,7 +176,7 @@
     if (dangCa(e)) return void ($('cin-loi').textContent = 'Bạn đã check-in rồi, chưa check-out lần trước');
     if (C.caNay.filter(s => s.employeeId === e.id).length >= 2) return void ($('cin-loi').textContent = 'Đã đạt tối đa 2 lần check-in/check-out trong hôm nay');
     await vao(e);
-    veThe(); veCa(); toast('Đã check-in · ' + e.ten);
+    cinBao(e.ten); veThe(); veCa();
   });
   const checkOutThat = chay(async () => {
     const e = pinO(); if (!e) return;
@@ -192,7 +193,7 @@
   async function raHan(e) {
     await napCaNay();
     if (dangCa(e)) await ra(e);
-    veThe(); veCa(); toast('Đã check-out · ' + e.ten);
+    cinBao(e.ten, true); veThe(); veCa();
   }
   const kiemHanRoiRa = async e => { if (!await hoiHanRa(chay(() => kiemHanRoiRa(e)))) await raHan(e); };
 
@@ -343,12 +344,17 @@
     if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', hanRa ? 'hanra' : 'dau');   // mã nguyên liệu: báo hết như POS
     if (!giu && nguoiKy() && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
     kyNv(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
-      if (x.kind === 'item') await P.nlExtendOpenUnitPOS(x.ref, e, nguon);
-      else if (giu) await P.prepExtendLotPOS(x.ref, e, nguon);
-      else await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (' + (hanRa ? 'trước check-out' : 'kiểm đầu ca') + ')');
+      if (giu) return N.giaHan(x, e, nguon, chay(veHan));
+      await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (' + (hanRa ? 'trước check-out' : 'kiểm đầu ca') + ')');
       await veHan();
     });
   }
+
+  // Gia hạn ghi ngay (đã có người ký), rồi mở hộp in / dán tem; đóng hộp mới làm tiếp `sau`. Không giữ khoá trong lúc dán.
+  N.giaHan = async (x, e, nguon, sau) => {
+    const o = await (x.kind === 'item' ? P.nlExtendOpenUnitPOS : P.prepExtendLotPOS)(x.ref, e, nguon);
+    N.temHan.mo(x.kind, o, e).then(sau);
+  };
 
   async function dauCaThat(n) {
     if (n === 1) return caMo();
