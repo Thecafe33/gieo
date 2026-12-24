@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Dọn dữ liệu hệ cũ</title>
+<!-- [DỌN-HỆ-CŨ 24/12] Trang độc lập, không app nào nạp. Xoá phần dữ liệu Gieo mà engine3 / hệ mới không còn đọc.
+     Thứ tự bắt buộc: quét → tải bản sao lưu → xoá. Danh sách được xoá viết cứng trong NHOM bên dưới.
+     Thử với Firebase giả lập: thêm ?kho=emu (&fs=cổng). Kiểm: tools/don_cu/e2e_don_du_lieu.js -->
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--g:#006241;--bg:#f4f5f3;--card:#fff;--line:#e3e5e1;--text:#111;--muted:#6b706b;--err:#b42318;--errbg:#fef3f2;--warn:#8a4b0f;--warnbg:#fff7e6}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:20px 14px 60px;line-height:1.5}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:22px}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:15px;margin-bottom:8px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:8px 0 4px}
+input[type=text],input[type=email],input[type=password],input[type=date],select,input[type=file]{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 16px;background:var(--g);color:#fff;cursor:pointer;width:100%;margin-top:10px}
+button.do{background:var(--err)}
+button.vien{background:#fff;color:var(--g);border:1.5px solid var(--g)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.nhom{border:1.5px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.tich{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.tich input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--g)}
+.nhom b{display:block;font-size:15px}
+.nhom small{display:block;color:var(--muted);font-size:12.5px}
+.muc{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:6px 0 0 30px}
+.muc span:last-child{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.hop{border-radius:12px;padding:11px 13px;font-size:13px;margin-top:10px}
+.hop.warn{background:var(--warnbg);color:var(--warn)}
+.hop.err{background:var(--errbg);color:var(--err);font-weight:600}
+.hop.ok{background:#eaf6ef;color:var(--g);font-weight:600}
+#log{font-size:12.5px;color:var(--muted);white-space:pre-wrap;margin-top:10px;max-height:220px;overflow:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dọn dữ liệu hệ cũ</h1>
+  <p class="sub">Xoá phần dữ liệu Gieo Gieo mà hệ mới không còn đọc. Xoá rồi chỉ lấy lại được từ bản sao lưu tải ở bước 2.</p>
+
+  <div class="card" id="dang-nhap" hidden>
+    <h2>Đăng nhập tài khoản quản lý</h2>
+    <label class="f" for="email">Email</label><input id="email" type="email" autocomplete="username">
+    <label class="f" for="mk">Mật khẩu</label><input id="mk" type="password" autocomplete="current-password">
+    <button id="btn-dn">Đăng nhập</button>
+  </div>
+
+  <div id="than" hidden>
+    <div class="card">
+      <h2>1. Quét</h2>
+      <label class="f" for="quan">Cửa hàng</label><select id="quan"></select>
+      <div id="ds-nhom" style="margin-top:12px"></div>
+      <div id="o-moc">
+        <label class="f" for="moc">Dòng theo bill: chỉ xoá dòng của ngày TRƯỚC</label><input type="date" id="moc">
+        <small class="sub">Phải cách hôm nay ít nhất <span id="so-ngay"></span> ngày, vì hệ mới còn nhìn lại khoảng đó.</small>
+      </div>
+      <button id="btn-quet">Quét thử (không xoá gì)</button>
+      <div id="chan" class="hop err" hidden></div>
+    </div>
+
+    <div class="card" id="the-luu" hidden>
+      <h2>2. Tải bản sao lưu</h2>
+      <p id="tong" class="sub"></p>
+      <button class="vien" id="btn-luu">Tải bản sao lưu về máy</button>
+    </div>
+
+    <div class="card" id="the-xoa" hidden>
+      <h2>3. Xoá</h2>
+      <label class="tich"><input type="checkbox" id="da-ngung"><span>Tôi đã ngừng dùng <b style="display:inline">posgieo</b> và <b style="display:inline">quanlygieo</b> cũ trên mọi máy, và đã mở thấy file sao lưu trong máy.</span></label>
+      <label class="f" for="go">Gõ XOA để mở nút</label><input type="text" id="go" autocomplete="off">
+      <button class="do" id="btn-xoa" disabled>Xoá vĩnh viễn</button>
+    </div>
+
+    <div class="card">
+      <h2>Khôi phục từ bản sao lưu</h2>
+      <input type="file" id="tep" accept="application/json,.json">
+      <button class="vien" id="btn-khoi" disabled>Ghi lại dữ liệu trong file</button>
+    </div>
+    <div id="kq"></div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const QUAN_GOC = 'gg01';          // quán này giữ nguyên tên bảng; quán khác thêm __{mã} (data_access)
+const GIU_NGAY = 90;              // engine3 nhìn lại tối đa 90 ngày
+const APP_CU_NGAY = 7;            // có dòng bán kiểu cũ trong 7 ngày → app cũ còn bán
+const LO = 400;                   // một lượt ghi Firestore
+const TRANG = 500;                // một lượt đọc
+
+// DANH SÁCH ĐƯỢC XOÁ — viết cứng. chung = bảng dùng cho cả chuỗi (không thêm hậu tố quán).
+const NHOM = [
+  { id: 'quay', ten: 'Quầy và châm hàng', mac: true,
+    mo: 'Cả quán là một kho: không còn tồn quầy, không châm hàng, không đếm quầy lúc giao ca.',
+    muc: [
+      { id: 'truong_quay', kieu: 'truong', bang: 'inventory_items_gieogieo', truong: ['locationStock', 'unrefilledConsumption', 'refillUncertain'], ten: 'Số tồn quầy ghi trên nguyên liệu' },
+      { id: 'refill_rules', kieu: 'bang', bang: 'refill_rules_gieogieo', ten: 'Quy tắc châm hàng' },
+      { id: 'storage_locations', kieu: 'bang', bang: 'storage_locations_gieogieo', ten: 'Vị trí kho và quầy' },
+      { id: 'handover_counts', kieu: 'bang', bang: 'handover_counts_gieogieo', ten: 'Phiếu đếm quầy lúc giao ca' }
+    ] },
+  { id: 'tem', ten: 'Dấu vết lúc chuyển sang tem', mac: true,
+    mo: 'Số tồn trước ngày dán tem, đã không còn được tính vào tồn từ lâu.',
+    muc: [{ id: 'truong_tem', kieu: 'truong', bang: 'inventory_items_gieogieo', truong: ['untrackedBase', 'temCutoverAt', 'temCutoverSnapshot'], ten: 'Ghi chú chuyển tem trên nguyên liệu' }] },
+  { id: 'bill', ten: 'Dòng sổ kho ghi theo từng bill', mac: false, canMoc: true,
+    mo: 'Engine3 tính thẳng từ bill, không ghi các dòng này nữa. Bill, dòng nhập hàng, nấu mẻ, hao hụt, kiểm kho đều giữ. Xuất dữ liệu của ngày đã xoá sẽ không còn cột tiêu thụ khi bán.',
+    muc: [
+      { id: 'dong_nl', kieu: 'dong_ban', bang: 'stock_transactions_gieogieo', cot: 'itemId', giua: '_ing_', ten: 'Dòng trừ nguyên liệu khi bán' },
+      { id: 'dong_btp', kieu: 'dong_ban', bang: 'prep_transactions_gieogieo', cot: 'prepId', giua: '_prep_', ten: 'Dòng trừ bán thành phẩm khi bán' },
+      { id: 'vet_bill', kieu: 'vet', bang: 'order_stock_traces_gieogieo', ten: 'Vết bill lấy từ tem nào' }
+    ] },
+  { id: 'bo', ten: 'Tính năng cũ đã bỏ', mac: false,
+    mo: 'Hệ mới không có các tính năng này và manage không đọc.',
+    muc: [
+      { id: 'cashfund', kieu: 'bang', bang: 'cashfund_gieogieo', ten: 'Quỹ tiền mặt kiểu cũ' },
+      { id: 'checklist_logs', kieu: 'bang', bang: 'checklist_activity_logs_gieogieo', ten: 'Nhật ký bấm việc trong ca' },
+      { id: 'shift_workflows', kieu: 'bang', bang: 'shift_workflows_gieogieo', ten: 'Tiến trình ca kiểu cũ' },
+      { id: 'staff_notes', kieu: 'bang', bang: 'staff_notes_gieogieo', ten: 'Nhắc nhở nhân viên' },
+      { id: 'note_reasons', kieu: 'bang', bang: 'note_reasons_gieogieo', chung: true, ten: 'Lý do nhắc nhở (cả chuỗi)' },
+      { id: 'ac_cache', kieu: 'bang', bang: 'customer_ac_cache_gieogieo', chung: true, ten: 'Bản tạm gợi ý số điện thoại (cả chuỗi)' }
+    ] }
+];
+
+const q = new URLSearchParams(location.search);
+const THU = q.get('kho') === 'emu';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const so = n => Number(n || 0).toLocaleString('vi-VN');
+const ngayVN = lui => new Date(Date.now() + 7 * 3600000 - lui * 86400000).toISOString().slice(0, 10);
+const log = s => { const e = $('log'); e.textContent += s + '\n'; e.scrollTop = e.scrollHeight; };
+const hop = (cls, chu) => { $('kq').innerHTML = `<div class="hop ${cls}">${esc(chu)}</div>`; };
+
+firebase.initializeApp(THU ? { projectId: 'demo-gieo', apiKey: 'demo' } : {
+  apiKey: 'AIzaSyCNh1-16gYZ0P30Fkd-2tB-O89PXkPX9Lc', authDomain: 'the-cafe-33.firebaseapp.com', projectId: 'the-cafe-33' });
+const db = firebase.firestore();
+const XOA_TRUONG = firebase.firestore.FieldValue.delete();
+
+const ten = (m, quan) => (m.chung || quan === QUAN_GOC) ? m.bang : m.bang + '__' + quan;
+const theoMa = firebase.firestore.FieldPath.documentId();
+
+// Đọc hết một truy vấn theo trang.
+async function docHet(truyVan, nhan) {
+  let cuoi = null, tong = 0;
+  for (;;) {
+    let t = truyVan.limit(TRANG); if (cuoi) t = t.startAfter(cuoi);
+    const s = await t.get();
+    s.docs.forEach(nhan); tong += s.size;
+    if (s.size < TRANG) return tong;
+    cuoi = s.docs[s.docs.length - 1];
+  }
+}
+
+// Dòng trừ kho do BÁN ghi: mã dòng = mã bill + _ing_/_prep_ + mã món. Dòng nấu mẻ có mã tự sinh nên không khớp.
+const laDongBan = (id, x, m) => x.type === 'CONSUMPTION' && !x.wasteKind && !x.prepRecon && !!x.referenceId && id === x.referenceId + m.giua + x[m.cot];
+
+async function appCuConBan(quan) {
+  const m = NHOM.find(n => n.id === 'bill').muc[0];
+  let cuoi = null;
+  const goc = db.collection(ten(m, quan)).where('businessDate', '>=', ngayVN(APP_CU_NGAY)).orderBy('businessDate', 'desc');
+  for (;;) {
+    let t = goc.limit(TRANG); if (cuoi) t = t.startAfter(cuoi);
+    const s = await t.get();
+    const thay = s.docs.find(d => laDongBan(d.id, d.data(), m));
+    if (thay) return thay.data().businessDate;
+    if (s.size < TRANG) return null;
+    cuoi = s.docs[s.docs.length - 1];
+  }
+}
+
+async function quetMuc(m, quan, moc) {
+  const bang = ten(m, quan), goc = db.collection(bang), ra = [];
+  if (m.kieu === 'bang') await docHet(goc.orderBy(theoMa), d => ra.push({ id: d.id, data: d.data() }));
+  else if (m.kieu === 'truong') await docHet(goc.orderBy(theoMa), d => {
+    const x = d.data(), giu = {};
+    m.truong.forEach(f => { if (x[f] !== undefined) giu[f] = x[f]; });
+    if (Object.keys(giu).length) ra.push({ id: d.id, data: giu });
+  });
+  else if (m.kieu === 'vet') await docHet(goc.where('createdAt', '<', moc).orderBy('createdAt'), d => ra.push({ id: d.id, data: d.data() }));
+  else {
+    const bill = new Set(), hoan = [];
+    await docHet(goc.where('businessDate', '<', moc).orderBy('businessDate'), d => {
+      const x = d.data();
+      if (laDongBan(d.id, x, m)) { ra.push({ id: d.id, data: x }); bill.add(String(x.referenceId)); }
+      else if (x.reversal === true && d.id.startsWith('reversal_') && d.id.endsWith(m.giua + x[m.cot])) hoan.push({ id: d.id, data: x });
+    });
+    // Dòng hoàn của bill đã huỷ đi cùng dòng bán của nó, không để lại số âm trơ trọi.
+    hoan.filter(h => bill.has(String(h.data.referenceId))).forEach(h => ra.push(h));
+  }
+  return { muc: m.id, kieu: m.kieu, bang, docs: ra };
+}
+
+let BAN_QUET = null, DA_LUU = false;
+
+function quenQuet() {
+  BAN_QUET = null; DA_LUU = false;
+  $('the-luu').hidden = $('the-xoa').hidden = true;
+  $('chan').hidden = true; $('go').value = ''; $('da-ngung').checked = false; capNhatNut();
+  document.querySelectorAll('.muc span:last-child').forEach(e => { e.textContent = '—'; });
+}
+
+function chon() {
+  return NHOM.filter(n => $('n-' + n.id).checked);
+}
+
+async function quet() {
+  quenQuet(); $('kq').innerHTML = ''; $('log').textContent = '';
+  const quan = $('quan').value, moc = $('moc').value, nhom = chon();
+  if (!nhom.length) return hop('err', 'Chưa tích nhóm nào.');
+  if (nhom.some(n => n.canMoc) && !(moc && moc <= ngayVN(GIU_NGAY))) return hop('err', `Mốc ngày phải từ ${ngayVN(GIU_NGAY)} trở về trước.`);
+  $('btn-quet').disabled = true;
+  try {
+    log('Kiểm app cũ còn bán không…');
+    const conBan = await appCuConBan(quan);
+    const ket = [];
+    for (const n of nhom) for (const m of n.muc) {
+      log('Đọc ' + m.ten + '…');
+      const r = await quetMuc(m, quan, moc);
+      ket.push(r);
+      $('so-' + m.id).textContent = so(r.docs.length) + (m.kieu === 'truong' ? ' nguyên liệu' : ' dòng');
+    }
+    const tong = ket.reduce((s, r) => s + r.docs.length, 0);
+    log('Quét xong.');
+    if (conBan) {
+      $('chan').hidden = false;
+      $('chan').textContent = `Đang khoá xoá: app bán cũ còn trừ kho (dòng gần nhất ngày ${conBan}). Ngừng posgieo cũ rồi quét lại sau ${APP_CU_NGAY} ngày.`;
+      return;
+    }
+    if (!tong) return hop('ok', 'Không còn gì để dọn trong các nhóm đã chọn.');
+    BAN_QUET = { tao: new Date().toISOString(), quan, moc, muc: ket.filter(r => r.docs.length) };
+    $('tong').textContent = so(tong) + ' mục sẽ bị xoá.';
+    $('the-luu').hidden = false;
+  } catch (e) {
+    hop('err', 'Không quét được: ' + (e.message || e));
+  } finally { $('btn-quet').disabled = false; }
+}
+
+// Firestore Timestamp không tự thành JSON — đánh dấu để khôi phục đúng kiểu.
+function dongGoi(v) {
+  if (v && typeof v.toMillis === 'function') return { __ts: [v.seconds, v.nanoseconds] };
+  if (Array.isArray(v)) return v.map(dongGoi);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dongGoi(x)]));
+  return v;
+}
+function moGoi(v) {
+  if (v && typeof v === 'object' && Array.isArray(v.__ts)) return new firebase.firestore.Timestamp(v.__ts[0], v.__ts[1]);
+  if (Array.isArray(v)) return v.map(moGoi);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, moGoi(x)]));
+  return v;
+}
+
+function taiBanLuu() {
+  if (!BAN_QUET) return;
+  const b = BAN_QUET, phan = [`{"loai":"don_du_lieu_cu","tao":${JSON.stringify(b.tao)},"quan":${JSON.stringify(b.quan)},"moc":${JSON.stringify(b.moc)},"muc":[`];
+  b.muc.forEach((r, i) => {
+    phan.push((i ? ',' : '') + `{"muc":${JSON.stringify(r.muc)},"kieu":${JSON.stringify(r.kieu)},"bang":${JSON.stringify(r.bang)},"docs":[`);
+    r.docs.forEach((d, j) => phan.push((j ? ',' : '') + JSON.stringify({ id: d.id, data: dongGoi(d.data) })));
+    phan.push(']}');
+  });
+  phan.push(']}');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(phan, { type: 'application/json' }));
+  a.download = `sao_luu_he_cu_${b.quan}_${b.tao.slice(0, 19).replace(/[:T]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  DA_LUU = true; $('the-xoa').hidden = false; capNhatNut();
+}
+
+function capNhatNut() {
+  $('btn-xoa').disabled = !(BAN_QUET && DA_LUU && $('da-ngung').checked && $('go').value.trim().toUpperCase() === 'XOA');
+}
+
+async function theoLo(docs, ghi, nhan) {
+  for (let i = 0; i < docs.length; i += LO) {
+    const lo = db.batch();
+    docs.slice(i, i + LO).forEach(d => ghi(lo, d));
+    await lo.commit();
+    log(`${nhan}: ${so(Math.min(i + LO, docs.length))}/${so(docs.length)}`);
+  }
+}
+
+async function xoa() {
+  const b = BAN_QUET;
+  if (!b || $('btn-xoa').disabled) return;
+  $('btn-xoa').disabled = true; $('btn-quet').disabled = true;
+  try {
+    const conBan = await appCuConBan(b.quan);
+    if (conBan) throw new Error(`app bán cũ vừa trừ kho ngày ${conBan} — không xoá gì`);
+    for (const r of b.muc) {
+      const m = NHOM.flatMap(n => n.muc).find(x => x.id === r.muc), goc = db.collection(r.bang);
+      if (r.kieu === 'truong') {
+        const boTruong = Object.fromEntries(m.truong.map(f => [f, XOA_TRUONG]));
+        await theoLo(r.docs, (lo, d) => lo.update(goc.doc(d.id), boTruong), m.ten);
+      } else await theoLo(r.docs, (lo, d) => lo.delete(goc.doc(d.id)), m.ten);
+    }
+    quenQuet(); hop('ok', 'Đã xoá xong. Giữ file sao lưu ở nơi an toàn.');
+  } catch (e) {
+    quenQuet(); hop('err', 'Dừng giữa chừng: ' + (e.message || e) + '. Phần đã xoá nằm trong file sao lưu; quét lại để xem còn gì.');
+  } finally { $('btn-quet').disabled = false; }
+}
+
+// Khôi phục: chỉ nhận đúng các bảng và trường trong NHOM — file lạ không ghi được vào chỗ khác.
+function kiemBanLuu(b) {
+  if (!b || b.loai !== 'don_du_lieu_cu' || !Array.isArray(b.muc)) throw new Error('đây không phải file sao lưu của trang này');
+  const moi = NHOM.flatMap(n => n.muc);
+  b.muc.forEach(r => {
+    const m = moi.find(x => x.id === r.muc);
+    if (!m || r.kieu !== m.kieu || r.bang !== ten(m, b.quan) || !Array.isArray(r.docs)) throw new Error('file có mục lạ: ' + (r && r.bang));
+    if (r.kieu === 'truong' && r.docs.some(d => Object.keys(d.data).some(f => !m.truong.includes(f)))) throw new Error('file có trường lạ ở ' + r.bang);
+  });
+  return b;
+}
+
+async function khoiPhuc() {
+  const f = $('tep').files[0]; if (!f) return;
+  $('kq').innerHTML = ''; $('log').textContent = '';
+  let b;
+  try { b = kiemBanLuu(JSON.parse(await f.text())); }
+  catch (e) { return hop('err', 'Không đọc được file: ' + (e.message || e)); }
+  const tong = b.muc.reduce((s, r) => s + r.docs.length, 0);
+  if (!confirm(`Ghi lại ${so(tong)} mục của quán ${b.quan} (sao lưu lúc ${new Date(b.tao).toLocaleString('vi-VN')})?`)) return;
+  $('btn-khoi').disabled = true;
+  try {
+    let mat = 0;
+    for (const r of b.muc) {
+      const goc = db.collection(r.bang);
+      if (r.kieu === 'truong') {
+        // Nguyên liệu đã bị xoá sau khi sao lưu thì bỏ qua, không dựng lại bản ghi rỗng.
+        const con = new Set(); await docHet(goc.orderBy(theoMa), d => con.add(d.id));
+        const docs = r.docs.filter(d => con.has(d.id)); mat += r.docs.length - docs.length;
+        await theoLo(docs, (lo, d) => lo.update(goc.doc(d.id), moGoi(d.data)), r.bang);
+      } else await theoLo(r.docs, (lo, d) => lo.set(goc.doc(d.id), moGoi(d.data)), r.bang);
+    }
+    hop('ok', 'Đã khôi phục.' + (mat ? ` Bỏ qua ${so(mat)} nguyên liệu không còn trong danh mục.` : ''));
+  } catch (e) { hop('err', 'Khôi phục dở dang: ' + (e.message || e) + '. Chạy lại file này được, không bị nhân đôi.'); }
+  finally { $('btn-khoi').disabled = false; }
+}
+
+function veNhom() {
+  $('ds-nhom').innerHTML = NHOM.map(n => `<div class="nhom">
+    <label class="tich"><input type="checkbox" id="n-${n.id}"${n.mac ? ' checked' : ''}><span><b>${esc(n.ten)}</b><small>${esc(n.mo)}</small></span></label>
+    ${n.muc.map(m => `<div class="muc"><span>${esc(m.ten)}</span><span id="so-${m.id}">—</span></div>`).join('')}
+  </div>`).join('');
+}
+
+async function veQuan() {
+  const ds = [[QUAN_GOC, 'Gieo Gieo (GG01)']];
+  try {
+    (await db.collection('stores_gieogieo').get()).forEach(d => { if (d.id !== QUAN_GOC) ds.push([d.id, (d.data().name || d.id) + ' (' + d.id + ')']); });
+  } catch (e) { log('Không đọc được danh sách quán: ' + e.message); }
+  $('quan').innerHTML = ds.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+}
+
+function mo() {
+  $('dang-nhap').hidden = true; $('than').hidden = false;
+  veQuan();
+}
+
+veNhom();
+$('so-ngay').textContent = GIU_NGAY;
+$('moc').value = $('moc').max = ngayVN(GIU_NGAY);
+$('btn-quet').onclick = quet;
+$('btn-luu').onclick = taiBanLuu;
+$('btn-xoa').onclick = xoa;
+$('btn-khoi').onclick = khoiPhuc;
+$('go').oninput = $('da-ngung').onchange = capNhatNut;
+$('tep').onchange = () => { $('btn-khoi').disabled = !$('tep').files.length; };
+['quan', 'moc', ...NHOM.map(n => 'n-' + n.id)].forEach(id => $(id).addEventListener('change', quenQuet));
+
+if (THU) {
+  db.useEmulator('127.0.0.1', +q.get('fs') || 8080, { mockUserToken: { sub: 'don' } });
+  mo();
+} else {
+  const auth = firebase.auth();
+  $('btn-dn').onclick = async () => {
+    $('btn-dn').disabled = true;
+    try { await auth.signInWithEmailAndPassword($('email').value.trim(), $('mk').value); }
+    catch (e) { alert('Không đăng nhập được: ' + (e.code || e.message)); }
+    $('btn-dn').disabled = false;
+  };
+  auth.onAuthStateChanged(u => { if (u) mo(); else { $('than').hidden = true; $('dang-nhap').hidden = false; } });
+}
+</script>
+</body>
+</html>
