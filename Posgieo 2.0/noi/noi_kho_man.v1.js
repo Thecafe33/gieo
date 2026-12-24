@@ -140,7 +140,7 @@
     window.inTemGiaHan = async i => { const x = chuaDan()[i]; if (x) toast(await N.temHan.in(x.loai, x.o) ? 'Đã gửi tem ' + sachMa(x.ma) + ' — dán xong bấm «Đã dán»' : HONG_IN); };
     window.daDanGiaHan = motLan(async i => {
       const x = chuaDan()[i]; if (!x) return;
-      const ds = await N.temHan.daDan(x.loai, x.o.id, N.motNguoi && N.motNguoi());
+      const ds = await N.temHan.daDan(x.loai, x.o.id, N.nguoiKho && N.nguoiKho());
       x.o.expiryExtensions = ds; loChua = loChua.filter(b => b !== x.o);
       toast('Đã ghi nhận dán tem ' + sachMa(x.ma)); renderStockLabelList();
     });
@@ -213,9 +213,9 @@
       if (!N.kyNhanVien) { toast('Đang tải dữ liệu nhân viên'); return null; }
       return N.kyNhanVien(byId(o + 'Pin').value, nguoiHien);
     };
-    // Một mình trong ca: ô PIN thành «Người thực hiện», có nút «Đổi người» (giống POS đang chạy).
+    // Một mình trong ca, hoặc người mở ca đang làm việc đầu ca: ô PIN thành «Người thực hiện», có nút «Đổi người» (giống POS đang chạy).
     let nguoiHien = '';
-    currentSignerPOS = () => { const e = N.motNguoi && N.motNguoi(); if (!e) return null; nguoiHien = e.id; return { id: e.id, fullName: escHtmlPos(e.fullName) }; };
+    currentSignerPOS = () => { const e = N.nguoiKho && N.nguoiKho(); if (!e) return null; nguoiHien = e.id; return { id: e.id, fullName: escHtmlPos(e.fullName) }; };
     const nguoi = async o => (await resolveStaffPinAndCheckin(o)) || null;
 
     submitOpenContainer = motLan(async (id, override) => {

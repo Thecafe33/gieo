@@ -87,6 +87,10 @@ function monBill(its,bs=[]){let dau=0;return its.map((it,i)=>{const tu=dau;dau+=
 
   // ── Kiểu ──
   const CSS = `<style id="gop-y-24-12">
+/* Dòng «Lan phụ trách mở ca» ở đầu các màn đầu ca (noi_ca) */
+.mo-ai{display:flex;align-items:center;gap:10px;margin:2px 0 14px;padding:8px 10px 8px 8px;border-radius:999px;background:#fff;font-size:15px}
+.mo-ai i{width:34px;height:34px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-style:normal;font-size:14px;flex:none}
+.mo-ai span{flex:1;min-width:0}
 /* 3. Giỏ và các bước sau giỏ (mấy ly, topping, đá, topping tặng, ly tặng, thêm topping sau bill) là quy trình: nằm sát đáy.
       Hộp hỏi / báo vẫn ở giữa màn. */
 #o-gio,#o-tp,#o-soly,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua,#o-addon{align-items:flex-end;padding:0}

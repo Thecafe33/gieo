@@ -53,6 +53,30 @@
   // setTimeout: có chỗ gọi khi đang giữ khoá `ban`, đợi khoá mở rồi mới ghi — như lúc đợi gõ PIN.
   const kyNv = (tieu, phu, dk, sau) => { const e = nguoiKy(); return e && dk(e) ? void setTimeout(() => chay(sau)(e), 0) : hoiNv(tieu, phu, dk, sau); };
 
+  // Người mở ca: từ hai người trở lên thì chọn một người, nhập PIN MỘT lần, rồi ký thay cho mọi bước đầu ca (quỹ, đếm ly, kiểm kê,
+  // hạn dùng, việc đầu ca, màn Kho đi từ việc đầu ca). Mở lại app thì lấy theo phiếu mở ca. Người đó đã check-out thì chọn người làm tiếp.
+  let nhanMo = null;                                   // { id, ngay }
+  const nguoiMo = () => [nhanMo && nhanMo.ngay === ngay() && nhanMo.id, C.opening && C.opening.staffEmployeeId]
+    .map(id => id && C.emp.find(e => e.id === id)).find(dangCa) || null;
+  const moAi = () => nguoiMo() || motNguoi();
+  const kyMo = (tieu, phu, dk, sau) => { const e = moAi(); return e && dk(e) ? void setTimeout(() => chay(sau)(e), 0) : hoiNv(tieu, phu, dk, sau); };
+  function chonNguoiMo(tiep) {
+    const ds = CIN.map(c => ({ c, e: C.emp.find(e => e.id === c.nv) })).filter(x => x.e), tua = C.opening ? 'Ai làm tiếp việc đầu ca?' : 'Ai mở ca?';
+    window.moCaAi = i => { const { e } = ds[i]; hoiNv(tua.slice(0, -1).replace('Ai', e.ten), 'Nhập PIN của ' + e.ten + ' một lần cho tất cả bước đầu ca.', x => x && x.id === e.id && dangCa(x), async () => { nhanMo = { id: e.id, ngay: ngay() }; await tiep(); }); };
+    caTrang(tua, `<div class="ca-phu">Người được chọn nhập PIN một lần và chịu trách nhiệm ${C.opening ? 'các bước đầu ca còn lại' : 'toàn bộ: đếm quỹ, kiểm kê, hạn dùng, việc đầu ca'}.</div>`
+      + ds.map((x, i) => caHang(esc(x.e.ten), 'Check-in ' + hm(x.c.vao), `moCaAi(${i})`, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0')).join(''));
+  }
+  const canNguoiMo = tiep => CA.tt === 'mo' && !choBan() && !moAi() && CIN.length > 1 ? chonNguoiMo(tiep) : tiep();
+  // Dòng «Lan mở ca» ở đầu mỗi màn đầu ca; chưa ghi phiếu mở ca thì còn đổi được người.
+  function hienMo() {
+    const e = nguoiMo(), dau = $('ca-cuon').querySelector('.dau-x');
+    if (!e || CIN.length < 2 || !dau || $('mo-ai')) return;
+    dau.insertAdjacentHTML('afterend', `<div class="mo-ai" id="mo-ai"><i>${viTat(e.ten)}</i><span><b>${esc(e.ten)}</b> phụ trách ${C.opening && C.opening.staffEmployeeId !== e.id ? 'việc đầu ca' : 'mở ca'}</span>${C.opening ? '' : '<button class="chip-nut" onclick="doiNguoiMo()">Đổi người</button>'}</div>`);
+  }
+  let demQuyVo = null;                                 // màn đếm quỹ của vỏ
+  const demQuy = () => { demQuyVo(); hienMo(); };
+  const caMoThat = () => !C.opening && !nguoiMo() && CIN.length > 1 ? chonNguoiMo(demQuy) : demQuy();
+
   // ── Đọc ─────────────────────────────────────────────────────────────────
   async function napNv() {
     const s = await F.collection('employees_gieogieo').where('active', '==', true).get();
@@ -68,7 +92,7 @@
     C.caNay.sort((a, b) => String(a.checkedInAt).localeCompare(String(b.checkedInAt))).forEach(s => {
       const t = sach(s.employeeName);
       LUOT[t] = (LUOT[t] || 0) + 1;
-      if (!s.checkedOutAt) CIN.push({ ten: t, vao: Date.parse(s.checkedInAt), id: s.id });
+      if (!s.checkedOutAt) CIN.push({ ten: t, vao: Date.parse(s.checkedInAt), id: s.id, nv: s.employeeId });
     });
   }
   async function napChi() {
@@ -203,6 +227,9 @@
   };
   const gon = e => e && { id: e.id, fullName: e.fullName };
   N.motNguoi = () => gon(motNguoi());
+  // Người ký sẵn ở màn Kho: đang đi từ việc đầu ca thì là người mở ca, không thì người duy nhất trong ca.
+  const nguoiKho = () => ((veDau || N.khoTu) === 'dau' && moAi()) || motNguoi();
+  N.nguoiKho = () => gon(nguoiKho());
   // Ký ở chuông / kiểm hạn: một mình thì khỏi PIN; coLam = chỉ cần có làm hôm nay, không thì phải đang trong ca.
   N.xinKy = (tieu, phu, coLam, sau) => {
     const e = coLam ? nguoiKy() : motNguoi();
@@ -212,7 +239,7 @@
   N.kyNhanVien = async (pin, dangHien) => {            // người ký ở các màn Kho; dangHien = id người màn đang hiện tên
     if (pin === '__signer__') {
       await napCaNay();
-      const m = motNguoi();
+      const m = nguoiKho();
       if (m && m.id === dangHien) return gon(m);
       toast('Người trong ca vừa thay đổi — bấm «Đổi người» rồi nhập PIN');
       return null;
@@ -245,7 +272,7 @@
   }
   function moCaXongThat() {
     const quy = tongMenh('mo'), to = { ...MENH.mo };
-    hoiNv('Mở ca · ' + fmt(quy), 'Nhập PIN của người giữ két đã check-in.', dangCa, async e => {
+    const e0 = nguoiMo(), ghi = async e => {
       if (await N.coLuat() === false) return caTrang('Chưa mở ca được', '<div class="ca-phu">Máy chủ của quán chưa cài luật kho. Bán lúc này có thể trừ sai tồn mà không báo.</div><div class="ca-phu">Gọi người quản lý hệ thống, cài xong bấm «Thử lại».</div>',
         chamBuoc(1, 4, 'dauCa') + '<button class="nut" onclick="caMo()">Thử lại</button>');
       const prev = await P.loadPrevRetainedInfo(), nguong = await P.getCashTolerancePOS();
@@ -260,7 +287,10 @@
         if (!ly) { rungO($('lq-o')); return toast('Nhập lý do chênh lệch trước khi mở ca'); }
         await ghiMoCa(ly);
       });
-    });
+      hienMo();
+    };
+    if (e0) return chay(ghi)(e0);                       // đã nhập PIN lúc nhận mở ca
+    hoiNv('Mở ca · ' + fmt(quy), 'Nhập PIN của người giữ két đã check-in.', dangCa, ghi);
   }
 
   // ── Đếm hàng (giao ca, kiểm kê) ─────────────────────────────────────────
@@ -280,16 +310,17 @@
   }
   // ── Đếm ly (noi_ly.v1.js) ───────────────────────────────────────────────
   const lyDau = () => L.mo({ luot: 'mo', tua: 'Đếm ly · Đầu ca', phu: 'Đếm số ly đang có. Máy không hiện số phải còn.', chan: chamBuoc(2, 3, 'dauCa'),
-    xin: gui => kyNv('Đếm ly đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, gui), sau: () => kiemKeDau() });
+    xin: gui => kyMo('Đếm ly đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, gui), sau: () => kiemKeDau() });
   const lyCuoi = sau => L.mo({ luot: 'dong', tua: 'Đếm ly · Đóng ngày', phu: 'Đếm số ly còn lại trước khi đóng ngày. Máy không hiện số phải còn.', chan: chanKc(6),
     chiuTrach: CA.giuKet, xin: gui => kyNv('Đếm ly đóng ngày', 'Nhập PIN người đếm (có làm hôm nay).', daLam, gui), sau });
-  async function kiemKeDau() {
+  async function kiemKeDau() { const kq = await veKiemKeDau(); hienMo(); return kq; }
+  async function veKiemKeDau() {
     if (await L.canDem('mo')) return lyDau();
     const lines = await window.computeShiftInventoryCountLinesPOS('open');
     if (!lines.length) return dauCaThat(4);
     if (lines.some(l => l.mode === 'tem')) return manKiemKe('open', lines);       // Engine 2 giao thêm món cân theo mã
     manSo('Kiểm kê đầu ca', 'Đếm các nguyên liệu Quản lý chọn kiểm mỗi ca.', lines, 'Xác nhận kiểm kê', chamBuoc(2, 3, 'dauCa'), undefined,
-      so => kyNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
+      so => kyMo('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
         await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: [] })), e);
         await dauCaThat(4);
       }));
@@ -337,13 +368,13 @@
       return viecDauThat();
     }
     caTrang('Kiểm hạn dùng', `<div class="ca-phu">Kiểm tra bằng mắt và mũi trước khi chọn.</div>${theHan()}`, chamBuoc(3, 3, 'dauCa'), 'veCa()');
-    noiHan();
+    noiHan(); hienMo();
   }
   async function hanChon(i, giu) {
     const x = hanDs[i], nguon = hanRa ? 'pos_checkout' : 'pos_open';
     if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', hanRa ? 'hanra' : 'dau');   // mã nguyên liệu: báo hết như POS
-    if (!giu && nguoiKy() && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
-    kyNv(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
+    if (!giu && (hanRa ? nguoiKy() : moAi()) && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
+    (hanRa ? kyNv : kyMo)(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
       if (giu) return N.giaHan(x, e, nguon, chay(veHan));
       await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (' + (hanRa ? 'trước check-out' : 'kiểm đầu ca') + ')');
       await veHan();
@@ -357,7 +388,7 @@
   };
 
   async function dauCaThat(n) {
-    if (n === 1) return caMo();
+    if (n === 1) return caMoThat();
     CA.buoc = Math.max(CA.buoc, n);
     if (n < 4) return kiemKeDau();
     if (n === 4) return hanThat();
@@ -398,13 +429,13 @@
     await napViec('dau');
     CA.buoc = 5;
     viecDauGoc();
-    chanViec('dau');
+    chanViec('dau'); hienMo();
     veThe();
   }
   const nguoiTick = pha => pha === 'dau' ? dangCa : daLam;
   function kyViec(pha) {
     const ds = VIEC[pha].filter(v => DAU[pha].has(v.id)); if (!ds.length) return;
-    kyNv('Ký ' + ds.length + ' việc', 'Nhập PIN người làm.', nguoiTick(pha), async e => {
+    (pha === 'dau' ? kyMo : kyNv)('Ký ' + ds.length + ' việc', 'Nhập PIN người làm.', nguoiTick(pha), async e => {
       const dau = pha === 'dau', xong = [], bo = [];
       ds.forEach(v => { const d = DAU[pha].get(v.id); if (d) d.lyDo ? bo.push({ id: v.id, label: v.nhan, reason: d.lyDo, at: d.at, ...ky(e) }) : xong.push({ id: v.id, label: v.nhan, checkedAt: d.at, ...ky(e) }); });
       await (dau ? moRa() : dongRa()).set({
@@ -741,7 +772,7 @@
       await ghiKiemKe(pha, out, e);
       await (mo ? dauCaThat(4) : kcThat(7));
     };
-    $('kk-ok').onclick = mo ? () => kyNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, ghi) : chay(() => ghi(nguoiKet()));
+    $('kk-ok').onclick = mo ? () => kyMo('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, ghi) : chay(() => ghi(nguoiKet()));
   }
 
   // Màn đóng ngày: việc cuối ca + tóm tắt thật.
@@ -984,11 +1015,12 @@
     const lyGoc = window.lyDoChan;                          // như POS đang chạy: chưa ai check-in thì không bán
     window.lyDoChan = () => (N.daDong ? { tieu: 'Đã đóng ngày', phu: 'Hôm nay đã chốt sổ nên không tạo được bill mới.' } : null) || lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
     const caGiaoVo = window.caGiao;
+    demQuyVo = window.caMo;
     Object.assign(window, {
       // Nhớ đoạn két lúc mở màn giao, để lúc xác nhận biết có ai đã giao / đóng ở giữa.
       caGiao: ra => { caGiaoVo(ra); const s = P.doan().filter(x => x.status === 'open').slice(-1)[0]; if (s) giao.doan = s.seq; },
-      caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, dauCa: xem(dauCaThat),
-      viecDauCa: xem(viecDauThat), dongViec: dongViecThat,
+      caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, caMo: caMoThat, doiNguoiMo: () => chonNguoiMo(demQuy),
+      dauCa: xem(n => n === 1 ? caMoThat() : canNguoiMo(() => dauCaThat(n))), viecDauCa: xem(() => canNguoiMo(viecDauThat)), dongViec: dongViecThat,
       viecXong: id => danhDau(id, { at: nowIso(), lyDo: '' }), boDauViec: id => danhDau(id, null),
       boViec: () => {
         const ly = $('bo-ly').value.trim();

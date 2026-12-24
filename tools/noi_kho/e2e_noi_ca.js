@@ -128,17 +128,24 @@ const DU_LIEU = () => ({
   // ── Mở ca: lệch quỹ so với hôm qua → bắt ghi lý do ──
   await ngu(400);
   await nutChu('Bắt đầu ca');
+  kiem('hai người trong ca: hỏi ai mở ca trước khi đếm quỹ', await toiMan(/Ai mở ca\?[\s\S]*Lan Thử[\s\S]*Minh Thử/) && await p.evaluate(() => !$('ms-500000')), await chu());
+  await chup('ai_mo_ca');
+  await nutChu('Lan'); await pin('2222');
+  kiem('chọn Lan mà nhập PIN của Minh: không nhận', await p.evaluate(() => !$('o-pin').classList.contains('an') && !$('ms-500000')));
+  await pin('1111');
+  kiem('nhập một lần rồi vào đếm quỹ, có tên người phụ trách', await toiMan(/Lan Thử phụ trách mở ca[\s\S]*Đổi người/) && await p.evaluate(() => !!$('ms-500000')), await chu());
+  await chup('quy_dau_ca');
+  // Từ đây tới lúc bán được: không hỏi PIN lần nào nữa.
+  await p.evaluate(() => { window.__pin = []; const h = window.hoiPin; window.hoiPin = (...a) => { __pin.push(a[0]); return h(...a); }; });
   // Máy chủ thiếu luật kho: dừng TRƯỚC khi mở ca. Mất mạng (chưa biết) thì vẫn cho mở.
   await demTien({ 500000: 2 });
   await rest('PUT', '.settings/rules', '{"rules":{".read":"auth != null",".write":"auth != null"}}');
   await p.evaluate(() => moCaXong());
-  await pin('1111');
   kiem('thiếu luật máy chủ: báo rõ, chưa mở ca', await toiMan(/Chưa mở ca được[\s\S]*chưa cài luật kho/) && !(await doc('daily_openings_gieogieo', HOM_NAY)), await chu());
   await rest('PUT', '.settings/rules', fs.readFileSync(path.join(ROOT, 'tools/loi_ghi/rules_thu.json'), 'utf8'));
   await nutChu('Thử lại');
   await demTien({ 500000: 2 });
   await p.evaluate(() => moCaXong());
-  await pin('1111');
   kiem('quỹ lệch tiền giữ lại hôm qua: hiện màn lệch', await toiMan(/Quỹ đầu ca không khớp/), await chu());
   await chup('lech_quy');
   await bam('#lq-ok');
@@ -154,14 +161,16 @@ const DU_LIEU = () => ({
 
   // ── Kiểm kê đầu ca ──
   await toiMan(/Kiểm kê đầu ca/);
-  await go('#ca-cuon input[data-k="0"]', '20'); await bam('#dem-ok'); await pin('1111');
+  await go('#ca-cuon input[data-k="0"]', '20'); await bam('#dem-ok');
   await cho(async () => !!(await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')));
   kiem('kiểm kê đầu ca: lưu số đếm', (await doc('daily_openings_gieogieo', HOM_NAY)).shiftInventoryOpenLines[0].countedQty === 20);
 
   // ── Hạn dùng ──
   kiem('hạn dùng: hiện lô quá hạn', await toiMan(/Kiểm hạn dùng[\s\S]*LOCU/), await chu());
   await chup('han_dung');
-  await bam('#ca-cuon [data-han="0"]:not([data-giu])'); await pin('1111');
+  await bam('#ca-cuon [data-han="0"]:not([data-giu])');
+  kiem('không có bước PIN thì «Bỏ đi» hỏi lại một lần', await cho(() => p.evaluate(() => !$('o-xn').classList.contains('an'))) && (await doc('prep_batches_gieogieo', 'cu')).status === 'active');
+  await p.evaluate(() => [...document.querySelectorAll('#o-xn button')].find(b => b.textContent.trim() === 'Bỏ đi').click());
   await cho(async () => (await doc('prep_batches_gieogieo', 'cu')).status !== 'active');
   kiem('huỷ lô quá hạn bằng engine', (await doc('prep_batches_gieogieo', 'cu')).qtyRemaining === 0, await doc('prep_batches_gieogieo', 'cu'));
 
@@ -173,13 +182,17 @@ const DU_LIEU = () => ({
   await p.evaluate(() => { dongLop('o-chan'); viecXong('c1'); });
   await p.evaluate(() => moBoViec('c4')); await p.evaluate(() => { $('bo-ly').value = 'hết ly ở kho'; boViec(); });
   kiem('đánh dấu chưa phải là xong: chưa ký thì chưa ghi, vẫn chặn bán', !((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length && await p.evaluate(() => duocBan() === false && $('o-pin').classList.contains('an')));
-  await bam('#ky-viec'); await pin('1111');                                  // hai người trong ca: một chữ ký cho cả hai việc
+  await ngu(400); await bam('#ky-viec');                                      // người mở ca ký luôn, không hỏi PIN
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length === 1);
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistOverrides || []).length === 1);
   await ngu(500);
   const d0 = await doc('daily_openings_gieogieo', HOM_NAY);
   kiem('tick và bỏ qua có người ký, có lý do', d0.checklistDone[0].staffEmployeeId === 'e1' && d0.checklistOverrides[0].reason === 'hết ly ở kho', d0);
   kiem('xong việc đầu ca thì bán được', await p.evaluate(() => duocBan() === true), await p.evaluate(() => [CA.tt, CA.buoc]));
+
+  kiem('cả chuỗi mở ca chỉ nhập PIN đúng một lần, mọi phiếu ghi tên người mở ca', !(await p.evaluate(() => __pin)).length && d0.staffEmployeeId === 'e1'
+    && (await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')).staffEmployeeId === 'e1', [await p.evaluate(() => __pin), d0]);
+  kiem('màn Kho đi từ việc đầu ca: ký sẵn người mở ca; vào Kho lúc khác vẫn phải nhập PIN', await p.evaluate(() => { veDau = 'dau'; const a = NoiKho.nguoiKho(); veDau = null; return a && a.id === 'e1' && !NoiKho.nguoiKho(); }));
 
   // ── Bán + chi phí ──
   await p.evaluate(async () => { monDangChon = monOf('ts'); themMon('M'); themMon('M'); await xongDon('Tiền mặt', 0); });

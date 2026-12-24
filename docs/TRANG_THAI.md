@@ -1,3 +1,6 @@
+# 24/12 — Quầy mới: chọn một người mở ca, nhập PIN một lần (chủ dự án yêu cầu) — CHƯA deploy
+- Từ hai người trong ca: màn «Ai mở ca?» → một lần PIN → người đó ký toàn bộ bước đầu ca. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục PIN.
+
 # 24/12 — Quầy mới: sửa 8 góp ý sau khi chủ dự án bấm thử — CHƯA deploy
 - Vỏ sửa bằng `tools/giao_dien_moi/gop_y_24_12.js` (gọi ở cuối `dung_v35.js`): ô PIN xanh có dấu tích sau check-in / check-out; giỏ hàng và các bước sau nó (topping, đá, ly tặng) sát đáy, popup thật vẫn ở giữa; đá chỉ hỏi ly chưa có; tên khách 25px; bill một ly không tách, thêm topping vào thẳng ly đó; topping bổ sung nằm dưới món, màu hồng tím.
 - Gia hạn «Còn dùng được» → hộp «Dán tem gia hạn» (`noi_han.v1.js`): xem tem, In, «Đã dán tem», «để dán sau» → Kho ▸ Tem kho. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`.

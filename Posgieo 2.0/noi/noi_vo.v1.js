@@ -221,7 +221,8 @@
 
 
   // Mở thẳng một màn con của Kho: lần đầu phải đợi khung Kho nối xong, nếu không màn vẽ danh sách trống rồi không vẽ lại.
-  const moKhoManGoc = window.moKhoMan;
+  const moKhoManVo = window.moKhoMan;
+  const moKhoManGoc = function (...a) { N.khoTu = a[1] || null; try { return moKhoManVo.apply(this, a); } finally { N.khoTu = null; } };   // vỏ mở màn xong mới đặt `veDau`
   let luotKho = 0;
   window.moKhoMan = function (...a) {
     const khung = $('warehouse'), luot = ++luotKho;

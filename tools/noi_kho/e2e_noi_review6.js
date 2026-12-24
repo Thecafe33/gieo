@@ -84,7 +84,7 @@ const DU_LIEU = () => ({
   await ngu(400);
   await go('#cin-pin', '2222'); await nutChu('Check-in'); await cho(async () => (await tat('employee_shifts_gieogieo')).length === 2);
   await ngu(400);
-  await nutChu('Bắt đầu ca'); await demTien({ 500000: 1 }); await p.evaluate(() => moCaXong()); await pin('1111');
+  await nutChu('Bắt đầu ca'); await nutChu('An'); await pin('1111'); await demTien({ 500000: 1 }); await p.evaluate(() => moCaXong());
   await cho(async () => !!(await doc('shift_segments_gieogieo', HOM_NAY + '_1')));
   await cho(async () => p.evaluate(() => duocBan() === true));
   await ban();                                                            // 30.000 tiền mặt → phải có 530.000

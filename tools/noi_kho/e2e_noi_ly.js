@@ -101,8 +101,8 @@ const DU_LIEU = () => ({
   await p.evaluate(() => moCa()); await toiMan(/Chấm công/);
   await go('#cin-pin', '1111'); await nutChu('Check-in'); await cho(async () => (await tat('employee_shifts_gieogieo')).length === 1);
   await ngu(400); await go('#cin-pin', '2222'); await nutChu('Check-in'); await cho(async () => (await tat('employee_shifts_gieogieo')).length === 2);
-  await ngu(400); await nutChu('Bắt đầu ca');
-  await demTien({ 500000: 2 }); await p.evaluate(() => moCaXong()); await pin('1111');
+  await ngu(400); await nutChu('Bắt đầu ca'); await nutChu('Lan'); await pin('1111');
+  await demTien({ 500000: 2 }); await p.evaluate(() => moCaXong());
   kiem('mở ca xong: vào màn đếm ly trước kiểm kê', await toiMan(/Đếm ly · Đầu ca/), await chu());
   const t0 = await chu();
   kiem('đếm mù: không lộ số sổ, ô để trống', !/237|112/.test(t0) && await p.evaluate(() => [...document.querySelectorAll('#ca-cuon input')].every(o => o.value === '')), t0);
@@ -110,12 +110,12 @@ const DU_LIEU = () => ({
   await bam('#ly-ok'); await ngu(300);
   kiem('còn ô trống thì chưa nhận', !(await doc('shift_inventory_counts_gieogieo', 'ly_' + HOM_NAY + '_mo')) && await p.evaluate(() => $('o-pin').classList.contains('an')));
   await demLy({ 'Ly M': [4, 37], 'Ly L': [2, 12] });
-  await bam('#ly-ok'); await pin('1111');
+  await bam('#ly-ok');
   await cho(async () => (await doc('shift_inventory_counts_gieogieo', 'ly_' + HOM_NAY + '_mo'))?.daChinh === true);
   const mo = await doc('shift_inventory_counts_gieogieo', 'ly_' + HOM_NAY + '_mo');
   kiem('đếm đầu ca khớp: lưu phiếu, tồn giữ nguyên', mo.lines.length === 2 && mo.lines.every(l => l.lech === 0 && l.lanDem === 1) && mo.staffEmployeeId === 'e1' && await ton('lym') === 237 && await ton('lyl') === 112, mo);
   kiem('kiểm kê đầu ca chỉ còn món khác, không đếm ly lần hai', await toiMan(/Kiểm kê đầu ca[\s\S]*Ống hút/) && !/Ly [ML]/.test(await chu()), await chu());
-  await go('#ca-cuon input[data-k="0"]', '800'); await bam('#dem-ok'); await pin('1111');
+  await go('#ca-cuon input[data-k="0"]', '800'); await bam('#dem-ok');
   await toiMan(/Việc đầu ca/); await cho(() => p.evaluate(() => duocBan() === true)); await p.evaluate(() => dongLop('o-chan'));
 
   // ── Bán 2 M + 1 L, nhập 10 cây M, hỏng 1 ly M ──
