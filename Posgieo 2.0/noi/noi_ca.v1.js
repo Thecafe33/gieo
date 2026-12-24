@@ -219,7 +219,7 @@
     if (dangCa(e)) await ra(e);
     cinBao(e.ten, true); veThe(); veCa();
   }
-  const kiemHanRoiRa = async e => { if (!await hoiHanRa(chay(() => kiemHanRoiRa(e)))) await raHan(e); };
+  const kiemHanRoiRa = async e => { if (!await hoiHanRa(chay(() => kiemHanRoiRa(e)), e)) await raHan(e); };
 
   N.nguoiCoLam = pin => { const e = empTheoPin(pin); return daLam(e) ? { id: e.id, fullName: e.fullName } : null; };
   N.checkOutNv = async id => {
@@ -227,8 +227,9 @@
   };
   const gon = e => e && { id: e.id, fullName: e.fullName };
   N.motNguoi = () => gon(motNguoi());
-  // Người ký sẵn ở màn Kho: đang đi từ việc đầu ca thì là người mở ca, không thì người duy nhất trong ca.
-  const nguoiKho = () => ((veDau || N.khoTu) === 'dau' && moAi()) || motNguoi();
+  // Người ký sẵn ở màn Kho: đi từ việc đầu ca thì là người mở ca, đi từ hàng quá hạn lúc check-out thì là người đang check-out,
+  // không thì người duy nhất trong ca.
+  const nguoiKho = () => { const tu = veDau || N.khoTu; return (tu === 'dau' && moAi()) || (tu === 'hanra' && nguoiRa()) || motNguoi(); };
   N.nguoiKho = () => gon(nguoiKho());
   // Ký ở chuông / kiểm hạn: một mình thì khỏi PIN; coLam = chỉ cần có làm hôm nay, không thì phải đang trong ca.
   N.xinKy = (tieu, phu, coLam, sau) => {
@@ -339,6 +340,9 @@
   }
 
   // ── Hạn dùng ────────────────────────────────────────────────────────────
+  let hanAi = null;                   // người vừa nhập PIN để check-out: ký luôn các món quá hạn, không hỏi lại từng món
+  const nguoiRa = () => (dangCa(hanAi) ? hanAi : null) || nguoiKy();
+  const kyRa = (tieu, phu, dk, sau) => { const e = nguoiRa(); return e && dk(e) ? void setTimeout(() => chay(sau)(e), 0) : hoiNv(tieu, phu, dk, sau); };
   let hanDs = [], hanRa = null;       // hanRa = việc làm tiếp sau khi xử lý xong hàng quá hạn lúc check-out; null = đang kiểm đầu ca
   const veHan = () => hanRa ? hanRaThat() : hanThat();
   const theHan = () => hanDs.map((x, i) => `<div class="the"><div class="the-t"><b>${esc(x.name)}</b></div>
@@ -347,20 +351,20 @@
   const noiHan = () => $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = () => hanChon(+b.dataset.han, !!b.dataset.giu); });
   // Check-out: còn hàng ĐÃ quá hạn thì xử lý trước (expiryAskOnCheckOut của POS đang chạy). true = đang hỏi, dừng check-out.
   // Không đọc được thì không chặn. `tiep` tự khoá lấy; gọi sau khi việc hiện tại đã mở khoá.
-  async function hoiHanRa(tiep) {
+  async function hoiHanRa(tiep, e = null) {
     try { hanDs = await P.loadExpiryCheckLinesPOS({ expiredOnly: true }); }
     catch (err) { console.warn('[Hạn dùng] không đọc được — không chặn check-out', err); return false; }
     if (!hanDs.length) return false;
-    hanRa = tiep; moMan('m-ca'); veHanRa();
+    hanRa = tiep; hanAi = e; moMan('m-ca'); veHanRa();
     return true;
   }
-  async function hanRaThat() { const tiep = hanRa; if (!await hoiHanRa(tiep)) { hanRa = null; setTimeout(tiep, 0); } }
+  async function hanRaThat() { const tiep = hanRa; if (!await hoiHanRa(tiep, hanAi)) { hanRa = hanAi = null; setTimeout(tiep, 0); } }
   function veHanRa() {
-    caTrang('Còn hàng đã quá hạn', `<div class="ca-phu">Xử lý trước khi check-out để ca sau không dùng nhầm.</div>${theHan()}`, '<button class="nut trang" onclick="veCa()">Quay lại</button>', 'veCa()');
+    caTrang('Còn hàng đã quá hạn', `<div class="ca-phu">${hanAi ? '<b>' + esc(hanAi.ten) + '</b> xử lý' : 'Xử lý'} trước khi check-out để ca sau không dùng nhầm.</div>${theHan()}`, '<button class="nut trang" onclick="veCa()">Quay lại</button>', 'veCa()');
     noiHan();
   }
   async function hanThat() {
-    hanRa = null;
+    hanRa = hanAi = null;
     hanDs = await P.loadExpiryCheckLinesPOS();
     if (!hanDs.length) {
       await moRa().set({ expiryCheckedAt: nowIso() }, { merge: true });
@@ -373,8 +377,8 @@
   async function hanChon(i, giu) {
     const x = hanDs[i], nguon = hanRa ? 'pos_checkout' : 'pos_open';
     if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', hanRa ? 'hanra' : 'dau');   // mã nguyên liệu: báo hết như POS
-    if (!giu && (hanRa ? nguoiKy() : moAi()) && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
-    (hanRa ? kyNv : kyMo)(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
+    if (!giu && (hanRa ? nguoiRa() : moAi()) && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
+    (hanRa ? kyRa : kyMo)(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
       if (giu) return N.giaHan(x, e, nguon, chay(veHan));
       await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (' + (hanRa ? 'trước check-out' : 'kiểm đầu ca') + ')');
       await veHan();
@@ -872,7 +876,7 @@
     // Két đã sang tay rồi mới hỏi (dùng bù, hàng quá hạn) — quầy không lúc nào thiếu người giữ tiền.
     if (raCa && dangCa(eTu)) {
       if (await hoiBu(eTu)) { veThe(); veCa(); return toast('Đã giao két cho ' + den); }
-      if (await hoiHanRa(chay(() => kiemHanRoiRa(eTu)))) { veThe(); return toast('Đã giao két cho ' + den); }
+      if (await hoiHanRa(chay(() => kiemHanRoiRa(eTu)), eTu)) { veThe(); return toast('Đã giao két cho ' + den); }
       await ra(eTu);
     }
     veThe();

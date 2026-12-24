@@ -144,16 +144,18 @@ const DU_LIEU = () => {
   await nutChu('Quay lại'); await ngu(400);
   kiem('«Quay lại»: chưa check-out', await ca2('e2') === 1 && !/quá hạn/.test(await chu()));
   await go('#cin-pin', '2222'); await nutChu('Check-out'); await toiMan(/Còn hàng đã quá hạn/);
-  await p.evaluate(() => { MAYIN = false; });
-  await the('SB', true); await pin('2222');
+  await p.evaluate(() => { MAYIN = false; window.__pin = []; const h = window.hoiPin; window.hoiPin = (...a) => { __pin.push(a[0]); return h(...a); }; });
+  kiem('màn ghi rõ ai đang xử lý; màn Kho mở từ đây cũng ký sẵn người đó', /Minh Thử xử lý trước khi check-out/.test(await chu()) && await p.evaluate(() => { veDau = 'hanra'; const a = NoiKho.nguoiKho(); veDau = null; return a && a.id === 'e2' && !NoiKho.nguoiKho(); }), await chu());
+  await the('SB', true);
   await hop(); await bam('#dan-in');
   await cho(() => p.evaluate(() => /Chưa in được/.test($('dan-bao').textContent)));
   const sb = await doc(TEM, 'SB');
   kiem('máy in hỏng: gia hạn vẫn lưu, báo chưa in được, không cho bấm «Đã dán»', gan24(sb.expiresAt) && sb.expiryExtensions[0].source === 'pos_checkout' && await p.evaluate(() => /Chưa in được/.test($('dan-bao').textContent) && $('dan-xong').disabled && INTEM.length === 2), [sb, await p.evaluate(() => $('dan-bao').textContent)]);
   await bam('#dan-sau');
   kiem('«Để dán sau»: vẫn nhớ là chưa dán, làm tiếp việc đang dở', await cho(async () => !/SB/.test(await chu())) && (await doc(TEM, 'SB')).expiryExtensions[0].dan === false);
-  await the('XA', false); await pin('2222');
+  await the('XA', false); await p.waitForFunction(() => !$('o-xn').classList.contains('an')); await p.evaluate(() => [...document.querySelectorAll('#o-xn button')].find(b => b.textContent.trim() === 'Bỏ đi').click());
   kiem('xử lý xong thì tự check-out, không phải bấm lại', await cho(async () => await ca2('e2') === 0) && (await doc(LO, 'xa')).status !== 'active' && await ca2('e1') === 1, await chu());
+  kiem('hai người trong ca: check-out nhập PIN một lần, từng món quá hạn không hỏi lại, ghi đúng người check-out', !(await p.evaluate(() => __pin)).length && (await doc(TEM, 'SB')).expiryExtensions[0].by === 'Minh Thử', await p.evaluate(() => __pin));
 
   // ── In lại tem gia hạn ở Kho ▸ Tem kho ──
   await p.evaluate(() => { MAYIN = true; moKhoMan('openStockUseScreen'); });
@@ -188,7 +190,8 @@ const DU_LIEU = () => {
   await cho(async () => !!(await phieu()));
   kiem('câu trả lời ghi đúng người giao két', Object.values((await phieu()).checkoutAnswers).map(a => a.employeeId + a.choice).join() === 'e1sub:prep:pearl', await phieu());
   kiem('trả lời xong thì hỏi tiếp hàng quá hạn, người giao chưa ra ca', await toiMan(/Còn hàng đã quá hạn/) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1, await chu());
-  await the('CU', true); await pin('1111'); await dan();
+  await the('CU', true); await dan();
+  kiem('giao két rồi check-out: hàng quá hạn ghi tên người giao', (await doc(LO, 'cu')).expiryExtensions.at(-1).by === 'Lan Thử');
   kiem('giao két: xử lý xong thì người giao tự check-out', await cho(async () => await ca2('e1') === 0) && await ca2('e2') === 1, await chu());
 
   // Người cuối kết ca (một mình: không hỏi PIN). Nguyên liệu «Bỏ đi» → báo hết ở Kho → quay lại làm tiếp.
