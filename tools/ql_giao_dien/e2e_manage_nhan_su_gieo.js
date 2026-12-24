@@ -99,10 +99,25 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   check(await p.evaluate(()=>$('#empType').value==='fixed'&&!$('#empFixed').hidden&&$('#empHourly').hidden&&$('#empHome').value==='gg01'&&goalNumber($('#empSalary').value)===6000000),width+': mở hồ sơ lương cố định sửa được');
   await p.fill('#empSalary','6500000');await p.selectOption('#empHome','gg02');await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await cho('nv');
   check(await p.evaluate(()=>{const e=__FS.employees_gieogieo.f1,h=e.payHistory||[];return e.fixedMonthlySalary===6500000&&e.homeStore==='gg02'&&e.payType==='fixed'&&h.length===2&&h[0].fixedMonthlySalary===6000000&&h[1].effectiveFrom===__T}),width+': đổi lương giữ lịch sử, đổi quán chính');
+  // Vai trò ở Gieo: chọn, lưu, hiện trong danh sách; bỏ trống thì hỏi lại.
+  check((await chu('.staff-page')).match(/chưa chọn vai trò/),width+': danh sách chỉ ra người chưa có vai trò');
+  await p.evaluate(()=>editEmployee(employees.find(e=>e.name.startsWith('Lan')).id));
+  check(await p.evaluate(()=>!$('#empRoles').hidden&&![...document.querySelectorAll('#empRoles input')].some(i=>i.checked)),width+': hồ sơ có ô vai trò');
+  if(process.env.SCREENSHOT_DIR){await p.locator('#empRoles input[value=order]').check();await p.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'ho_so_vai_tro_'+width+'.png')})}
+  await p.locator('#empRoles input[value=order]').check();await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await cho('nv');
+  check(await p.evaluate(()=>JSON.stringify(__FS.employees_gieogieo.h1.roles)==='["order"]'&&!__FS.employees_gieogieo.h1.payHistory)&&(await chu('.staff-page')).match(/(Gieo · |Vai trò ở Gieo\s+)Order/),width+': lưu vai trò, không đụng lịch sử lương');
+  await p.evaluate(()=>editEmployee(employees.find(e=>e.name==='Tí TC33').id));
+  check(await p.evaluate(()=>$('#empRoles').hidden),width+': người chỉ làm TC33 không hiện ô vai trò');
+  await p.evaluate(()=>closeDialog());
+  p.removeAllListeners('dialog');const hoi=[];p.once('dialog',d=>{hoi.push(d.message());d.dismiss()});
+  await p.evaluate(()=>editEmployee(employees.find(e=>e.name==='Hà Cứng').id));await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await p.waitForTimeout(300);
+  check(hoi.length===1&&hoi[0].includes('Pha chế')&&await p.evaluate(()=>$('#dialog').open),width+': chưa chọn vai trò thì hỏi lại, không đồng ý thì không lưu');
+  await p.evaluate(()=>closeDialog());p.on('dialog',d=>d.type()==='prompt'?d.accept('Trùng hoá đơn'):d.accept());
   await p.evaluate(()=>editEmployee());await p.fill('#empName','Mới Cứng');await p.fill('#empPin','4444');await p.selectOption('#empType','fixed');await p.fill('#empSalary','5000000');
   await p.evaluate(()=>{document.querySelectorAll('input[name=stores]').forEach(c=>c.checked=c.value==='tc33');document.querySelector('#dialog form').requestSubmit()});await p.waitForTimeout(300);
   check(await p.evaluate(()=>!Object.values(__FS.employees_gieogieo).some(e=>e.fullName==='Mới Cứng')),width+': lương cố định không làm ở Gieo thì không lưu');
-  await p.evaluate(()=>{document.querySelectorAll('input[name=stores]').forEach(c=>c.checked=c.value==='gieo')});await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await cho('nv');
+  await p.evaluate(()=>{document.querySelectorAll('input[name=stores]').forEach(c=>c.checked=c.value==='gieo');document.querySelector('#empRoles input[value=barista]').checked=true});await p.getByRole('button',{name:'Lưu hồ sơ'}).click();await cho('nv');
+  check(await p.evaluate(()=>JSON.stringify(Object.values(__FS.employees_gieogieo).find(e=>e.fullName==='Mới Cứng')?.roles)==='["barista"]'),width+': người mới được lưu kèm vai trò');
   check(await p.evaluate(()=>{const e=Object.values(__FS.employees_gieogieo).find(e=>e.fullName==='Mới Cứng');return e&&e.payType==='fixed'&&e.fixedMonthlySalary===5000000&&e.homeStore==='gg01'&&e.hourlyRate===0}),width+': thêm người lương cố định');
   check(errors.length===0,width+': không lỗi JS '+errors.join(' | '));
   await p.close();
