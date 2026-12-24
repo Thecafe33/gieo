@@ -85,5 +85,9 @@ Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa ch�
 - [x] E Chưa tải được hạn dùng thì không tự trừ vào lô đó, ghi Sổ lệch chờ xác nhận.
 - [x] F Phiếu đếm ly «chờ giao két» tách khỏi «đã giao»; làm lại tiếp đúng phiếu.
 - [x] G Bill bù / huỷ / sửa ngày cũ thì chỉ tiêu tháng đọc lại ngày đó.
-- [x] H Còn hao hụt chờ chia thì chặn chốt tháng (chủ dự án chốt 24/12). Gỡ: đợi hệ thống chia, hoặc gán người ở Quản lý Gieo rồi tải lại — `manage` và Quản lý mới chưa có chỗ gán tay.
+- [x] H Còn hao hụt chờ chia thì chặn chốt tháng (chủ dự án chốt 24/12). Gỡ: đợi hệ thống chia, hoặc «Gán người chịu» ngay trong `manage`; gán nhầm thì «Đổi người».
+
+### Còn dựa vào app cũ (hệ mới phải tự làm — chủ dự án, 24/12)
+
+- [ ] `manage` ▸ Tổng kết tháng: «Vụ kho chưa rõ» và mục «Sổ gốc và thao tác» (tab Kho) vẫn mở `quanlygieo.html`. Trỏ sang Quản lý mới khi nó chạy được dữ liệu thật.
 

@@ -3170,7 +3170,7 @@ async function readGieoMonth(store,month){
     viec:{thieuLich,thieuRa,cho,duDoan},
     trung:caTrung(shifts).map(t=>({name:ten(t.employeeId),date:t.date,in:t.b.checkedInAt})),
     biet:{ket:alerts.filter(a=>a.type==='handover_cash_variance').map(gonBao),kho:alerts.filter(a=>a.type==='duty_case'&&a.status!=='resolved').map(gonBao)},
-    cash:{tienMat,chuyenKhoan,muaHang,chiKhac},von,choPhanBo,staff:staff.sort((a,b)=>b.cost-a.cost),waste:wasteRows,ban:ban.slice(0,3),cham:ban.slice(3).slice(-3).reverse(),hist};
+    cash:{tienMat,chuyenKhoan,muaHang,chiKhac},von,choPhanBo,nguoi:emps.filter(e=>worksAt(e,'gieo')&&e.active!==false).map(e=>({id:e.id,name:ten(e.id)})),coCa:shifts.map(x=>[x.businessDate,x.employeeId]),staff:staff.sort((a,b)=>b.cost-a.cost),waste:wasteRows,ban:ban.slice(0,3),cham:ban.slice(3).slice(-3).reverse(),hist};
 }
 function gieoMonthBlocks(d){return d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1)}
 async function closeGieoMonth(store,month){
@@ -3200,11 +3200,27 @@ async function setGieoQuanChiu(store,month,empId,key,vao){
     t.set(ref,{employeeId:empId,monthKey:month,quanChiu:[...set],updatedAt:vnDate().toISOString()},{merge:true})});
 }
 // Duyệt khoản «Chờ quản lý duyệt» qua engine kho (chỉ tắt cờ, không đổi số). Engine chỉ tải khi bấm.
-async function duyetGieoHaoHut(store,txId){
+async function ggEngine(store){
   await ggCheck(store);
   if(!window.UnitEngine)await new Promise((ok,loi)=>{const s=document.createElement('script');s.src='unit_engine.v22.js';s.onload=ok;s.onerror=()=>{s.remove();loi(new Error('Không tải được engine kho — kiểm tra mạng rồi bấm lại.'))};document.head.appendChild(s)});
   UnitEngine.init({app:'quanly',storeId:store,db,fstore:{collection:n=>fstore.collection(ggName(n,store))}});
+}
+async function duyetGieoHaoHut(store,txId){
+  await ggEngine(store);
   await UnitEngine.ledger.annotate(String(txId),{needsReview:false,reviewedAt:vnDate().toISOString(),reviewedBy:'management'});
+}
+// Quản lý gán người chịu một dòng hao hụt nguyên liệu — ghi trách nhiệm tay lên dòng sổ (engine chỉ cho sửa trách nhiệm,
+// không đụng số lượng / tiền). Trách nhiệm tay thắng phân bổ tự động.
+async function ganGieoHaoHut(store,txId,empId,note){
+  note=String(note||'').trim().slice(0,200);if(note.length<3)throw new Error('Ghi lý do gán người.');
+  await ggEngine(store);
+  const emp=(await loadEmployees(true)).find(e=>e.id===empId&&worksAt(e,'gieo'));if(!emp)throw new Error('Chọn nhân viên làm ở Gieo.');
+  const snap=await fstore.collection(ggName('stock_transactions_gieogieo',store)).doc(String(txId)).get();if(!snap.exists)throw new Error('Không còn dòng hao hụt này — tải lại.');
+  const t=snap.data(),prev=t.responsibility||null,at=vnDate().toISOString(),ten=String(emp.fullName||'');
+  const hist={at,from:prev?(prev.employeeName||prev.employeeId||''):(t.staff||''),to:ten,note,by:'management'};
+  await UnitEngine.ledger.annotate(String(txId),{responsibility:{employeeId:emp.id,employeeName:ten,role:'quy trách nhiệm bởi quản lý',status:'assigned_by_manager',note,reason:note,assignedAt:at,assignedBy:'management',reportedById:t.staffEmployeeId||'',reportedByName:t.staff||''},
+    ...(prev&&prev.status!=='assigned_by_manager'&&!t.responsibilityOriginal?{responsibilityOriginal:prev}:{}),
+    responsibilityHistory:firebase.firestore.FieldValue.arrayUnion(hist)});
 }
 // Số dự đoán → số thật cho khoản chi quán Gieo (như setExpenseActual của quanlygieo) + dấu lãi/lỗ các ngày bị đổi.
 async function setGieoExpenseActual(store,id,amount){
@@ -3308,7 +3324,7 @@ async function billLivePL(id,day){
     return result;
   }finally{PL_FILL_BUSY.delete(id)}
 }
-return{readGieoKpi,writeGieoKpi,readGieoStaffTarget,writeGieoStaffTarget,GG_KPI_DEF,readGieoCapital,writeGieoCapital,readGieoPurchases,writeGieoPoPayment,readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,caTrung,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
+return{readGieoKpi,writeGieoKpi,readGieoStaffTarget,writeGieoStaffTarget,GG_KPI_DEF,readGieoCapital,writeGieoCapital,readGieoPurchases,writeGieoPoPayment,readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,ganGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,caTrung,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
 
 })();
 
@@ -5106,8 +5122,8 @@ function tgViec(d,store,n){
   ...v.cho.map(x=>row(esc(x.category)+' · chờ duyệt',`${esc(x.staff||'Nhân viên')} ghi ngày ${tgNgay(x.date)} · ${money(x.amount)}đ`,['Xem khoản',`tgKhoan(${q(x.id)})`])),
   ...v.duDoan.map(x=>row(esc(x.category)+' · đang là số dự đoán',`${money(x.amount)}đ, cần số thật trước khi chốt`,['Nhập số thật',`tgSoThat(${q(x.id)})`])),
   // [Review 7 · H] còn hao hụt chờ chia thì chưa chốt: đợi hệ thống chia, hoặc quản lý gán người ở Quản lý Gieo rồi tải lại.
-  ...(d.choPhanBo||[]).map(e=>row('Hao hụt chờ chia · '+esc(e.itemName),`${tgNgay(e.date)}${e.at?' '+clockVN(e.at):''} · ${money(e.value)}đ, chưa trừ vào ai. Ở Quản lý Gieo mở hao hụt ngày đó, bấm «Quy trách nhiệm»`,['Mở Quản lý Gieo',"window.open('quanlygieo.html','_blank')"]))];
- const taiLai=(d.choPhanBo||[]).length?`<div class="form-actions"><button class="btn secondary" onclick="tgReload('${store}')">Chia xong thì tải lại</button></div>`:'';
+  ...(d.choPhanBo||[]).map(e=>row('Hao hụt chờ chia · '+esc(e.itemName),`${tgNgay(e.date)}${e.at?' '+clockVN(e.at):''} · ${money(e.value)}đ, chưa trừ vào ai. Đợi máy chia, hoặc tự gán người chịu`,['Gán người chịu',`tgGan(${q(e.id)})`]))];
+ const taiLai=(d.choPhanBo||[]).length?`<div class="form-actions"><button class="btn secondary" onclick="tgReload('${store}')">Máy chia xong thì tải lại</button></div>`:'';
  const biet=[...(d.trung||[]).map(x=>row('Ca trùng giờ · '+esc(x.name),`${tgNgay(x.date)} có hai ca chồng nhau từ ${gio(x.in)}, giờ công đang cộng đôi`,['Xem chấm công',"navigate('cc')"])),...d.biet.ket.map((x,i)=>row('Lệch tiền giao ca '+tgNgay(x.at),esc(x.message||x.title||'Chưa xác minh'),['Xem ca',`tgKet(${i})`],' secondary')),
   ...d.biet.kho.map(x=>row('Vụ kho chưa rõ · '+esc(x.title||'Cần xem'),esc(x.message||'')||'Phát hiện '+tgNgay(x.at),['Mở ở Quản lý Gieo',"window.open('quanlygieo.html','_blank')"],' secondary'))];
  return `<section class="panel cost-pending lg-khoi"><div class="lg-head"><h2>${n?n+' việc cần xử lý trước khi chốt':d.ended?'Đã đủ số để chốt':'Đã đủ số tới hôm nay'}</h2><span class="small muted">Sửa xong quay lại đúng tháng này</span></div>${rows.join('')}${taiLai}</section>`+
@@ -5168,11 +5184,20 @@ function tgSoThat(id){const x=tgData()?.viec.duDoan.find(x=>x.id===id);if(!x)ret
 }
 function tgLuuSoThat(form,id){const v=goalNumber(new FormData(form).get('so')),store=state.store;if(!(v>0)){toast('Nhập số tiền');return}tgLuu('tg-that',()=>backend.setGieoExpenseActual(store,id,v),'Đã lưu số thật')}
 function tgKet(i){const x=tgData()?.biet.ket[i];if(!x)return;openDialog(x.title||'Lệch tiền giao ca',`<p class="lg-note">${esc(x.message||'Không có mô tả.')}</p><p class="lg-note">Chưa xác minh người gây lệch. Không tự trừ vào lương.</p><div class="form-actions"><button class="btn" onclick="closeDialog()">Đóng</button></div>`,false,dateVN(String(x.at).slice(0,10))+' '+(x.at?clockVN(x.at):''))}
+// Gán / đổi người chịu một khoản hao hụt. Người có ca hôm đó đứng trước.
+function tgGan(txId){const d=tgData();if(!d)return;
+ const cac=d.staff.flatMap(x=>['tru','quan','cho'].flatMap(k=>x.haoHut[k].filter(e=>e.id===txId).map(e=>({...e,nguoi:x.name})))),e=(d.choPhanBo||[]).find(e=>e.id===txId)||cac[0];if(!e)return;
+ const tien=cac.length?cac.reduce((n,x)=>n+x.value,0):e.value,coCa=new Set((d.coCa||[]).filter(([ngay])=>ngay===e.date).map(x=>x[1])),
+  ds=[...(d.nguoi||[])].sort((a,b)=>coCa.has(b.id)-coCa.has(a.id)||a.name.localeCompare(b.name,'vi'));
+ tgForm('Gán người chịu',e.itemName+' · '+tgNgay(e.date),tgDong('Giá trị hao hụt',money(tien)+'đ','tong')+(cac.length?`<p class="lg-note">Đang tính cho ${esc(cac.map(x=>x.nguoi).join(', '))}. Người được chọn sẽ chịu toàn bộ khoản này.</p>`:'')+
+  `<label class="field"><span>Người chịu</span><select class="input" name="ai" required><option value="">Chọn nhân viên</option>${ds.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${coCa.has(x.id)?' · có ca hôm đó':''}</option>`).join('')}</select></label><label class="field"><span>Lý do</span><input class="input" name="lydo" required minlength="3" maxlength="200" placeholder="Ví dụ: để quên sữa ngoài tủ"></label>`,'Gán',`tgLuuGan(this,'${esc(txId)}')`);
+}
+function tgLuuGan(form,txId){const f=new FormData(form),store=state.store,ai=f.get('ai'),ly=String(f.get('lydo')).trim();if(!ai||ly.length<3){toast('Chọn người và ghi lý do.');return}tgLuu('tg-gan',()=>backend.ganGieoHaoHut(store,txId,ai,ly),'Đã gán người chịu · tính lại lương đề xuất')}
 // Từng khoản hao hụt của một người: duyệt khoản chờ, chuyển qua lại giữa trừ lương và quán chịu.
 function tgHaoHut(id){const d=tgData(),x=d?.staff.find(x=>x.id===id);if(!x)return;const h=x.haoHut,khoa=!!live.month?.closings?.[state.store];
  const dong=(e,nut)=>`<div class="cost-pend-row"><div><b>${esc(e.itemName)} · ${money(e.value)}đ</b><small>${tgNgay(e.date)}${e.at?' '+clockVN(e.at):''} · ${e.btp?'BTP':'NL'} · ${(Math.round(e.qty*100)/100).toLocaleString('vi-VN')} ${esc(e.unit)} · ${esc(e.reason||'Chưa ghi lý do')}</small></div><div class="cost-actions">${khoa?'':nut}</div></div>`;
- const nhom=(ten,l,nut)=>l.length?`<h3 class="lg-nhom">${ten}</h3>${l.map((e,i)=>dong(e,nut(e,i))).join('')}`:'';
- const q=x=>esc(JSON.stringify(x));
+ const q=x=>esc(JSON.stringify(x)),doi=e=>e.id&&!e.btp?`<button class="btn secondary" onclick="closeDialog();tgGan(${q(e.id)})">Đổi người</button>`:'';
+ const nhom=(ten,l,nut)=>l.length?`<h3 class="lg-nhom">${ten}</h3>${l.map((e,i)=>dong(e,nut(e,i)+doi(e))).join('')}`:'';
  openDialog('Hao hụt · '+x.name,
   nhom('Chờ quản lý duyệt — chưa tính tiền',h.cho,e=>e.id?`<button class="btn" onclick="tgDuyetHH(${q(id)},${q(e.id)})">Duyệt</button>`:'')+
   nhom('Trừ vào lương · '+money(h.tongTru)+'đ',h.tru,e=>`<button class="btn secondary" onclick="tgQuanChiu(${q(id)},${q(e.key)},true)">Khấu hao vào quán</button>`)+

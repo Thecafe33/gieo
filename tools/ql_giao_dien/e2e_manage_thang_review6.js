@@ -48,12 +48,24 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   const chot=()=>p.evaluate(async()=>{const d=tgData(),nut=[...document.querySelectorAll('#view button')].find(x=>x.textContent.includes('Chốt tháng'));let loi='';try{await backend.closeGieoMonth('gg01',__M)}catch(e){loi=e.message}return{n:tgBlocks(d),khoa:!!nut?.disabled,loi,chu:document.querySelector('#view').innerText,daChot:!!(__FS.book_closings_gieogieo||{})[__M]}});
   let c=await chot();
   check(c.khoa&&/việc chặn chốt/.test(c.loi)&&!c.daChot,'H: còn chờ chia thì nút Chốt khoá và hàm chốt từ chối '+JSON.stringify([c.n,c.khoa,c.loi]));
-  check(/Hao hụt chờ chia · Trà/.test(c.chu)&&/Quy trách nhiệm/.test(c.chu)&&/Chia xong thì tải lại/.test(c.chu),'H: nêu đúng khoản đang chờ và chỗ gỡ');
-  const truocN=c.n;
-  await p.evaluate(()=>{__FS.stock_transactions_gieogieo.w2.responsibility={status:'assigned_by_manager',employeeId:'chi',employeeName:'Chi'};tgReload('gg01')});
-  await p.waitForTimeout(200);await tinh();r=await so();
-  check(!r.cho.length&&(await p.evaluate(()=>tgBlocks(tgData())))===truocN-1,'H: quản lý gán người thì hết chặn khoản đó '+JSON.stringify(r));
-  await p.evaluate(()=>{delete __FS.stock_transactions_gieogieo.w2.responsibility;tgReload('gg01')});await p.waitForTimeout(200);await tinh();
+  check(/Hao hụt chờ chia · Trà/.test(c.chu)&&/Gán người chịu/.test(c.chu)&&!/Quản lý Gieo/.test(await p.locator('#view .cost-pending').innerText()),'H: nêu đúng khoản đang chờ, gỡ ngay tại đây');
+  // Gán tay ngay trong manage.
+  const nhan=async()=>{await p.waitForFunction(()=>!document.querySelector('#dialog').open);await tinh();return so()};
+  await p.getByRole('button',{name:'Gán người chịu'}).click();
+  const ds=await p.locator('#dialog select[name=ai] option').allInnerTexts();
+  check(ds.length===3&&ds.slice(1).every(x=>/có ca hôm đó/.test(x))&&(await p.locator('#dialog').innerText()).includes('300đ'),'H: hộp gán có người, giá trị, đánh dấu người có ca '+JSON.stringify(ds));
+  await p.selectOption('#dialog select[name=ai]','chi');await p.fill('#dialog input[name=lydo]','để quên ngoài tủ');
+  await p.locator('#dialog button[type=submit]').click();r=await nhan();
+  check(!r.cho.length&&r.tru.chi===400&&r.tru.minh===100&&(await p.evaluate(()=>tgBlocks(tgData())))===0,'H: gán xong thì tính vào người đó và hết chặn '+JSON.stringify(r));
+  check(await p.evaluate(()=>{const x=__FS.stock_transactions_gieogieo.w2;return x.qty===-3&&x.responsibility.status==='assigned_by_manager'&&x.responsibility.employeeId==='chi'&&x.responsibility.note==='để quên ngoài tủ'&&x.staffEmployeeId==='chi'}),'H: chỉ ghi trách nhiệm lên dòng sổ, không đổi số lượng');
+  // Gán nhầm thì đổi người.
+  await p.evaluate(()=>tgHaoHut('chi'));await p.getByRole('button',{name:'Đổi người'}).last().click();
+  check(/chịu toàn bộ khoản này/.test(await p.locator('#dialog').innerText()),'H: đổi người nói rõ người được chọn chịu cả khoản');
+  const nhanKhoan=await p.locator('#dialog').innerText();
+  await p.selectOption('#dialog select[name=ai]','minh');await p.fill('#dialog input[name=lydo]','nhầm người');
+  await p.locator('#dialog button[type=submit]').click();r=await nhan();
+  check(r.tru.minh+r.tru.chi===500&&!r.cho.length,'H: đổi người không cộng đôi '+nhanKhoan.slice(0,80).replace(/\n/g,' ')+' '+JSON.stringify(r));
+  await p.evaluate(()=>{const w=__FS.stock_transactions_gieogieo;for(const k of ['w1','w2']){delete w[k].responsibility;delete w[k].responsibilityHistory}tgReload('gg01')});await p.waitForTimeout(200);await tinh();
   await p.evaluate(()=>{state.tgTab='nhansu';render()});
   await p.evaluate(()=>{const n=[...document.querySelectorAll('#view button,#view [role=tab]')].find(x=>x.textContent.trim()==='Nhân sự');n&&n.click()});
   check(/đang xử lý phân bổ/.test(await p.locator('#view').innerText()),'03: màn Nhân sự báo khoản đang xử lý');
