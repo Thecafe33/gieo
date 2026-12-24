@@ -1,3 +1,8 @@
+# 24/12 — Quầy mới: soát các commit mới, sửa hai lỗi — CHƯA deploy
+- Đóng ngày: bill chuyển khoản bán sau bước bàn giao không vào `finalExpectedBank` / `finalActualBank` của sổ kết ca → giờ tính lại lúc đóng ngày (`noi_ca.v1.js`).
+- Kho ▸ Tem kho ▸ tem gia hạn chờ dán: danh sách đổi khi màn đang mở thì «Đã dán» ghi nhầm sang mã khác → nút đi theo đúng mã của dòng (`noi_kho_man.v1.js`).
+- Bỏ đổ bóng ở hộp dán tem. Kiểm: `tools/noi_kho/e2e_noi_ca.js` (55), `e2e_noi_han.js` (33).
+
 # 24/12 — Quầy mới: «Bỏ đi» nguyên liệu hết hạn ra màn xám (chủ dự án báo) — CHƯA deploy
 - Nguyên liệu «Bỏ đi» giờ báo hết ngay tại chỗ (đầu ca, check-out, chuông), không nhảy sang Kho. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục hạn dùng.
 - Màn xám chỉ có ở bản bấm thử mở trong khung xem trước của app: khung đó cấm trang chạm vào iframe con. `ban_mau/kho_trong_trang.js` + `tach_khai_bao.js` dựng Kho ngay trong trang khi bị cấm; Chrome và bản nối thật vẫn dùng iframe như cũ.

@@ -808,8 +808,12 @@
       toast('Đang gửi đơn và chốt tồn…');
       try { await N.ketCa(); } catch (err) { return toast('Chưa đóng được ngày — ' + err.message + '. Bấm lại khi có mạng'); }
       const luc = nowIso();
+      // Chuyển khoản tự xác nhận lúc bàn giao: bill chuyển khoản bán sau đó vẫn phải vào sổ (tiền mặt thì đã bắt đếm lại ở trên).
+      let ck = null;
+      try { await napDon(); ck = P.computeExpectedBankPOS(ngay()); } catch (err) { console.warn('[đóng ngày] chưa tính lại được chuyển khoản', err); }
       await dongRa().set({ status: 'closed', closedAt: luc, closedByEmployeeId: e.id, closedByName: e.fullName,
-        closeDurationMin: c.cashPassedAt ? Math.round((Date.parse(luc) - Date.parse(c.cashPassedAt)) / 60000) : null }, { merge: true });
+        closeDurationMin: c.cashPassedAt ? Math.round((Date.parse(luc) - Date.parse(c.cashPassedAt)) / 60000) : null,
+        ...(ck === null ? {} : { finalExpectedBank: ck, finalActualBank: ck, finalBankVariance: 0, bankSkipped: ck <= 0 }) }, { merge: true });
       await P.autoCheckOutAllOnClose(luc, ngay());
       const hom = ngay();
       U.duty.writeDigest(hom).then(dg => { if (dg && dg.choPhanBo) [60000, 600000].forEach(ms => setTimeout(() => U.duty.refreshDigest(hom).catch(() => {}), ms)); })
