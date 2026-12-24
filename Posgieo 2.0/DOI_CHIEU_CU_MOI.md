@@ -85,5 +85,5 @@ Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa ch�
 - [x] E Chưa tải được hạn dùng thì không tự trừ vào lô đó, ghi Sổ lệch chờ xác nhận.
 - [x] F Phiếu đếm ly «chờ giao két» tách khỏi «đã giao»; làm lại tiếp đúng phiếu.
 - [x] G Bill bù / huỷ / sửa ngày cũ thì chỉ tiêu tháng đọc lại ngày đó.
-- [ ] H Chốt tháng khi còn hao hụt chờ chia — chờ chủ dự án chốt quy tắc.
+- [x] H Còn hao hụt chờ chia thì chặn chốt tháng (chủ dự án chốt 24/12). Gỡ: đợi hệ thống chia, hoặc gán người ở Quản lý Gieo rồi tải lại — `manage` và Quản lý mới chưa có chỗ gán tay.
 

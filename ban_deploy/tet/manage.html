@@ -3172,7 +3172,7 @@ async function readGieoMonth(store,month){
     biet:{ket:alerts.filter(a=>a.type==='handover_cash_variance').map(gonBao),kho:alerts.filter(a=>a.type==='duty_case'&&a.status!=='resolved').map(gonBao)},
     cash:{tienMat,chuyenKhoan,muaHang,chiKhac},von,choPhanBo,staff:staff.sort((a,b)=>b.cost-a.cost),waste:wasteRows,ban:ban.slice(0,3),cham:ban.slice(3).slice(-3).reverse(),hist};
 }
-function gieoMonthBlocks(d){return d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+d.miss.length+(d.hasPl?0:1)}
+function gieoMonthBlocks(d){return d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1)}
 async function closeGieoMonth(store,month){
   const sm=await readGieoMonth(store,month);
   if(!sm.ended)throw new Error('Tháng chưa kết thúc, chưa chốt được.');
@@ -5074,7 +5074,7 @@ async function tgLoad(store){
  slot.loading=false;if(state.view==='thangket'&&state.closeMonth===month&&tgCache.get(key)===slot)render();
 }
 function tgReload(store){tgCache.delete(tgKey(store));render()}
-const tgBlocks=d=>d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+d.miss.length+(d.hasPl?0:1);
+const tgBlocks=d=>d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1);
 function tgCard(st,month,head){
  const d=tgCache.get(tgKey(st.id,month))?.value,ended=tkMonthEnd(month)<currentDate(),n=d&&!d.future?tgBlocks(d):0;
  const[tone,text]=d&&!d.future?(n?['warn',n+' việc cần xử lý']:ended?['ready','Đủ số · chưa chốt']:['run','Đang chạy']):ended?['wait','Chưa chốt']:['run','Đang chạy'];
@@ -5104,10 +5104,13 @@ function tgViec(d,store,n){
   ...v.thieuLich.map(x=>row(esc(x.name)+' · ca chưa xếp lịch',`${tgNgay(x.date)} có chấm công ${gio(x.in)}${x.out?'–'+gio(x.out):''}, chưa trả lương được`,['Sửa lịch',`tgSuaLich('${x.date}')`])),
   ...v.thieuRa.map(x=>row(esc(x.name)+' · thiếu giờ ra',`${tgNgay(x.date)} vào ${gio(x.in)}, chưa có giờ ra`,['Điền giờ ra',`tgGioRa(${q(x.id)})`])),
   ...v.cho.map(x=>row(esc(x.category)+' · chờ duyệt',`${esc(x.staff||'Nhân viên')} ghi ngày ${tgNgay(x.date)} · ${money(x.amount)}đ`,['Xem khoản',`tgKhoan(${q(x.id)})`])),
-  ...v.duDoan.map(x=>row(esc(x.category)+' · đang là số dự đoán',`${money(x.amount)}đ, cần số thật trước khi chốt`,['Nhập số thật',`tgSoThat(${q(x.id)})`]))];
+  ...v.duDoan.map(x=>row(esc(x.category)+' · đang là số dự đoán',`${money(x.amount)}đ, cần số thật trước khi chốt`,['Nhập số thật',`tgSoThat(${q(x.id)})`])),
+  // [Review 7 · H] còn hao hụt chờ chia thì chưa chốt: đợi hệ thống chia, hoặc quản lý gán người ở Quản lý Gieo rồi tải lại.
+  ...(d.choPhanBo||[]).map(e=>row('Hao hụt chờ chia · '+esc(e.itemName),`${tgNgay(e.date)}${e.at?' '+clockVN(e.at):''} · ${money(e.value)}đ, chưa trừ vào ai. Ở Quản lý Gieo mở hao hụt ngày đó, bấm «Quy trách nhiệm»`,['Mở Quản lý Gieo',"window.open('quanlygieo.html','_blank')"]))];
+ const taiLai=(d.choPhanBo||[]).length?`<div class="form-actions"><button class="btn secondary" onclick="tgReload('${store}')">Chia xong thì tải lại</button></div>`:'';
  const biet=[...(d.trung||[]).map(x=>row('Ca trùng giờ · '+esc(x.name),`${tgNgay(x.date)} có hai ca chồng nhau từ ${gio(x.in)}, giờ công đang cộng đôi`,['Xem chấm công',"navigate('cc')"])),...d.biet.ket.map((x,i)=>row('Lệch tiền giao ca '+tgNgay(x.at),esc(x.message||x.title||'Chưa xác minh'),['Xem ca',`tgKet(${i})`],' secondary')),
   ...d.biet.kho.map(x=>row('Vụ kho chưa rõ · '+esc(x.title||'Cần xem'),esc(x.message||'')||'Phát hiện '+tgNgay(x.at),['Mở ở Quản lý Gieo',"window.open('quanlygieo.html','_blank')"],' secondary'))];
- return `<section class="panel cost-pending lg-khoi"><div class="lg-head"><h2>${n?n+' việc cần xử lý trước khi chốt':d.ended?'Đã đủ số để chốt':'Đã đủ số tới hôm nay'}</h2><span class="small muted">Sửa xong quay lại đúng tháng này</span></div>${rows.join('')}</section>`+
+ return `<section class="panel cost-pending lg-khoi"><div class="lg-head"><h2>${n?n+' việc cần xử lý trước khi chốt':d.ended?'Đã đủ số để chốt':'Đã đủ số tới hôm nay'}</h2><span class="small muted">Sửa xong quay lại đúng tháng này</span></div>${rows.join('')}${taiLai}</section>`+
   (biet.length?`<section class="panel lg-pad lg-khoi"><div class="lg-head"><h2>Cần biết · không chặn chốt</h2><span class="small muted">Các mục này không tự trừ vào lương</span></div>${biet.join('')}</section>`:'');
 }
 const tgData=()=>tgCache.get(tgKey(state.store))?.value;
@@ -5123,7 +5126,7 @@ function tgDoiChieu(d,c,du){
   const gio=x=>x.hours==null?'Lương tháng':String(x.hours).replace('.',','),so=(x,v)=>x.missing?chua:money(v),phieu=x=>x.missing?'':`<button class="record-edit" onclick="tgPhieu('${esc(x.id)}')">Phiếu</button>`;
   const hh=x=>x.haoHut||{tru:[],quan:[],cho:[],tongTru:0},nutHH=x=>{const h=hh(x);if(!h.tru.length&&!h.quan.length&&!h.cho.length)return'<span class="muted">—</span>';
    return `<button class="record-edit num" onclick="tgHaoHut('${esc(x.id)}')">${h.tongTru?'−'+money(h.tongTru):'0'}</button>${h.cho.length?`<small class="lg-cho">${h.cho.length} chờ duyệt</small>`:''}`};
-  const dangChia=(d.choPhanBo||[]).length?`<section class="panel lg-pad lg-khoi"><p class="lg-note" id="tg-cho-phan-bo"><b>${d.choPhanBo.length} khoản thiếu · ${money(d.choPhanBo.reduce((n,e)=>n+e.value,0))}đ đang xử lý phân bổ</b> — chưa trừ vào lương ai. ${d.choPhanBo.map(e=>esc(e.itemName)+' '+tgNgay(e.date)).join(' · ')}</p></section>`:'';
+  const dangChia=(d.choPhanBo||[]).length?`<section class="panel lg-pad lg-khoi"><p class="lg-note" id="tg-cho-phan-bo"><b>${d.choPhanBo.length} khoản thiếu · ${money(d.choPhanBo.reduce((n,e)=>n+e.value,0))}đ đang xử lý phân bổ</b> — chưa trừ vào lương ai, chia xong mới chốt được tháng. ${d.choPhanBo.map(e=>esc(e.itemName)+' '+tgNgay(e.date)).join(' · ')}</p></section>`:'';
   body=!d.staff.length?dangChia+`<section class="panel lg-pad"><p class="lg-note">Tháng này chưa có công của ai.</p></section>`:dangChia+`<div class="panel table-panel desktop-records"><div class="table-scroll"><table class="table"><thead><tr><th>Nhân viên</th><th class="right">Giờ công</th><th class="right">Tính vào chi phí</th><th class="right">Trừ hao hụt</th><th class="right">Đề xuất</th><th class="right">Duyệt</th><th></th></tr></thead><tbody>${d.staff.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="right num">${gio(x)}</td><td class="right num">${so(x,x.cost)}</td><td class="right">${nutHH(x)}</td><td class="right num">${so(x,x.suggest)}</td><td class="right">${o(x)}</td><td>${phieu(x)}</td></tr>`).join('')}</tbody></table></div></div><div class="mobile-records">${d.staff.map(x=>`<article class="panel lg-pad lg-khoi"><div class="lg-head"><b>${esc(x.name)}</b>${phieu(x)}</div>${tgDong('Giờ công',gio(x))}${tgDong('Tính vào chi phí',so(x,x.cost))}${tgDong('Trừ hao hụt',nutHH(x))}${tgDong('Đề xuất',so(x,x.suggest))}${tgDong('Duyệt',o(x))}</article>`).join('')}</div><div class="form-actions"><button class="btn secondary" onclick="tgPhieu()">Xuất phiếu cả nhóm</button><button class="btn" onclick="navigate('luong')">Mở Bảng lương</button></div>`;
  }
  if(tab==='kho'){const list=(l,trong)=>l.length?l.map(x=>tgDong(esc(x.name),(Math.round(x.qty*100)/100).toLocaleString('vi-VN')+' '+esc(x.unit))).join(''):`<p class="lg-note">${trong}</p>`;

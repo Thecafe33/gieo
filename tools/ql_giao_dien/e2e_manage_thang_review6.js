@@ -17,6 +17,8 @@ firebase.firestore.FieldPath={documentId(){return '__name__'}};
  __FS.employees_gieogieo={minh:{fullName:'Minh',pin:'1',payType:'hourly_part',hourlyRate:20000,active:true,workStores:['gieo']},chi:{fullName:'Chi',pin:'2',payType:'hourly_part',hourlyRate:20000,active:true,workStores:['gieo']}};
  __FS.employee_shifts_gieogieo={a:{employeeId:'minh',employeeName:'Minh',businessDate:D(3),checkedInAt:at(D(3),'07','00'),checkedOutAt:at(D(3),'15','00')},
   c:{employeeId:'chi',employeeName:'Chi',businessDate:D(3),checkedInAt:at(D(3),'14','55'),checkedOutAt:at(D(3),'21','00')}};
+ const ca=(e,vao,ra)=>({employeeId:e,date:D(3),startTime:vao,endTime:ra,isOff:false});
+ __FS.work_schedules_gieogieo={['minh_'+D(3)]:ca('minh','07:00','15:00'),['chi_'+D(3)]:ca('chi','14:55','21:00')};
  __FS.inventory_items_gieogieo={tra:{name:'Trà',unit:'g',costPerUnit:100}};
  const can=(them)=>({type:'WASTE',wasteKind:'shift_weigh',engine2Owner:true,businessDate:D(3),createdAt:at(D(3),'21','00'),itemId:'tra',staffEmployeeId:'chi',...them});
  __FS.stock_transactions_gieogieo={w1:can({qty:-2,shiftWeighOp:'e2sw_1'}),w2:can({qty:-3,shiftWeighOp:'e2sw_2'})};
@@ -42,12 +44,24 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   let r=await so();
   check(r.tru.minh===100&&r.tru.chi===100,'03: lần thiếu đã phân bổ trừ đúng 100đ mỗi người, không dồn 200đ cho người cân '+JSON.stringify(r));
   check(JSON.stringify(r.cho)==='[["w2",300]]','03: lần chưa phân bổ: chưa trừ ai, ghi đang xử lý '+JSON.stringify(r));
+  // Review 7 · H: còn khoản chờ chia thì không cho chốt tháng.
+  const chot=()=>p.evaluate(async()=>{const d=tgData(),nut=[...document.querySelectorAll('#view button')].find(x=>x.textContent.includes('Chốt tháng'));let loi='';try{await backend.closeGieoMonth('gg01',__M)}catch(e){loi=e.message}return{n:tgBlocks(d),khoa:!!nut?.disabled,loi,chu:document.querySelector('#view').innerText,daChot:!!(__FS.book_closings_gieogieo||{})[__M]}});
+  let c=await chot();
+  check(c.khoa&&/việc chặn chốt/.test(c.loi)&&!c.daChot,'H: còn chờ chia thì nút Chốt khoá và hàm chốt từ chối '+JSON.stringify([c.n,c.khoa,c.loi]));
+  check(/Hao hụt chờ chia · Trà/.test(c.chu)&&/Quy trách nhiệm/.test(c.chu)&&/Chia xong thì tải lại/.test(c.chu),'H: nêu đúng khoản đang chờ và chỗ gỡ');
+  const truocN=c.n;
+  await p.evaluate(()=>{__FS.stock_transactions_gieogieo.w2.responsibility={status:'assigned_by_manager',employeeId:'chi',employeeName:'Chi'};tgReload('gg01')});
+  await p.waitForTimeout(200);await tinh();r=await so();
+  check(!r.cho.length&&(await p.evaluate(()=>tgBlocks(tgData())))===truocN-1,'H: quản lý gán người thì hết chặn khoản đó '+JSON.stringify(r));
+  await p.evaluate(()=>{delete __FS.stock_transactions_gieogieo.w2.responsibility;tgReload('gg01')});await p.waitForTimeout(200);await tinh();
   await p.evaluate(()=>{state.tgTab='nhansu';render()});
   await p.evaluate(()=>{const n=[...document.querySelectorAll('#view button,#view [role=tab]')].find(x=>x.textContent.trim()==='Nhân sự');n&&n.click()});
   check(/đang xử lý phân bổ/.test(await p.locator('#view').innerText()),'03: màn Nhân sự báo khoản đang xử lý');
   await p.evaluate(()=>{__FS['duty_digests_gieogieo/_engine2/cases'].k2={sourceId:'w2',status:'decided',mode:'active',revision:1,quantity:3,amount:300,allocations:[{employeeId:'minh',qty:3,value:300}]};tgReload('gg01')});
   await p.waitForTimeout(200);await tinh();r=await so();
   check(r.tru.minh===400&&r.tru.chi===100&&!r.cho.length,'03: có kết quả thì đề xuất lương tính lại '+JSON.stringify(r));
+  c=await chot();
+  check(!/Hao hụt chờ chia/.test(c.chu)&&c.n===0&&!c.loi&&c.daChot,'H: chia xong thì chốt được '+JSON.stringify([c.n,c.loi,c.daChot]));
   await p.evaluate(()=>tgReload('gg01'));await p.waitForTimeout(200);await tinh();r=await so();
   check(r.tru.minh===400&&r.tru.chi===100,'03: tính lại lần nữa không cộng đôi '+JSON.stringify(r));
   check(errors.length===0,'không lỗi JS '+errors.join(' | '));await p.close();

@@ -36,8 +36,6 @@ Chủ dự án bỏ (tối 23/12): C8 ngày đặc biệt, C9 phân tích bán h
 - 24/12 09:00: nhắc bạn gửi ảnh dụng cụ đựng và bì gốc.
 
 ## Chờ quyết
-
-- **Chốt tháng khi còn hao hụt chờ chia** (review 7, H): chặn tới khi chia xong, hay cho chốt khi xác nhận quán chịu?
 - **Chạy thật**: hệ mới chỉ nối máy giả lập (xem `DOI_CHIEU_CU_MOI.md` mục F1). Có làm đường nối dữ liệu thật không, và ngày nào ngừng app cũ?
 - Người lương cố định MỚI thêm được tính đủ từ đầu tháng (kể cả ngày trước khi vào làm) — giữ đúng như quanlygieo. Có cần ô «tính từ ngày»?
 
