@@ -47,7 +47,7 @@ Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `t
 | Hao hụt không tem, huỷ bán thành phẩm, kiểm kê | Có |
 | Chấm công | Check-in / check-out bằng PIN nhân viên thật, điều khoản lương, tối đa 2 lượt / ngày |
 | Mở ca | So với tiền giữ lại hôm trước; lệch thì bắt ghi lý do; mở đoạn ca số 1 |
-| Đầu ca | Kiểm kê, huỷ lô quá hạn, việc đầu ca (tick / bỏ qua có PIN) |
+| Đầu ca | Kiểm kê, huỷ lô quá hạn, việc đầu ca (đánh dấu xong / bỏ qua nhiều việc rồi ký một lần) |
 | Chặn bán | Chưa mở ca, chưa xong việc đầu ca, đã đóng ngày |
 | Chi phí | Tiền mặt, chờ duyệt |
 | Giao két giữa ca | Đếm hai phía, chốt đoạn ca, mở đoạn mới |
@@ -188,3 +188,12 @@ Kiểm: `tools/noi_kho/e2e_noi_quay.js`.
 - Tồn món dán tem: tự chốt nền (mục «Tồn ở màn Kho»).
 - Phiếu mở ca: máy đã biết hôm nay mở ca thì một lượt đọc «chưa có» không kéo máy về «chưa mở ca». Máy chủ giả lập thỉnh thoảng đẩy bản cũ như vậy ngay sau khi ghi; chưa thấy trên Firebase thật.
 
+## Đếm / cân mù và số lần nhập PIN (24/12, chủ dự án duyệt)
+
+- **Không màn nào ở quầy hiện số trên sổ**, kể cả sau khi cân (thấy số rồi bấm «Cân lại» là chép được): cân bán thành phẩm, cân trước khi nấu, đối chiếu sau khi nấu, tự chốt, lô đang còn, thiếu nguyên liệu, «Dùng hết mã», hạn dùng, báo hết, chuông. Chuông chỉ ghi giờ dự kiến hết. Số đầy đủ vẫn vào sổ kho và cảnh báo cho Quản lý.
+- **Cân trước khi nấu**: chép số sổ và cân thật ra màn giống hệt nhau. Lệch nhỏ không bắt ghi lý do (vẫn vào sổ, `needsReview`); lệch lớn thì hỏi lại trung tính và bắt ghi lý do.
+- Mã lấy từ POS được thay chữ ở `tools/noi_kho/che_so_kho.js` (dùng chung cho `trich_kho.js` và `dung_v35.js`). POS gốc đổi chữ thì script dừng và báo chỗ không khớp.
+- **Đếm tiền**: khớp hoặc hết 2 lần thì khoá. Mọi đường quay lại (chấm bước 1, nút lui ở Bàn giao) đều hỏi mã quản lý; lần đếm đó ghi `attempts[].managerUnlocked`, các lần trước giữ nguyên. Có bill / chi tiền mặt mới sau khi chốt thì đếm lại không cần mã. Đóng ngày chỉ ghi «Đã ghi nhận lệch».
+- **PIN**: `kyNv` / `N.xinKy` — đúng một người trong ca thì khỏi nhập, từ hai người luôn hỏi; đang kết ca thì người giữ két ký. `hoiNv` luôn hỏi: mở ca, giao két, bàn giao, đóng ngày; chi phí, check-in / check-out và «Trách nhiệm của tôi» cũng vậy. Màn Kho hiện «Người thực hiện» + «Đổi người» (`__signer__`), ô PIN che số. Bỏ lô hết hạn khi không có bước PIN thì hỏi lại.
+- **Việc đầu / cuối ca**: đánh dấu xong hoặc bỏ qua (có lý do) rồi «Ký N việc»; chưa ký thì chưa ghi, chưa mở bán.
+- Kiểm: `tools/noi_kho/e2e_noi_mu.js`.

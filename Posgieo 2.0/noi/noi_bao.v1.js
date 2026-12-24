@@ -81,8 +81,7 @@
     if (!(qty > 0)) { rungO($('can-o')); return toast('Nhập số thật cân được, lớn hơn 0 — đã hết thì dùng «Quét mã xác nhận»'); }
     if (!ghiChu) { rungO($('can-gc-o')); return toast('Phải ghi lý do'); }
     dongLop('o-canlai');
-    hoiPin('Chưa hết — cân lại', 'Nhập PIN nhân viên đang trong ca.', p => !!NV[p], chay(async p => {
-      const e = await N.kyNhanVien(p); if (!e) return;
+    N.xinKy('Chưa hết — cân lại', 'Nhập PIN nhân viên đang trong ca.', false, chay(async e => {
       await U.units.fifoNotEmpty(c.id, qty, ghiChu, e, [], 'fne_' + c.id + '_' + Date.now());
       toast('Đã sửa lại tồn kho — mã vẫn đang mở');
       gomChuong();
@@ -96,14 +95,14 @@
     moMan('m-ca');
     if (!hanDs.length) { toast('Không có lô nào sắp hết hạn'); return veCa(); }
     caTrang('Kiểm hạn dùng', `<div class="ca-phu">Kiểm tra bằng mắt và mũi trước khi chọn.</div>${hanDs.map((x, i) => `<div class="the"><div class="the-t"><b>${esc(x.name)}</b></div>
-      <div class="ca-phu">${esc(x.code)}${x.left !== null ? ' · còn ' + fmtG(x.left) + ' ' + esc(x.unit) : ''} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
+      <div class="ca-phu">${esc(x.code)} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
       <div class="hai" style="margin:0">${x.extendable ? `<button class="nut trang" data-han="${i}" data-giu="1">Còn dùng được</button>` : ''}<button class="nut do-nhat" data-han="${i}" ${x.extendable ? '' : 'style="grid-column:1/-1"'}>Không dùng được</button></div></div>`).join('')}`,
       '<button class="nut trang" onclick="veCa()">Để sau</button>');
-    $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = () => {
+    $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = async () => {
       const x = hanDs[+b.dataset.han], giu = !!b.dataset.giu;
       if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', 'ban');
-      hoiPin(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', p => !!N.nguoiCoLam(p), chay(async p => {
-        const e = N.nguoiCoLam(p);
+      if (!giu && N.motNguoi() && !await N.hoiLai('Bỏ ' + sach(x.name) + '?', 'Mã ' + sach(x.code) + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;
+      N.xinKy(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', true, chay(async e => {
         if (x.kind === 'item') await P.nlExtendOpenUnitPOS(x.ref, e, 'pos_soon');
         else if (giu) await P.prepExtendLotPOS(x.ref, e, 'pos_soon');
         else await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được');
@@ -265,8 +264,8 @@
     }; });
     $('bu-ket').onclick = () => {
       if (ask.some(({ i }) => !st.answers[i])) return toast('Trả lời hết các món trước khi xác nhận');
-      hoiPin('Đối chiếu dùng bù', 'Nhập PIN người trả lời (có làm hôm nay).', p => !!N.nguoiCoLam(p), chay(async p => {
-        nvKy = N.nguoiCoLam(p);
+      N.xinKy('Đối chiếu dùng bù', 'Nhập PIN người trả lời (có làm hôm nay).', true, chay(async e => {
+        nvKy = e;
         await P.prepShortageSubmitAnswers();
       }));
     };

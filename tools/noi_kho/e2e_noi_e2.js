@@ -117,7 +117,7 @@ const DU_LIEU = () => {
   kiem('đầu ca: có dòng cân theo mã kèm ô đếm số', await p.evaluate(() => /Mã STA/.test($('ca-cuon').innerText) && !!document.querySelector('#ca-cuon input[data-k]')), await chu());
   await canMa('STA', '470');
   await go('#ca-cuon input[data-k]', '48');
-  await bam('#kk-ok'); await pin('1111');
+  await bam('#kk-ok');                                                 // một người trong ca: không hỏi PIN
   await cho(async () => !!(await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')));
   const mo = (await doc('daily_openings_gieogieo', HOM_NAY)).shiftInventoryOpenLines || [];
   const moTea = mo.find(l => l.itemId === 'tea');

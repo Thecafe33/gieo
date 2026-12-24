@@ -3404,10 +3404,9 @@ function _prepSugTime(m) { return m == null ? '' : String(Math.floor(m / 60)).pa
 
 function prepSugLineText(x) {
   const soMe = fmtPrepQty(x.ratio) + ' mẻ', luong = fmtPrepQty(Math.round(x.qty)) + ' ' + x.unit;
-  const con = 'còn ~' + fmtPrepQty(Math.round(x.stock)) + ' ' + x.unit;
   const why = x.kind === 'morning' ? 'nấu đầu ngày, đủ bán tới khoảng 17h — chiều sẽ nhắc nấu bù nếu bán chạy'
-    : x.kind === 'topup' ? con + (x.runoutMin != null ? ', dự kiến hết lúc ' + _prepSugTime(x.runoutMin) : '')
-    : con + (x.runoutMin != null ? ', dự kiến hết lúc ' + _prepSugTime(x.runoutMin) : '') + (x.capped ? ' · giới hạn theo lượng bán kịp trong hạn dùng' : '');
+    : x.kind === 'topup' ? (x.runoutMin != null ? 'dự kiến hết lúc ' + _prepSugTime(x.runoutMin) : '')
+    : (x.runoutMin != null ? 'dự kiến hết lúc ' + _prepSugTime(x.runoutMin) : '') + (x.capped ? ' · giới hạn theo lượng bán kịp trong hạn dùng' : '');
   return { title: x.name + ' — nấu ' + soMe + ' (~' + luong + ')', why };
 }
 
@@ -3605,7 +3604,6 @@ function renderPrepBatchForm() {
               &lt;/div&gt;
               ${prepUnitInfoPOS(b).stale ? `&lt;div style="font-size:12.5px;color:#c0392b;font-weight:700;margin-top:4px;"&gt;Lô cũ đo bằng ${prepUnitInfoPOS(b).oldUnit} — nay tính bằng ${prepUnitInfoPOS(b).unit}. Dùng hết hoặc bỏ lô này rồi đếm lại.&lt;/div&gt;` : ''}
             &lt;/div&gt;
-            &lt;div class="pbt-qty"&gt;${Number(b.qtyRemaining).toLocaleString('vi-VN')} ${prepUnitInfoPOS(b).oldUnit || prepUnitInfoPOS(b).unit}&lt;/div&gt;
           &lt;/div&gt;
           &lt;div class="pbt-actions"&gt;
             &lt;button class="pbt-btn pbt-edit" onclick="event.stopPropagation(); openPrepYieldEditForm('${b.id}')" title="Sửa định lượng thu được (cần mã quản lý)"&gt;
@@ -3673,7 +3671,7 @@ function renderPrepBatchForm() {
         const thieu = (ton !== null) &amp;&amp; exact &gt; ton;
         return `
         &lt;div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-top:8px;background:${thieu ? '#fef2f2' : '#f5f5f7'};border:1.5px solid ${thieu ? '#fca5a5' : '#f0ead9'};border-radius:16px;"&gt;
-          &lt;span style="min-width:0;font-size:17px;font-weight:800;color:var(--td);line-height:1.3;"&gt;${nameOf(row.itemId)}${prepWholePackSize(it) ? `&lt;span style="display:block;font-size:13px;color:#9a3412;font-weight:700;margin-top:2px;"&gt;Dùng nguyên ${escHtmlPos(it.countUnitName || 'gói')} — quét mã, không cân&lt;/span&gt;` : ''}${thieu ? `&lt;span style="display:block;font-size:13px;color:#c0392b;font-weight:700;margin-top:2px;"&gt;Kho chỉ còn ${fmtPrepQty(ton)} ${unitOf(row.itemId)}&lt;/span&gt;` : ''}&lt;/span&gt;
+          &lt;span style="min-width:0;font-size:17px;font-weight:800;color:var(--td);line-height:1.3;"&gt;${nameOf(row.itemId)}${prepWholePackSize(it) ? `&lt;span style="display:block;font-size:13px;color:#9a3412;font-weight:700;margin-top:2px;"&gt;Dùng nguyên ${escHtmlPos(it.countUnitName || 'gói')} — quét mã, không cân&lt;/span&gt;` : ''}${thieu ? `&lt;span style="display:block;font-size:13px;color:#c0392b;font-weight:700;margin-top:2px;"&gt;Kho không đủ cho lượng này&lt;/span&gt;` : ''}&lt;/span&gt;
           &lt;span style="flex-shrink:0;padding:8px 14px;border-radius:99px;background:${thieu ? '#c0392b' : 'var(--gd)'};color:#fff;font-size:16px;font-weight:800;white-space:nowrap;"&gt;${fmtPrepQty(exact)} ${unitOf(row.itemId)}&lt;/span&gt;
         &lt;/div&gt;`;
       }).join('') || '&lt;div style="font-size:13px;color:#747c88;padding:8px 0;"&gt;Công thức mẻ chưa khai nguyên liệu nào.&lt;/div&gt;'}
@@ -3735,7 +3733,7 @@ function prepReconLowHint(row) {
   const low=units.filter(UnitEngine.prep.reconIsLow);
   if(!low.length)return '';
   const others=units.filter(u=&gt;!low.includes(u));
-  return `&lt;span style="display:block;margin-top:4px;font-size:13px;font-weight:700;color:#b45309;line-height:1.4"&gt;⚠️ Dùng hết ${low.map(u=&gt;'mã '+escHtmlPos(u.code)+' (sổ còn ~'+fmtPrepQty(u.baseline)+')').join(', ')} trước${others.length?', rồi mới lấy sang '+others.map(u=&gt;'mã '+escHtmlPos(u.code)).join(', '):''}. Hết thì bấm "Đã dùng hết" ở màn cân.&lt;/span&gt;`;
+  return `&lt;span style="display:block;margin-top:4px;font-size:13px;font-weight:700;color:#b45309;line-height:1.4"&gt;⚠️ Dùng hết ${low.map(u=&gt;'mã '+escHtmlPos(u.code)+'').join(', ')} trước${others.length?', rồi mới lấy sang '+others.map(u=&gt;'mã '+escHtmlPos(u.code)).join(', '):''}. Hết thì bấm "Đã dùng hết" ở màn cân.&lt;/span&gt;`;
 }
 function prepReconWindowSalesHTML(list,unit) {
   if(!list||!list.length)return '';
@@ -3799,15 +3797,15 @@ function prepReconFormHTML(c){
   const opt=(val,label)=&gt;`&lt;option value="${val}" ${kind===val?'selected':''}&gt;${label}&lt;/option&gt;`;
   const sur=compared&amp;&amp;compared.surplusLots&amp;&amp;compared.surplusLots.length?compared.surplusLots:null;
   const surplusPanel=sur?`&lt;div style="margin-top:14px;padding:14px;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:16px"&gt;
-      &lt;div style="font-size:14px;font-weight:800;color:#92400e"&gt;Thực tế NHIỀU HƠN sổ&lt;/div&gt;
-      &lt;div style="font-size:13px;color:#78350f;margin-top:4px"&gt;${sur.map(l=&gt;`Mã &lt;b&gt;${escHtmlPos(l.code)}&lt;/b&gt;: cân ${fmtPrepQty(c.values[l.containerId]?.qty)} ${unit}, sổ chỉ ghi ${fmtPrepQty((row.units.find(x=&gt;x.id===l.containerId)||{}).baseline)} ${unit} (hơn ${fmtPrepQty(l.qty)})`).join('&lt;br&gt;')}&lt;/div&gt;
-      &lt;div style="font-size:13px;color:#92400e;margin-top:6px;line-height:1.5"&gt;Hệ thống hiểu sổ lần cân trước ghi thiếu. Mẻ này tính dùng đúng định mức &lt;b&gt;${fmtPrepQty(row.expected)} ${unit}&lt;/b&gt;; tồn mã đặt theo số cân thật. Phần chênh vẫn tính cho người cân mốc trước${(()=&gt;{const n=[...new Set(sur.map(l=&gt;(row.units.find(x=&gt;x.id===l.containerId)||{}).startCheckpoint).filter(Boolean).map(cp=&gt;cp.employeeName).filter(Boolean))];return n.length?' (&lt;b&gt;'+n.map(escHtmlPos).join(', ')+'&lt;/b&gt;)':'';})()} và được báo Quản lý.&lt;/div&gt;
+      &lt;div style="font-size:14px;font-weight:800;color:#92400e"&gt;Số cân khác lần ghi trước&lt;/div&gt;
+      &lt;div style="font-size:13px;color:#78350f;margin-top:4px"&gt;${sur.map(l=&gt;`Mã &lt;b&gt;${escHtmlPos(l.code)}&lt;/b&gt;: cân ${fmtPrepQty(c.values[l.containerId]?.qty)} ${unit}`).join('&lt;br&gt;')}&lt;/div&gt;
+      &lt;div style="font-size:13px;color:#92400e;margin-top:6px;line-height:1.5"&gt;Mẻ này tính dùng đúng định mức &lt;b&gt;${fmtPrepQty(row.expected)} ${unit}&lt;/b&gt;; tồn mã đặt theo số cân thật. Phần chênh vẫn tính cho người cân mốc trước${(()=&gt;{const n=[...new Set(sur.map(l=&gt;(row.units.find(x=&gt;x.id===l.containerId)||{}).startCheckpoint).filter(Boolean).map(cp=&gt;cp.employeeName).filter(Boolean))];return n.length?' (&lt;b&gt;'+n.map(escHtmlPos).join(', ')+'&lt;/b&gt;)':'';})()} và được báo Quản lý.&lt;/div&gt;
       &lt;input placeholder="Ghi ngắn lý do (bắt buộc)" value="${escHtmlPos(c.note||'')}" oninput="prepReconForm.note=this.value;prepReconForm.varianceKind='book_understated'" style="width:100%;box-sizing:border-box;margin-top:8px;padding:11px;border:1.5px solid #fcd34d;border-radius:12px;background:#fff;color:#1f1f1f;font:600 14px 'Google Sans',sans-serif"&gt;
     &lt;/div&gt;`:'';
   const explain=needExplain&amp;&amp;sur?surplusPanel:needExplain?`&lt;div style="margin-top:14px;padding:14px;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:16px"&gt;
       &lt;div style="font-size:14px;font-weight:800;color:#92400e"&gt;Cần giải trình chênh lệch&lt;/div&gt;
-      &lt;div style="font-size:13px;color:#78350f;margin-top:4px"&gt;Đã giảm &lt;b&gt;${fmtPrepQty(observed)} ${unit}&lt;/b&gt; · so với định mức &lt;b&gt;${diff&gt;0?'+':''}${fmtPrepQty(diff)} ${unit}&lt;/b&gt;&lt;/div&gt;
-      &lt;div style="font-size:13px;color:#92400e;margin-top:4px"&gt;${changedLots.map(u=&gt;`${escHtmlPos(u.code)}: ${u.delta&gt;0?'+':''}${fmtPrepQty(u.delta)}`).join(' · ')}&lt;/div&gt;
+      &lt;div style="font-size:13px;color:#78350f;margin-top:4px"&gt;Lượng dùng khác định mức của mẻ. Kiểm tra lại bì và đúng mã, rồi chọn nguyên nhân.&lt;/div&gt;
+      &lt;div style="font-size:13px;color:#92400e;margin-top:4px"&gt;Mã ${changedLots.map(u=&gt;escHtmlPos(u.code)).join(', ')}&lt;/div&gt;
       &lt;select onchange="prepReconForm.varianceKind=this.value" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid #fcd34d;border-radius:12px;background:#fff;color:#1f1f1f;font:600 14px 'Google Sans',sans-serif"&gt;
         &lt;option value=""&gt;Chọn nguyên nhân…&lt;/option&gt;
         ${diff&gt;0.015?opt('extra_usage','Mẻ dùng thêm')+opt('waste','Hao hụt khi nấu')+(compared.lotBreakdown.some(u=&gt;u.delta&gt;0.015&amp;&amp;!u.preVerified)?opt('prior_variance','Tồn thiếu từ mốc trước'):''):''}
@@ -3833,7 +3831,7 @@ function prepReconFormHTML(c){
       ${units[0]&amp;&amp;units[0].id!=='__aggregate'&amp;&amp;pending?`&lt;button onclick="prepReconOpenNext('${batchId}','${itemId}')" style="width:100%;margin-top:12px;padding:10px;background:none;border:1.5px dashed #9cc3e4;border-radius:14px;color:${blue};font:700 13px 'Google Sans',sans-serif;cursor:pointer"&gt;+ Mã đang dùng hết giữa chừng? Mở mã mới&lt;/button&gt;`:''}
       ${prepReconWindowSalesHTML(windowSales,unit)}
       ${explain}
-      ${residue&amp;&amp;pending?`&lt;div style="margin-top:14px;padding:12px;background:#ecfdf5;border-radius:14px;color:#166534;font-size:13px"&gt;Đã giảm ${fmtPrepQty(observed)} ${unit} · vượt định mức ${fmtPrepQty(diff)} ${unit} — trong ngưỡng đáy bao, hệ thống tự ghi hao hụt, không cần giải trình.&lt;/div&gt;`:''}
+      ${residue&amp;&amp;pending?`&lt;div style="margin-top:14px;padding:12px;background:#ecfdf5;border-radius:14px;color:#166534;font-size:13px"&gt;Chênh trong ngưỡng đáy bao — hệ thống tự ghi hao hụt, không cần giải trình.&lt;/div&gt;`:''}
       ${staleUnits.length?notice('Mốc mã đã đổi.',chip(`prepReconRefreshStale('${batchId}','${itemId}')`,'Nạp mốc và cân lại','blue')):''}
       ${processingUncommitted?notice('Lượt chốt trước đang dở.',chip(`prepReconRetryUncommitted('${batchId}','${itemId}')`,'Thử lưu lại','blue')):''}
     &lt;/div&gt;
@@ -4749,7 +4747,7 @@ function renderPinInput(fieldId, label) {
     &lt;div id="${fieldId}Box" data-label="${label.replace(/"/g, '&amp;quot;')}"&gt;
     &lt;div class="wal-input-label" style="margin:10px 0 6px;"&gt;${label}&lt;/div&gt;
     &lt;div class="wal-input-group" style="margin-bottom:2px;"&gt;
-      &lt;input id="${fieldId}Pin" type="tel" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+      &lt;input id="${fieldId}Pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
         oninput="onPinFieldInput('${fieldId}')"
         style="width:100%;border:none;outline:none;font-family:'Google Sans',sans-serif;font-size:18px;font-weight:700;letter-spacing:6px;color:var(--td);background:transparent;padding:10px 0;"&gt;
     &lt;/div&gt;
@@ -4800,7 +4798,7 @@ const MANAGER_OVERRIDE_PIN=manager, _pinFieldForceAsk={};
 const byId=id=&gt;document.getElementById(id);
 
 const escHtmlPos=s=&gt;String(s).replaceAll('&amp;','&amp;amp;').replaceAll('&lt;','&amp;lt;').replaceAll('&gt;','&amp;gt;');
-const currentSignerPOS=()=&gt;null;
+var currentSignerPOS=()=&gt;null;
 var ensurePrepVesselsPOS=async()=&gt;PREP_VESSELS_CACHE_POS;
 function toast(msg){parent.toast(msg)}
 
@@ -6952,11 +6950,11 @@ async function openConfirmFinishSheet(c, daQuet) {
       &lt;div style="font-size:13px;color:#8A8A90;line-height:1.55;margin-top:10px;"&gt;Kiểm tra đúng tên và mã trên tem. Báo hết xong, mã này rời khỏi danh sách đang mở và không dùng lại được.&lt;/div&gt;
     &lt;/div&gt;
     ${remaining&gt;0.005?`&lt;div class="wal-section" style="border:1.5px solid #0062AD;background:#EAF3FA;margin:0 0 14px"&gt;
-      &lt;b style="color:#0062AD"&gt;Mã ${escHtmlPos(c.code||'')} còn ${fmtPrepQty(remaining)} ${escHtmlPos(c.unit||'')}&lt;/b&gt;
+      &lt;b style="color:#0062AD"&gt;Trên sổ mã ${escHtmlPos(c.code||'')} vẫn còn hàng&lt;/b&gt;
       &lt;div style="font-size:13px;line-height:1.5;margin-top:7px"&gt;${prepBatchId?'Mẻ đang nấu sẽ đối chiếu mã này cùng mã mới. Chỉ báo hết khi gói cũ đã dùng hết.':'Nếu vẫn dùng phần này để nấu, giữ mã đang mở. Có thể mở thêm mã mới; lúc nấu sẽ cân riêng từng mã.'}&lt;/div&gt;
       &lt;label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;margin-top:10px;color:#004b86"&gt;
         &lt;input id="finishPositiveWasteAck" type="checkbox" style="width:18px;height:18px;flex-shrink:0;accent-color:#0062AD"&gt;
-        &lt;span&gt;${prepBatchId?'Tôi xác nhận gói cũ đã hết; lượng thực dùng sẽ được tính khi đối chiếu mẻ.':`Tôi xác nhận không dùng tiếp phần còn lại. Báo hết sẽ ghi ${fmtPrepQty(remaining)} ${escHtmlPos(c.unit||'')} là hao hụt.`}&lt;/span&gt;
+        &lt;span&gt;${prepBatchId?'Tôi xác nhận gói cũ đã hết; lượng thực dùng sẽ được tính khi đối chiếu mẻ.':'Tôi xác nhận không dùng tiếp. Phần còn lại trên sổ sẽ ghi là hao hụt.'}&lt;/span&gt;
       &lt;/label&gt;
     &lt;/div&gt;`:''}
     ${canLyDo ? `

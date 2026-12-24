@@ -91,7 +91,7 @@ const DU_LIEU = () => ({
   kiem('chuông: nên nấu trân châu, có nói lý do theo thứ', g.chu.length === 1 && /Trân châu — nấu/.test(g.chu[0][0]) && /thường bán hơn/.test(g.chu[0][1]), g.chu);
   await p.evaluate(() => moCb()); await ngu(2500);
   const chu = await p.evaluate(() => $('cb-than').innerText);
-  kiem('chuông: báo flan khó bán kịp hạn, đúng giờ hết hạn', /Nên bán trước \(1\)/.test(chu) && /Bánh flan — có thể dư ~\d+ cái/.test(chu) && /lúc 18h00/.test(chu), chu);
+  kiem('chuông: báo flan khó bán kịp hạn, đúng giờ hết hạn', /Nên bán trước \(1\)/.test(chu) && /Bánh flan\n/.test(chu) && !/dư ~/.test(chu) && /lúc 18h00/.test(chu), chu);
   kiem('«Nên bán trước» không cộng vào số trên chuông', await p.evaluate(() => document.querySelector('.bnp .tr em').textContent === String(CB.het.length + CB.nau.length + HAN.length)));
   if (process.env.ANH_DIR) await p.screenshot({ path: path.join(process.env.ANH_DIR, 'du_bao_chuong.png') });
   const chuaBan = await p.evaluate(async () => { const K = await NoiKho.duBao(), F = GieoEngine.forecast, n = NoiKho.goiY(); return { ban: n.used.pearl, dem: F.today(K.M, 'pearl', K.today, 600, {}).day }; });

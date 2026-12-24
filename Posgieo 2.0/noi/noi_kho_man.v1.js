@@ -170,8 +170,11 @@
     // Người ký: đúng mã nhân viên và phải đang trong ca (luật POS) — N.kyNhanVien do noi_ca cung cấp.
     resolveStaffPinAndCheckin = async o => {
       if (!N.kyNhanVien) { toast('Đang tải dữ liệu nhân viên'); return null; }
-      return N.kyNhanVien(byId(o + 'Pin').value);
+      return N.kyNhanVien(byId(o + 'Pin').value, nguoiHien);
     };
+    // Một mình trong ca: ô PIN thành «Người thực hiện», có nút «Đổi người» (giống POS đang chạy).
+    let nguoiHien = '';
+    currentSignerPOS = () => { const e = N.motNguoi && N.motNguoi(); if (!e) return null; nguoiHien = e.id; return { id: e.id, fullName: escHtmlPos(e.fullName) }; };
     const nguoi = async o => (await resolveStaffPinAndCheckin(o)) || null;
 
     submitOpenContainer = motLan(async (id, override) => {

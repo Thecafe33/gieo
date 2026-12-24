@@ -87,12 +87,13 @@ _prepSugRefreshImpl = async function () {
 var _dongNauCu = prepSugLineText;
 prepSugLineText = function (x) {
   const t = _dongNauCu(x);
+  t.why = t.why.replace(/^còn ~[\d.]+ .*?(?:, (?=dự kiến)| · (?=giới hạn)|$)/, '') || 'sắp hết';      // đếm mù: chỉ giờ dự kiến hết, không số còn lại
   if (!x.smart) return t;
   if (x.kind !== 'morning' && x.runoutMin != null && x.runoutEarly != null && x.runoutEarly < x.runoutMin - 10) t.why = t.why.replace(_prepSugTime(x.runoutMin), _prepSugTime(x.runoutMin) + ' (sớm nhất ' + _prepSugTime(x.runoutEarly) + ')');
-  if (x.reasons.length) t.why += ' · ' + x.reasons.join(', ');
+  if (x.reasons.length) t.why = [t.why, x.reasons.join(', ')].filter(Boolean).join(' · ');
   return t;
 };
 function duBanText(x) {
   const m = x.toi % 1440, ngay = Math.floor(x.toi / 1440), luc = x.toi === 1440 ? 'khi đóng ngày' : 'lúc ' + _prepSugTime(m) + (ngay === 1 ? ' ngày mai' : ngay > 1 ? ' ngày kia' : '');
-  return { title: x.name + ' — có thể dư ~' + fmtPrepQty(Math.round(x.likely)) + ' ' + x.unit, why: 'theo nhịp bán, chưa bán hết trước khi hết hạn ' + luc };
+  return { title: x.name, why: 'theo nhịp bán, có thể chưa bán hết trước khi hết hạn ' + luc };
 }

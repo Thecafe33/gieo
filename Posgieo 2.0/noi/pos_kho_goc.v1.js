@@ -1,4 +1,4 @@
-// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_kho.js — KHÔNG sửa tay. Logic nguyên văn từ posgieo.html và js/posgieo/ (chỉ chỉnh màu / cỡ chữ).
+// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_kho.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/, trừ màu / cỡ chữ và phần giấu số sổ (tools/noi_kho/che_so_kho.js).
 // ── js/posgieo/pos_count.v1.js
 async function _doSubmitStockCount(preResolvedStaff) {
   const staffEmp = preResolvedStaff || await resolveStaffPinAndCheckin('scStaff');
@@ -494,7 +494,6 @@ function renderPrepBatchForm() {
               </div>
               ${prepUnitInfoPOS(b).stale ? `<div style="font-size:12.5px;color:#c0392b;font-weight:700;margin-top:4px;">Lô cũ đo bằng ${prepUnitInfoPOS(b).oldUnit} — nay tính bằng ${prepUnitInfoPOS(b).unit}. Dùng hết hoặc bỏ lô này rồi đếm lại.</div>` : ''}
             </div>
-            <div class="pbt-qty">${Number(b.qtyRemaining).toLocaleString('vi-VN')} ${prepUnitInfoPOS(b).oldUnit || prepUnitInfoPOS(b).unit}</div>
           </div>
           <div class="pbt-actions">
             <button class="pbt-btn pbt-edit" onclick="event.stopPropagation(); openPrepYieldEditForm('${b.id}')" title="Sửa định lượng thu được (cần mã quản lý)">
@@ -562,7 +561,7 @@ function renderPrepBatchForm() {
         const thieu = (ton !== null) && exact > ton;
         return `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-top:8px;background:${thieu ? '#fef2f2' : '#FFFCF0'};border:1.5px solid ${thieu ? '#fca5a5' : '#f0ead9'};border-radius:16px;">
-          <span style="min-width:0;font-size:17px;font-weight:800;color:var(--td);line-height:1.3;">${nameOf(row.itemId)}${prepWholePackSize(it) ? `<span style="display:block;font-size:13px;color:#9a3412;font-weight:700;margin-top:2px;">Dùng nguyên ${escHtmlPos(it.countUnitName || 'gói')} — quét mã, không cân</span>` : ''}${thieu ? `<span style="display:block;font-size:13px;color:#c0392b;font-weight:700;margin-top:2px;">Kho chỉ còn ${fmtPrepQty(ton)} ${unitOf(row.itemId)}</span>` : ''}</span>
+          <span style="min-width:0;font-size:17px;font-weight:800;color:var(--td);line-height:1.3;">${nameOf(row.itemId)}${prepWholePackSize(it) ? `<span style="display:block;font-size:13px;color:#9a3412;font-weight:700;margin-top:2px;">Dùng nguyên ${escHtmlPos(it.countUnitName || 'gói')} — quét mã, không cân</span>` : ''}${thieu ? `<span style="display:block;font-size:13px;color:#c0392b;font-weight:700;margin-top:2px;">Kho không đủ cho lượng này</span>` : ''}</span>
           <span style="flex-shrink:0;padding:8px 14px;border-radius:99px;background:${thieu ? '#c0392b' : 'var(--gd)'};color:#fff;font-size:16px;font-weight:800;white-space:nowrap;">${fmtPrepQty(exact)} ${unitOf(row.itemId)}</span>
         </div>`;
       }).join('') || '<div style="font-size:13px;color:#747c88;padding:8px 0;">Công thức mẻ chưa khai nguyên liệu nào.</div>'}
@@ -770,25 +769,12 @@ async function prepMarkPriorEntryError(prev, x, qty, batchId, staffEmp, prepName
 function prepReconConfirmBigDiff(st, row, submitted, comparison, surplusMode, staffEmp, countable) {
   const item = KHO_ITEMS_CACHE.find(x => x.id === st.itemId), name = (item && item.name) || '', u = row.unit || (item && item.unit) || '';
   const verb = countable ? 'đếm' : 'cân', who = staffEmp.fullName || 'bạn', exp = Number(row.expected) || 0;
-  const book = round2(submitted.reduce((n, x) => n + (Number(x.baseline) || 0), 0));
   const left = round2(submitted.reduce((n, x) => n + (Number(x.after) || 0), 0));
-  const should = round2(Math.max(0, book - exp));
-  let msg;
-  if (surplusMode) {
-    const extra = round2(submitted.filter(x => !x.finished && x.after > x.baseline + 0.015).reduce((n, x) => n + x.after - x.baseline, 0));
-    if (!prepBigDev(extra, exp, item)) return Promise.resolve(true);
-    msg = `${name}: bạn ${verb} còn ${fmtPrepQty(left)} ${u} — NHIỀU hơn sổ ${fmtPrepQty(extra)} ${u}.\n`
-      + `Nếu đúng, lần ghi trước bị xác nhận NHẬP SAI; mẻ này tính dùng đúng định mức ${fmtPrepQty(exp)} ${u}.\nBạn chắc chắn ${verb} đúng ${fmtPrepQty(left)} ${u}?`;
-  } else {
-    const diff = round2(comparison.observed - exp);
-    if (!prepBigDev(diff, exp, item)) return Promise.resolve(true);
-    msg = `${name}: bạn nhập còn ${fmtPrepQty(left)} ${u}. Mẻ này theo định mức dùng ${fmtPrepQty(exp)} ${u} → lẽ ra còn khoảng ${fmtPrepQty(should)} ${u}.\n`
-      + (diff > 0
-        ? `Nếu đúng, ${fmtPrepQty(diff)} ${u} bị ghi là DÙNG VƯỢT / MẤT — trách nhiệm ghi cho ${who}.\n`
-        : `Nếu đúng, mẻ chỉ dùng ${fmtPrepQty(comparison.observed)} ${u} — ÍT hơn định mức ${fmtPrepQty(-diff)} ${u}, ghi tên ${who}.\n`)
-      + `Bạn chắc chắn ${verb} đúng ${fmtPrepQty(left)} ${u}?`;
-  }
-  return posConfirm(msg, { okText: 'Đúng, tôi chắc chắn', cancelText: countable ? 'Đếm lại' : 'Cân lại' });
+  const lech = surplusMode ? round2(submitted.filter(x => !x.finished && x.after > x.baseline + 0.015).reduce((n, x) => n + x.after - x.baseline, 0)) : round2(comparison.observed - exp);
+  if (!prepBigDev(lech, exp, item)) return Promise.resolve(true);
+  return posConfirm(`${name}: bạn nhập còn ${fmtPrepQty(left)} ${u} — khác nhiều so với mức dùng của mẻ. Kiểm tra bì, dụng cụ và đúng mã.\n`
+    + (surplusMode ? '' : `Nếu đúng, phần lệch được ghi tên ${who} và báo Quản lý.\n`)
+    + `Bạn chắc chắn ${verb} đúng ${fmtPrepQty(left)} ${u}?`, { okText: 'Đúng, tôi chắc chắn', cancelText: countable ? 'Đếm lại' : 'Cân lại' });
 }
 // ── js/posgieo/pos_prep.v2.js
 function prepCountPartsToQty(whole,partial,ref) {
@@ -910,15 +896,12 @@ function renderPrepReconPreflight() {
   const pinTyped=pinEl&&pinEl.type!=='hidden'?pinEl.value:'';
   box.innerHTML=`<div class="wal-section" style="--gd:#0c3f79;--gl:#EAF3FA;border:1.5px solid #0c3f79;background:#EAF3FA">
     <div class="wal-section-title" style="color:#0c3f79">Cân trước khi lấy NL</div>
-    <div style="font-size:13px;color:#345">Tổng các mã đang mở có nguy cơ không đủ cho mẻ. Cân hoặc đếm xong mới bắt đầu mẻ.</div>
+    <div style="font-size:13px;color:#345">Cân hoặc đếm lượng đang có trước khi lấy. Máy không hiện số trên sổ.</div>
     ${st.targets.map((x,i)=>`<div style="padding:12px 0;border-bottom:1px solid #0c3f7944;display:flex;align-items:center;gap:10px">
-      <div style="flex:1"><b>${escHtmlPos(x.itemName)}</b><div style="font-size:13px">${escHtmlPos(x.code)} · sổ ${fmtPrepQty(x.unitBase)} ${escHtmlPos(x.unit)} · cần ${fmtPrepQty(x.expected)}</div>
+      <div style="flex:1"><b>${escHtmlPos(x.itemName)}</b><div style="font-size:13px">${escHtmlPos(x.code)} · mẻ cần ${fmtPrepQty(x.expected)}</div>
       ${Number.isFinite(st.values[i]?.qty)?`<b style="color:#0c3f79">Đã ghi: ${fmtPrepQty(st.values[i].qty)} ${escHtmlPos(x.unit)}</b>`:''}
       ${prepReconIsCountable(KHO_ITEMS_CACHE.find(it=>it.id===x.itemId))?`<b id="prepReconPre${i}_q" style="display:block;color:#0c3f79;font-size:13px">${Number.isFinite(st.values[i]?.qty)?'= '+fmtPrepQty(st.values[i].qty)+' '+escHtmlPos(x.unit):''}</b>`:''}
-      ${Number.isFinite(st.values[i]?.qty)&&Math.abs(st.values[i].qty-x.unitBase)>0.015?`<div style="font-size:13px;color:#0c3f79">${st.values[i].qty>x.unitBase
-        ?`Nhiều hơn sổ +${fmtPrepQty(round2(st.values[i].qty-x.unitBase))} ${escHtmlPos(x.unit)} · sổ lần trước ghi thiếu — phần chênh quy cho người ghi lần trước, bạn chỉ ghi lý do`
-        :`Ít hơn sổ ${fmtPrepQty(round2(st.values[i].qty-x.unitBase))} ${escHtmlPos(x.unit)} · người bắt đầu mẻ chịu trách nhiệm giải trình`}</div>
-        <input placeholder="Lý do chênh lệch" value="${escHtmlPos(st.values[i].reason||'')}" oninput="prepReconPreReason(${i},this.value)" style="width:100%;box-sizing:border-box;padding:9px;margin-top:6px;border:1px solid #0c3f79;border-radius:10px">`:''}
+      ${Number.isFinite(st.values[i]?.qty)?`<input placeholder="${st.values[i].hoiLyDo?'Lý do (bắt buộc)':'Ghi chú (nếu có)'}" value="${escHtmlPos(st.values[i].reason||'')}" oninput="prepReconPreReason(${i},this.value)" style="width:100%;box-sizing:border-box;padding:9px;margin-top:6px;border:1px solid #0c3f79;border-radius:10px">`:''}
       ${x.multiOpen?`<div style="font-size:13px;color:#0c3f79">${st.values[i]?.verifiedUnitId===x.id?'Đã quét đúng tem':'Quét đúng tem '+escHtmlPos(x.code)+' trước khi cân/đếm'}</div>`:''}</div>
       ${prepReconIsCountable(KHO_ITEMS_CACHE.find(it=>it.id===x.itemId))
         ? `${x.multiOpen?`<button onclick="prepReconPreScan(${i})" style="padding:10px;background:#fff;color:#0c3f79;border:1px solid #0c3f79;border-radius:10px">Quét tem</button>`:''}${prepCountInputsHtml('prepReconPre'+i,st.values[i],'oninput','prepReconPreCount('+i+')')}`
@@ -933,7 +916,7 @@ function renderPrepReconPreflight() {
 // ── js/posgieo/pos_prep.v2.js
 function prepReconGateReady(st) {
   return !!st&&st.targets.every((x,i)=>Number.isFinite(st.values[i]?.qty)
-    &&(Math.abs(st.values[i].qty-x.unitBase)<=0.015||!!(st.values[i].reason||'').trim())
+    &&(!st.values[i].hoiLyDo||!!(st.values[i].reason||'').trim())
     &&(!x.multiOpen||st.values[i].verifiedUnitId===x.id));
 }
 // ── js/posgieo/pos_prep.v2.js
@@ -998,19 +981,15 @@ async function prepReconPreflightDone() {
       const dev=round2(v.qty-x.unitBase),u=x.unit||'',countable=prepReconIsCountable(item);
       if(dev>0.015&&v.prev===undefined)v.prev=await prepLastRecorder(x);   // ghi kèm dòng cân trước lúc bắt đầu mẻ
       if(v.confirmedQty===v.qty||!prepBigDev(dev,x.expected,item))continue;
-      const verb=countable?'đếm':'cân',p=v.prev;
-      const msg=`${x.itemName} · mã ${x.code}\nSổ ghi còn ${fmtPrepQty(x.unitBase)} ${u}, bạn ${verb} được ${fmtPrepQty(v.qty)} ${u} — `
-        +(dev>0
-          ?`NHIỀU hơn sổ ${fmtPrepQty(dev)} ${u}.\nLần ghi trước: ${p?(p.employeeName||'chưa rõ người')+(p.at?' lúc '+fmtDateTimeShort(p.at):''):'chưa rõ'}.\n`
-            +`Nếu đúng, lần ghi đó bị xác nhận NHẬP SAI và chịu phần chênh — bạn KHÔNG chịu.\n`
-          :`THIẾU ${fmtPrepQty(-dev)} ${u} so với sổ.\nNếu đúng, phần thiếu ghi trách nhiệm giải trình cho BẠN (người bắt đầu mẻ).\n`)
-        +`Bạn chắc chắn ${verb} đúng ${fmtPrepQty(v.qty)} ${u}?`;
+      const verb=countable?'đếm':'cân';
+      const msg=`${x.itemName} · mã ${x.code}\nBạn ${verb} được ${fmtPrepQty(v.qty)} ${u} — khác nhiều so với lần ghi trước. Kiểm tra bì, dụng cụ và đúng mã.\nBạn chắc chắn ${verb} đúng ${fmtPrepQty(v.qty)} ${u}?`;
       if(!(await posConfirm(msg,{okText:'Đúng, tôi chắc chắn',cancelText:countable?'Đếm lại':'Cân lại'}))){
         st.values[i]={reason:v.reason||'',verifiedUnitId:v.verifiedUnitId||'',...(v.prev!==undefined?{prev:v.prev}:{})};
         if(prepReconGate===st)renderPrepReconPreflight();
         return;
       }
       v.confirmedQty=v.qty;
+      if(!(v.reason||'').trim()){v.hoiLyDo=true;if(prepReconGate===st)renderPrepReconPreflight();toast('Ghi lý do rồi bấm Tiếp tục');return;}
     }
   }finally{_prepPreflightAsking=false;}
   if(prepReconGate!==st||!prepReconGateReady(st))return;
@@ -1405,7 +1384,7 @@ async function prepReconPostSave() {
       });
       if(changed){
         const current=live.find(x=>x.id===changed.id);
-        const err=new Error(`Mã ${changed.code}: mốc ${fmtPrepQty(changed.baseline)}, tồn hiện ${current?fmtPrepQty(current.unitBase):'không còn mở'}. Nạp mốc mới và cân lại trước khi chốt.`);
+        const err=new Error(`Mã ${changed.code}: ${current?'tồn vừa thay đổi':'không còn mở'}. Nạp mốc mới và cân lại trước khi chốt.`);
         err.code='PREP_RECON_STALE';throw err;
       }
       // Số cân lớn hơn sổ KHÔNG còn bị chặn: chốt theo nhánh "sổ ghi thấp hơn thực tế" (xem prepReconClassifyUsage) —
@@ -1491,7 +1470,7 @@ function prepForceUnitsHTML() {
         <button onclick="prepForceMeasure(${j})" style="margin-left:6px;padding:9px 12px;border-radius:10px;border:0;background:#b91c1c;color:#fff;font-weight:800">Lưu</button>`;
     else right = `<button onclick="prepForceMeasure(${j})" style="padding:10px 16px;border-radius:10px;border:0;background:#b91c1c;color:#fff;font-weight:800">⚖️ Cân</button>`;
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px dashed #fca5a5">
-      <span style="font-size:14px"><b>mã ${escHtmlPos(u.code)}</b><br><span style="font-size:13px;color:#7f1d1d">sổ hiện ${fmtPrepQty(u.book)} ${unit}${f.multi && !u.verified && !Number.isFinite(u.qty) ? ' · quét đúng tem trước' : ''}</span></span>
+      <span style="font-size:14px"><b>mã ${escHtmlPos(u.code)}</b><br><span style="font-size:13px;color:#7f1d1d">${f.multi && !u.verified && !Number.isFinite(u.qty) ? 'quét đúng tem trước' : ''}</span></span>
       <span style="text-align:right;white-space:nowrap">${right}</span></div>`;
   }).join('');
   const other = f.finished.map(u => `<div style="font-size:13px;color:#7f1d1d;padding:4px 0">mã ${escHtmlPos(u.code)} — đã báo hết trong mẻ (tính vào mẻ)</div>`).join('')
@@ -1559,7 +1538,7 @@ async function prepForceSubmit() {
   if (chua) { toast('⚠️ ' + (f.countable ? 'Đếm' : 'Cân') + ' mã ' + chua.code + ' trước'); return; }
   const staffEmp = await resolveStaffPinAndCheckin('prepForceStaff');
   if (!staffEmp) return;
-  const ds = f.units.map(u => '• mã ' + u.code + ': sổ ' + fmtPrepQty(u.book) + ' → ' + (f.countable ? 'đếm ' : 'cân ') + fmtPrepQty(u.qty) + ' ' + f.unit).join('\n');
+  const ds = f.units.map(u => '• mã ' + u.code + ': ' + (f.countable ? 'đếm ' : 'cân ') + fmtPrepQty(u.qty) + ' ' + f.unit).join('\n');
   if (!(await posConfirm(`Tự chốt ${f.itemName} của mẻ ${f.batchName} theo số ${f.countable ? 'đếm' : 'cân'} hiện có?\n\n${ds}${f.vanished.length ? '\n• ' + f.vanished.length + ' mã không còn mở → ghi Sổ lệch' : ''}\n\nPhần không khớp ghi Sổ lệch và báo Quản lý.`,
     { okText: 'Chốt', cancelText: 'Không' }))) return;
   _posSubmitBusy = true;
@@ -2311,8 +2290,8 @@ async function prepCancelReconSet(i, j, qty, lines) {
   catch (err) { toast('❌ Không đọc được tồn hiện tại của mã — kiểm tra mạng rồi cân lại'); return; }
   if (!live) { x.gone = true; toast('⚠️ Mã ' + x.code + ' không còn đang mở — phần này ghi hao hụt, báo Quản lý'); renderPrepCancelRecon(); return; }
   const w = round2(Number(qty) || 0), cur = Number(live.unitBase) || 0;
-  if (w < cur - 0.015) { toast(`⚠️ Cân lại ${fmtPrepQty(w)} ${g.unit} nhỏ hơn tồn hiện tại của mã (${fmtPrepQty(cur)} ${g.unit}) — kiểm tra bì / đúng mã rồi cân lại`); return; }
-  if (w - cur > x.taken + 0.015) { toast(`⚠️ Cân lại tăng ${fmtPrepQty(w - cur)} ${g.unit} — nhiều hơn lượng đã lấy (${fmtPrepQty(x.taken)} ${g.unit}). Kiểm tra bì / đúng mã rồi cân lại`); return; }
+  if (w < cur - 0.015) { toast('⚠️ Số cân chưa hợp lý — kiểm tra bì / đúng mã rồi cân lại'); return; }
+  if (w - cur > x.taken + 0.015) { toast('⚠️ Số cân chưa hợp lý — kiểm tra bì / đúng mã rồi cân lại'); return; }
   x.weighed = w; x.live = cur; x.lines = lines || []; x.returned = Math.max(0, round2(w - cur));
   renderPrepCancelRecon();
 }

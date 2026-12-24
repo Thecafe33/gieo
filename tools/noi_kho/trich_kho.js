@@ -76,15 +76,15 @@ while (hang.length) {
 const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.findIndex(x => x.node === k.node) === i)
   .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
 // Biến trùng tên vỏ (bản thật khai báo nhiều tên một dòng) sẽ làm lỗi nạp — đổi thành var.
-const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_kho.js — KHÔNG sửa tay. Logic nguyên văn từ posgieo.html và js/posgieo/ (chỉ chỉnh màu / cỡ chữ).\n'
+const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_kho.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/, trừ màu / cỡ chữ và phần giấu số sổ (tools/noi_kho/che_so_kho.js).\n'
   + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n') + '\n';
-// Chỉ đổi MÀU và CỠ CHỮ trong chuỗi giao diện cho khớp vỏ (navy, chữ phụ đậm, tối thiểu 13px như v34) — logic nguyên văn.
+// Đổi MÀU và CỠ CHỮ trong chuỗi giao diện cho khớp vỏ (navy, chữ phụ đậm, tối thiểu 13px như v34), rồi giấu số sổ (che_so_kho.js) — còn lại nguyên văn.
 const CO = { '9': '11', '9.5': '11', '10': '12', '10.5': '12', '11': '12.5', '11.5': '13', '12': '13', '12.5': '13' };
-const ao = out
+const ao = require('./che_so_kho.js').khoGoc(out
   .replace(/#0062AD/gi, '#0c3f79')
   .replace(/(?<![-\w])color:\s*(#999999|#999|#888888|#888|#aaaaaa|#aaa|#8e8e93|#9ca3af)(?![0-9a-fA-F])/g, 'color:#5f6875')
   .replace(/(?<![-\w])color:\s*(#bbbbbb|#bbb)(?![0-9a-fA-F])/g, 'color:#747c88')
-  .replace(/font-size:\s*(9|9\.5|10|10\.5|11|11\.5|12|12\.5)px/g, (m, n) => `font-size:${CO[n]}px`);
+  .replace(/font-size:\s*(9|9\.5|10|10\.5|11|11\.5|12|12\.5)px/g, (m, n) => `font-size:${CO[n]}px`));
 new Function(ao);
 fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_kho_goc.v1.js'), ao);
 if (thieu.length) console.log('KHÔNG THẤY:', thieu.join(' '));

@@ -10,7 +10,8 @@
   window.moCa = () => toast('Đang nối dữ liệu ca — thử lại sau giây lát');
   window.moCaSan = () => toast('Đang nối dữ liệu thật — mở ca trong màn Ca làm việc');
   const anThu = document.createElement('style');
-  anThu.textContent = '#chan-thu,[onclick="moCaSan()"]{display:none!important}';
+  anThu.textContent = '#chan-thu,[onclick="moCaSan()"]{display:none!important}'
+    + '[data-viec]:not(:last-child)>.viec{border-bottom:1px solid #f4f4f6}.viec.cho-ky .chu{opacity:1}.viec.cho-ky .chip-nut{flex-shrink:0}';
   document.head.append(anThu);
 
   let P = null, U = null, F = null, L = null;       // hàm tính · engine · fstore · đếm ly
@@ -21,7 +22,7 @@
   const doc = (c, id) => F.collection(c).doc(id);
   const moRa = () => doc('daily_openings_gieogieo', ngay());
   const dongRa = () => doc('daily_closings_gieogieo', ngay());
-  const them = v => window.firebase.firestore.FieldValue.arrayUnion(v);
+  const them = (...v) => window.firebase.firestore.FieldValue.arrayUnion(...v);
   const empTheoPin = p => C.emp.find(e => e.pin === p) || null;
   const empTheoTen = t => C.emp.find(e => e.ten === t) || null;
   const dangCa = e => !!e && C.caNay.some(s => s.employeeId === e.id && !s.checkedOutAt);
@@ -44,6 +45,13 @@
   };
   // Hỏi PIN đúng hộp của vỏ rồi trả về nhân viên; điều kiện theo luật POS (đang trong ca / có làm hôm nay).
   const hoiNv = (tieu, phu, dk, sau) => hoiPin(tieu, phu, p => !!dk(empTheoPin(p)), p => chay(sau)(empTheoPin(p)));
+  // Một mình trong ca thì khỏi nhập PIN (currentSignerPOS của POS đang chạy). Từ hai người trở lên luôn hỏi — không đoán ai làm.
+  // Bước tiền (mở ca, giao két, bàn giao, đóng ngày, chi phí) và check-in / check-out dùng hoiNv: luôn nhập PIN.
+  const motNguoi = () => { const s = C.caNay.filter(x => !x.checkedOutAt); return s.length === 1 ? C.emp.find(e => e.id === s[0].employeeId) || null : null; };
+  // Đang kết ca thì mọi người đã check-out: người giữ két ký (phiên kết ca của POS đang chạy).
+  const nguoiKy = () => motNguoi() || (daChot() && C.closing.status !== 'closed' && C.caNay.every(s => s.checkedOutAt) ? nguoiKet() : null);
+  // setTimeout: có chỗ gọi khi đang giữ khoá `ban`, đợi khoá mở rồi mới ghi — như lúc đợi gõ PIN.
+  const kyNv = (tieu, phu, dk, sau) => { const e = nguoiKy(); return e && dk(e) ? void setTimeout(() => chay(sau)(e), 0) : hoiNv(tieu, phu, dk, sau); };
 
   // ── Đọc ─────────────────────────────────────────────────────────────────
   async function napNv() {
@@ -123,6 +131,8 @@
       if (xongIds.has(d.id) || (d.autoCheck && d.done)) VIEC_XONG[d.id] = 'xong';
       else if (boIds.has(d.id)) VIEC_XONG[d.id] = 'bo';
     });
+    if (DAU.ngay !== ngay()) { DAU.ngay = ngay(); DAU.dau.clear(); DAU.cuoi.clear(); }
+    for (const id of [...DAU[pha].keys()]) if (VIEC_XONG[id] || !defs.some(d => d.id === id)) DAU[pha].delete(id);   // máy khác đã ký
   }
   async function napHet() {
     await Promise.all([napNv(), napCaNay(), napChi(), napSo()]);
@@ -186,7 +196,22 @@
     if (dangCa(e)) await ra(e);
     veThe(); veCa(); toast('Đã check-out · ' + e.ten);
   };
-  N.kyNhanVien = async pin => {                        // người ký ở các màn Kho
+  const gon = e => e && { id: e.id, fullName: e.fullName };
+  N.motNguoi = () => gon(motNguoi());
+  // Ký ở chuông / kiểm hạn: một mình thì khỏi PIN; coLam = chỉ cần có làm hôm nay, không thì phải đang trong ca.
+  N.xinKy = (tieu, phu, coLam, sau) => {
+    const e = coLam ? nguoiKy() : motNguoi();
+    if (e && (!coLam || daLam(e))) return sau(gon(e));
+    hoiPin(tieu, phu, p => coLam ? !!N.nguoiCoLam(p) : !!NV[p], async p => { const k = coLam ? N.nguoiCoLam(p) : await N.kyNhanVien(p); if (k) await sau(k); });
+  };
+  N.kyNhanVien = async (pin, dangHien) => {            // người ký ở các màn Kho; dangHien = id người màn đang hiện tên
+    if (pin === '__signer__') {
+      await napCaNay();
+      const m = motNguoi();
+      if (m && m.id === dangHien) return gon(m);
+      toast('Người trong ca vừa thay đổi — bấm «Đổi người» rồi nhập PIN');
+      return null;
+    }
     const e = empTheoPin(pin);
     if (!e) { toast(pin ? 'Sai mã PIN nhân viên' : 'Nhập PIN nhân viên'); return null; }
     await napCaNay();
@@ -250,16 +275,16 @@
   }
   // ── Đếm ly (noi_ly.v1.js) ───────────────────────────────────────────────
   const lyDau = () => L.mo({ luot: 'mo', tua: 'Đếm ly · Đầu ca', phu: 'Đếm số ly đang có. Máy không hiện số phải còn.', chan: chamBuoc(2, 3, 'dauCa'),
-    xin: gui => hoiNv('Đếm ly đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, gui), sau: () => kiemKeDau() });
+    xin: gui => kyNv('Đếm ly đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, gui), sau: () => kiemKeDau() });
   const lyCuoi = sau => L.mo({ luot: 'dong', tua: 'Đếm ly · Đóng ngày', phu: 'Đếm số ly còn lại trước khi đóng ngày. Máy không hiện số phải còn.', chan: chanKc(6),
-    chiuTrach: CA.giuKet, xin: gui => hoiNv('Đếm ly đóng ngày', 'Nhập PIN người đếm (có làm hôm nay).', daLam, gui), sau });
+    chiuTrach: CA.giuKet, xin: gui => kyNv('Đếm ly đóng ngày', 'Nhập PIN người đếm (có làm hôm nay).', daLam, gui), sau });
   async function kiemKeDau() {
     if (await L.canDem('mo')) return lyDau();
     const lines = await window.computeShiftInventoryCountLinesPOS('open');
     if (!lines.length) return dauCaThat(4);
     if (lines.some(l => l.mode === 'tem')) return manKiemKe('open', lines);       // Engine 2 giao thêm món cân theo mã
     manSo('Kiểm kê đầu ca', 'Đếm các nguyên liệu Quản lý chọn kiểm mỗi ca.', lines, 'Xác nhận kiểm kê', chamBuoc(2, 3, 'dauCa'), undefined,
-      so => hoiNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
+      so => kyNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
         await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: [] })), e);
         await dauCaThat(4);
       }));
@@ -287,15 +312,16 @@
       return viecDauThat();
     }
     caTrang('Kiểm hạn dùng', `<div class="ca-phu">Kiểm tra bằng mắt và mũi trước khi chọn.</div>${hanDs.map((x, i) => `<div class="the"><div class="the-t"><b>${esc(x.name)}</b></div>
-      <div class="ca-phu">${esc(x.code)}${x.left !== null ? ' · còn ' + fmtG(x.left) + ' ' + esc(x.unit) : ''} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
+      <div class="ca-phu">${esc(x.code)} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
       <div class="hai" style="margin:0">${x.extendable ? `<button class="nut trang" data-han="${i}" data-giu="1">Còn dùng được</button>` : ''}<button class="nut do-nhat" data-han="${i}" ${x.extendable ? '' : 'style="grid-column:1/-1"'}>Bỏ đi</button></div></div>`).join('')}`,
       chamBuoc(3, 3, 'dauCa'), 'veCa()');
     $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = () => hanChon(+b.dataset.han, !!b.dataset.giu); });
   }
-  function hanChon(i, giu) {
+  async function hanChon(i, giu) {
     const x = hanDs[i];
     if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', 'dau');   // mã nguyên liệu: báo hết như POS
-    hoiNv(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
+    if (!giu && nguoiKy() && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
+    kyNv(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
       if (x.kind === 'item') await P.nlExtendOpenUnitPOS(x.ref, e, 'pos_open');
       else if (giu) await P.prepExtendLotPOS(x.ref, e, 'pos_open');
       else await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (kiểm đầu ca)');
@@ -314,32 +340,53 @@
   // ── Việc đầu ca / cuối ca ───────────────────────────────────────────────
   const MAN = { stockcount_due: ["moKhoMan('openStockCountScreen','dau')", 'Đi kiểm kê ›'],
     prep_ready: ["moKhoMan('openPrepBatchScreen','dau')", 'Đi nấu ›'] };
-  const dongViecThat = v => {
-    const tt = VIEC_XONG[v.id];
+  // Đánh dấu xong / bỏ qua nhiều việc rồi ký một lần. Chưa ký thì chưa tính là xong.
+  const DAU = { ngay: '', dau: new Map(), cuoi: new Map() };           // mã việc → { at, lyDo }
+  const dongViecThat = v => `<div data-viec="${sach(v.id)}">${ruotViec(v)}</div>`;
+  const ruotViec = v => {
+    const tt = VIEC_XONG[v.id], d = DAU[phaViec(v.id)].get(v.id);
+    if (d && !tt) return `<div class="viec xong cho-ky"><span class="o">${d.lyDo ? '–' : '✓'}</span><span class="chu"><b>${v.ten}</b><small>${d.lyDo ? 'Bỏ qua: ' + esc(d.lyDo) : 'Đã làm xong'} · chờ ký</small></span><button class="chip-nut" onclick="boDauViec('${v.id}')">Bỏ dấu</button></div>`;
     if (tt === 'xong' || tt === 'bo') return `<div class="viec xong"><span class="o">${tt === 'xong' ? '✓' : '–'}</span><span class="chu"><b>${v.ten}</b><small>${tt === 'bo' ? 'Đã bỏ qua có ghi lý do' : 'Đã xong'}</small></span></div>`;
     const di = v.auto && MAN[v.auto];
     return `<div class="viec lam"><span class="chu"><b>${v.ten}${v.bat ? ' <em>Bắt buộc</em>' : ''}</b>${v.phu ? `<small>${v.phu}</small>` : ''}</span>
       <div class="v-nut"><button class="v-bo" onclick="moBoViec('${v.id}')">Bỏ qua</button>${di ? `<button class="v-xong" onclick="${di[0]}">${di[1]}</button>` : v.auto ? '' : `<button class="v-xong" onclick="viecXong('${v.id}')">✓ Đã làm xong</button>`}</div></div>`;
   };
+  // Còn việc chờ ký thì nút chính thành «Ký N việc».
+  function chanViec(pha) {
+    const n = DAU[pha].size, cu = $('ky-viec'), nut = [...$('ca-bar').querySelectorAll('.nut')].find(b => b.id !== 'ky-viec');
+    if (cu) cu.remove();
+    if (!nut) return;
+    nut.classList.toggle('an', n > 0);
+    if (n) { nut.insertAdjacentHTML('afterend', `<button class="nut" id="ky-viec">Ký ${n} việc đã đánh dấu</button>`); $('ky-viec').onclick = () => kyViec(pha); }
+  }
+  function danhDau(id, d) {
+    const pha = phaViec(id), v = VIEC[pha].find(x => x.id === id), o = [...$('ca-cuon').querySelectorAll('[data-viec]')].find(n => n.dataset.viec === id);
+    if (d) DAU[pha].set(id, d); else DAU[pha].delete(id);
+    if (v && o) o.innerHTML = ruotViec(v);
+    chanViec(pha);
+  }
   const viecDauGoc = window.viecDauCa;
   async function viecDauThat() {
     await napSo();
     await napViec('dau');
     CA.buoc = 5;
     viecDauGoc();
+    chanViec('dau');
     veThe();
   }
   const nguoiTick = pha => pha === 'dau' ? dangCa : daLam;
-  function ghiViec(pha, id, lyDo) {
-    const v = VIEC[pha].find(x => x.id === id); if (!v) return;
-    hoiNv(v.ten, lyDo ? 'Nhập PIN người bỏ qua.' : 'Nhập PIN người làm.', nguoiTick(pha), async e => {
-      const dau = pha === 'dau';
-      const truong = lyDo ? (dau ? 'checklistOverrides' : 'closeChecklistOverrides') : (dau ? 'checklistDone' : 'closeChecklistDone');
-      const dong = lyDo ? { id, label: v.nhan, reason: lyDo, at: nowIso(), ...ky(e) } : { id, label: v.nhan, checkedAt: nowIso(), ...ky(e) };
-      await (dau ? moRa() : dongRa()).set({ [truong]: them(dong) }, { merge: true });
+  function kyViec(pha) {
+    const ds = VIEC[pha].filter(v => DAU[pha].has(v.id)); if (!ds.length) return;
+    kyNv('Ký ' + ds.length + ' việc', 'Nhập PIN người làm.', nguoiTick(pha), async e => {
+      const dau = pha === 'dau', xong = [], bo = [];
+      ds.forEach(v => { const d = DAU[pha].get(v.id); if (d) d.lyDo ? bo.push({ id: v.id, label: v.nhan, reason: d.lyDo, at: d.at, ...ky(e) }) : xong.push({ id: v.id, label: v.nhan, checkedAt: d.at, ...ky(e) }); });
+      await (dau ? moRa() : dongRa()).set({
+        ...(xong.length ? { [dau ? 'checklistDone' : 'closeChecklistDone']: them(...xong) } : {}),
+        ...(bo.length ? { [dau ? 'checklistOverrides' : 'closeChecklistOverrides']: them(...bo) } : {}) }, { merge: true });
+      DAU[pha].clear();
       await napSo();
       if (dau) await viecDauThat(); else await kcThat(8);
-      if (lyDo) toast('Đã bỏ qua — Quản lý sẽ thấy lý do này');
+      toast(bo.length ? 'Đã ghi — Quản lý sẽ thấy lý do bỏ qua' : 'Đã ghi ' + xong.length + ' việc');
     });
   }
   const phaViec = id => VIEC.dau.some(v => v.id === id) ? 'dau' : 'cuoi';
@@ -361,14 +408,13 @@
   }
   const conKhop = c => !!(c && c.cashPassedAt) && (c.finalCashSales == null ? Math.abs(Number(c.finalExpectedCash) - ket.expected) < 1
     : Math.abs(Number(c.finalCashSales) - ket.moc.ban) < 1 && Math.abs(Number(c.finalCashExpenses) - ket.moc.chi) < 1);
-  // Lệch tiền theo từng đoạn giữ két và cả ngày (các đoạn nối nhau nên cả ngày = tổng các đoạn).
-  function lechTheoDoan() {
-    const d = P.doan().filter(s => s.status === 'closed' && Number.isFinite(Number(s.variance)));
-    const lech = d.filter(s => Number(s.variance));
-    if (!lech.length) return C.closing && C.closing.finalVariance ? 'Đã ghi nhận lệch' : 'Đạt';
-    const tien = v => (v > 0 ? '+' : '−') + fmt(Math.abs(v)), tong = d.reduce((a, s) => a + Number(s.variance), 0);
-    return lech.map(s => sach(s.custodianName) + ' ' + tien(Number(s.variance))).join(' · ') + ' · cả ngày ' + (tong ? tien(tong) : 'khớp');
-  }
+  // Đếm mù: quầy chỉ biết có lệch hay không, số tiền lệch xem ở Quản lý.
+  const coLech = () => !!(C.closing && C.closing.finalVariance) || P.doan().some(s => Number(s.variance));
+  // Đã chốt số đếm (khớp hoặc hết 2 lần) thì khoá; đếm lại phải có mã quản lý. Có bill / chi mới sau khi chốt thì đếm lại bình thường.
+  const daChot = () => !!(C.closing && C.closing.cashPassedAt);
+  const demVo = window.caDoiSoat;
+  let dangDem = false, moBangMa = false;
+  const demKet = (lan = 0) => { dangDem = true; CA.lan = lan; CA.gc = ''; MENH.ket = {}; demVo(); };
   function caTienThat() {
     const chiTm = CHI.filter(c => c.ht === 'Tiền mặt');
     CA.heThong = ket ? ket.expected : 0;
@@ -391,14 +437,15 @@
     const c = C.closing || {}, khop = conKhop(c);
     if (khop && c.status === 'handed_over') return kcThat(8);
     if (khop) return kcThat(2);
-    CA.lan = 0; CA.gc = ''; MENH.ket = {}; caDoiSoat();
+    demKet(!daChot() && (c.attempts || []).length ? 1 : 0);
   });
   const xacKet = chay(async () => {
     CA.dem = tongMenh('ket');
     await tinhKet();
+    if (!dangDem && conKhop(C.closing)) return toast('Đã chốt số đếm — đếm lại phải có mã quản lý');
     const e = nguoiKet(), lech = CA.dem - ket.expected, dat = Math.abs(lech) <= ket.nguong;
     const truoc = ((C.closing && C.closing.attempts) || []).length, het = !dat && truoc + 1 >= 2;
-    const luc = nowIso(), attempt = { actualCash: CA.dem, expectedCash: ket.expected, variance: lech, passed: dat, ...ky(e), enteredAt: luc };
+    const luc = nowIso(), attempt = { actualCash: CA.dem, expectedCash: ket.expected, variance: lech, passed: dat, ...ky(e), enteredAt: luc, ...(moBangMa ? { managerUnlocked: true } : {}) };
     const chot = dat || het;
     const dong = {
       businessDate: ngay(), status: dat ? 'cash_passed' : (het ? 'cash_variance_recorded' : 'pending'), attempts: them(attempt),
@@ -406,7 +453,7 @@
         finalCashSales: ket.moc.ban, finalCashExpenses: ket.moc.chi,
         varianceAccepted: het || null, varianceNote: null, attemptCount: truoc + 1 } : {})
     };
-    if (!chot) { await dongRa().set(dong, { merge: true }); CA.lan = 1; await napSo(); toast('Số tiền chưa khớp — còn 1 lần đếm'); return caDoiSoat(); }
+    if (!chot) { await dongRa().set(dong, { merge: true }); CA.lan = 1; await napSo(); toast('Số tiền chưa khớp — còn 1 lần đếm'); return demVo(); }
     // [01] Sổ kết ca và đoạn ca ghi CÙNG NHAU — không để đã đối soát mà đoạn ca còn mở (hoặc ngược lại).
     const b = F.batch(), s = ket.goc;
     if (s) {
@@ -420,7 +467,7 @@
     }
     b.set(dongRa(), dong, { merge: true });
     await b.commit();
-    CA.lech = lech;
+    CA.lech = lech; dangDem = moBangMa = false;
     await napSo();
     toast(dat ? 'Đã đối soát tiền mặt' : 'Đã ghi nhận mức lệch — Quản lý sẽ xem lại');
     await kcThat(2);
@@ -428,7 +475,12 @@
 
   const kcGoc = window.kc;
   async function kcThat(n) {
-    if (n === 1) { await tinhKet(); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
+    if (n === 1) {
+      await tinhKet();
+      if (!conKhop(C.closing)) return demKet();
+      return hoiPin('Đếm lại tiền', 'Đã chốt số đếm. Muốn đếm lại phải nhập mã quản lý.', MA_QL, () => { moBangMa = true; demKet(); });
+    }
+    dangDem = moBangMa = false;
     await napSo();
     if (n === 7 && N.hoiBuKet && await N.hoiBuKet()) return;   // hỏi «dùng bù» trước bàn giao
     if (n < 5) n = 5;
@@ -512,7 +564,7 @@
     caTrang('Đếm bán thành phẩm', `<div class="ca-phu">${btpO + 1}/${btpDs.length} loại · cân từng lô.${l.activeBatches.some(quaHan) ? ' Lô quá hạn phải bỏ, lô còn hạn cân như thường.' : ''}</div>${btpO ? `<button class="chip-nut" style="margin-bottom:10px" id="btp-lui">‹ Xem lại loại trước</button>` : ''}
       <div class="the"><div class="the-t"><b>${esc(l.prepName)}</b><span class="tag">${l.activeBatches.length} lô</span></div>${l.activeBatches.map(b => {
         const v = l.batchQty[b.id], het = v === 0, can = v !== null && !het;
-        return `<div class="dem-l"><div class="ca-row"><span><b>Mã lô ${esc(b.batchCode || b.id)}</b><small>còn trên sổ ${fmtG(Number(b.qtyRemaining) || 0)} ${esc(l.unit || '')}</small></span>${can ? `<span class="bt-tt can">✓ Đã cân ${fmtG(v)} ${esc(l.unit || '')}</span>` : het ? `<span class="bt-tt het">${quaHan(b) ? '✕ Quá hạn — bỏ' : '✓ Đã báo hết'}</span>` : '<span class="bt-tt">Chưa làm</span>'}</div>
+        return `<div class="dem-l"><div class="ca-row"><span><b>Mã lô ${esc(b.batchCode || b.id)}</b></span>${can ? `<span class="bt-tt can">✓ Đã cân ${fmtG(v)} ${esc(l.unit || '')}</span>` : het ? `<span class="bt-tt het">${quaHan(b) ? '✕ Quá hạn — bỏ' : '✓ Đã báo hết'}</span>` : '<span class="bt-tt">Chưa làm</span>'}</div>
         ${quaHan(b) ? '' : `<div class="hai btp-nut"><button class="bt-can ${can ? 'chon' : ''} ${het ? 'mo' : ''}" data-can="${esc(b.id)}">${can ? '✓ Cân lại' : 'Cân trừ bì'}</button><button class="bt-het ${het ? 'chon' : ''}" data-het="${esc(b.id)}">${het ? '✓ Hết / mất tem' : 'Báo hết / không thấy tem'}</button></div>`}</div>`;
       }).join('')}</div>`,
       chanKc(5) + `<button class="nut" id="btp-ok" ${du ? '' : 'disabled'}>${du ? (cuoi ? 'Xác nhận & tiếp tục' : 'Loại tiếp theo') : 'Cân hoặc báo hết đủ các lô'}</button>`);
@@ -659,7 +711,7 @@
       await ghiKiemKe(pha, out, e);
       await (mo ? dauCaThat(4) : kcThat(7));
     };
-    $('kk-ok').onclick = mo ? () => hoiNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, ghi) : chay(() => ghi(nguoiKet()));
+    $('kk-ok').onclick = mo ? () => kyNv('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, ghi) : chay(() => ghi(nguoiKet()));
   }
 
   // Màn đóng ngày: việc cuối ca + tóm tắt thật.
@@ -670,18 +722,19 @@
       F.collection('stock_transactions_gieogieo').where('businessDate', '==', ngay()).where('type', '==', 'WASTE').get(),
       F.collection('stock_counts_gieogieo').where('businessDate', '==', ngay()).get()]);
     const c = conViec('cuoi'), cho2 = kk.docs.filter(d => d.data().status === 'pending_review').length;
-    caTrang('Đóng ngày', `${theGiao()}${theNhom('Checklist tham khảo', '', [['Tiền mặt đã đối soát', lechTheoDoan(), !(C.closing && C.closing.finalVariance) && !P.doan().some(s => Number(s.variance))],
+    caTrang('Đóng ngày', `${theGiao()}${theNhom('Checklist tham khảo', '', [['Tiền mặt đã đối soát', coLech() ? 'Đã ghi nhận lệch' : 'Đạt', !coLech()],
       ['Hao hụt trong ngày', hh.size + ' giao dịch đã ghi', 1], ['Kiểm kê', kk.size + ' lần hôm nay, ' + cho2 + ' đang chờ Quản lý duyệt', 1], ['Chi phí phát sinh', CHI.length + ' khoản đã ghi hôm nay', 1]]
       .map(([t, p, ok]) => `<div class="viec"><span class="o ${ok ? 'ok' : 'can'}">${ok ? '✓' : '!'}</span><span class="chu"><b>${t}</b><small>${p}</small></span></div>`).join('') + '<label class="tich"><input type="checkbox" id="dc-bill" onchange="soDong()">Xác nhận không còn bill nào đang xử lý dở dang</label>')}
       ${theNhom('Việc cuối ca', c ? 'còn ' + c + ' bắt buộc' : 'đã đủ', VIEC.cuoi.map(dongViecThat).join(''))}`,
       chanKc(8) + '<button class="nut" id="dc-ok" onclick="dongNgay()" disabled>Xác nhận đóng ngày</button>');
+    chanViec('cuoi');
   }
   const dongNgayThat = chay(async () => {
     const e0 = nguoiKet();
     await tinhKet(); await napCaNay();
     const c = C.closing || {};
     if (c.status !== 'handed_over' && c.status !== 'closed') return toast('Chưa bàn giao tiền — làm bước 7 trước');
-    if (!conKhop(c)) { toast('Có bill / chi tiền mặt mới sau đối soát — đếm lại tiền'); CA.lan = 0; MENH.ket = {}; return caDoiSoat(); }
+    if (!conKhop(c)) { toast('Có bill / chi tiền mặt mới sau đối soát — đếm lại tiền'); return demKet(); }
     if (CIN.length) return toast(CIN[0].ten + ' đang trong ca — check-out hết mới đóng ngày được');
     if (await L.canDem('dong')) return lyCuoi(() => manDong());
     hoiNv('Đóng ngày', 'Nhập lại mã PIN của ' + CA.giuKet + ' — chữ ký chốt sổ cuối cùng.', e => e && e0 && e.id === e0.id, async e => {
@@ -877,8 +930,7 @@
         if (o.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return toast('Cân đủ các món trong danh sách — hết thì nhập 0');
         counts[ds[i].x.id] = Math.round(o.reduce((a, v) => a + Number(v), 0) * 100) / 100;
       }
-      hoiPin(nhomTen(t), t.assigneeName ? 'Nhập PIN của ' + sach(t.assigneeName) + '.' : 'Nhập PIN người cân.', p => !!NV[p], chay(async p => {
-        const e = await N.kyNhanVien(p); if (!e) return;
+      N.xinKy(nhomTen(t), t.assigneeName ? 'Nhập PIN của ' + sach(t.assigneeName) + '.' : 'Nhập PIN người cân.', false, chay(async e => {
         if ((t.assigneeIds || []).length && !t.assigneeIds.includes(e.id)) return toast('Việc này giao cho ' + sach(t.assigneeName || 'người khác'));
         const ok = await khoNhom().submitEvidence(t.id, { counts }, e);
         nhomDs = nhomDs.filter(x => x.id !== t.id);
@@ -901,12 +953,13 @@
       caGiao: ra => { caGiaoVo(ra); const s = P.doan().filter(x => x.status === 'open').slice(-1)[0]; if (s) giao.doan = s.seq; },
       caTien: caTienThat, checkIn: checkInThat, checkOut: checkOutThat, moCaXong: moCaXongThat, dauCa: xem(dauCaThat),
       viecDauCa: xem(viecDauThat), dongViec: dongViecThat,
-      viecXong: id => ghiViec(phaViec(id), id, ''),
+      viecXong: id => danhDau(id, { at: nowIso(), lyDo: '' }), boDauViec: id => danhDau(id, null),
       boViec: () => {
         const ly = $('bo-ly').value.trim();
         if (!ly) { rungO($('bo-o')); return toast('Phải ghi lý do'); }
-        dongLop('o-boviec'); ghiViec(phaViec(boId), boId, ly);
+        dongLop('o-boviec'); danhDau(boId, { at: nowIso(), lyDo: ly });
       },
+      caDoiSoat: () => !daChot() || dangDem ? demVo() : window.kc(1),      // nút lui ở Bàn giao, ghi chi phí xong quay lại
       caKet: caKetThat, caBatDauKet: batDauKet, xacKetCa: xacKet, kc: xem(kcThat), dongNgay: dongNgayThat, caChuyen: giaoXong,
       // Bàn giao cuối ngày: người NHẬN ký bằng PIN (luật POS đang chạy).
       xongBanGiao: () => {

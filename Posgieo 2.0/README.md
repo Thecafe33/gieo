@@ -27,7 +27,7 @@ App bán hàng Gieo Gieo viết mới, giao diện theo `index` bản Giáng sin
 - Sau khi đếm quỹ + PIN, ca ở trạng thái **«Đang chuẩn bị ca»**; chỉ «Đang mở» khi xong việc bắt buộc.
 - **Việc đầu / cuối ca**: bỏ vòng tròn; mỗi việc hai nút ghi rõ chữ («Đã làm xong» to, «Bỏ qua» nhỏ).
 - **Nấu trân châu**: bắt đầu nấu → tự quay về Việc đầu ca (việc hiện «Đang nấu», không chặn bán) → «Cân thành phẩm» mở thẳng form hoàn thành → dán tem xong tự quay về. Đi sang Kho từ một việc luôn có nút «Quay lại …».
-- **Đếm mù**: lần đếm cuối và các màn sau chỉ báo «chưa khớp» / «Đã ghi nhận lệch», không hiện số tiền. Màn lệch quỹ đầu ca vẫn hiện số (app cũ cố ý như vậy).
+- **Đếm mù**: lần đếm cuối và các màn sau chỉ báo «chưa khớp» / «Đã ghi nhận lệch», không hiện số tiền. Màn lệch quỹ đầu ca vẫn hiện số (app cũ cố ý như vậy). Từ 24/12 cân bán thành phẩm, Nấu, hạn dùng, báo hết và chuông cũng không hiện số trên sổ (`noi/DIEM_NOI.md`).
 - **Báo hết / không thấy tem**: có trạng thái đã chọn (đỏ, dấu ✓, nhãn trên lô); chạm lại để bỏ.
 - **Cân trừ bì**: màn mới dùng chung cho đếm cuối ca, kiểm kê, cân lại và Kho — chọn vật đựng → gõ số trên cân → tự trừ bì, cân được nhiều khay.
 

@@ -63,5 +63,7 @@ const chenTruoc = (moc, them, tu = 0) => { const i = s.indexOf(moc, tu); if (i <
 chenTruoc('\n<script>\n', '\n<script src="../noi/gio_vn.v1.js"></script>');
 chenTruoc('&lt;script&gt;', '&lt;script src="../noi/gio_vn.v1.js"&gt;&lt;/script&gt;', s.indexOf('id="warehouse-source"'));
 s = s.split('new Date(').join('vnDate(');
+// ── Đếm / cân mù + ô PIN ở khung Kho (24/12): giấu số sổ, che PIN, cho lớp nối gán người ký khi chỉ một người trong ca. ──
+s = require('../noi_kho/che_so_kho.js').khung(s);
 fs.writeFileSync(path.join(D, 'thu_posgieo_moi_v35.html'), s);
 console.log('thu_posgieo_moi_v35.html');

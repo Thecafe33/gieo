@@ -170,9 +170,11 @@ const DU_LIEU = () => ({
   kiem('việc tự kiểm quầy trong cấu hình cũ không hiện', !/Châm quầy/.test(await chu()), await chu());
   await chup('viec_dau_ca');
   kiem('còn việc bắt buộc thì vẫn chặn bán', await p.evaluate(() => duocBan() === false));
-  await p.evaluate(() => { dongLop('o-chan'); viecXong('c1'); }); await pin('1111');
+  await p.evaluate(() => { dongLop('o-chan'); viecXong('c1'); });
+  await p.evaluate(() => moBoViec('c4')); await p.evaluate(() => { $('bo-ly').value = 'hết ly ở kho'; boViec(); });
+  kiem('đánh dấu chưa phải là xong: chưa ký thì chưa ghi, vẫn chặn bán', !((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length && await p.evaluate(() => duocBan() === false && $('o-pin').classList.contains('an')));
+  await bam('#ky-viec'); await pin('1111');                                  // hai người trong ca: một chữ ký cho cả hai việc
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length === 1);
-  await p.evaluate(() => moBoViec('c4')); await p.evaluate(() => { $('bo-ly').value = 'hết ly ở kho'; boViec(); }); await pin('1111');
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistOverrides || []).length === 1);
   await ngu(500);
   const d0 = await doc('daily_openings_gieogieo', HOM_NAY);
@@ -307,7 +309,7 @@ const DU_LIEU = () => ({
   // ── Đóng ngày ──
   kiem('màn đóng ngày có việc cuối ca', await toiMan(/Đóng ngày[\s\S]*Đổ rác/), await chu());
   await chup('dong_ngay');
-  await p.evaluate(() => viecXong('c3')); await pin('2222');
+  await p.evaluate(() => viecXong('c3')); await bam('#ky-viec');
   await cho(async () => ((await doc('daily_closings_gieogieo', HOM_NAY)).closeChecklistDone || []).length === 1);
   await ngu(800);
   await p.evaluate(() => { window.pendGoc = UnitEngine.sale.pending; UnitEngine.sale.pending = async () => 1; });

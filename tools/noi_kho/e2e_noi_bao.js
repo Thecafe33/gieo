@@ -108,6 +108,7 @@ const DU_LIEU = () => {
   const cb = await p.evaluate(() => ({ het: CB.het, nau: CB.nau, han: HAN, so: document.querySelector('.bnp .tr em').textContent }));
   kiem('chuông: mã đã dùng hết theo sổ', cb.het.length === 1 && cb.het[0][1] === 'STA', cb.het);
   const toiMuon = VN().getUTCHours() >= 21;            // cuối ngày máy thôi gợi ý nấu (luật của POS)
+  kiem('chuông: không nói còn bao nhiêu trên sổ', cb.nau.every(x => !/còn ~/.test(x.join(' ')) && !/^[,· ]/.test(x[1])), cb.nau);
   kiem('chuông: nên nấu theo nhịp bán 14 ngày', toiMuon ? cb.nau.length === 0 : cb.nau.length === 1 && /Trân châu — nấu/.test(cb.nau[0][0]), cb.nau);
   kiem('chuông: lô sắp hết hạn', cb.han.length === 1 && /LO1/.test(cb.han[0][1]), cb.han);
   kiem('chuông: số trên biểu tượng = tổng việc thật', cb.so === String(cb.het.length + cb.nau.length + cb.han.length), cb.so);
