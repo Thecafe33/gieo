@@ -1,8 +1,15 @@
 'use strict';
 const E=require('./shared/unit_engine2_v1');
 const {create}=require('./shared/unit_engine2_store_v6');   // v6 (23/12): v5 + pha nhầm đọc cả bill quầy mới
-const {createEngine}=require('./engine');
-function createEngine2Worker({db,rt,FieldValue,now=Date.now,documentId,onDue}){
+const {createEngine,dungEngine3}=require('./engine');
+// Quán trong engine3.json dùng trọn bộ xử lý nền của engine3 (cùng cách điều phối, đọc bill quầy mới qua engine.sale).
+function createEngine2Worker(o){
+ const cu=workerCu(o);let moi=null;
+ const chon=store=>dungEngine3(store)?(moi||(moi=require('./shared/engine3.v1.js').createWorker({...o,saleCore:true}))):cu;
+ return {service:s=>chon(s).service(s),source:(s,...a)=>chon(s).source(s,...a),learn:s=>chon(s).learn(s),drain:(s,id)=>chon(s).drain(s,id),
+  nextDue:s=>chon(s).nextDue(s),beat:s=>chon(s).beat(s),tick:(s,opt)=>chon(s).tick(s,opt)};
+}
+function workerCu({db,rt,FieldValue,now=Date.now,documentId,onDue}){
  const services=new Map();
  function service(store){
   let shared=null;

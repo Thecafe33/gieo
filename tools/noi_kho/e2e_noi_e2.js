@@ -171,6 +171,10 @@ const DU_LIEU = () => {
     const adm = m => require(path.join(ADMIN, 'firebase-admin/lib', m));
     const app = adm('app').initializeApp({ projectId: 'demo-gieo', databaseURL: 'http://127.0.0.1:' + RT + '?ns=' + NS });
     const F = adm('firestore'), D = adm('database'), db = F.getFirestore(app), rtdb = D.getDatabase(app);
+    // Mặc định thử máy chủ chạy engine3; MAY_CU=1 thử đường engine cũ (engine3.json để trống).
+    const cauHinh = require(path.join(ROOT, 'functions/automation/engine3.json')), may3 = process.env.MAY_CU !== '1';
+    cauHinh.stores = may3 ? ['gg01'] : [];
+    console.log('(bộ xử lý nền: ' + (may3 ? 'engine3' : 'engine cũ') + ')');
     const { createEngine2Worker } = require(path.join(ROOT, 'functions/automation/engine2.js'));
     const loiNen = [], ce = console.error; console.error = (...x) => { const m = x.map(String).join(' '); if (!m.includes('MetadataLookupWarning')) loiNen.push(m.slice(0, 300)); };
     const w = createEngine2Worker({ db, rt: { ref: x => rtdb.ref(x) }, FieldValue: F.FieldValue, documentId: F.FieldPath.documentId(), onDue: async () => {} });
@@ -203,6 +207,20 @@ const DU_LIEU = () => {
     await worker.processSource('gg01', 'duty_cases', 'cu1').catch(e => { loiTuDong = e.message; });
     const sauDong = (await vuCu.get()).data();
     kiem('máy chủ: vụ phản đối quá 7 ngày tự đóng, không ai bị trừ', sauDong.status === 'closed_pool' && sauDong.allocations.length === 0, [loiTuDong, sauDong.status]);
+    // Vụ đến hạn phải xét: máy chủ giao việc / đóng việc qua engine đang chọn, không đụng nhật ký lô của quầy.
+    const hetHan = db.doc('duty_tasks_gieogieo/cu_t');
+    await hetHan.set({ status: 'open', type: 'verify_weigh', prepId: 'tea', expireAt: cu, createdAt: cu, businessDate: HOM_QUA, revision: 1 });
+    let loiHan = '';
+    await worker.processSource('gg01', 'duty_tasks', 'cu_t').catch(e => { loiHan = e.message; });
+    kiem('máy chủ: việc cân quá hạn được đóng', (await hetHan.get()).data().status !== 'open' && !loiHan, [loiHan, (await hetHan.get()).data()]);
+    // Đơn bán thật từ quầy → máy chủ engine3 đọc đúng lượng đã trừ.
+    if (may3) {
+      await p.evaluate(async () => { const r = await UnitEngine.sale.sell({ id: 'sMayChu', total: 20000, need: { tea: 7 }, needPrep: {}, staff: 'Lan Thử', data: { billCode: '#01', method: 'TIỀN MẶT', itemsArray: [], createdAt: new Date().toISOString() } }); await r.done; });
+      const { createEngine } = require(path.join(ROOT, 'functions/automation/engine.js'));
+      const e3 = createEngine({ storeId: 'gg01', fstore: db, db: { ref: x => rtdb.ref(x) }, FieldValue: F.FieldValue });
+      const dong_ = await e3.sale.rows({ itemId: 'tea', day: HOM_NAY });
+      kiem('máy chủ engine3: đọc đúng lượng bán trên bill thật của quầy', dong_.length === 1 && dong_[0].qty === -7, dong_);
+    }
     await app.delete();
   }
 

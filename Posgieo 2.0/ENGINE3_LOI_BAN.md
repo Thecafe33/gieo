@@ -43,6 +43,13 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 - `tools/loi_ghi/engine3_thu.js`: 33/33 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
 - `tools/loi_ghi/chay_thu.js`: 23/23 ca cũ với bộ luật đã sửa.
 
+## Máy chủ dùng `engine3` (24/12)
+
+- `functions/automation/engine3.json` = `{"stores": []}`. Thêm `"gg01"` rồi deploy Functions (`firebase deploy --only functions:gieo-automation`) thì quán đó dùng `engine3` cho cả bộ xử lý Engine 2 và công việc tự động.
+- **Chỉ bật khi mọi app của quán đã bỏ `unit_engine.v22`** (POS cũ, `quanlygieo` cũ, `manage`): app cũ không đọc được nhật ký lô kiểu mới.
+- `shared/engine3.v1.js` là bản chép do `tools/automation/sync.js` sinh — không sửa tay.
+- Kiểm: `tests/engine3_may_chu.test.js`; `tools/noi_kho/e2e_noi_e2.js` (cần `ADMIN_SDK_DIR`, chạy cả `MAY_CU=1`).
+
 ## Chưa có — đừng coi là xong
 
 | Việc | Hệ quả nếu dùng ngay |
@@ -52,5 +59,5 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 | Sửa bill (thêm, bớt topping) | Chỉ có huỷ rồi bán lại |
 | Huỷ kiểu cũ `consume.reverseSales` | Không hoàn được bill của lõi mới. Dùng `sale.cancel` |
 | Quán khác `gg01` | Cần `data_access.v10` hoặc truyền `rootRef` |
-| Máy chủ (`functions/automation`) | Vẫn nạp bản cũ; dùng `engine3` thì truyền `saleCore: true` |
+| Máy chủ (`functions/automation`) | Có công tắc (24/12): quán ghi trong `engine3.json` chạy bằng `engine3`. Đang để trống |
 | Máy Android thật, APK | Chưa thử IndexedDB, tụt pin đột ngột |
