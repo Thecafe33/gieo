@@ -262,5 +262,9 @@
     };
   }
 
-  noiKho().catch(e => loi('Không nối được kho: ' + e.message));
+  // Chưa nối xong thì chưa cho vào màn con: vào sớm sẽ thấy danh sách trống và nằm im như vậy.
+  const khoaO = v => document.querySelectorAll('.kho-tile').forEach(o => { o.disabled = v; o.style.opacity = v ? '.45' : ''; });
+  khoaO(true);
+  window.khoSanSang = noiKho().then(() => { window.khoNoi = true; khoaO(false); });
+  window.khoSanSang.catch(e => loi('Không nối được kho: ' + e.message));
 })();

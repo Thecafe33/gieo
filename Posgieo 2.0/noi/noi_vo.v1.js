@@ -220,6 +220,17 @@
 
 
 
+  // Mở thẳng một màn con của Kho: lần đầu phải đợi khung Kho nối xong, nếu không màn vẽ danh sách trống rồi không vẽ lại.
+  const moKhoManGoc = window.moKhoMan;
+  let luotKho = 0;
+  window.moKhoMan = function (...a) {
+    const khung = $('warehouse'), luot = ++luotKho;
+    if (khung.srcdoc && khung.contentWindow.khoNoi) return moKhoManGoc.apply(this, a);
+    const tiep = () => khung.contentWindow.khoSanSang.then(() => { if (luot === luotKho && manHienTai === 'm-kho') moKhoManGoc.apply(this, a); }, () => {});
+    if (khung.srcdoc) moMan('m-kho'); else kho.home();
+    if (khung.contentWindow.khoSanSang) tiep(); else khung.addEventListener('load', tiep, { once: true });
+  };
+
   N.khoiDong({ rtPort: +q.get('rt') || 9000, fsPort: +q.get('fs') || 8080 })
     .then(async () => {
       if (N.canGan) return;

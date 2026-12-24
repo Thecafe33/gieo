@@ -1,3 +1,8 @@
+# 24/12 — Quầy mới: bản bấm thử một file, dữ liệu mẫu (chủ dự án yêu cầu) — KHÔNG phải bản deploy
+- `Posgieo 2.0/chay_thu/quay_moi_dung_thu.html` (sinh bằng `node tools/noi_kho/ban_mau/dong_goi.js`, không sửa tay): mở thẳng từ máy, không mạng, không Firebase thật. Engine3 và lớp nối giữ nguyên; `fb_mau.js` thay Firebase trong trang (áp đúng `rules_thu.json`), `du_lieu.js` = quán mẫu, `khung.js` = nút «Bản thử» + máy in / máy quét giả. Sửa quầy mới xong thì gói lại.
+- Sửa kèm (lỗi thật, lộ ra khi thử): mở thẳng một màn con của Kho lúc khung Kho chưa nối thì danh sách trống mãi → giờ đợi nối xong mới mở (`moKhoMan` trong `noi_vo.v1.js`, `khoSanSang` trong `noi_kho_man.v1.js`).
+- Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau.js` (trọn ngày), `e2e_ban_mau_kho.js` (kho).
+
 # 24/12 — Quầy mới: check-out hỏi hàng quá hạn, in lại tem gia hạn (chủ dự án duyệt) — CHƯA deploy
 
 Cả ba đường rời ca (check-out, giao két rồi check-out, người cuối kết ca) dừng lại khi còn hàng đã quá hạn, xử lý xong tự làm tiếp. Giao két rồi check-out giờ cũng hỏi người giao «đã dùng gì thay» như check-out thường. Kho ▸ Tem kho có mục «Tem gia hạn» để in lại. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`; kiểm `tools/noi_kho/e2e_noi_han.js`.
