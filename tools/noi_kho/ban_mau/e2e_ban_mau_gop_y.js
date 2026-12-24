@@ -109,6 +109,23 @@ const nguon = require('fs').readFileSync(require('path').join(__dirname, '../../
   const dt = new Function('o', lay('orderCashAmountPOS') + lay('orderBankAmountPOS') + 'return [orderCashAmountPOS(o), orderBankAmountPOS(o)]')(o2);
   kiem('kết ca: tiền mặt = nhóm tiền mặt + topping, chuyển khoản giữ nguyên', dt[0] === 65000 && dt[1] === 90000, dt);
 
+  // 13. Thông báo không che nút sidebar · 14. Sidebar vẽ sẵn ngoài mép, chạm là trượt
+  await don(); await ngu(2200);
+  const tb = () => E(() => { const m = document.querySelector('.p-menu').getBoundingClientRect(), t = $('toast').getBoundingClientRect(), d = $('dt').getBoundingClientRect(); return { hien: !$('toast').classList.contains('an'), cach: t.left - m.right, phai: d.right - t.right, trai: t.left - d.left }; });
+  await E(() => toast('Giỏ hàng trống!')); await ngu(450); const t1 = await tb(); await chup('thong_bao');
+  kiem('thông báo ở màn bán: chừa nút sidebar, vẫn rộng tới mép phải', t1.hien && t1.cach >= 6 && t1.cach <= 12 && Math.abs(t1.phai - 20) < 2, t1);
+  await ngu(2200); await E(() => { moMan('m-ca'); toast('Đã lưu'); }); await ngu(450); const t2 = await tb(); kiem('màn khác: thông báo rộng như cũ', t2.hien && Math.abs(t2.trai - 20) < 2, t2);
+  await E(() => moMan('m-ban')); await ngu(900);
+  const sb = () => E(() => { const d = $('dt').getBoundingClientRect(), r = document.querySelector('.sdb').getBoundingClientRect(), x = document.elementFromPoint(d.left + 120, d.top + 400); return { trai: Math.round(r.left - d.left), rong: Math.round(r.width), trung: !!(x && x.closest('#o-sdb')), dung: $('o-sdb').inert }; });
+  const s0 = await sb(); kiem('sidebar đóng: nằm chờ ngoài màn, không chặn chạm', s0.rong > 200 && s0.trai <= -s0.rong && !s0.trung && s0.dung, s0);
+  await E(() => { window.__muc = document.querySelector('.sdi'); });
+  const cc = await trang.context().newCDPSession(trang), cham = (type, x) => cc.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 38 }] });
+  await cham('touchStart', 43); await ngu(120); kiem('ngón tay vừa chạm, chưa nhấc: sidebar đã mở', await E(() => !$('o-sdb').classList.contains('an'))); await cham('touchEnd'); await ngu(450); const sm = await sb(); await chup('sidebar');
+  kiem('chạm: trượt vào đủ, dùng lại danh sách đã vẽ', sm.trai === 10 && sm.trung && !sm.dung && await E(() => document.querySelector('.sdi') === window.__muc && document.querySelectorAll('.sdi').length === 10), sm);
+  kiem('nhấc tay không làm đóng lại', (await sb()).trai === 10); await E(() => document.querySelector('.nen-sdb').click()); await ngu(500); kiem('chạm nền: đóng lại', await sb().then(x => x.trai <= -x.rong && !x.trung));
+  await p.click('.p-menu'); await ngu(400); await E(() => [...document.querySelectorAll('.sdi')].find(x => /Ca làm việc/.test(x.innerText)).click()); await ngu(700);
+  kiem('chọn mục: sang màn đó, sidebar tự đóng', await E(() => !$('m-ca').classList.contains('an')) && !(await sb()).trung); await E(() => moMan('m-ban')); await ngu(400);
+
   // 10. Một kiểu ô chọn; vuốt được trong Kho
   await E(() => kho.home()); await cho(() => E(() => { try { return !!$('warehouse').contentWindow.khoSanSang; } catch (e) { return false; } })); await E(() => $('warehouse').contentWindow.khoSanSang); await E(() => $('warehouse').contentWindow.openWasteScreen()); await ngu(900);
   const kieu = await E(() => { const d = $('warehouse').contentDocument; return [...d.querySelectorAll('.chon-nut')].filter(x => x.offsetParent).map(b => { const w = b.parentElement, c = getComputedStyle(w), a = getComputedStyle(w, '::after'); return { v: c.borderTopWidth, m: a.display === 'none' || a.content === 'none', r: getComputedStyle(b).borderRadius, h: Math.round(b.getBoundingClientRect().height) }; }); });

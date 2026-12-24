@@ -1070,7 +1070,7 @@ so-c{display:inline-block}
 <!-- ========== MÀN BÁN ========== -->
 <div class="man" id="m-ban"><div class="cuon" id="ban-cuon">
   <div class="dau-app">
-    <div class="p-trang p-menu" onclick="veSdb();moLop('o-sdb')"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+    <div class="p-trang p-menu" role="button" aria-label="Mở menu" onpointerdown="if(event.pointerType!=='mouse')moSdb()" onclick="moSdb()"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
     <div class="p-trang p-logo" role="button" aria-label="Mở lịch sử" onclick="moHi()">gieo gieo <small>GG01</small></div>
     <div class="bnp" onclick="moCb()"><span class="tr"><svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg><em>2</em></span><span class="chu">68%</span><button class="may" id="may-cham" aria-label="Trạng thái máy in, chạm để nối lại" onclick="event.stopPropagation();noiNhanh()"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg><span class="den"><i></i><i></i></span></button></div>
   </div>
@@ -1201,7 +1201,7 @@ so-c{display:inline-block}
 </div></div>
 
 <!-- ========== LỚP PHỦ ========== -->
-<div class="an" id="o-sdb"><div class="nen-sdb" onclick="dongLop('o-sdb')"></div>
+<div class="an" id="o-sdb" inert><div class="nen-sdb" onclick="if(performance.now()-_sdbLuc>350)dongLop('o-sdb')"></div>
   <div class="sdb">
     <div class="mc2"><div class="bn-mo"><i class="c1"></i><i class="g"></i><i class="n1"></i><i class="n2"></i><i class="d1"></i><i class="d2"></i></div>
       <div class="bn-chu" aria-hidden="true"><small>gieo</small>gieo</div>
@@ -1527,10 +1527,10 @@ const soLy=()=>gio.reduce((a,l)=>a+l.sl,0);
 
 // ===================== LỚP / MÀN / TOAST =====================
 const _dong={};
-function moLop(id){const e=$(id);clearTimeout(_dong[id]);e.classList.remove('dang-dong');if(!e.classList.contains('an'))return;e.classList.remove('an')}
-function dongLop(id){const e=$(id);if(e.classList.contains('an')||e.classList.contains('dang-dong'))return;e.classList.add('dang-dong');_dong[id]=setTimeout(()=>{e.classList.add('an');e.classList.remove('dang-dong')},220)}
+function moLop(id){const e=$(id);clearTimeout(_dong[id]);e.classList.remove('dang-dong');if(id==='o-sdb')e.inert=false;if(!e.classList.contains('an'))return;e.classList.remove('an')}
+function dongLop(id){const e=$(id);if(e.classList.contains('an')||e.classList.contains('dang-dong'))return;e.classList.add('dang-dong');if(id==='o-sdb')e.inert=true;_dong[id]=setTimeout(()=>{e.classList.add('an');e.classList.remove('dang-dong')},220)}
 const MAN_BAC={'m-kho':1,'m-ban':0,'m-tt':1,'m-tm':2,'m-tach':2,'m-rv':1,'m-hi':1,'m-cp':1,'m-ca':1,'m-in':1,'m-rvm':2,'m-de':2};let _manT;
-function moMan(id){const ds=[...document.querySelectorAll('.man')].map(e=>e.id),cur=ds.find(m=>!$(m).classList.contains('an'));manHienTai=id;
+function moMan(id){setTimeout(()=>veSdb(),420);const ds=[...document.querySelectorAll('.man')].map(e=>e.id),cur=ds.find(m=>!$(m).classList.contains('an'));manHienTai=id;
   ds.forEach(m=>$(m).classList.remove('vao','ra','lui','tien'));clearTimeout(_manT);
   if(!cur||cur===id){ds.forEach(m=>$(m).classList.toggle('an',m!==id));return}
   const toi=MAN_BAC[id]>=MAN_BAC[cur];$(id).classList.remove('an');
@@ -1543,9 +1543,12 @@ const _so={};function chaySo(el,toi){const tu=_so[el.id]??0;_so[el.id]=toi;const
 function nay(el){if(!el)return;el.classList.remove('nay');void el.offsetWidth;el.classList.add('nay')}
 let _tt;function toast(m){const t=$('toast'),pill=document.querySelector('.bnp'),luu=!/^Đã/.test(m)&&/chưa|không|sai|trống|trước|phải|cần|lỗi/i.test(m);
   t.innerHTML=`<span class="tb-ico${/(…|\.\.\.)$/.test(m)?' cho':luu?' luu':''}"><svg viewBox="0 0 24 24"><path d="${luu?'M12 6v7M12 17.5v.1':'M5 12.5l4.5 4.5L19 7.5'}"/></svg></span><span></span>`;t.lastChild.textContent=m;
+  let trai=0;
+  if(manHienTai==='m-ban'){const m=document.querySelector('.p-menu').getBoundingClientRect(),d=$('dt').getBoundingClientRect();if(m.width&&m.bottom>d.top+16)trai=m.right-d.left+8}
+  t.style.left=trai?trai+'px':'';
   if(t.classList.contains('an')){   // mọc từ viên header nếu đang ở màn bán, không thì từ giữa
     let cl='38%',cr='38%';
-    if(manHienTai==='m-ban'&&pill){const r=pill.getBoundingClientRect(),d=$('dt').getBoundingClientRect();cl=Math.max(0,r.left-d.left-20)+'px';cr=Math.max(0,d.right-20-r.right)+'px'}
+    if(manHienTai==='m-ban'&&pill){const r=pill.getBoundingClientRect(),d=$('dt').getBoundingClientRect();cl=Math.max(0,r.left-d.left-(trai||20))+'px';cr=Math.max(0,d.right-20-r.right)+'px'}
     t.style.setProperty('--cl',cl);t.style.setProperty('--cr',cr);void t.offsetWidth}
   t.classList.remove('an');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.add('an'),1700)}
 
@@ -2413,6 +2416,8 @@ veCham();
 function noiNhanh(){if(dangNoiNhanh)return;dangNoiNhanh=true;veCham();toast('Đang dò và kết nối lại máy in…');
   setTimeout(()=>{dangNoiNhanh=false;IN.bill.ket=true;if(IN.tem.bat)IN.tem.ket=true;veSdb();if(!$('m-in').classList.contains('an'))veIn();
     toast('Máy in bill đã kết nối'+(IN.tem.bat?' · tem đã kết nối':''))},1400)}
+let _sdbCu='',_sdbLuc=-1e9;
+function moSdb(){if($('o-sdb').classList.contains('an')||$('o-sdb').classList.contains('dang-dong'))_sdbLuc=performance.now();veSdb();moLop('o-sdb')}
 function veSdb(){veCham();const dot=k=>`<span style="color:${IN[k].ket?'#16a34a':'#c7c7cc'}">●</span>`;
   const SD=[['Bán hàng','Màn order','M6 2l-2 4v14a2 2 0 002 2h12a2 2 0 002-2V6l-2-4zM4 6h16M16 10a4 4 0 01-8 0','veBan()',['m-ban']],
    ['Doanh thu','Báo cáo tổng quan','M4 20V10M10 20V4M16 20v-7M22 20H2','moRv()',['m-rv','m-rvm']],
@@ -2424,8 +2429,8 @@ function veSdb(){veCham();const dot=k=>`<span style="color:${IN[k].ket?'#16a34a'
    ['Bổ sung bill thiếu','Bill lùi ngày cho ca đã kết (cần mã)','M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 15l2 2 4-4','moBs()',[]],
    ['Phí bán qua App',`Đang trừ ${phiApp()}%`,'M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z','moPhiApp()',[]],
    ['Máy in',`Bill ${dot('bill')} · Tem ${dot('tem')}`,'M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z','moIn()',['m-in']]];
-  $('sdb-ds').innerHTML=SD.map(x=>{if(!x)return '<div class="nhom">Khác</div>';const on=x[4].includes(manHienTai);
-    return `<div class="sdi ${on?'on':''}" onclick="dongLop('o-sdb');setTimeout(()=>{${x[3].replace(/"/g,'&quot;')}},140)"><span class="tron"><svg class="ico" viewBox="0 0 24 24"><path d="${x[2]}"/></svg></span><span class="chu"><b>${x[0]}</b><small>${x[1]}</small></span>${on?'':'<svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'}</div>`}).join('')}
+  const ds=SD.map(x=>{if(!x)return '<div class="nhom">Khác</div>';const on=x[4].includes(manHienTai);
+    return `<div class="sdi ${on?'on':''}" onclick="dongLop('o-sdb');setTimeout(()=>{${x[3].replace(/"/g,'&quot;')}},140)"><span class="tron"><svg class="ico" viewBox="0 0 24 24"><path d="${x[2]}"/></svg></span><span class="chu"><b>${x[0]}</b><small>${x[1]}</small></span>${on?'':'<svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'}</div>`}).join('');if(ds!==_sdbCu)$('sdb-ds').innerHTML=_sdbCu=ds}
 veSdb();
 
 veChips();veMenu();
@@ -8397,6 +8402,11 @@ document.addEventListener('click',e=>{
 /* Góc bo: nút, ô một hàng = viên thuốc; khối chứa = 26px */
 .can-che button,.luoi-dm button,#m-ca .ca-chon,#m-cp .luoi-dm button,#m-cp #cp-dm button{border-radius:999px}
 #m-ca .ca-chon{padding:0 20px}#m-ca .lech,.ca-go{border-radius:26px}.ca-go .tron{border-radius:50%}
+#o-sdb.an{display:block!important}
+#o-sdb .nen-sdb{animation:none;opacity:0;pointer-events:none;transition:opacity .18s linear;will-change:opacity}
+#o-sdb .sdb{animation:none;transform:translate3d(-108%,0,0);transition:transform .2s cubic-bezier(.4,0,.8,.6);will-change:transform;contain:layout paint style}
+#o-sdb:not(.an):not(.dang-dong) .nen-sdb{opacity:1;pointer-events:auto}
+#o-sdb:not(.an):not(.dang-dong) .sdb{transform:none;transition:transform .24s cubic-bezier(.2,.9,.25,1)}
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}
 .dan-tem canvas{display:block;width:100%;max-width:270px;margin:0 auto;border-radius:8px;background:#fff;border:1px solid #d6dbe3}

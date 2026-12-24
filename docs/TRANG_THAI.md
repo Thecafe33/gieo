@@ -1,3 +1,7 @@
+# 24/12 — Quầy mới: thông báo không che nút sidebar, sidebar mở nhanh (chủ dự án góp ý) — CHƯA deploy
+- Thông báo ở màn bán bắt đầu sau nút sidebar 8px; màn khác giữ nguyên.
+- Sidebar: tấm đã vẽ nằm chờ ngoài mép trái (`#o-sdb` không còn `display:none`, dùng `inert`), danh sách chỉ dựng lại khi nội dung đổi, mở ngay lúc ngón tay chạm xuống (`moSdb`). Sửa ở `gop_y_24_12.js` mục 13, 14. Kiểm: `e2e_ban_mau_gop_y.js`.
+
 # 24/12 — Quầy mới: món cân được thì bắt buộc cân, một món cân nhiều phần (chủ dự án yêu cầu) — CHƯA deploy
 - Món đã gắn dụng cụ đựng: chỉ còn nút to «Cân trừ bì», không có ô gõ, ở mọi màn đếm / nấu xong / huỷ. Chưa gắn dụng cụ thì mới gõ tay.
 - «+ Cân phần khác»: cân từng khay, hũ khác nhau, mỗi lần chọn lại vật đựng, máy cộng tổng và lưu từng phần.
