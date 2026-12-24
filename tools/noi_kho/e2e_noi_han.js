@@ -34,7 +34,7 @@ const DU_LIEU = () => {
   return {
     employees_gieogieo: { e1: { fullName: 'Lan Thử', pin: '1111', active: true, payType: 'hourly', hourlyRate: 25000, roles: ['barista'] }, e2: { fullName: 'Minh Thử', pin: '2222', active: true, payType: 'hourly', hourlyRate: 22000 } },
     inventory_items_gieogieo: { milk: { name: 'Sữa', unit: 'ml', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 800, costPerUnit: 1, packagingUnits: [{ name: 'hộp', baseQty: 1000 }] } },
-    prep_items_gieogieo: { pearl: { name: 'Trân châu', unit: 'g', batchYield: 1000, batchInputs: [], active: true }, kem: { name: 'Kem', unit: 'g', batchYield: 500, batchInputs: [], active: true } },
+    prep_items_gieogieo: { pearl: { name: 'Trân châu', unit: 'g', batchYield: 1000, batchInputs: [], active: true }, thach: { name: 'Thạch', unit: 'g', batchYield: 500, batchInputs: [], active: true, untrackedPendingDelta: -50, substitutes: [{ kind: 'prep', id: 'pearl', ratio: 1 }] }, kem: { name: 'Kem', unit: 'g', batchYield: 500, batchInputs: [], active: true } },
     prep_batches_gieogieo: { cu: lo('cu', { expiresAt: GIO(-6) }), xa: lo('xa', { expiresAt: GIO(24 * 9) }), ngay: lo('ngay', { shelfLifeType: 'endOfDay', businessDate: HOM_QUA }),
       kohan: { ...lo('kohan', {}), prepId: 'kem', prepName: 'Kem' } },
     stock_containers_gieogieo: { SA: tem('SA', { expiresAt: GIO(-2) }), SB: tem('SB', { expiresAt: GIO(24 * 5) }) }
@@ -158,13 +158,23 @@ const DU_LIEU = () => {
   await p.evaluate(async () => { const w = $('warehouse').contentWindow; await w.openPrepBatchScreen(); await w.loadPrepBatchesPOS(); w.printPrepBatchLabelNow('cu'); });
   kiem('lô bán thành phẩm: in lại ở màn Chế biến cũng ra hạn mới', await cho(() => p.evaluate(() => INTEM.length === 4)) && await p.evaluate(h => INTEM[3][1] === 'CU' && INTEM[3][2] === h, cu.expiresAt), await p.evaluate(() => INTEM));
 
-  // Người giữ két giao két rồi check-out: két sang tay trước, xong mới hỏi.
+  // Người giữ két giao két rồi check-out: két sang tay trước, xong mới hỏi «dùng bù» rồi hàng quá hạn.
   await p.evaluate(() => moCa()); await toiMan(/Chấm công|Ca làm việc/); await ngu(400);
   await go('#cin-pin', '2222'); await nutChu('Check-in'); await cho(async () => await ca2('e2') === 1); await ngu(500);
   await hetHan(LO, 'cu');
+  await p.evaluate(d => NoiKho.st.collection('prep_transactions_gieogieo').doc('het_lo').set({ businessDate: d, prepId: 'thach', prepName: 'Thạch', type: 'CONSUMPTION', qty: -50, referenceId: 'bill_x', createdAt: new Date().toISOString() }), HOM_NAY);
   await go('#cin-pin', '1111'); await nutChu('Check-out'); await toiMan(/Giao két/); await nutChu('Bắt đầu đếm');
   for (const m of ['1111', '2222']) { await demTien({ 500000: 2 }); await p.evaluate(() => caKy()); await pin(m); }
-  kiem('giao két rồi check-out: két đã chuyển, người giao chưa ra ca khi còn hàng quá hạn', await toiMan(/Còn hàng đã quá hạn/) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1, await chu());
+  const dangHoiBu = () => p.evaluate(() => $('o-bu').classList.contains('an') ? '' : $('o-bu').innerText);
+  kiem('giao két rồi check-out: hỏi người giao đã dùng gì thay, két đã sang tay, chưa ra ca', await cho(async () => /Lan Thử[\s\S]*Thạch · 50[\s\S]*Dùng Trân châu thay/.test(await dangHoiBu())) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1 && /Minh Thử giữ két/.test(await chu()), [await dangHoiBu(), await chu()]);
+  await p.click('#bu-sau'); await ngu(400);
+  kiem('«Để sau»: vẫn trong ca, két không quay lại', await ca2('e1') === 1 && !(await dangHoiBu()));
+  await go('#cin-pin', '1111'); await nutChu('Check-out'); await cho(async () => !!(await dangHoiBu()));
+  await p.click('#o-bu input[value="sub:prep:pearl"]'); await p.click('#bu-ok');
+  const phieu = () => doc('prep_shortage_recons_gieogieo', HOM_NAY + '_thach');
+  await cho(async () => !!(await phieu()));
+  kiem('câu trả lời ghi đúng người giao két', Object.values((await phieu()).checkoutAnswers).map(a => a.employeeId + a.choice).join() === 'e1sub:prep:pearl', await phieu());
+  kiem('trả lời xong thì hỏi tiếp hàng quá hạn, người giao chưa ra ca', await toiMan(/Còn hàng đã quá hạn/) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1, await chu());
   await the('CU', true); await pin('1111');
   kiem('giao két: xử lý xong thì người giao tự check-out', await cho(async () => await ca2('e1') === 0) && await ca2('e2') === 1, await chu());
 

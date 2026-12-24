@@ -1,6 +1,6 @@
 # 24/12 — Quầy mới: check-out hỏi hàng quá hạn, in lại tem gia hạn (chủ dự án duyệt) — CHƯA deploy
 
-Cả ba đường rời ca (check-out, giao két rồi check-out, người cuối kết ca) dừng lại khi còn hàng đã quá hạn, xử lý xong tự làm tiếp. Kho ▸ Tem kho có mục «Tem gia hạn» để in lại. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`; kiểm `tools/noi_kho/e2e_noi_han.js`.
+Cả ba đường rời ca (check-out, giao két rồi check-out, người cuối kết ca) dừng lại khi còn hàng đã quá hạn, xử lý xong tự làm tiếp. Giao két rồi check-out giờ cũng hỏi người giao «đã dùng gì thay» như check-out thường. Kho ▸ Tem kho có mục «Tem gia hạn» để in lại. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`; kiểm `tools/noi_kho/e2e_noi_han.js`.
 
 # 24/12 — Sửa ba lỗi của review ed9cfd4 (chủ dự án duyệt) — CHƯA deploy
 

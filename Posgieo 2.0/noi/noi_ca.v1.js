@@ -184,9 +184,11 @@
     // Người giữ két không rời quầy khi chưa bàn giao (còn người khác) / chưa kết ca (người cuối).
     if (CA.tt === 'mo' && CA.giuKet === e.ten) return CIN.length > 1 ? caGiao(true) : caKet();
     // Trong ca có bán món lúc hết lô bán thành phẩm → hỏi đã dùng gì rồi mới check-out (đúng POS đang chạy).
-    if (N.hoiBuRa && await N.hoiBuRa({ id: e.id, fullName: e.fullName }, C.caNay.find(s => s.employeeId === e.id && !s.checkedOutAt))) return;
+    if (await hoiBu(e)) return;
     await kiemHanRoiRa(e);
   });
+  // true = đang hỏi; trả lời xong noi_bao gọi N.checkOutNv → hỏi tiếp hàng quá hạn rồi check-out.
+  const hoiBu = async e => !!N.hoiBuRa && !!await N.hoiBuRa(gon(e), C.caNay.find(s => s.employeeId === e.id && !s.checkedOutAt));
   async function raHan(e) {
     await napCaNay();
     if (dangCa(e)) await ra(e);
@@ -830,8 +832,9 @@
       }
     }
     await napSo(); datCa();
-    // Két đã sang tay rồi mới hỏi hàng quá hạn — quầy không lúc nào thiếu người giữ tiền.
+    // Két đã sang tay rồi mới hỏi (dùng bù, hàng quá hạn) — quầy không lúc nào thiếu người giữ tiền.
     if (raCa && dangCa(eTu)) {
+      if (await hoiBu(eTu)) { veThe(); veCa(); return toast('Đã giao két cho ' + den); }
       if (await hoiHanRa(chay(() => kiemHanRoiRa(eTu)))) { veThe(); return toast('Đã giao két cho ' + den); }
       await ra(eTu);
     }
