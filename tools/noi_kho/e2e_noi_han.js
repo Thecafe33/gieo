@@ -145,7 +145,7 @@ const DU_LIEU = () => {
   kiem('«Quay lại»: chưa check-out', await ca2('e2') === 1 && !/quá hạn/.test(await chu()));
   await go('#cin-pin', '2222'); await nutChu('Check-out'); await toiMan(/Còn hàng đã quá hạn/);
   await p.evaluate(() => { MAYIN = false; window.__pin = []; const h = window.hoiPin; window.hoiPin = (...a) => { __pin.push(a[0]); return h(...a); }; });
-  kiem('màn ghi rõ ai đang xử lý; màn Kho mở từ đây cũng ký sẵn người đó', /Minh Thử xử lý trước khi check-out/.test(await chu()) && await p.evaluate(() => { veDau = 'hanra'; const a = NoiKho.nguoiKho(); veDau = null; return a && a.id === 'e2' && !NoiKho.nguoiKho(); }), await chu());
+  kiem('màn ghi rõ ai đang xử lý', /Minh Thử xử lý trước khi check-out/.test(await chu()), await chu());
   await the('SB', true);
   await hop(); await bam('#dan-in');
   await cho(() => p.evaluate(() => /Chưa in được/.test($('dan-bao').textContent)));
@@ -200,10 +200,10 @@ const DU_LIEU = () => {
   await nutChu('Kết ca'); await nutChu('Đối soát tiền mặt');
   kiem('kết ca: người cuối cũng phải xử lý trước khi check-out', await toiMan(/Còn hàng đã quá hạn/) && /SA/.test(await chu()) && await ca2('e2') === 1, await chu());
   await the('SA', false);
-  kiem('nguyên liệu «Bỏ đi»: sang màn báo hết, có đường quay lại', await cho(() => p.evaluate(() => !$('m-kho').classList.contains('an') && /Hàng quá hạn/.test($('kho-ve').textContent))));
-  await p.evaluate(() => NoiKho.baoHet('SA', { id: 'e2', fullName: 'Minh Thử' }, 'khong_ro', false));
-  await p.evaluate(() => $('kho-ve').click());
-  kiem('báo hết xong, quay lại: tự check-out và sang đếm tiền', await cho(async () => await ca2('e2') === 0) && await cho(() => p.evaluate(() => !!$('ms-500000'))), await chu());
+  await p.waitForFunction(() => !$('o-xn').classList.contains('an')); await p.evaluate(() => [...document.querySelectorAll('#o-xn button')].find(b => b.textContent.trim() === 'Bỏ đi').click());
+  kiem('nguyên liệu «Bỏ đi»: báo hết tại chỗ, tự check-out và sang đếm tiền', await cho(async () => await ca2('e2') === 0) && await cho(() => p.evaluate(() => !!$('ms-500000'))), await chu());
+  const saHet = await doc(TEM, 'SA');
+  kiem('mã đã đóng, ghi đúng người và lý do hết hạn', saHet.status === 'finished' && saHet.finishedByEmployeeId === 'e2' && saHet.finishReason === 'Hết hạn', saHet);
 
   // ── Đóng ngày: lô chưa ghi hạn không được hỏi đầu ca → Quản lý được nhắc, dù hôm nay không bán món đó ──
   await p.evaluate(() => NoiKho.ketCa());

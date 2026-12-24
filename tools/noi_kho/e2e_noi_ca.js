@@ -161,8 +161,9 @@ const DU_LIEU = () => ({
 
   // ── Kiểm kê đầu ca ──
   await toiMan(/Kiểm kê đầu ca/);
-  await go('#ca-cuon input[data-k="0"]', '20'); await bam('#dem-ok');
-  await cho(async () => !!(await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')));
+  await go('#ca-cuon input[data-k="0"]', '20');
+  // Máy chậm thì lần lưu trước chưa xong, app báo «đợi giây lát» và giữ nguyên số: bấm lại như nhân viên.
+  await cho(async () => { await p.evaluate(() => { const b = $('dem-ok'); if (b) b.click(); }); await ngu(400); return !!(await doc('shift_inventory_counts_gieogieo', HOM_NAY + '_open')); });
   kiem('kiểm kê đầu ca: lưu số đếm', (await doc('daily_openings_gieogieo', HOM_NAY)).shiftInventoryOpenLines[0].countedQty === 20);
 
   // ── Hạn dùng ──

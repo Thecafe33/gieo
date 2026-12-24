@@ -100,11 +100,10 @@
       '<button class="nut trang" onclick="veCa()">Để sau</button>');
     $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = async () => {
       const x = hanDs[+b.dataset.han], giu = !!b.dataset.giu;
-      if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', 'ban');
-      if (!giu && N.motNguoi() && !await N.hoiLai('Bỏ ' + sach(x.name) + '?', 'Mã ' + sach(x.code) + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;
+      if (!giu && N.motNguoi() && !await N.hoiLai('Bỏ ' + sach(x.name) + '?', sach(N.loiBo(x)), 'Bỏ đi')) return;
       N.xinKy(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', true, chay(async e => {
         if (giu) return N.giaHan(x, e, 'pos_soon', chay(async () => { await napHan(); await hanRanh(); }));
-        await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được');
+        await N.boHan(x, e, 'Hết hạn — nhân viên xác nhận không dùng được');
         await napHan(); await hanRanh();
       }));
     }; });

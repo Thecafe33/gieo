@@ -33,7 +33,7 @@
 
   let henLuu = null, xoa = false;
   const luuNgay = () => { clearTimeout(henLuu); henLuu = null; if (xoa) return; try { ls.setItem(KHOA, JSON.stringify(S)); giuTen(); } catch (e) { console.warn('[mẫu] không lưu được', e); } };
-  const luu = () => { if (!henLuu) henLuu = setTimeout(luuNgay, 250); };
+  const luu = () => { if (!henLuu) henLuu = setTimeout(luuNgay, root.MAU_TAM ? 0 : 250); };   // window.name ghi lúc rời trang có khi không giữ được → lưu ngay
   root.addEventListener('pagehide', luuNgay);
 
   // ═════════ Realtime Database ═════════  (cây bất biến: ghi là dựng đường mới, nhánh không đổi giữ nguyên tham chiếu)

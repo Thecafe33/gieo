@@ -1,8 +1,7 @@
 // Bản bấm thử một file: mở thẳng từ đĩa, chặn hết mạng, đi trọn một ngày bán rồi sang sáng hôm sau.
 //   node tools/noi_kho/ban_mau/e2e_ban_mau.js      (ANH_DIR=… để chụp màn)
 'use strict';
-const path = require('path'), { chromium } = require('playwright');
-const F = 'file://' + encodeURI(path.join(__dirname, '../../../Posgieo 2.0/chay_thu/quay_moi_dung_thu.html'));
+const { chromium } = require('playwright'), moTrang = require('./mo_trang.js');      // KHUNG=1: chạy trong khung xem trước bị khoá
 let loi = 0;
 const kiem = (t, d, x) => { console.log((d ? '  ✓ ' : '  ✗ ') + t + (d ? '' : ' → ' + JSON.stringify(x === undefined ? null : x).slice(0, 900))); if (!d) loi++; };
 const ngu = ms => new Promise(r => setTimeout(r, ms));
@@ -11,12 +10,13 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   const br = await chromium.launch(), c = await br.newContext({ viewport: { width: 420, height: 860 } });
   const mang = [];
   await c.route(/^(https?|wss?):/, r => { mang.push(r.request().url()); r.abort(); });
-  const p = await c.newPage();
-  p.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
-  p.on('console', m => { if (m.type() === 'error' || /^TOAST/.test(m.text())) console.log(m.text().slice(0, 260)); });
+  const trang = await c.newPage();
+  trang.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
+  trang.on('console', m => { if (m.type() === 'error' || /^TOAST/.test(m.text())) console.log(m.text().slice(0, 260)); });
+  const { p } = await moTrang(trang);
   const vao = async () => { await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
     await p.evaluate(() => { const g = window.toast; window.toast = m => { console.log('TOAST ' + m); g(m); }; dongChao(); }); };
-  await p.goto(F); await vao();
+  await vao();
 
   const S = f => p.evaluate(f => new Function('S', 'return ' + f)(FB_MAU.xem()), f);
   const cho = async (f, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await ngu(100); } return false; };
@@ -65,6 +65,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   kiem('màn Kho chạy bằng cùng dữ liệu mẫu', await kho('cartons.length > 40 && cartons.some(c => c.itemName === "Sữa tươi")'), await p.evaluate(() => { try { return $('warehouse').contentWindow.eval('cartons.length'); } catch (e) { return e.message; } })); await chup('kho');
   await p.evaluate(() => moKhoMan('openPrepBatchScreen')); await kho('PREP_ITEMS_CACHE_POS.length === 8'); await chup('nau');
   kiem('màn Nấu: đủ 8 bán thành phẩm', await kho('PREP_ITEMS_CACHE_POS.length === 8'));
+  kiem('màn Nấu: ô chọn món dùng hộp chọn của quầy', await kho("document.querySelectorAll('select').length > 0 && document.querySelectorAll('select:not(.chon-an)').length === 0"));
 
   await p.evaluate(() => { const w = $('warehouse').contentWindow; w.renderPrepBatchForm(); w.selectPrepForBatch ? w.selectPrepForBatch('pudding') : 0; });
   await p.click('#mau-nut'); await p.click('#mau-hop [data-v=giay]'); await ngu(300); if (process.env.ANH_DIR) { await p.evaluate(() => { $('mau-giay').scrollIntoView(); }); } await chup('giay');

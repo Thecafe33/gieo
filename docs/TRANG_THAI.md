@@ -1,3 +1,8 @@
+# 24/12 — Quầy mới: «Bỏ đi» nguyên liệu hết hạn ra màn xám (chủ dự án báo) — CHƯA deploy
+- Nguyên liệu «Bỏ đi» giờ báo hết ngay tại chỗ (đầu ca, check-out, chuông), không nhảy sang Kho. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục hạn dùng.
+- Màn xám chỉ có ở bản bấm thử mở trong khung xem trước của app: khung đó cấm trang chạm vào iframe con. `ban_mau/kho_trong_trang.js` + `tach_khai_bao.js` dựng Kho ngay trong trang khi bị cấm; Chrome và bản nối thật vẫn dùng iframe như cũ.
+- Kiểm: bốn bài `ban_mau/e2e_ban_mau*.js` chạy được cả hai cách (`KHUNG=1` = trong khung bị cấm).
+
 # 24/12 — Quầy mới: chọn một người mở ca, nhập PIN một lần (chủ dự án yêu cầu) — CHƯA deploy
 - Từ hai người trong ca: màn «Ai mở ca?» → một lần PIN → người đó ký toàn bộ bước đầu ca. Check-out còn hàng quá hạn: người đang check-out ký luôn, không nhập PIN từng món. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục PIN.
 

@@ -20,7 +20,7 @@
     w.MAU_NAP = ten => { const t = w.document.createElement('script'); t.textContent = MA[ten]; (w.document.head || w.document.documentElement).append(t); };
   };
   boc(window);
-  window.MAU_KHUNG = w => { w.firebase = M.firebase; M.doiGio(w); if (window.MAU_TAM) Object.defineProperty(w, 'localStorage', { value: window.localStorage, configurable: true }); boc(w); };
+  window.MAU_KHUNG = w => { w.firebase = M.firebase; M.doiGio(w); if (window.MAU_TAM) Object.defineProperty(w, 'localStorage', { value: window.localStorage, configurable: true }); if (!w.MAU_NAP) boc(w); };
 
   // ── Máy in / máy quét giả: đúng cầu nối app Android của quán, nên mọi lệnh in và quét chạy mã thật ──
   const May = { bat: true, giay: [], bill: null };

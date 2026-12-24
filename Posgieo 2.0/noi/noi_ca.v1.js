@@ -227,9 +227,8 @@
   };
   const gon = e => e && { id: e.id, fullName: e.fullName };
   N.motNguoi = () => gon(motNguoi());
-  // Người ký sẵn ở màn Kho: đi từ việc đầu ca thì là người mở ca, đi từ hàng quá hạn lúc check-out thì là người đang check-out,
-  // không thì người duy nhất trong ca.
-  const nguoiKho = () => { const tu = veDau || N.khoTu; return (tu === 'dau' && moAi()) || (tu === 'hanra' && nguoiRa()) || motNguoi(); };
+  // Người ký sẵn ở màn Kho: đi từ việc đầu ca thì là người mở ca, không thì người duy nhất trong ca.
+  const nguoiKho = () => ((veDau || N.khoTu) === 'dau' && moAi()) || motNguoi();
   N.nguoiKho = () => gon(nguoiKho());
   // Ký ở chuông / kiểm hạn: một mình thì khỏi PIN; coLam = chỉ cần có làm hôm nay, không thì phải đang trong ca.
   N.xinKy = (tieu, phu, coLam, sau) => {
@@ -376,15 +375,18 @@
   }
   async function hanChon(i, giu) {
     const x = hanDs[i], nguon = hanRa ? 'pos_checkout' : 'pos_open';
-    if (x.kind === 'item' && !giu) return moKhoMan('openStockUseScreen', hanRa ? 'hanra' : 'dau');   // mã nguyên liệu: báo hết như POS
-    if (!giu && (hanRa ? nguoiRa() : moAi()) && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', 'Mã ' + x.code + ' sẽ huỷ và ghi hao hụt.', 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
+    if (!giu && (hanRa ? nguoiRa() : moAi()) && N.hoiLai && !await N.hoiLai('Bỏ ' + x.name + '?', N.loiBo(x), 'Bỏ đi')) return;   // không có bước PIN thì hỏi lại, tránh chạm nhầm
     (hanRa ? kyRa : kyMo)(giu ? 'Gia hạn ' + x.name : 'Huỷ lô ' + x.name, 'Nhập PIN người kiểm (có làm hôm nay).', daLam, async e => {
       if (giu) return N.giaHan(x, e, nguon, chay(veHan));
-      await P.prepDiscardExpiredLotPOS(x.ref, x.left, e, 'Hết hạn — nhân viên xác nhận không dùng được (' + (hanRa ? 'trước check-out' : 'kiểm đầu ca') + ')');
+      await N.boHan(x, e, 'Hết hạn — nhân viên xác nhận không dùng được (' + (hanRa ? 'trước check-out' : 'kiểm đầu ca') + ')');
       await veHan();
     });
   }
 
+  // «Bỏ đi» làm ngay tại chỗ: lô bán thành phẩm thì huỷ, mã nguyên liệu thì báo hết (phần còn trên sổ thành hao hụt) — không bắt
+  // sang Kho tìm lại đúng mã đó trong danh sách đang mở.
+  N.boHan = (x, e, lyDo) => x.kind === 'item' ? N.baoHet(x.ref.id, gon(e), 'Hết hạn', false) : P.prepDiscardExpiredLotPOS(x.ref, x.left, e, lyDo);
+  N.loiBo = x => 'Mã ' + x.code + (x.kind === 'item' ? ' sẽ báo hết, phần còn lại ghi hao hụt.' : ' sẽ huỷ và ghi hao hụt.');
   // Gia hạn ghi ngay (đã có người ký), rồi mở hộp in / dán tem; đóng hộp mới làm tiếp `sau`. Không giữ khoá trong lúc dán.
   N.giaHan = async (x, e, nguon, sau) => {
     const o = await (x.kind === 'item' ? P.nlExtendOpenUnitPOS : P.prepExtendLotPOS)(x.ref, e, nguon);
@@ -1014,7 +1016,6 @@
   function gan() {
     const veCaGoc = window.veCa, soDemGoc = window.soDem;
     window.soDem = () => ($('kk-ok') && kkXet ? kkXet() : $('dem-ok') && soDemGoc());   // «Cân trừ bì» gọi soDem() ở cả hai màn
-    DICH.hanra = ['Hàng quá hạn', xem(async () => { moMan('m-ca'); await veHan(); })];
     DICH.dau = ['Việc đầu ca', () => { moMan('m-ca'); window.tiepDauCa(); }];           // quay lại đúng bước còn dở
     const lyGoc = window.lyDoChan;                          // như POS đang chạy: chưa ai check-in thì không bán
     window.lyDoChan = () => (N.daDong ? { tieu: 'Đã đóng ngày', phu: 'Hôm nay đã chốt sổ nên không tạo được bill mới.' } : null) || lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });

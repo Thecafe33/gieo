@@ -1,8 +1,7 @@
 // Bản bấm thử một file, phần kho: quét mở mã, nấu + cân lại mù, nhận hàng, trả riêng, chi phí, huỷ bill, tặng ly.
 //   node tools/noi_kho/ban_mau/e2e_ban_mau_kho.js      (ANH_DIR=… để chụp màn)
 'use strict';
-const path = require('path'), { chromium } = require('playwright');
-const F = 'file://' + encodeURI(path.join(__dirname, '../../../Posgieo 2.0/chay_thu/quay_moi_dung_thu.html'));
+const { chromium } = require('playwright'), moTrang = require('./mo_trang.js');      // KHUNG=1: chạy trong khung xem trước bị khoá
 let loi = 0;
 const kiem = (t, d, x) => { console.log((d ? '  ✓ ' : '  ✗ ') + t + (d ? '' : ' → ' + JSON.stringify(x === undefined ? null : x).slice(0, 900))); if (!d) loi++; };
 const ngu = ms => new Promise(r => setTimeout(r, ms));
@@ -11,10 +10,10 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   const br = await chromium.launch(), c = await br.newContext({ viewport: { width: 420, height: 860 } });
   const mang = [];
   await c.route(/^(https?|wss?):/, r => { mang.push(r.request().url()); r.abort(); });
-  const p = await c.newPage();
-  p.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
-  p.on('console', m => { if (m.type() === 'error' || /^TOAST/.test(m.text())) console.log(m.text().slice(0, 260)); });
-  await p.goto(F); await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
+  const trang = await c.newPage();
+  trang.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
+  trang.on('console', m => { if (m.type() === 'error' || /^TOAST/.test(m.text())) console.log(m.text().slice(0, 260)); });
+  const { p, kho } = await moTrang(trang); await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   // Check-in thật; các bước mở ca còn lại đã có ở e2e_ban_mau.js nên bỏ qua.
   await p.evaluate(async () => { const g = window.toast; window.toast = m => { console.log('TOAST ' + m); g(m); }; dongChao(); moCa(); });
   await p.waitForFunction(() => !!$('cin-pin')); await p.fill('#cin-pin', '1111'); await p.click('#m-ca button:has-text("Check-in")');
@@ -28,8 +27,8 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
 
   // ── Mở thẳng màn con khi khung Kho chưa nối ──
   await p.evaluate(() => moKhoMan('openStockUseScreen'));
-  await cho(() => p.frames().some(x => x.url() === 'about:srcdoc'));
-  const f = p.frames().find(x => x.url() === 'about:srcdoc'), chu = () => f.evaluate(() => document.body.innerText);
+  await cho(() => !!kho());
+  const f = kho(), chu = () => f.evaluate(() => document.body.innerText);
   kiem('mở thẳng «Quét mở/hết» lần đầu: đợi nối xong rồi hiện đủ mã đang mở', await cho(async () => /Đang mở\s*21/.test(await chu())), (await chu()).slice(0, 300)); await chup('dang_mo');
 
   // ── Quét mở mã bằng máy quét giả ──

@@ -1,16 +1,15 @@
 // Góp ý của chủ dự án sau khi bấm thử (24/12): check-in rõ, giỏ sát đáy, không hỏi đá lại, tên khách, tách bill, thêm topping, topping bổ sung.
 //   node tools/noi_kho/ban_mau/e2e_ban_mau_gop_y.js      (ANH_DIR=… để chụp màn). Tem gia hạn: ../e2e_noi_han.js.
 'use strict';
-const path = require('path'), { chromium } = require('playwright');
-const F = 'file://' + encodeURI(path.join(__dirname, '../../../Posgieo 2.0/chay_thu/quay_moi_dung_thu.html'));
+const { chromium } = require('playwright'), moTrang = require('./mo_trang.js');      // KHUNG=1: chạy trong khung xem trước bị khoá
 let loi = 0;
 const kiem = (t, d, x) => { console.log((d ? '  ✓ ' : '  ✗ ') + t + (d ? '' : ' → ' + JSON.stringify(x === undefined ? null : x).slice(0, 900))); if (!d) loi++; };
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 420, height: 860 } });
-  p.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
-  await p.goto(F); await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
+  const br = await chromium.launch(), trang = await br.newPage({ viewport: { width: 420, height: 860 } });
+  trang.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
+  const { p } = await moTrang(trang); await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
   const chup = async t => { if (process.env.ANH_DIR) { await p.evaluate(() => $('toast').classList.add('an')); await ngu(500); await p.screenshot({ path: process.env.ANH_DIR + '/gy_' + t + '.png' }); } };
   const E = (f, a) => p.evaluate(f, a), hien = id => E(id => !$(id).classList.contains('an') && !$(id).classList.contains('dang-dong'), id);
   const cho = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await ngu(80); } return false; };

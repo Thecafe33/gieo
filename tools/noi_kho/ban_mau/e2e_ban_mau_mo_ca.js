@@ -1,15 +1,15 @@
 // Hai người trong ca: chọn người mở ca, PIN một lần; mở lại app giữa chừng; người mở ca rời ca khi việc còn dở.
 //   node tools/noi_kho/ban_mau/e2e_ban_mau_mo_ca.js      (ANH_DIR=… để chụp màn)
 'use strict';
-const path = require('path'), { chromium } = require('playwright');
-const F = 'file://' + encodeURI(path.join(__dirname, '../../../Posgieo 2.0/chay_thu/quay_moi_dung_thu.html'));
+const { chromium } = require('playwright'), moTrang = require('./mo_trang.js');      // KHUNG=1: chạy trong khung xem trước bị khoá
 let loi = 0;
 const kiem = (t, d, x) => { console.log((d ? '  ✓ ' : '  ✗ ') + t + (d ? '' : ' → ' + JSON.stringify(x === undefined ? null : x).slice(0, 900))); if (!d) loi++; };
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  const br = await chromium.launch(), p = await br.newPage({ viewport: { width: 420, height: 860 } });
-  p.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
+  const br = await chromium.launch(), trang = await br.newPage({ viewport: { width: 420, height: 860 } });
+  trang.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
+  const { p } = await moTrang(trang);
   const E = (f, a) => p.evaluate(f, a), chu = () => E(() => $('ca-cuon').innerText);
   const cho = async (f, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await ngu(80); } return false; };
   const toi = re => cho(async () => re.test(await chu()));
@@ -20,7 +20,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   const chup = async t => { if (process.env.ANH_DIR) { await E(() => $('toast').classList.add('an')); await ngu(500); await p.screenshot({ path: process.env.ANH_DIR + '/mo_' + t + '.png' }); } };
   const soPin = () => E(() => __pin.length), phieu = () => E(() => { const s = FB_MAU.xem().fs; return { mo: Object.values(s.daily_openings_gieogieo || {})[0], dem: Object.entries(s.shift_inventory_counts_gieogieo || {}).map(([i, d]) => [i, d.staffEmployeeId]) }; });
 
-  await p.goto(F); await san();
+  await san();
   await E(() => moCa()); await toi(/Chấm công/);
   for (const [i, m] of ['1111', '2222'].entries()) { await p.fill('#cin-pin', m); await nut('Check-in'); await cho(() => E(n => CIN.length === n, i + 1)); await ngu(300); if (!i) await p.click('.cin-bao'); }
   await nut('Bắt đầu ca');
@@ -37,6 +37,15 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   kiem('mở lại app giữa chừng: vẫn biết Minh phụ trách, không hỏi lại', await toi(/Minh phụ trách mở ca[\s\S]*|Kiểm kê đầu ca/) && /Minh phụ trách/.test(await chu()) && !/Đổi người/.test(await chu()) && await soPin() === 0, await chu());
   await E(() => { document.querySelectorAll('#ca-cuon input[data-k]').forEach(i => { i.value = '100'; i.dispatchEvent(new Event('input', { bubbles: true })); }); $('dem-ok').click(); });
   kiem('kiểm kê ghi luôn', await toi(/Kiểm hạn dùng/) && await soPin() === 0, [await chu(), await phieu()]); await chup('han');
+
+  // «Bỏ đi» mã nguyên liệu: làm ngay tại chỗ, không sang Kho.
+  const hanCua = ten => E(ten => { const t = [...document.querySelectorAll('#ca-cuon .the')].find(x => x.innerText.includes(ten)); t.querySelector('[data-han]:not([data-giu])').click(); }, ten);
+  await hanCua('Sữa tươi');
+  kiem('«Bỏ đi» sữa tươi: hỏi lại một câu, nói rõ mã', await cho(() => E(() => !$('o-xn').classList.contains('an') && /NL163/.test($('o-xn').innerText))), await E(() => $('o-xn').innerText)); await chup('bo_di');
+  await E(() => [...document.querySelectorAll('#o-xn button')].find(b => b.textContent.trim() === 'Bỏ đi').click());
+  kiem('bỏ xong vẫn ở màn kiểm hạn, món đó biến mất, còn món khác', await cho(async () => /Kiểm hạn dùng/.test(await chu()) && !/Sữa tươi/.test(await chu()) && /Pudding/.test(await chu())) && await E(() => manHienTai === 'm-ca'), await chu());
+  const sua = await E(() => { const s = FB_MAU.xem(), c = s.fs.stock_containers_gieogieo.NL163; return { tt: c.status, ai: c.finishedBy, du: c.wasteBase, so: Object.values(s.fs.stock_transactions_gieogieo || {}).filter(t => t.type === 'WASTE' && t.referenceId === 'NL163').map(t => t.qty) }; });
+  kiem('mã đã báo hết, phần còn lại vào hao hụt, ghi tên Minh', sua.tt === 'finished' && sua.ai === 'Minh' && sua.du > 0 && sua.so.length === 1 && Math.abs(sua.so[0] + sua.du) < 0.01 && await soPin() === 0, sua);
 
   // Người mở ca rời ca khi việc đầu ca còn dở, vẫn còn hai người.
   await E(async () => { const st = NoiKho.st, ds = (await st.collection('employee_shifts_gieogieo').get()).docs, m = ds.find(d => d.data().employeeName === 'Minh'), h = ds.find(d => d.data().employeeName === 'Lan').data();
