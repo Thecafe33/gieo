@@ -311,7 +311,7 @@ function makeInventory(root,route) {
   // [v14] ĐỒNG BỘ LÔ BTP — một hàm chung: bản sao Firestore của lô chỉ nhận số tuyệt đối từ RT khi `rev` bằng hoặc mới hơn `rtRev` đang giữ (lượt đồng bộ chậm mang số cũ
   // bị bỏ qua, không ghi đè số mới). Node chưa có rev (dựng bằng set) → ghi không điều kiện và đặt lại rtRev 0. `extra` (usageEvents, trạng thái đóng…) luôn được áp dụng.
   // `extra`: trường trạng thái CHỈ áp dụng khi số được nhận (đóng lô…); `always`: nhật ký/ghi chú luôn áp dụng (usageEvents, số liệu cân).
-  // Trả 'mat' = không thấy hồ sơ lô; 'thieuHan' = món có hạn theo giờ mà hồ sơ lô chưa ghi hạn.
+  // Trả 'mat' = không thấy hồ sơ lô.
   async function _ueSyncPrepLot(prepId, lotId, node, extra, always) {
     const ref = C.fstore.collection('prep_batches_gieogieo').doc(lotId);
     return C.fstore.runTransaction(async t => {
@@ -326,7 +326,6 @@ function makeInventory(root,route) {
         if (rev !== null) upd.rtRev = rev;
       }
       if (Object.keys(upd).length) t.update(ref, upd);
-      return d.data().shelfLifeType === 'hours' && !d.data().expiresAt ? 'thieuHan' : '';
     });
   }
   // Thay cho fifoAllocateConsumption — trả về ĐÚNG shape cũ ({containerId, code, itemName,
@@ -7115,12 +7114,14 @@ function makeInventory(root,route) {
         if(k==='__prepLock'||!n)continue;
         if(n.chg&&Object.keys(n.chg).length>CHG_MAX)n=(await _saleTrimChg(id,k).catch(()=>null))||n;
         const r=await ghi(_ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}),'lô '+k);
-        if(r&&!n.discardPending&&await _saleRead('active_units_gieogieo/'+id+'/'+k))
-          (r==='mat'?thieuHoSo:thieuHan).push({itemId:id,unitId:k,unitBase:round2(n.unitBase),btp:true});
+        if(r==='mat'&&!n.discardPending&&await _saleRead('active_units_gieogieo/'+id+'/'+k))thieuHoSo.push({itemId:id,unitId:k,unitBase:round2(n.unitBase),btp:true});
       }
       await ghi(_ueRecomputeCurrentStock(id,'prep_batches_gieogieo',true),'tồn '+id);
       if(loi.length===truoc)xong('btp',id);
     }
+    // Lô hạn theo giờ chưa ghi hạn: xét MỌI lô còn hàng, kể cả món hôm nay không bán. Lô đã hết thì không còn gì để kiểm.
+    if(caNgay)(await C.fstore.collection('prep_batches_gieogieo').where('status','==','active').get()).docs.forEach(d=>{const b=d.data(),con=round2(b.unitBase??b.qtyRemaining);
+      if(b.shelfLifeType==='hours'&&!b.expiresAt&&con>0.005)thieuHan.push({itemId:b.prepId,unitId:d.id,code:b.batchCode||'',unitBase:con,btp:true});});
     _saleDirtySave(S);
     if(loi.length)throw new Error('chưa ghi được '+loi.length+' mã / lô ('+loi[0]+')');
     return {items:chot,preps:[...preps],thieuHoSo,thieuHan};

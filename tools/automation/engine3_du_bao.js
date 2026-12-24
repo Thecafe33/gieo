@@ -12,7 +12,8 @@ const src=fs.readFileSync(path.join(__dirname,'../../js/posgieo/pos_prep.v2.js')
 const lay=new Set(['PREP_SUG','prepSugProfile','prepSugDemand','prepSugRatioOk','prepSugPickRatio','prepSugEvaluate','prepDaySumFromRows','PREP_DAY_SUM_V','PREP_SPOIL_RE']);
 const doan=acorn.parse(src,{ecmaVersion:'latest'}).body.filter(n=>n.type==='FunctionDeclaration'?lay.has(n.id.name):n.type==='VariableDeclaration'&&n.declarations.some(d=>lay.has(d.id.name))).map(n=>src.slice(n.start,n.end)).join('\n');
 const CU=new Function('vnDate',doan+'\nreturn {PREP_SUG,prepSugProfile,prepSugDemand,prepSugPickRatio,prepSugEvaluate,prepDaySumFromRows};')(t=>new Date(t));
-const chon=(prep,raw,dir)=>CU.prepSugPickRatio(prep,raw,dir,[],()=>false);
+const chonSoMe=new Function(fs.readFileSync(path.join(__dirname,'../noi_kho/nau_du_bao.js'),'utf8').match(/function chonSoMe[\s\S]*?\n}\n/)[0]+'return chonSoMe;')();
+const chonMoi=chonSoMe(CU.prepSugPickRatio,CU.PREP_SUG.maxRatio),chon=(prep,raw,dir)=>chonMoi(prep,raw,dir,[],()=>false);
 
 function rng(seed){let a=seed>>>0;const u=()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};
  const n=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,u())))*Math.cos(2*Math.PI*u());
@@ -108,6 +109,6 @@ async function duLieuThat(file){
  const K=await F.learn(days,mai);console.log(`Hiện tại: ${K.use==='moi'?'dùng cách mới':'dùng cách cũ'} (${K.why}). Dự báo ${mai}:`);
  for(const id of Object.keys(K.M.items))console.log('  '+(ten[id]||id)+': '+Math.round(F.demand(K,id,mai,0,{},1440,.5))+' ('+Math.round(F.demand(K,id,mai,0,{},1440,.1))+'–'+Math.round(F.demand(K,id,mai,0,{},1440,.9))+')');
 }
-module.exports={moPhong,quan,KICH_BAN,MON,CU,chon,F};
+module.exports={moPhong,quan,KICH_BAN,MON,CU,chon,chonSoMe,F};
 const co=(process.argv.find(a=>a.startsWith('--kich-ban='))||'').split('=')[1];
 if(require.main===module)(process.argv[2]&&!process.argv[2].startsWith('--')?duLieuThat(process.argv[2]):moPhong({chi:co?co.split(','):null}).then(inMoPhong)).catch(e=>{console.error(e.message);process.exit(1);});

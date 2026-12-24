@@ -410,10 +410,13 @@ async function khoiTao(page, port) {
   {
     const p = await nap({ tc: { L: tem(500, 1), KHAN: { ...tem(300, 2), han: 0 } } });
     await rest('PUT', 'active_units_gieogieo/tc/MATHS', { ...tem(200, 3), han: 0 });          // lô có ở RT, không có hồ sơ
+    // Món hôm nay không bán: lô còn hàng thiếu hạn phải được nhắc; lô đã hết, lô có hạn, lô cuối ngày thì không.
+    await p.evaluate(async () => { const g = (k, d) => st.doc('prep_batches_gieogieo/' + k).set({ prepId: 'kem', status: 'active', shelfLifeType: 'hours', unitBase: 90, batchCode: 'KEM1', ...d });
+      await g('KB'); await g('KHET', { unitBase: 0 }); await g('KCO', { expiresAt: '2030-01-01T00:00:00Z' }); await g('KNGAY', { shelfLifeType: 'endOfDay' }); await g('KXONG', { status: 'used_up' }); });
     await p.evaluate(() => st.doc('prep_batches_gieogieo/KHAN').update({ shelfLifeType: 'hours', shelfLifeHours: 4 }));
     await p.evaluate(() => ban({ id: 'bc1', total: 1, need: {}, needPrep: { tc: 600 } }));
     const k = await kho('tc'), kq = await p.evaluate(() => UnitEngine.sale.syncStock());
-    kiem('A lô hạn theo giờ thiếu hạn: vẫn bán bình thường, chốt tồn báo ra', k.L.unitBase === 0 && k.KHAN.unitBase === 200 && kq.thieuHan.length === 1 && kq.thieuHan[0].unitId === 'KHAN' && kq.thieuHan[0].btp, { k, kq });
+    kiem('A lô hạn theo giờ thiếu hạn: vẫn bán bình thường, chốt tồn báo ra', k.L.unitBase === 0 && k.KHAN.unitBase === 200 && kq.thieuHan.length === 2 && kq.thieuHan.find(x => x.unitId === 'KB').code === 'KEM1' && kq.thieuHan.find(x => x.unitId === 'KHAN').btp, { k, kq });
     kiem('C lô BTP mất hồ sơ: chốt tồn báo ra như tem nguyên liệu', kq.thieuHoSo.length === 1 && kq.thieuHoSo[0].unitId === 'MATHS' && kq.thieuHoSo[0].itemId === 'tc' && kq.thieuHoSo[0].btp, kq);
   }
   {

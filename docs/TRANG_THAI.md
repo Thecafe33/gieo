@@ -1,3 +1,7 @@
+# 24/12 — Sửa ba lỗi của review ed9cfd4 (chủ dự án duyệt) — CHƯA deploy
+
+Theo `Posgieo 2.0/REVIEW_POS_ED9CFD4.md`; chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`. (1) Cần hơn 10 mẻ vẫn nhắc nấu (`chonSoMe`, `tools/noi_kho/nau_du_bao.js`; `posgieo.html` đang chạy còn lỗi này). (2) Quản lý ▸ Lệch tem chỉ đếm dòng còn mở, trừ phần đã bù, có nút «Đã kiểm». (3) Đóng ngày nhắc mọi lô còn hàng chưa ghi hạn dùng. `engine3` đổi → khi deploy Functions phải kèm `shared/engine3.v1.js` mới. Kiểm mới `tools/noi_kho/e2e_noi_han.js`.
+
 # 24/12 — Quầy mới: mở quầy không chậm dần theo số tem cũ (chủ dự án duyệt) — CHƯA deploy
 
 Theo `Posgieo 2.0/REVIEW_HIEU_NANG_POS_V35.md`. Trang bán không nghe `stock_containers` nữa; màn Kho chỉ nghe tem `sealed` / `open` / `lost` / `discard_pending`. Lịch sử và Chi tiết đơn chỉ vẽ khi đang mở. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md`. Khi nối quầy mới vào dữ liệu thật nhớ bật lưu tạm Firestore như `posgieo.html` (`enablePersistence`).

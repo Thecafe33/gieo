@@ -541,7 +541,7 @@
         throw new Error('chưa ghi được «' + (m.name || x.itemId) + '» vào Lệch tem');
     };
     for (const x of kq.thieuHoSo || []) await bao(x, 'mat_ho_so', (x.btp ? 'Lô ' : 'Tem ') + x.unitId + ' còn mở (' + tron(x.unitBase) + ') nhưng không thấy hồ sơ — kiểm lại ' + (x.btp ? 'lô' : 'tem') + ' này');
-    for (const x of kq.thieuHan || []) await bao(x, 'thieu_han', 'Lô ' + x.unitId + ' còn mở (' + tron(x.unitBase) + ') chưa ghi hạn dùng — vẫn bán bình thường, kiểm lại hạn của lô này');
+    for (const x of kq.thieuHan || []) await bao(x, 'thieu_han', 'Lô ' + (x.code || x.unitId) + ' còn mở (' + tron(x.unitBase) + ') chưa ghi hạn dùng — vẫn bán bình thường, kiểm lại hạn của lô này');
     return kq;
   };
   // Thiếu luật máy chủ thì hai máy bán cùng lúc trừ sai mà không báo. Mất mạng (null) = chưa biết, vẫn cho làm.

@@ -56,6 +56,10 @@ const web = http.createServer((q, r) => {
     await ghi('stock_lost_reports_gieogieo', 'R1', { itemId: 'milk', itemName: 'Sữa <tươi>', code: 'ST002', containerId: 'C2', status: 'pending_review', reportedBy: 'Minh', createdAt: gio(-2) });
     await ghi('stock_anomalies_gieogieo', 'A1', { itemId: 'milk', itemName: 'Sữa <tươi>', unit: 'ml', qty: -2000, kind: 'stock_count', note: 'thiếu khi kiểm', businessDate: hom, createdAt: gio(-20) });
     await ghi('stock_anomalies_gieogieo', 'thieu_han_L9', { itemId: 'tc', itemName: 'Trân châu', unit: 'g', qty: 0, kind: 'thieu_han', note: 'Lô L9 chưa ghi hạn dùng', status: 'open', businessDate: hom, createdAt: gio(-1) });
+    await ghi('stock_anomalies_gieogieo', 'thieu_han_L8', { itemId: 'tc', itemName: 'Trân châu', unit: 'g', qty: 0, kind: 'thieu_han', note: 'Lô L8 chưa ghi hạn dùng', status: 'open', businessDate: hom, createdAt: gio(-2) });
+    // Đường: một dòng mở đã bù 30/100, một dòng đã bù hết, một dòng đã giải quyết → chỉ còn −70. Trà: toàn dòng đã xong → không phải việc.
+    for (const [id, itemId, qty, status, bu] of [['B1', 'sugar', -100, 'open', 30], ['B2', 'sugar', -40, 'absorbed', 40], ['B3', 'sugar', -25, 'resolved', 0], ['B4', 'tra_x', -9, 'resolved', 0], ['B5', 'tra_x', -8, 'absorbed', 8]])
+      await ghi('stock_anomalies_gieogieo', id, { itemId, itemName: itemId === 'sugar' ? 'Đường' : 'Trà X', unit: 'g', qty, kind: 'no_open_tem', note: 'dòng ' + id, status, absorbedQty: bu, businessDate: hom, createdAt: gio(-3) });
     await ghi('prep_batches_gieogieo', 'L1', { prepId: 'tc', prepName: 'Trân châu', batchCode: 'TC-01', unit: 'g', status: 'active', qtyInitial: 2000, qtyRemaining: 600, expiresAt: gio(-1), startedAt: gio(-6) });
     await ghi('duty_digests_gieogieo/_automation/cases', 'g1', { group: 'working', visible: true, assigneeMissing: true, title: 'Lô <L1> hết hạn', reason: 'Chưa có người nhận: Minh và Chi không trong ca.' });
     await ghi('duty_cases_gieogieo', 'D1', { type: 'btp', prepId: 'tc', prepName: 'Ly nhựa', unit: 'cái', variance: -34, value: 17000, status: 'contested', businessDate: hom, createdAt: gio(-12), usageEvents: 86, usageTotal: 96, countedBy: { name: 'Hà' }, contest: { by: 'Lan', reason: 'không đứng quầy', previousStatus: 'auto' }, allocations: [{ employeeId: 'e1', employeeName: 'Lan', share: 1, value: 17000 }], pool: [], history: [], revision: 0 });
@@ -74,12 +78,13 @@ const web = http.createServer((q, r) => {
   await cho(async () => (await chu()).includes('Vụ lệch'));
   await moHet();
   let t = await chu();
-  kiem('lệch tem: dòng chỉ nhờ kiểm lại không ghi «0 g không gắn được tem»', /cần kiểm lại tem \/ lô/.test(t) && !/0 g không gắn được tem/.test(t), t.slice(0, 600));
+  kiem('lệch tem: dòng chỉ nhờ kiểm lại không ghi «0 g không gắn được tem»', /cần kiểm lại tem \/ lô/.test(t) && !/(^|\D)0 g không gắn được tem/.test(t.replace(/-\d+/g, 'âm')), t.slice(0, 600));
   kiem('việc lấy từ dữ liệu thật', t.includes('Sữa <tươi> dưới ngưỡng') && t.includes('TC-01') && t.includes('Kiểm kho') && t.includes('Báo mất tem ST002') && t.includes('không gắn được tem') && t.includes('Vụ lệch: Ly nhựa') && !t.includes('SD015'), t);
   const giao = await p.evaluate(() => { moSan.v_giao = true; ve(); return document.querySelector('[data-gap="v_giao"]').innerText; });
   kiem('việc không ai trực: quản lý thấy «chưa có người nhận», tên lô được escape', /Chưa có người nhận: Lô <L1> hết hạn[\s\S]*Minh và Chi không trong ca/.test(giao), giao);
   kiem('đường đủ hàng không bị kêu', !t.includes('Đường dưới ngưỡng'), t);
-  kiem('số trên tab khớp số việc', await p.evaluate(() => VIEC.length) === 8, await p.evaluate(() => VIEC.length));
+  kiem('số trên tab khớp số việc', await p.evaluate(() => VIEC.length) === 9, await p.evaluate(() => VIEC.length));
+  kiem('lệch tem: chỉ cộng dòng còn mở, trừ phần đã bù; món đã xử lý hết không hiện', /Đường: -70 g không gắn được tem\s*Sổ lệch · 1 khoản/.test(t) && !t.includes('Trà X'), t.match(/Đường:[^\n]*\n[^\n]*/));
 
   // ── duyệt phiếu kiểm kho ──
   await bamViec('Kiểm kho', 'Xem & duyệt'); await ngu(200);
@@ -93,6 +98,17 @@ const web = http.createServer((q, r) => {
   kiem('duyệt báo mất: mã mất, tồn = tổng mã còn lại', await cho(async () => (await doc('stock_containers_gieogieo', 'C2')).status === 'lost' && (await doc('inventory_items_gieogieo', 'milk')).currentStock === 1000), [await doc('stock_containers_gieogieo', 'C2'), await doc('inventory_items_gieogieo', 'milk')]);
 
   // ── lệch tem ──
+  await ngu(300); await moHet();
+  await bamViec('Đường:', 'Mở sổ'); await ngu(200);
+  kiem('sổ lệch: dòng đã xong tách riêng, dòng có số lệch không cho đóng tay', /dòng B1[\s\S]*đã bù 30[\s\S]*-70 g[\s\S]*Đã xử lý[\s\S]*dòng B2/.test(await pp()) && !(await pp()).includes('Đã kiểm'), await pp());
+  await p.evaluate(() => dong());
+  const soViec = () => p.evaluate(() => VIEC.length), truoc = await soViec();
+  await bamViec('Trân châu: cần kiểm lại', 'Mở sổ'); await ngu(200);
+  await bam('Đã kiểm');
+  await cho(async () => (await doc('stock_anomalies_gieogieo', 'thieu_han_L9')).status === 'resolved'); await ngu(300);
+  kiem('«Đã kiểm» từng dòng: dòng kia còn thì việc vẫn còn', (await doc('stock_anomalies_gieogieo', 'thieu_han_L8')).status === 'open' && await soViec() === truoc && /Đã xử lý[\s\S]*L9/.test(await pp()), [truoc, await soViec(), await pp()]);
+  await bam('Đã kiểm');
+  kiem('đóng dòng cuối: số việc giảm ngay', await cho(async () => await soViec() === truoc - 1 && !(await chu()).includes('Trân châu: cần kiểm lại')), [truoc, await soViec()]);
   await ngu(600); await moHet();
   await bamViec('không gắn được tem', 'Mở sổ'); await ngu(200);
   kiem('mở sổ lệch', (await pp()).includes('thiếu khi kiểm'), await pp());

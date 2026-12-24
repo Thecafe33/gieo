@@ -29,6 +29,11 @@ function duBaoNap() {
     return K;
   })().finally(function () { _duBao.p = null; });
 }
+// Cần hơn 10 mẻ (mẻ nhỏ, món để nhiều ngày) thì POS gốc trả null → hết hàng mà không nhắc. Lấy mức cao nhất cho phép; hạn dùng vẫn chặn lại sau.
+function chonSoMe(goc, toiDa) {
+  return (prep, raw, dir, ...r) => goc(prep, raw, dir, ...r) ?? (dir === 'up' ? goc(prep, Math.min(raw, toiDa), 'down', ...r) : null);
+}
+prepSugPickRatio = chonSoMe(prepSugPickRatio, PREP_SUG.maxRatio);
 // Công thức cũ coi hạn dưới 12 giờ là 12 giờ: chặn lại theo lượng bán kịp trong đúng số giờ khai cho món.
 function hanNganCu(r, o) {
   const gio = o.prep.shelfLifeType === 'hours' ? Number(o.prep.shelfLifeHours) || 0 : 0;

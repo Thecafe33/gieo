@@ -41,6 +41,10 @@
     ]);
   });
 
+  // Sổ lệch: chỉ dòng còn mở mới là việc (dòng cũ không ghi trạng thái coi là mở); phần đã bù vào tem khác thì trừ ra.
+  const lechMo = r => !!r.itemId && (!r.status || r.status === 'open');
+  const lechCon = r => { const q = Number(r.qty) || 0; return Math.sign(q) * Math.max(0, Math.abs(q) - (Number(r.absorbedQty) || 0)); };
+
   // ── Danh sách việc ──────────────────────────────────────────────────────
   const viec = (n, t, p, nut) => ({ n, t, p, nut });
   function dsViec() {
@@ -59,9 +63,9 @@
     D.mat.filter(r => !trongPhieu.has(r.code)).forEach(r => ds.push(viec('kk', `Báo mất tem ${r.code || ''}`, `${r.reportedBy || ''} báo ${gio(r.createdAt)} · ${r.itemName || item(r.itemId)?.name || ''}`,
       [...(r.xuLy ? [] : [['Từ chối', `ghi(()=>xlMat(${q(r.id)},false))`]]), ['Duyệt', `ghi(()=>xlMat(${q(r.id)},true))`]])));
     const theoMon = {};
-    D.lech.filter(r => !String(r.status || '').startsWith('explained') && r.itemId).forEach(r => { (theoMon[r.itemId] = theoMon[r.itemId] || []).push(r); });
+    D.lech.filter(lechMo).forEach(r => { (theoMon[r.itemId] = theoMon[r.itemId] || []).push(r); });
     Object.entries(theoMon).forEach(([id, rs]) => {
-      const tong = rs.reduce((s, r) => s + (Number(r.qty) || 0), 0), m = item(id) || prep(id);
+      const tong = rs.reduce((s, r) => s + lechCon(r), 0), m = item(id) || prep(id);
       const chiSoat = rs.every(r => !Number(r.qty));        // mất hồ sơ / thiếu hạn: không có số lệch, chỉ nhờ kiểm lại
       ds.push(viec('tem', chiSoat ? `${m?.name || rs[0].itemName || id}: cần kiểm lại tem / lô` : `${m?.name || rs[0].itemName || id}: ${tong > 0 ? '+' : ''}${so(tong)} ${m?.unit || rs[0].unit || ''} không gắn được tem`, `Sổ lệch · ${rs.length} khoản trong 7 ngày`,
         [['Mở sổ', `xlSoLech(${q(id)})`], ...(item(id) && isTemTrackedItem(item(id)) ? [['Tính lại theo tem', `ghi(()=>xlTinhLai(${q(id)}))`]] : [])]));
@@ -156,8 +160,22 @@
   // ── Lệch tem ────────────────────────────────────────────────────────────
   root.xlSoLech = function (id) {
     const rs = D.lech.filter(r => r.itemId === id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    mo('Sổ lệch · ' + (item(id)?.name || rs[0]?.itemName || ''), rs.map(r => hang(esc(r.note || r.kind || ''), `${gio(r.createdAt)}${r.staff ? ' · ' + esc(r.staff) : ''}`, `<b>${r.qty > 0 ? '+' : ''}${so(r.qty)} ${esc(r.unit || '')}</b>`)).join('')
+    // «Đã kiểm» chỉ cho dòng nhờ kiểm lại (không có số lệch): dòng có số thì tem mở sau còn gánh, không đóng tay.
+    const dong = r => { const con = lechMo(r) ? lechCon(r) : Number(r.qty) || 0;
+      return hang(esc(r.note || r.kind || ''), `${gio(r.createdAt)}${r.staff ? ' · ' + esc(r.staff) : ''}${lechMo(r) && r.absorbedQty ? ' · đã bù ' + so(r.absorbedQty) : ''}`,
+        lechMo(r) && !Number(r.qty) ? `<button class="nut nho" onclick="ghi(()=>xlDaKiem(${q(r.id)},${q(id)}))">Đã kiểm</button>` : `<b>${con > 0 ? '+' : ''}${so(con)} ${esc(r.unit || '')}</b>`); };
+    const cho = rs.filter(lechMo), xong = rs.filter(r => !lechMo(r));
+    mo('Sổ lệch · ' + (item(id)?.name || rs[0]?.itemName || ''), cho.map(dong).join('') + (xong.length ? '<div class="goi">Đã xử lý</div>' + xong.map(dong).join('') : '')
       + '<div class="goi">Tồn món có tem = tổng các mã; khoản ở đây không đổi tồn.</div>', 'rong');
+  };
+  root.xlDaKiem = async function (id, mon) {
+    try {
+      await N.U.anomaly.resolve(id, { status: 'resolved', resolution: 'da_kiem', resolvedAt: new Date().toISOString(), resolvedBy: 'management' });
+      logAudit('update', 'stock_anomaly', id, { resolution: 'da_kiem' });
+      toast('Đã đánh dấu đã kiểm');
+      const r = D.lech.find(x => x.id === id); if (r) r.status = 'resolved';
+      if (D.lech.some(x => x.itemId === mon && lechMo(x))) xlSoLech(mon); else dong();
+    } catch (e) { loi(e); }
   };
   root.xlTinhLai = async function (id) {
     try {

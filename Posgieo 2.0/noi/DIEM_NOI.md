@@ -68,7 +68,7 @@ Một chỗ vỏ khác POS cũ, đã sửa theo POS cũ: người giữ két đ�
 - Nấu mẻ có nguyên liệu dán tem (quét mã trước khi nấu) và chốt bằng **cân** (mới thử đếm).
 - Tìm lại mã mất, in lại tem, đánh dấu đã in.
 - Bổ sung bill «có trừ tồn».
-- Màn Ca: đếm chung khi giao két, giao két kèm check-out, «Còn dùng được» (gia hạn), «Không thấy mã», cảnh báo cân lệch lớn, nút «Đi nấu» rồi quay lại.
+- Màn Ca: đếm chung khi giao két, giao két kèm check-out, «Không thấy mã», cảnh báo cân lệch lớn, nút «Đi nấu» rồi quay lại.
 
 ## Chưa nối
 
@@ -207,3 +207,11 @@ Kiểm: `tools/noi_kho/e2e_noi_quay.js`.
 - Khi nối dữ liệu thật: bật lưu tạm Firestore như `posgieo.html` (`enablePersistence`), bản giả lập chưa bật.
 
 Kiểm: `tools/noi_kho/e2e_noi_kho.js`.
+
+## Nhắc nấu, Lệch tem, lô thiếu hạn (24/12, review ed9cfd4)
+
+- **Nhắc nấu**: POS gốc trả «không gợi ý» khi cần hơn 10 mẻ. `chonSoMe` lấy mức cao nhất cho phép, sau đó vẫn chặn theo lượng bán kịp trong hạn. Áp cho cả bộ dự báo lẫn công thức cũ.
+- **Lệch tem** (Quản lý): việc = dòng `open` hoặc chưa ghi trạng thái; tổng = số lệch trừ `absorbedQty`. Nút «Đã kiểm» chỉ có ở dòng nhờ kiểm lại (số lệch bằng 0); dòng có số lệch không cho đóng tay vì tem mở sau còn gánh.
+- **Lô thiếu hạn**: lúc đóng ngày engine xét mọi lô `active` hạn theo giờ còn hàng, kể cả món không bán hôm đó. Lô đã hết thì bỏ qua.
+- **Hạn dùng đầu ca** đã thử trọn (`tools/noi_kho/e2e_noi_han.js`): mã nguyên liệu đang mở và lô bán thành phẩm hết hạn → «Còn dùng được» thêm 24 giờ, ghi người xác nhận, in tem mới; loại cuối ngày chỉ có «Bỏ đi»; chưa kiểm xong thì chưa bán.
+- Khác POS gốc, chưa sửa: check-out không chặn khi còn lô / mã quá hạn (POS gốc có `expiryAskOnCheckOut`); tem gia hạn của nguyên liệu in hỏng thì chưa có chỗ in lại.

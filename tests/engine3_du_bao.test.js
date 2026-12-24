@@ -47,6 +47,12 @@ const gan=(a,b,e)=>Math.abs(a-b)<=e,ngay=(n,q)=>({date:F.shift('2026-03-02',n),q
  const theoHan=[2,4,8,12].map(h=>{const p={id:'tran_chau',batchYield:600,shelfLifeType:'hours',shelfLifeHours:h};return {h,sl:F.cook(K,{...o,prep:p}).qty,ban:F.demand(K,'tran_chau',t2,525,{},525+h*60,.5)};});
  kiem('hạn 2 / 4 / 8 / 12 giờ: không nấu quá lượng bán kịp, hạn dài hơn không nấu ít hơn',theoHan.every((x,i)=>x.sl<=x.ban&&x.sl>0&&(!i||x.sl>=theoHan[i-1].sl))&&theoHan[0].sl<theoHan[3].sl,theoHan);
  const to=F.cook(K,{...o,prep:{id:'tran_chau',batchYield:4000,shelfLifeType:'hours',shelfLifeHours:2}});kiem('hạn 2 giờ, mẻ to: chỉ gợi ý mẻ nhỏ nhất',to.ratio===.25&&to.capped,to);
+ // Mẻ nhỏ, cần hơn 10 mẻ (review ed9cfd4): trước đây trả null nên hết hàng mà không nhắc.
+ const nho=(Y,ty,h)=>F.cook(K,{...o,prep:{id:'tran_chau',batchYield:Y,shelfLifeType:ty,shelfLifeHours:h}}),ban2=F.demand(K,'tran_chau',t2,525,{},645,.5);
+ kiem('mẻ nhỏ, hạn 2 giờ: vẫn nhắc, sát lượng bán kịp',[100,150].every(Y=>{const r=nho(Y,'hours',2);return r&&r.qty<=ban2&&r.qty>ban2-Y;}),[nho(100,'hours',2),nho(150,'hours',2),ban2]);
+ kiem('mẻ nhỏ, hạn dài / cuối ngày: nhắc mức cao nhất 10 mẻ',nho(100,'days',0)?.ratio===10&&nho(100,'endOfDay',0)?.ratio===10,[nho(100,'days',0),nho(100,'endOfDay',0)]);
+ const nguyen=M.chonSoMe((p,raw,dir,...r)=>M.CU.prepSugPickRatio(p,raw,dir,...r),10),Pn={batchInputs:[{itemId:'goi',qty:1}]},kho=[{id:'goi',unit:'cái'}];
+ kiem('nguyên liệu phải dùng nguyên gói: 14,3 mẻ → 10 mẻ, 2,3 mẻ → 3 mẻ; chọn xuống giữ nguyên',nguyen(Pn,14.3,'up',kho,()=>true)===10&&nguyen(Pn,2.3,'up',kho,()=>true)===3&&nguyen(Pn,2.3,'down',kho,()=>true)===2&&nguyen(Pn,.3,'down',kho,()=>true)===null,[nguyen(Pn,14.3,'up',kho,()=>true),nguyen(Pn,2.3,'up',kho,()=>true)]);
  // Công thức cũ (dùng khi bộ dự báo chưa chứng minh được là hơn) cũng bị chặn theo đúng số giờ: tools/noi_kho/nau_du_bao.js.
  const nd=require('node:fs').readFileSync(require('node:path').join(__dirname,'../tools/noi_kho/nau_du_bao.js'),'utf8'),hanNganCu=new Function('prepSugPickRatio',nd.match(/function hanNganCu[\s\S]*?\n}\n/)[0]+'return hanNganCu;')(M.CU.prepSugPickRatio);
  const rem=Array.from({length:1441},(_,m)=>Math.max(0,Math.min(1,(1320-m)/840))),oCu=h=>({prep:{id:'x',batchYield:600,shelfLifeType:'hours',shelfLifeHours:h},rem,dest:1960,nDays:14,nowMin:480,used:0,stock:0,pending:0,leadMin:45,khoItems:[],isAtomic:()=>false});
