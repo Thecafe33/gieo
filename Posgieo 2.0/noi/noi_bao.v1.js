@@ -165,7 +165,6 @@
   async function chup(d, batchId) {
     const at = U.clock.now();
     try { const k = await U.duty.lotBookAtExact(d.prepId, batchId, at); d.snaps[batchId] = { book: k.book, exact: k.exact === true, at: vnDate(at).toISOString() };
-      if (k.exact !== true && k.reason === 'chua_xac_nhan_moi_may_da_cap_nhat') toast('Quản lý chưa xác nhận mọi máy đã cập nhật — chưa chốt được số cân lại');
       return true; }
     catch (e) { delete d.snaps[batchId]; toast('Không đọc được sổ của lô — chưa nhận số cân, thử lại khi có mạng'); return false; }
   }

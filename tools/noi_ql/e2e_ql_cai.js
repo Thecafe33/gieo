@@ -108,9 +108,7 @@ const web = http.createServer((q, r) => {
   kiem('tự động: quản lý thấy việc cân nhóm chờ, quá hạn đứng đầu, chữ được escape', /1 việc quá hạn[\s\S]*«Sữa» <b>x<\/b>[\s\S]*Quá hạn[\s\S]*«Cốt»[\s\S]*Đang chờ/.test(theCN), theCN);
 
   await chon('#td-bat', 'on'); await chon('#td-che', 'active'); await p.click('#cai-td'); await ngu(400);
-  kiem('chạy thật mà chưa xác nhận máy thì chặn', !(await doc('duty_digests_gieogieo', '_automation_config')));
-  await p.evaluate(() => document.querySelector('.gat[aria-label="Máy quầy đã cập nhật cho công việc tự động"]').click());
-  await p.click('#cai-td'); await ngu(400);
+  kiem('không còn công tắc xác nhận máy bấm tay', await p.evaluate(() => !document.querySelector('.gat[aria-label^="Máy quầy đã cập nhật"]')));
   kiem('chưa chọn người phụ trách thì chặn', !(await doc('duty_digests_gieogieo', '_automation_config')));
   await chon('#td-vh', 'e1'); await chon('#td-kho', 'e2'); await p.click('#cai-td');
   kiem('lưu cấu hình tự động', await cho(async () => { const c = await doc('duty_digests_gieogieo', '_automation_config'), g = await doc('duty_digests_gieogieo', '_automation'); return c && c.enabled && c.mode === 'active' && c.owners.stock.name === 'Hà' && g.ready === false && g.enabled; }), await doc('duty_digests_gieogieo', '_automation_config'));

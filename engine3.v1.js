@@ -5793,9 +5793,41 @@ function makeInventory(root,route) {
   async function dutyConfig() {
     try { const d = await C.fstore.collection(DUTY_CFG).doc('current').get(); return d.exists ? d.data() : {}; } catch (e) { return {}; }
   }
-  async function dutyLoadHistory(prepId, sinceMs) {
+  // [MỐC TỰ ĐỘNG] Dấu của định mức ĐANG DÙNG một bán thành phẩm / nguyên liệu (món, topping, mẻ nấu có nó làm đầu vào). Mỗi khoảng đo mang theo dấu; định mức đổi
+  // → dấu đổi → các khoảng cũ tự thôi được tính vào «lệch định mức», không ai phải bấm đặt lại nền.
+  async function dutyRecipeSig(id) {
+    const names = ['recipes_gieogieo', 'topping_recipes_gieogieo', 'prep_items_gieogieo'];
+    const snaps = await Promise.all(names.map(n => C.fstore.collection(n).get()));
+    const docs = [];
+    snaps.forEach((snap, i) => snap.docs.forEach(d => docs.push({ coll: i, id: d.id, data: d.data() })));
+    const rowsOf = (data, match) => {
+      const out = [];
+      (function walk(o, path) {
+        if (!o || typeof o !== 'object') return;
+        if (match(o)) out.push(path + ':' + (Number(o.qty) || 0));
+        else Object.keys(o).forEach(k => walk(o[k], Array.isArray(o) ? path : path + '.' + k));
+      })(data, '');
+      return out.sort().join(',');
+    };
+    const uses = o => o.refType === 'prep' ? o.prepId === id : o.refType === 'topping' ? false : (o.itemId === id || o.prepId === id);
+    const tops = new Set(), parts = [];
+    docs.forEach(x => {
+      if (x.coll === 2 && x.id === id) return;
+      const r = rowsOf(x.data, uses);
+      if (!r) return;
+      if (x.coll === 1) tops.add(x.id);
+      const per = x.coll === 0 ? '' : '/' + (Number(x.data.batchYield) || 0) + '/' + (Number(x.data.qtyPerServing) || 0) + '/' + (x.data.yieldMode || '');
+      parts.push(x.coll + ':' + x.id + '=' + r + per);
+    });
+    // Món đổi số phần topping có dùng nó cũng làm lượng dùng đổi.
+    if (tops.size) docs.forEach(x => { if (x.coll !== 0) return; const r = rowsOf(x.data, o => o.refType === 'topping' && tops.has(o.toppingId)); if (r) parts.push('t:' + x.id + '=' + r); });
+    let h = 0;
+    for (const ch of parts.sort().join(';')) h = (h * 31 + ch.charCodeAt(0)) | 0;
+    return 'd' + (h >>> 0).toString(36);
+  }
+  async function dutyLoadHistory(prepId, sinceMs, sig) {
     const snap = await C.fstore.collection(DUTY_CASES).where('prepId', '==', prepId).get();
-    return snap.docs.map(d => d.data()).filter(c => c.bias && c.interval && (_dMs(c.interval.to) || 0) > (sinceMs || 0))
+    return snap.docs.map(d => d.data()).filter(c => c.bias && (!sig || c.bias.sig === sig) && c.interval && (_dMs(c.interval.to) || 0) > (sinceMs || 0))
       .sort((a, b) => (_dMs(a.interval.to) || 0) - (_dMs(b.interval.to) || 0)).slice(-10).map(c => c.bias);
   }
   // Tính phân rã cho một khoảng đo (đọc dữ liệu rồi gọi hàm thuần). o: {prep, fromMs, toMs, variance, book, entryError, verified}
@@ -5807,7 +5839,8 @@ function makeInventory(root,route) {
     const production = o.nl ? [] : await dutyLoadProduction(prep, fromMs, toMs);
     const cfg = await dutyConfig();
     const resetMs = _dMs((cfg.baselineResetAt || {})[prep.id]) || 0;
-    const base = dutyDetectRecipeBias(await dutyLoadHistory(prep.id, resetMs));
+    const sig = await dutyRecipeSig(prep.id);
+    const base = dutyDetectRecipeBias(await dutyLoadHistory(prep.id, resetMs, sig));
     const usageTotal = round2(usage.reduce((s, e) => s + e.qty, 0));
     const result = dutyAttributeInterval({ variance: o.variance, costPerUnit: prep.costPerUnit, usage: usage.map(e => ({ at: e.at, qty: e.qty, refId: e.refId, timeUnknown: e.timeUnknown })),
       shifts, closeAt: new Date(toMs).toISOString(), entryError: o.entryError || null, baseline: base.recipe ? { ratio: base.ratio } : null,
@@ -5818,7 +5851,7 @@ function makeInventory(root,route) {
       const vTrue = round2(o.variance - ((o.entryError && Number(o.entryError.qty)) || 0));
       const w = {}, ex = result.parts.find(p => p.kind === 'exposure'), exSum = ex ? ex.allocations.reduce((s, a) => s + _dAbs(a.qty), 0) : 0;
       if (ex && exSum > 0) ex.allocations.forEach(a => { w[a.employeeId || a.employeeName] = round2(_dAbs(a.qty) / exSum * 1000) / 1000; });
-      if (usageTotal > 0) bias = { variance: vTrue, usage: usageTotal, weights: w };
+      if (usageTotal > 0) bias = { variance: vTrue, usage: usageTotal, weights: w, sig };
     }
     return { result, usageTotal, usageEvents: usage.length, usageRefs: usage.slice(0, 40).map(e => e.refId), clean: dutyIsClean(rows, fromMs, toMs), rows, bias, baseline: base };
   }
@@ -5868,14 +5901,13 @@ function makeInventory(root,route) {
   }
   // Sổ của lô TẠI thời điểm atMs (lúc đọc số cân) + cờ `exact`. Dựng từ nhật ký thay đổi CÓ DẤU trong node RT (`chg`, ghi cùng transaction với unitBase; mọi đường đổi
   // số lô đi qua bộ bọc RT): book(atMs) = unitBase − Σ d(t > atMs). exact:true CHỈ khi chứng minh được:
-  //   · cổng phiên bản đã được chủ xác nhận (mọi máy ghi đều ghi nhật ký) — áp dụng cho MỌI nhánh; và
+  //   · (hệ mới: mọi máy đều ghi nhật ký — không còn cổng xác nhận tay); và
   //   · node có `chgBase`, bất biến unitBase == chgBase + Σ d đúng, nhật ký chưa bị cắt quá mốc; hoặc
   //   · node CHƯA TỪNG được theo dõi (không chgBase, không chg) và đọc ngay sau lúc cân (≤ DUTY.BOOK_FRESH_MS) → đóng dấu (kiểm lại TRONG transaction); hoặc
   //   · lô không có node RT, kiểm lại RT SAU khi đọc Firestore vẫn không có (node xuất hiện giữa chừng thì dùng lịch sử của nó).
   // Nhật ký bị cắt quá mốc hoặc bất biến vỡ → exact:false, KHÔNG đóng dấu lại (lịch sử đã có thì không công nhận lại mốc cũ). Chữa: Quản lý "Điều chỉnh số lô" đặt lại theo dõi
   // (prepBatchSetQtyCore) hoặc cân lại sau khi hết cắt. Lỗi ĐỌC (RT/Firestore) thì NÉM LỖI, không rơi về số cũ.
   async function dutyLotBookAtExact(prepId, batchId, atMs) {
-    if (!(await dutyFleetCompliant())) return { book: null, exact: false, reason: 'chua_xac_nhan_moi_may_da_cap_nhat' };
     const ref = _ueActiveUnitsRef(prepId, true).child(batchId);
     const fresh = C.now() - atMs <= DUTY.BOOK_FRESH_MS;
     const fromLog = n => round2(Number(n.unitBase) - _ueChgList(n.chg).reduce((sum, e) => sum + ((Number(e && e.t) || 0) > atMs ? Number(e.d) || 0 : 0), 0));
@@ -5909,15 +5941,6 @@ function makeInventory(root,route) {
       return { book: d.exists ? round2(Number(d.data().qtyRemaining) || 0) : 0, exact: true, reason: 'khong_node_rt' };
     }
     return { book: null, exact: false, reason: 'node_rt_thay_doi_lien_tuc' };
-  }
-  async function dutyFleetCompliant() {
-    const d = await C.fstore.collection(DUTY_CFG).doc('current').get();
-    return !!(d.exists && d.data().fleetCompliant === true);
-  }
-  async function dutySetFleetCompliant(flag, by) {
-    const now = new Date(C.now()).toISOString();
-    await C.fstore.collection(DUTY_CFG).doc('current').set(_st({ fleetCompliant: !!flag, fleetCompliantAt: now, fleetCompliantBy: by || '', updatedAt: now }), { merge: true });
-    return !!flag;
   }
   async function dutyLotBookAt(prepId, batchId, atMs) { return (await dutyLotBookAtExact(prepId, batchId, atMs)).book; }
   // Việc duty chạy NỀN (không chặn bán, không chặn luồng kết ca); flush() chờ xong khi cần (VD trước khi lập tóm tắt ngày).
@@ -6120,8 +6143,6 @@ function makeInventory(root,route) {
     if (!st || !st.id) throw new Error('Thiếu người cân lại');
     if (st.id === task.firstById) throw new Error('Người cân lại phải khác người cân lần trước');
     if (l.prepId !== task.prepId) throw new Error('Bán thành phẩm đang cân không khớp với việc xác minh');
-    // Cổng phiên bản kiểm lại KHI NHẬN lượt chốt (kể cả lượt dùng dữ liệu đã lưu): chủ bỏ xác nhận thì dừng — lượt dở được làm tiếp khi xác nhận lại.
-    if (!(await dutyFleetCompliant())) { const e = new Error('Quản lý chưa xác nhận mọi máy đã cập nhật — chưa chốt được số cân lại'); e.code = 'FLEET_UNCONFIRMED'; throw e; }
     const tRef = C.fstore.collection(DUTY_TASKS).doc(task.id);
     // GIÀNH việc bằng transaction, kèm TOKEN của lượt này:
     //  · việc trên server phải đúng THẾ HỆ với màn đang cầm (firstAt + caseId) — màn cũ không xử lý được việc mới;
@@ -7041,7 +7062,7 @@ function makeInventory(root,route) {
     util: { retry: _ueRetryAsync, round2, fmtQty: fmtPrepQty },
     duty: { CFG: DUTY, wasteDecision: dutyWasteDecision, closePolicy: dutyClosePolicy, markMixup: dutyMarkMixup, expireTask: dutyExpireTask, base: dutyBase, needsRecount: dutyNeedsRecount, needsNotify: dutyNeedsNotify, sameWeigh: dutySameWeigh, presence: dutyPresence, onDuty: dutyOnDuty,
       detectRecipeBias: dutyDetectRecipeBias, attributeInterval: dutyAttributeInterval, resolveVerification: dutyResolveVerification,
-      lotBookAt: dutyLotBookAt, lotBookAtExact: dutyLotBookAtExact, fleetCompliant: dutyFleetCompliant, setFleetCompliant: dutySetFleetCompliant, recoverVerifyUndo: dutyRecoverVerifyUndo, onNlWeigh: dutyOnNlWeigh, flush: dutyFlush, bg: dutyBg, buildDigest: dutyBuildDigest, digest: dutyDigest, refreshDigest: dutyRefreshDigest, writeDigest: dutyWriteDigest, gateCheck: dutyGateCheck, lotBookNow: dutyLotBookNow, onCount: dutyOnCount, verifyCommit: dutyVerifyCommit, expireTasks: dutyExpireTasks, listOpenTasks: dutyListOpenTasks,
+      lotBookAt: dutyLotBookAt, lotBookAtExact: dutyLotBookAtExact, recipeSig: dutyRecipeSig, recoverVerifyUndo: dutyRecoverVerifyUndo, onNlWeigh: dutyOnNlWeigh, flush: dutyFlush, bg: dutyBg, buildDigest: dutyBuildDigest, digest: dutyDigest, refreshDigest: dutyRefreshDigest, writeDigest: dutyWriteDigest, gateCheck: dutyGateCheck, lotBookNow: dutyLotBookNow, onCount: dutyOnCount, verifyCommit: dutyVerifyCommit, expireTasks: dutyExpireTasks, listOpenTasks: dutyListOpenTasks,
       reassign: dutyReassign, contest: dutyContest, keep: dutyKeep, resetBaseline: dutyResetBaseline, listCases: dutyListCases, usageSince: async (prepId, fromMs, toMs) => dutyUsageFromTx(await dutyLoadPrepTx(prepId, fromMs, toMs), fromMs, toMs), txTime: dutyTxTime },
     // [E6] Đồng hồ engine: now() (giờ máy chủ khi serverClock), offset (ms) đang dùng.
     clock: { now: () => C.now(), offset: () => C.clockOffset, isServer: () => !!C.serverClock }

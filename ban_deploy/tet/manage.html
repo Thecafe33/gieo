@@ -3113,6 +3113,8 @@ async function readGieoMonth(store,month){
     soft('cảnh báo',col('alerts_gieogieo').where('createdAt','>=',from).where('createdAt','<=',end+'T99').get().then(rows),[]),
     soft('thưởng phạt',col('payroll_month_adjustments_gieogieo').where('monthKey','==',month).get().then(rows),[]),
     soft('nguyên liệu',fstore.collection('inventory_items_gieogieo').get().then(rows),[])]);
+  // Ngưỡng trễ chỉ dùng cho phiếu lương — đọc lỗi thì theo 10 phút, không chặn chốt.
+  const tre=await fstore.collection('hr_settings_gieogieo').doc('current').get().then(d=>Number(d.exists?d.data().lateGraceMinutes??10:10)).catch(()=>10);
   const byId=new Map(emps.map(e=>[e.id,e])),ten=id=>String(byId.get(id)?.fullName||'Nhân viên');
   // Việc chặn chốt
   const lich=attachPaySchedules(shifts,schedules),thieuLich=[],tinhDuoc=[];
@@ -3143,7 +3145,7 @@ async function readGieoMonth(store,month){
     if(truoc){const co=Object.values(truoc),can=moc<from?daysBetween(moc,from):0;von={tong,thieu:Math.max(0,can-co.length),thuHoi:Math.round(co.concat(days.filter(d=>d.date>=moc)).reduce((n,d)=>n+(Number(d.lai)||0)+(Number(d.khauHao)||0),0))}}
   }
   // Nhân sự: giờ công + lương tính vào chi phí, thưởng / phạt, lương chủ duyệt (payroll_month_adjustments — cùng sổ quanlygieo)
-  const adj=new Map(adjust.map(a=>[a.employeeId,a])),staff=shiftPayRows(emps,tinhDuoc).map(r=>({id:r.id,name:r.name,hours:r.hours,cost:r.sum}));
+  const adj=new Map(adjust.map(a=>[a.employeeId,a])),staff=shiftPayRows(emps,tinhDuoc).map(r=>({id:r.id,name:r.name,hours:r.hours,cost:r.sum,tienGio:r.sum}));
   const nDays=Number(end.slice(8));
   if(!truLuong)miss.push('hao hụt trừ lương');
   emps.forEach(e=>{
@@ -3157,7 +3159,9 @@ async function readGieoMonth(store,month){
   staff.forEach(x=>{const a=adj.get(x.id)||{},cong=l=>(l||[]).reduce((n,r)=>n+(Number(r.amount)||0),0),quan=new Set(a.quanChiu||[]),hh={tru:[],quan:[],cho:[],tongTru:0};
     (truLuong||[]).filter(e=>e.employeeId===x.id).forEach(e=>{const nhom=e.needsReview?'cho':quan.has(e.key)?'quan':'tru';hh[nhom].push(e);if(nhom==='tru')hh.tongTru+=e.value});
     x.haoHut=hh;x.bonus=cong(a.thuong);x.penalty=cong(a.phat);x.suggest=Math.round(x.cost+x.bonus-x.penalty-hh.tongTru);x.final=a.finalPay!=null?Number(a.finalPay):null;
-    x.missing=!truLuong||thieuLich.some(t=>t.id===x.id)||thieuRa.some(t=>t.employeeId===x.id)});
+    x.missing=!truLuong||thieuLich.some(t=>t.id===x.id)||thieuRa.some(t=>t.employeeId===x.id);
+    const cua=l=>l.filter(s=>s.employeeId===x.id),dong=l=>(l||[]).filter(r=>Number(r.amount)>0).map(r=>({reason:String(r.reason||r.note||''),amount:Number(r.amount)}));
+    x.phieu={...gieoPhieuCong(byId.get(x.id),cua(tinhDuoc),cua(shifts),cua(schedules),tre,today),tienGio:x.tienGio||0,tienCung:x.cost-(x.tienGio||0),thuong:dong(a.thuong),phat:dong(a.phat)}});
   // Kho: hao hụt và lệch kiểm kê theo nguyên liệu
   const nl=new Map(items.map(i=>[i.id,i]));
   const gom=(list,tenCua,donVi)=>{const m=new Map();list.forEach(t=>{const n=tenCua(t);if(!n)return;const x=m.get(n)||{name:n,qty:0,unit:donVi(t)};x.qty+=Math.abs(Number(t.qty)||0);m.set(n,x)});return[...m.values()].sort((a,b)=>b.qty-a.qty).slice(0,8)};
@@ -3171,6 +3175,19 @@ async function readGieoMonth(store,month){
     trung:caTrung(shifts).map(t=>({name:ten(t.employeeId),date:t.date,in:t.b.checkedInAt})),
     biet:{ket:alerts.filter(a=>a.type==='handover_cash_variance').map(gonBao),kho:alerts.filter(a=>a.type==='duty_case'&&a.status!=='resolved').map(gonBao)},
     cash:{tienMat,chuyenKhoan,muaHang,chiKhac},von,choPhanBo,nguoi:emps.filter(e=>worksAt(e,'gieo')&&e.active!==false).map(e=>({id:e.id,name:ten(e.id)})),coCa:shifts.map(x=>[x.businessDate,x.employeeId]),staff:staff.sort((a,b)=>b.cost-a.cost),waste:wasteRows,ban:ban.slice(0,3),cham:ban.slice(3).slice(-3).reverse(),hist};
+}
+// Phần công của phiếu lương: ngày công, giờ thường / OT theo từng ngày (cùng cách tính lương), nghỉ và đi trễ so lịch.
+function gieoPhieuCong(e,caTinh,caThat,lich,grace,today){
+  const r={ngay:new Set(caThat.map(s=>s.businessDate)).size,gioThuong:0,gioOT:0,tienOT:0,rate:0,otRate:0,nghi:[],tre:[]},ngay=new Map();
+  if(e)caTinh.forEach(s=>{const t=empPayTermsOn(e,s.businessDate,s.payTerms);if(!['hourly_full','hourly_part'].includes(t.payType))return;const h=shiftPaidHours(s);if(!(h>0))return;const k=ngay.get(s.businessDate)||{t,h:0};k.h+=h;ngay.set(s.businessDate,k)});
+  ngay.forEach(({t,h})=>{const w=computeWageForDayHours(t,h);r.gioThuong+=w.regularHours;r.gioOT+=w.otHours;r.rate=Number(t.hourlyRate)||r.rate;if(w.otHours>0){r.otRate=Number(t.otRate)||0;r.tienOT+=w.amount-w.regularHours*(Number(t.hourlyRate)||0)}});
+  const vao=new Map();caThat.forEach(s=>{if(s.checkedInAt&&(!vao.has(s.businessDate)||s.checkedInAt<vao.get(s.businessDate)))vao.set(s.businessDate,s.checkedInAt)});
+  lich.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(l=>{
+    if(l.isOff){r.nghi.push({date:l.date,vang:false});return}
+    if(!l.startTime)return;const v=vao.get(l.date);if(!v){if(l.date<today)r.nghi.push({date:l.date,vang:true});return}
+    const phut=Math.round((Date.parse(v)-Date.parse(l.date+'T'+l.startTime+':00+07:00'))/60000);if(phut>grace)r.tre.push({date:l.date,phut});
+  });
+  return r;
 }
 function gieoMonthBlocks(d){return d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1)}
 async function closeGieoMonth(store,month){
@@ -3324,7 +3341,7 @@ async function billLivePL(id,day){
     return result;
   }finally{PL_FILL_BUSY.delete(id)}
 }
-return{readGieoKpi,writeGieoKpi,readGieoStaffTarget,writeGieoStaffTarget,GG_KPI_DEF,readGieoCapital,writeGieoCapital,readGieoPurchases,writeGieoPoPayment,readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,ganGieoHaoHut,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,caTrung,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
+return{readGieoKpi,writeGieoKpi,readGieoStaffTarget,writeGieoStaffTarget,GG_KPI_DEF,readGieoCapital,writeGieoCapital,readGieoPurchases,writeGieoPoPayment,readGieoMonth,closeGieoMonth,reopenGieoMonth,writeGieoFinalPay,setGieoQuanChiu,duyetGieoHaoHut,ganGieoHaoHut,gieoPhieuCong,setGieoExpenseActual,readGieoWeek,writeScheduleMany,soDoanhThuGoi,soDoanhThuTrangThai,mcReadEditor,mcSave,mcVersion,mcDay,mcRange,mcBreakEven,watchGieoDayClosed,watchGieoCanhBao,watchBeds,shiftPaidHours,readMonthTcx,billLiveSummary,billLivePL,readMonthClose,closeMonthTcx,reopenMonthTcx,writeMonthInput,unwatchClosings,CLOSE_W,tcxMonthSummary,closingDoc,CLOSE_KEYS,watchBills,billPath,writeEmployeeStatus,plFillMissing,plNeedDays,readOffDays,writeOffDays,isStoreOff,offStoresOf,readCash,readCashSegments,readCashGieoDay,writeCashReceipt,writeCashStart,ggCashExpected,tcxCashExpected,readAssets,writeAsset,deleteAsset,readCustomer,readAllCustomers,readCustomerLogs,writeCustomerCounts,expireCustomers,readBaoMat,bmGoi,writeMaQuanLy,doiMatKhau,dangNhapQuanLy,BM_EMAIL,assetMonthly,assetDepDay,assetRecovered,assetEndDate,assetLive,expMonthSum,sumsToAlloc,readCosts,writeExpense,deleteExpenseDoc,reviewExpense,reviewGieoExpense,readGieoInbox,markGieoAlert,closeGieoShift,forceCloseGieoDay,ggShiftOutIso,ggExpenseDirtyKey,setExpenseActual,markExpensePaid,expPaidOf,writeExpenseCats,expAmountIn,expCostType,expCounts,expenseCats,expenseCatsAll,DEFAULT_EXPENSE_CATS,readBreakeven,writeBreakeven,deleteBreakeven,beMonthValue,tcxBreakEven,ggBreakEven,plBreakEven,readRevenue,readSettings,readEmployees,readSchedules,readAttendance,readPayroll,writeEmployee,writeEmployeeActive,writeSchedule,deleteSchedule,writeScheduleBatch,caTrung,writeShift,deleteShift,writeLateGrace,writeTargets,deleteTargets,invalidateRevenue,invalidateEmployees,targetMonthValue,targetForRange,gieoTargetForRange,gieoTargetsOn,empPayTermsOn,computeWageForDayHours,laborByEmployee,shiftWorkedHours,isShiftInProgress,workStoresOf,tcSummarize,xoSummarize,ggSummarize,tcEmptySum,xoEmptySum,ggEmptySum,sumMerge};
 
 })();
 
@@ -5112,7 +5129,7 @@ function tgView(){
  return wrap(strip+(c?'':tgViec(d,store,n))+tgDoiChieu(d,c,du)+tgChot(d,c,n,store));
 }
 function tgViec(d,store,n){
- const row=(t,p,nut,them='')=>`<div class="cost-pend-row"><div><b>${t}</b><small>${p}</small></div><div class="cost-actions"><button class="btn${them}" onclick="${nut[1]}">${nut[0]}</button></div></div>`;
+ const row=(t,p,nut,them='')=>`<div class="cost-pend-row"><div><b>${t}</b><small>${p}</small></div>${nut?`<div class="cost-actions"><button class="btn${them}" onclick="${nut[1]}">${nut[0]}</button></div>`:''}</div>`;
  const v=d.viec,q=x=>esc(JSON.stringify(x)),gio=s=>s?clockVN(s):'—';
  const rows=[
   ...d.miss.map(t=>row('Chưa đọc được '+esc(t),'Chưa có đủ số để chốt',['Tải lại',`tgReload('${store}')`])),
@@ -5125,7 +5142,7 @@ function tgViec(d,store,n){
   ...(d.choPhanBo||[]).map(e=>row('Hao hụt chờ chia · '+esc(e.itemName),`${tgNgay(e.date)}${e.at?' '+clockVN(e.at):''} · ${money(e.value)}đ, chưa trừ vào ai. Đợi máy chia, hoặc tự gán người chịu`,['Gán người chịu',`tgGan(${q(e.id)})`]))];
  const taiLai=(d.choPhanBo||[]).length?`<div class="form-actions"><button class="btn secondary" onclick="tgReload('${store}')">Máy chia xong thì tải lại</button></div>`:'';
  const biet=[...(d.trung||[]).map(x=>row('Ca trùng giờ · '+esc(x.name),`${tgNgay(x.date)} có hai ca chồng nhau từ ${gio(x.in)}, giờ công đang cộng đôi`,['Xem chấm công',"navigate('cc')"])),...d.biet.ket.map((x,i)=>row('Lệch tiền giao ca '+tgNgay(x.at),esc(x.message||x.title||'Chưa xác minh'),['Xem ca',`tgKet(${i})`],' secondary')),
-  ...d.biet.kho.map(x=>row('Vụ kho chưa rõ · '+esc(x.title||'Cần xem'),esc(x.message||'')||'Phát hiện '+tgNgay(x.at),['Mở ở Quản lý Gieo',"window.open('quanlygieo.html','_blank')"],' secondary'))];
+  ...d.biet.kho.map(x=>row('Vụ kho chưa rõ · '+esc(x.title||'Cần xem'),(esc(x.message||'')||'Phát hiện '+tgNgay(x.at))+' · xử lý ở Quản lý mới, mục Xử lý',null))];
  return `<section class="panel cost-pending lg-khoi"><div class="lg-head"><h2>${n?n+' việc cần xử lý trước khi chốt':d.ended?'Đã đủ số để chốt':'Đã đủ số tới hôm nay'}</h2><span class="small muted">Sửa xong quay lại đúng tháng này</span></div>${rows.join('')}${taiLai}</section>`+
   (biet.length?`<section class="panel lg-pad lg-khoi"><div class="lg-head"><h2>Cần biết · không chặn chốt</h2><span class="small muted">Các mục này không tự trừ vào lương</span></div>${biet.join('')}</section>`:'');
 }
@@ -5146,7 +5163,7 @@ function tgDoiChieu(d,c,du){
   body=!d.staff.length?dangChia+`<section class="panel lg-pad"><p class="lg-note">Tháng này chưa có công của ai.</p></section>`:dangChia+`<div class="panel table-panel desktop-records"><div class="table-scroll"><table class="table"><thead><tr><th>Nhân viên</th><th class="right">Giờ công</th><th class="right">Tính vào chi phí</th><th class="right">Trừ hao hụt</th><th class="right">Đề xuất</th><th class="right">Duyệt</th><th></th></tr></thead><tbody>${d.staff.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="right num">${gio(x)}</td><td class="right num">${so(x,x.cost)}</td><td class="right">${nutHH(x)}</td><td class="right num">${so(x,x.suggest)}</td><td class="right">${o(x)}</td><td>${phieu(x)}</td></tr>`).join('')}</tbody></table></div></div><div class="mobile-records">${d.staff.map(x=>`<article class="panel lg-pad lg-khoi"><div class="lg-head"><b>${esc(x.name)}</b>${phieu(x)}</div>${tgDong('Giờ công',gio(x))}${tgDong('Tính vào chi phí',so(x,x.cost))}${tgDong('Trừ hao hụt',nutHH(x))}${tgDong('Đề xuất',so(x,x.suggest))}${tgDong('Duyệt',o(x))}</article>`).join('')}</div><div class="form-actions"><button class="btn secondary" onclick="tgPhieu()">Xuất phiếu cả nhóm</button><button class="btn" onclick="navigate('luong')">Mở Bảng lương</button></div>`;
  }
  if(tab==='kho'){const list=(l,trong)=>l.length?l.map(x=>tgDong(esc(x.name),(Math.round(x.qty*100)/100).toLocaleString('vi-VN')+' '+esc(x.unit))).join(''):`<p class="lg-note">${trong}</p>`;
-  body=`<div class="lg-hai"><section class="panel lg-pad"><h2 class="lg-h2">Hao hụt & huỷ</h2>${list(d.waste,d.hasPl?'Không ghi nhận hao hụt trong tháng.':'Chưa đọc đủ số của tháng.')}${tgDong('Tổng giá trị',pl(money(s.haoHut)+'đ'),'tong')}</section><section class="panel lg-pad"><h2 class="lg-h2">Sổ gốc và thao tác</h2><p class="lg-note">Lệch theo lô, kiểm kê và xử lý vụ việc nằm ở Quản lý Gieo.</p><button class="btn secondary" onclick="window.open('quanlygieo.html','_blank')">Mở Quản lý Gieo</button></section></div>`;
+  body=`<section class="panel lg-pad"><h2 class="lg-h2">Hao hụt & huỷ</h2>${list(d.waste,d.hasPl?'Không ghi nhận hao hụt trong tháng.':'Chưa đọc đủ số của tháng.')}${tgDong('Tổng giá trị',pl(money(s.haoHut)+'đ'),'tong')}</section>`;
  }
  if(tab==='ban'){const list=(l,trong)=>l.length?l.map(([t,q])=>tgDong(esc(t),money(q)+' ly')).join(''):`<p class="lg-note">${trong}</p>`;
   body=`<div class="lg-hai"><section class="panel lg-pad"><h2 class="lg-h2">Bán chạy</h2>${list(d.ban,d.hasPl?'Chưa có đơn.':'Chưa đọc đủ số của tháng.')}</section><section class="panel lg-pad"><h2 class="lg-h2">Bán chậm</h2>${list(d.cham,d.hasPl?'Chưa đủ món để so.':'Chưa đọc đủ số của tháng.')}</section></div>`;
@@ -5225,14 +5242,56 @@ function tgXuat(){const d=tgData(),c=live.month?.closings?.[state.store];if(!d)r
  const o2=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t)&&typeof v!=='number')t="'"+t;return'"'+t.replace(/"/g,'""')+'"'};
  tgTai(`tong-ket-${state.store}-${state.closeMonth}.csv`,'data:text/csv;charset=utf-8,'+encodeURIComponent('\ufeff'+rows.map(r=>r.map(o2).join(',')).join('\n')));
 }
-// Phiếu lương dạng ảnh (một người hoặc cả nhóm — mỗi người một tệp).
-function tgPhieu(id){const d=tgData();if(!d)return;const list=d.staff.filter(x=>!x.missing&&(!id||x.id===id));if(!list.length){toast('Chưa có phiếu nào đủ số.');return}
- for(const x of list){const cv=document.createElement('canvas'),g=cv.getContext('2d'),ke=x.haoHut.tru;cv.width=720;cv.height=612+(ke.length?50+ke.length*32:0);g.fillStyle='#fff';g.fillRect(0,0,720,cv.height);g.fillStyle='#14231d';
-  g.font='700 34px system-ui,sans-serif';g.fillText('Phiếu lương '+tkMonthLabel(state.closeMonth).toLowerCase(),40,70);g.font='400 24px system-ui,sans-serif';g.fillText('Gieo Gieo · '+state.store.toUpperCase(),40,108);g.font='700 30px system-ui,sans-serif';g.fillText(x.name,40,165);g.font='400 26px system-ui,sans-serif';
-  [['Giờ công',x.hours==null?'Lương tháng':String(x.hours).replace('.',',')],['Lương theo công',money(x.cost)+'đ'],['Thưởng',money(x.bonus)+'đ'],['Phạt',money(x.penalty)+'đ'],['Trừ hao hụt',money(x.haoHut.tongTru)+'đ'],['Đề xuất',money(x.suggest)+'đ'],['Duyệt trả',money(x.final??x.suggest)+'đ']].forEach(([l,v],i)=>{const y=230+i*52;g.fillText(l,40,y);g.textAlign='right';g.fillText(v,680,y);g.textAlign='left';g.fillRect(40,y+16,640,1)});
-  if(ke.length){let y=612;g.font='700 24px system-ui,sans-serif';g.fillText('Các khoản hao hụt đã trừ',40,y);g.font='400 20px system-ui,sans-serif';
-   for(const e of ke){y+=32;g.fillText((tgNgay(e.date)+' · '+e.itemName).slice(0,44),40,y);g.textAlign='right';g.fillText(money(e.value)+'đ',680,y);g.textAlign='left'}}
-  tgTai(`phieu-${state.closeMonth}-${searchFold(x.name).replace(/[^a-z0-9]+/g,'-')}.png`,cv.toDataURL('image/png'))}
+// Phiếu lương dạng ảnh (một người hoặc cả nhóm — mỗi người một tệp). Chỉ tạo khi bấm nút.
+function tgVePhieu(x,thang,quan){
+  const W=720,L=40,R=680,F="'Inter Local',system-ui,sans-serif",INK='#202c27',MUTED='#53655a',LINE='#e7ece7',GREEN='#006241',RED='#ae5a4f';
+  const p=x.phieu,hh=x.haoHut,so=n=>(Math.round(n*100)/100).toLocaleString('vi-VN'),tien=n=>money(n)+'đ',ve=[];let cao=0;
+  const chu=(g,t,px,py,size,weight,mau,phai,rong)=>{g.font=weight+' '+size+'px '+F;g.fillStyle=mau||INK;g.textAlign=phai?'right':'left';t=String(t);
+    if(rong&&g.measureText(t).width>rong){while(t.length>1&&g.measureText(t+'…').width>rong)t=t.slice(0,-1);t+='…'}g.fillText(t,px,py)};
+  const khoi=(h,f)=>{const y=cao;ve.push(g=>f(g,y));cao+=h};
+  const muc=(ten,tong,mau)=>khoi(58,(g,y)=>{g.fillStyle=LINE;g.fillRect(L,y+12,R-L,2);chu(g,ten,L,y+46,22,700);if(tong)chu(g,tong,R,y+46,22,700,mau,true)});
+  const dong=(trai,phai,o={})=>khoi(o.phu?54:34,(g,y)=>{chu(g,trai,L,y+24,o.size||20,o.dam?700:400,o.mau||MUTED,false,phai?430:R-L);if(phai)chu(g,phai,R,y+24,o.size||20,o.dam?700:600,o.mauPhai||o.mau||INK,true);if(o.phu)chu(g,o.phu,L,y+46,16,400,MUTED,false,R-L)});
+  const duyet=x.final!=null,tong=duyet?x.final:x.suggest;
+  khoi(176,(g,y)=>{chu(g,'Gieo Gieo · '+quan,L,y+48,19,600,GREEN,false,R-L);chu(g,x.name,L,y+92,36,700,INK,false,R-L);chu(g,'Phiếu lương '+thang.toLowerCase(),L,y+124,19,400,MUTED);
+    g.fillStyle=GREEN;g.fillRect(L,y+140,R-L,3)});
+  khoi(112,(g,y)=>{chu(g,duyet?'Lương thực nhận':'Lương đề xuất · chưa duyệt',L,y+32,19,600,MUTED);chu(g,tien(tong),L,y+90,56,700,GREEN)});
+  muc('Công',tien(x.cost));
+  dong('Ngày công',so(p.ngay)+' ngày');
+  if(x.hours!=null){dong('Giờ thường'+(p.rate?' · '+tien(p.rate)+'/giờ':''),so(p.gioThuong)+' giờ');if(p.gioOT>0)dong('Giờ tăng ca'+(p.otRate?' · '+tien(p.otRate)+'/giờ':''),so(p.gioOT)+' giờ');
+    dong('Lương giờ thường',tien(p.tienGio-p.tienOT));if(p.tienOT>0)dong('Lương tăng ca',tien(p.tienOT))}
+  if(p.tienCung>0)dong('Lương tháng',tien(p.tienCung));
+  if(p.thuong.length){muc('Thưởng','+'+tien(x.bonus),GREEN);p.thuong.forEach(r=>dong(r.reason||'Không ghi lý do','+'+tien(r.amount)))}
+  if(p.phat.length){muc('Phạt','−'+tien(x.penalty),RED);p.phat.forEach(r=>dong(r.reason||'Không ghi lý do','−'+tien(r.amount)))}
+  muc('Nghỉ và đi trễ',p.nghi.length+' ngày nghỉ · '+p.tre.length+' lần trễ');
+  const nhan=p.nghi.map(n=>tgNgay(n.date)+(n.vang?' vắng':' nghỉ')).concat(p.tre.map(n=>tgNgay(n.date)+' trễ '+n.phut+' phút'));
+  if(!nhan.length)dong('Không nghỉ, không đi trễ','',{mau:GREEN,dam:true});
+  for(let k=0;k<nhan.length;k+=3)dong(nhan.slice(k,k+3).join('   ·   '),'',{size:18});
+  if(hh.tru.length||hh.quan.length||hh.cho.length){
+    muc('Hao hụt trừ vào lương','−'+tien(hh.tongTru),RED);
+    const mot=(e,quanChiu)=>dong(tgNgay(e.date)+' · '+e.itemName+' · '+so(e.qty)+' '+(e.unit||''),(quanChiu?'':'−')+tien(e.value),{mau:quanChiu?'#8a958e':INK,mauPhai:quanChiu?'#8a958e':RED,phu:(quanChiu?'Quán chịu, không trừ · ':'')+'Lý do: '+(e.reason||'chưa ghi')});
+    hh.tru.slice(0,12).forEach(e=>mot(e));
+    const du=hh.tru.slice(12);if(du.length)dong(du.length+' khoản khác',  '−'+tien(du.reduce((n,e)=>n+e.value,0)));
+    hh.quan.slice(0,6).forEach(e=>mot(e,true));if(hh.quan.length>6)dong((hh.quan.length-6)+' khoản quán chịu khác','');
+    if(hh.cho.length)dong(hh.cho.length+' khoản còn chờ duyệt, chưa tính vào lương','',{size:18,mau:'#a47b31'});
+  }
+  muc('Cộng lại','');
+  dong('Lương theo công',tien(x.cost));
+  if(x.bonus)dong('Thưởng','+'+tien(x.bonus));
+  if(x.penalty)dong('Phạt','−'+tien(x.penalty));
+  if(hh.tongTru)dong('Hao hụt','−'+tien(hh.tongTru));
+  dong('Đề xuất',tien(x.suggest),{dam:true,mau:INK});
+  if(duyet)dong('Duyệt trả',tien(x.final),{dam:true,mau:GREEN,size:24});
+  khoi(56,(g,y)=>chu(g,'Xuất ngày '+dateVN(currentDate()),L,y+40,16,400,MUTED));
+  const cv=document.createElement('canvas'),g=cv.getContext('2d');cv.width=W*2;cv.height=cao*2;g.scale(2,2);g.fillStyle='#fff';g.fillRect(0,0,W,cao);ve.forEach(f=>f(g));
+  return cv;
+}
+async function tgPhieu(id){const d=tgData();if(!d)return;const list=d.staff.filter(x=>!x.missing&&(!id||x.id===id));if(!list.length){toast('Chưa có phiếu nào đủ số.');return}
+  const thang=tkMonthLabel(state.closeMonth),month=state.closeMonth,quan=stores.find(x=>x.id===state.store)?.name||state.store.toUpperCase();
+  try{await Promise.all(['400','600','700'].map(w=>document.fonts.load(w+" 20px 'Inter Local'",'Lương ngày trễ đ')))}catch(e){}
+  for(const x of list){tgTai(`phieu-${month}-${searchFold(x.name).replace(/[^a-z0-9]+/g,'-')}.png`,tgVePhieu(x,thang,quan).toDataURL('image/png'));
+    // Giãn nhịp để trình duyệt nhận đủ nhiều tệp tải liên tiếp.
+    if(list.length>1)await new Promise(r=>setTimeout(r,400))}
+  if(list.length>1)toast('Đã tạo '+list.length+' phiếu. Trình duyệt hỏi thì chọn cho phép tải nhiều tệp.');
 }
 function cashView(){
  const c=live.cash;if(!c)return'';

@@ -112,6 +112,12 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   await anh('thang_nhansu');
   const [tai]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Phiếu',exact:true}).filter({visible:true}).first().click()]);
   check(tai.suggestedFilename().endsWith('.png'),width+': xuất phiếu lương');
+  const ph=await p.evaluate(()=>{const d=tgData(),f=id=>d.staff.find(x=>x.id===id).phieu;return{lan:f('lan'),minh:f('minh')}});
+  check(ph.lan.ngay===2&&ph.lan.tienGio-ph.lan.tienOT+ph.lan.tienCung>0&&ph.minh.ngay===2&&Math.round(ph.minh.gioThuong+ph.minh.gioOT)===8,width+': phiếu có ngày công và giờ '+JSON.stringify(ph));
+  check(ph.lan.tre.length===0&&ph.minh.tre.length===0,width+': lệch giờ trong ngưỡng không tính trễ');
+  check(await p.evaluate(()=>{const e={payType:'hourly_part',hourlyRate:20000},lich=[{date:'2026-11-02',startTime:'07:00',endTime:'12:00'},{date:'2026-11-03',isOff:true},{date:'2026-11-04',startTime:'07:00',endTime:'12:00'}],
+    ca=[{businessDate:'2026-11-02',checkedInAt:'2026-11-02T07:25:00+07:00',checkedOutAt:'2026-11-02T12:00:00+07:00'}],r=backend.gieoPhieuCong(e,[],ca,lich,10,'2026-11-30');
+    return r.tre.length===1&&r.tre[0].phut===25&&r.nghi.length===2&&r.nghi[0].vang===false&&r.nghi[1].vang===true}),width+': phiếu nêu nghỉ theo lịch, vắng và đi trễ');
   await p.getByRole('button',{name:'Kho',exact:true}).filter({visible:true}).last().click();check((await chu()).includes('Trân châu đen 700 g'),width+': hao hụt theo nguyên liệu');
   await p.getByRole('button',{name:'Bán hàng',exact:true}).click();check((await chu()).includes('Trà sữa Gieo 2 ly'),width+': bán chạy');
   const [bc]=await Promise.all([p.waitForEvent('download'),p.getByRole('button',{name:'Xuất báo cáo'}).click()]);check(bc.suggestedFilename().endsWith('.csv'),width+': xuất báo cáo');

@@ -87,7 +87,9 @@ Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa ch�
 - [x] G Bill bù / huỷ / sửa ngày cũ thì chỉ tiêu tháng đọc lại ngày đó.
 - [x] H Còn hao hụt chờ chia thì chặn chốt tháng (chủ dự án chốt 24/12). Gỡ: đợi hệ thống chia, hoặc «Gán người chịu» ngay trong `manage`; gán nhầm thì «Đổi người».
 
-### Còn dựa vào app cũ (hệ mới phải tự làm — chủ dự án, 24/12)
+### Rà lại lần 2 (24/12, chủ dự án: «engine 3 làm được thì gắn vào nó, tự động hoàn toàn»)
 
-- [ ] `manage` ▸ Tổng kết tháng: «Vụ kho chưa rõ» và mục «Sổ gốc và thao tác» (tab Kho) vẫn mở `quanlygieo.html`. Trỏ sang Quản lý mới khi nó chạy được dữ liệu thật.
-
+- [x] Phiếu lương: `manage` đã có sẵn (lần rà trước ghi nhầm là thiếu) — bổ sung ngày công, giờ tăng ca, lý do thưởng / phạt, nghỉ / trễ, từng khoản hao hụt.
+- [x] Mốc lệch định mức: engine 3 tự đặt lại khi định mức đổi. Bỏ mọi công tắc «máy quầy đã cập nhật» (trước đó hệ mới không có chỗ bật nên cân lại luôn bị chặn).
+- [x] `manage` không còn nút mở `quanlygieo.html`.
+- Không thêm (engine 3 / hệ mới đã lo): kiểm tra toàn vẹn dữ liệu (chặn xoá mã đã dùng, tồn tính từ tem), hoạt động nhân viên theo ngày, đối chiếu bao bì với bill, khai danh mục chi (quầy dùng 8 mục cố định, lãi lỗ tự xếp loại).

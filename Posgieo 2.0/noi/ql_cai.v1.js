@@ -240,15 +240,14 @@
         ${truong('Trạng thái', chonMot('td-bat', [['off', 'Tắt'], ['on', 'Bật']], c.enabled ? 'on' : 'off'))}${truong('Chế độ', chonMot('td-che', [['shadow', 'Chạy thử — giữ cảnh báo hiện tại'], ['active', 'Chạy thật — tự xử lý']], c.mode === 'active' ? 'active' : 'shadow'))}
         ${truong('Tính từ ngày', `<input id="td-tu" type="date" value="${esc(c.startDate || ngay)}">`)}${truong('Ngưỡng khoản nhỏ (đ)', `<input id="td-nguong" inputmode="numeric" value="${soVN(Number(c.lowValueLimit) || 0)}">`)}
         ${truong('Phụ trách vận hành', chonNv('td-vh', c.owners?.operations?.id))}${truong('Phụ trách kho', chonNv('td-kho', c.owners?.stock?.id))}${truong('Dự phòng vận hành', chonNv('td-vh2', c.backups?.operations?.id))}${truong('Dự phòng kho', chonNv('td-kho2', c.backups?.stock?.id))}
-        <div class="hang"><span class="chu">Các máy quầy đã cập nhật<small>Bắt buộc khi chạy thật</small></span>${gat(!!c.fleet20Confirmed, "this.classList.toggle('on')", 'Máy quầy đã cập nhật cho công việc tự động')}</div>
         <button class="nut rong" id="cai-td" style="margin-top:12px" onclick="ghi(()=>caiLuuTuDong())">Lưu</button><div class="goi">Nếu bộ xử lý ngừng, việc gốc vẫn hiện ở Kho → Cần xử lý.</div></div>
       <div class="the">${dauThe('may', 'Cân và giải thích lệch', e.enabled ? (e.mode === 'active' ? 'Đang tự phân bổ và giao cân' : 'Đang chạy thử') : 'Mặc định tắt')}
         ${truong('Theo dõi', chonMot('e2-bat', [['off', 'Tắt'], ['on', 'Bật']], e.enabled ? 'on' : 'off'))}${truong('Cách hoạt động', chonMot('e2-che', [['shadow', 'Chạy thử — chỉ xem đề xuất'], ['active', 'Tự phân bổ và giao cân']], e.mode === 'active' ? 'active' : 'shadow'))}
         ${truong('Tính từ ngày', `<input id="e2-tu" type="date" value="${esc(e.fromDate || ngay)}">`)}
-        <div class="hang"><span class="chu">Các máy quầy đã cập nhật<small>Bắt buộc khi tự phân bổ</small></span>${gat(!!e.fleetConfirmed, "this.classList.toggle('on')", 'Máy quầy đã cập nhật cho cân lệch')}</div>
         <button class="nut rong" id="cai-e2" style="margin-top:12px" onclick="ghi(()=>caiLuuE2())">Lưu</button><div class="goi">Không tự ghi hao hụt lần nữa và không tự trừ lương. Cần bộ xử lý nền chạy kèm.</div></div>${theCanNhom(ngay)}</div>`;
   }
   const bat = nhan => document.querySelector(`#noi .gat[aria-label="${nhan}"]`).classList.contains('on');
+  // Hệ mới không có máy chạy bản cũ: cờ «mọi máy đã cập nhật» tự ghi đúng (máy chủ vẫn đọc cờ này), không còn công tắc bấm tay.
   root.caiLuuTuDong = () => luu('cai-td', async () => {
     const c = D.tuDong, enabled = $('td-bat').value === 'on';
     const ref = coll('duty_digests_gieogieo').doc('_automation_config'), goc = coll('duty_digests_gieogieo').doc('_automation');
@@ -261,8 +260,7 @@
     }
     const startDate = $('td-tu').value, tuoi = Date.parse(dkey(vnDate()) + 'T00:00:00+07:00') - Date.parse(startDate + 'T00:00:00+07:00');
     if (!Number.isFinite(tuoi) || tuoi < 0 || ((!c.enabled || startDate !== c.startDate) && tuoi > 31 * 86400000)) return toast('Chọn ngày trong 31 ngày gần nhất');
-    const mode = $('td-che').value, fleet20Confirmed = bat('Máy quầy đã cập nhật cho công việc tự động'), lowValueLimit = Number(String($('td-nguong').value).replace(/\D/g, '')) || 0;
-    if (mode === 'active' && !fleet20Confirmed) return toast('Cập nhật các máy quầy trước khi chạy thật');
+    const mode = $('td-che').value, fleet20Confirmed = true, lowValueLimit = Number(String($('td-nguong').value).replace(/\D/g, '')) || 0;
     const nguoi = id => { const e = D.nv.find(x => x.id === $(id).value); return { id: e?.id || '', name: e?.fullName || '' }; };
     const owners = { operations: nguoi('td-vh'), stock: nguoi('td-kho') }, backups = { operations: nguoi('td-vh2'), stock: nguoi('td-kho2') };
     if (!owners.operations.id || !owners.stock.id) return toast('Chọn người phụ trách vận hành và kho trước khi bật');
@@ -274,9 +272,8 @@
     toast('Đã lưu; bộ xử lý nền sẽ tiếp nhận');
   });
   root.caiLuuE2 = () => luu('cai-e2', async () => {
-    const enabled = $('e2-bat').value === 'on', mode = $('e2-che').value, fromDate = $('e2-tu').value, fleetConfirmed = bat('Máy quầy đã cập nhật cho cân lệch');
+    const enabled = $('e2-bat').value === 'on', mode = $('e2-che').value, fromDate = $('e2-tu').value, fleetConfirmed = true;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) return toast('Chọn ngày bắt đầu hợp lệ');
-    if (enabled && mode === 'active' && !fleetConfirmed) return toast('Cần cập nhật các máy quầy trước khi bật tự động');
     const ref = coll('duty_digests_gieogieo').doc('_engine2');
     await root.fstore.runTransaction(async t => {
       const s = await t.get(ref);

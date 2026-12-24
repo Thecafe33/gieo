@@ -34,7 +34,7 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Cả quán một kho (23/12): không còn quy tắc refill, tồn theo vị trí, vị trí kho.
 - Đếm đầu ca / cuối ca theo từng nguyên liệu.
 - Không bày «ngưỡng lệch khi đếm» của vỏ: POS mới không đọc số đó.
-- Chưa có: đối chiếu «đã dùng so với bill» (`varianceCheck`) — giữ giá trị cũ khi sửa.
+- Không làm (24/12): công tắc đối chiếu «đã dùng so với bill» (`varianceCheck`) — đếm ly và đếm tem của engine 3 đã đối chiếu với bill.
 
 ## Kho ▸ Ly
 
@@ -58,7 +58,7 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Lệch theo lô: mẻ 7 ngày ra lệch công thức từ 5% trở lên, chỉ xem và mở lô. Ngưỡng 5% là `LO_LECH_PCT` trong `ql_xl.v1.js`.
 - Lệch định mức: đề xuất đang chờ, áp dụng (ghi đè công thức, nhớ giá trị cũ) hoặc từ chối. «Tính đề xuất định mức từ các lần đếm» (30 / 60 / 90 ngày) dùng `thDoiChieu` của app cũ, lượng bán lấy thêm từ bill; không tự chạy, quản lý bấm mới tính.
 - Kết quả cân tự động: vụ Engine 2 trong 7 ngày, xem căn cứ. Chỉ đọc.
-- Chưa có: «đặt lại nền», xác nhận mọi máy đã cập nhật.
+- Engine 3 tự làm (24/12): mốc «lệch định mức» tự đặt lại khi định mức đổi (`duty.recipeSig`); không còn bước xác nhận mọi máy đã cập nhật (hệ mới không có máy bản cũ). Vụ bị phản đối quá 7 ngày máy chủ tự đóng khi bật «Công việc tự động».
 
 ## Món & ưu đãi
 - Món: sửa đúng nhánh quầy đang đọc (`menu_togo_gieogieo`, trống thì `menu_gieogieo`); giá M / L, nhóm, màu, khách tự chọn topping; công thức size M / L qua `saveRecipe` (có mốc lịch sử); xem lịch sử; xoá món. Không có nút «Đang bán» (dữ liệu cũ không có trường này).
@@ -66,7 +66,7 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 - Bao bì: bộ theo size, ngoại lệ theo món, quy tắc theo vật tư (kèm danh sách topping kích hoạt), túi & khay theo đơn (bảng số ly × đá chung / riêng), bảng thử số ly. Công thức túi ghép cặp đời cũ (`packaging_bagging_rules`) không nối: hệ mới bắt đầu bằng bảng.
   Các màn không có trong vỏ cũ (Theo vật tư, Bill ↔ Tem, tính đề xuất định mức, popup gợi ý bán): chủ dự án duyệt 23/12.
 - Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size), luật mời thêm, cặp món – topping, topping đẩy bán / loại trừ, hiệu quả 7 / 30 / 90 ngày, dựng lại bảng topping hay chọn (60 ngày). Chiến dịch: chủ dự án bỏ (23/12).
-  Chưa có trên bản mới: ngưỡng cảnh báo theo thói quen khách, số tem của gợi ý tem (quầy dùng mặc định của app cũ), dựng lại hồ sơ khách (hệ mới không dùng dữ liệu cũ).
+  Không làm (24/12, quầy dùng mặc định): ngưỡng cảnh báo theo thói quen khách, số tem của gợi ý tem, dựng lại hồ sơ khách (hệ mới không dùng dữ liệu cũ).
 
 ## Cài đặt
 - Cửa hàng: sửa tên / địa chỉ, đổi mã đăng nhập, ngừng / mở lại, thêm quán (cùng các bước app cũ), tiếp tục thiết lập, kiểm và đồng bộ danh mục.

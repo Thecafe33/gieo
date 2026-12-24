@@ -338,6 +338,26 @@ async function khoiTao(page, port) {
     await m.tat(); px.dong();
   }
 
+  // Mốc tự động: dấu định mức đổi khi lượng dùng bán thành phẩm đổi, không đổi vì chuyện khác.
+  {
+    const p = await may();
+    const r = await p.evaluate(async () => {
+      const ghi = (c, id, d) => st.collection(c).doc(id).set(d), dau = () => UnitEngine.duty.recipeSig('tc_moc');
+      await ghi('recipes_gieogieo', 'moc:1', { sizes: { M: [{ itemId: 'sua', qty: 100 }, { refType: 'prep', prepId: 'tc_moc', qty: 30 }] } });
+      await ghi('topping_recipes_gieogieo', 'moc_top', { batchInputs: [{ prepId: 'tc_moc', qty: 500 }], batchYield: 500, qtyPerServing: 30, yieldMode: 'weight' });
+      await ghi('recipes_gieogieo', 'moc:2', { sizes: { M: [{ refType: 'topping', toppingId: 'moc_top', qty: 1 }] } });
+      const a = await dau();
+      await ghi('recipes_gieogieo', 'moc:1', { sizes: { M: [{ refType: 'prep', prepId: 'tc_moc', qty: 30 }, { itemId: 'sua', qty: 120 }] } });
+      const doiThu = await dau();
+      await ghi('recipes_gieogieo', 'moc:2', { sizes: { M: [{ refType: 'topping', toppingId: 'moc_top', qty: 2 }] } });
+      const doiSoPhan = await dau();
+      await ghi('recipes_gieogieo', 'moc:1', { sizes: { M: [{ refType: 'prep', prepId: 'tc_moc', qty: 35 }] } });
+      return { a, doiThu, doiSoPhan, doiLuong: await dau() };
+    });
+    kiem('mốc tự động: đổi món khác nguyên liệu / đổi thứ tự dòng thì giữ mốc', r.a === r.doiThu, r);
+    kiem('mốc tự động: đổi số phần topping hoặc lượng dùng thì đặt mốc mới', r.doiSoPhan !== r.a && r.doiLuong !== r.doiSoPhan, r);
+  }
+
   await br.close(); web.close();
   console.log('\n' + dat + ' đạt, ' + loi + ' hỏng');
   process.exit(loi ? 1 : 0);

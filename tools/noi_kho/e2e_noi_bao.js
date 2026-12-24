@@ -48,7 +48,6 @@ const DU_LIEU = () => {
     prep_transactions_gieogieo: Object.assign(prepTx, { nay: { businessDate: HOM_NAY, prepId: 'pearl', prepName: 'Trân châu', type: 'CONSUMPTION', qty: -120, referenceId: 'bill_x', createdAt: gioTruoc(0.5) } }),
     stock_containers_gieogieo: { A: { itemId: 'tea', itemName: 'Trà', code: 'STA', status: 'open', baseQty: 1000, unitBase: 0, unit: 'g', labelPrinted: true, openedAt: '2026-12-21T01:00:00Z', openShelfLifeHours: 24000 } },
     prep_vessels_gieogieo: { v1: { name: 'Khay thử', variants: [{ id: 'a', label: 'Mặc định', tareG: 200 }] } },
-    duty_config_gieogieo: { current: { fleetCompliant: true } },
     duty_cases_gieogieo: {
       v1: { prepId: 'flan', prepName: 'Bánh flan', unit: 'cái', businessDate: ngayTruoc(2), status: 'auto', createdAt: gioTruoc(48), revision: 1, allocations: [{ employeeId: 'e1', qty: -3, value: 15000, basis: ['chia_theo_so_ban'] }] },
       cx: { prepId: 'pearl', prepName: 'Trân châu', unit: 'g', businessDate: ngayTruoc(1), status: 'pending_verify', createdAt: gioTruoc(20), allocations: [], variance: -100, value: -1000, book: 1500, revision: 0, interval: { from: gioTruoc(30), to: gioTruoc(20) } }
