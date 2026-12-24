@@ -165,6 +165,13 @@ const DU_LIEU = () => {
   const banSao = (await doc('stock_containers_gieogieo', 'C')).unitBase;
   kiem('04 · lần chốt sau ghi lại đúng bản sao tem', /chưa ghi được/.test(l1) && banSao === 990, { l1, banSao });
 
+  // Một đơn bán bình thường trước khi đóng ngày — dùng cho ca huỷ đơn ở cuối.
+  const idCu = await p.evaluate(async () => {
+    monDangChon = monOf('ts'); themMon('M'); await xongDon('Chuyển khoản', 0, { ma: 'GGTHU00' });
+    return (DON.find(x => x.ck === 'GGTHU00') || DON[0] || {}).id;
+  });
+  await cho(async () => (await bills()).some(x => x.bankOrderId === 'GGTHU00'));
+
   // ── 01 · màn thanh toán đang mở, máy khác đóng ngày ──
   const soBill = (await bills()).length;
   await p.evaluate(() => { monDangChon = monOf('ts'); themMon('M'); chonPT('cash'); });
@@ -181,6 +188,15 @@ const DU_LIEU = () => {
   await cho(async () => (await bills()).some(x => x.bankOrderId === 'GGTHU01'));
   const clH = await doc('daily_closings_gieogieo', HOM_NAY), bCk = (await bills()).find(x => x.bankOrderId === 'GGTHU01');
   kiem('01 · tiền đã về: vẫn lưu bill dạng bổ sung để đối soát', ck.x === true && !!bCk && bCk.backfilled === true && Object.values(clH.postCloseBills)[0].bank === 30000, [ck, bCk, clH.postCloseBills]);
+
+  // ── Đơn bán trước khi đóng ngày, thêm topping bằng chuyển khoản sau đó, rồi huỷ cả đơn ──
+  const truoc = Object.keys((await doc('daily_closings_gieogieo', HOM_NAY)).postCloseBills).length;
+  await p.evaluate(async id => { deId = id; veDe(); AD = { buoc: 3, ly: 0, tops: { tcd: 1 }, ht: 'CHUYỂN KHOẢN', dua: 5000 }; await xongAddon(); }, idCu);
+  const co = await cho(async () => Object.keys((await doc('daily_closings_gieogieo', HOM_NAY)).postCloseBills).length === truoc + 1);
+  kiem('topping CK sau đóng ngày: có khoản đối soát riêng', !!idCu && co, [idCu, (await doc('daily_closings_gieogieo', HOM_NAY)).postCloseBills]);
+  await p.evaluate(async id => { await NoiKho.huyBill(donOf(id), 'quản lý'); }, idCu);
+  const het = await cho(async () => Object.keys((await doc('daily_closings_gieogieo', HOM_NAY)).postCloseBills).length === truoc);
+  kiem('huỷ cả đơn: khoản đối soát của topping cũng được gỡ, khoản khác giữ nguyên', het, (await doc('daily_closings_gieogieo', HOM_NAY)).postCloseBills);
 
   console.log(dat + ' đạt, ' + loi + ' hỏng');
   await br.close(); web.close();

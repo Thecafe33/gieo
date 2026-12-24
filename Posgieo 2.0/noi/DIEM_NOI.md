@@ -135,7 +135,7 @@ Cầu nối nằm sẵn trong `engine3` (bản chép `gieo_engine2_pos_v5.js`); 
 - Màn kiểm kê không còn hiện lý do cân (POS đang chạy cũng không hiện).
 - «Cân trừ bì» ghi mã dụng cụ, mã bì; món ml quy theo tỷ trọng, không có tỷ trọng thì không có nút cân.
 - Đã thử với bộ xử lý nền thật (`functions/automation`) trên máy giả lập (24/12): lượt cân, chia hao hụt khi báo hết, tự đóng vụ phản đối quá 7 ngày — `e2e_noi_e2.js` (cần `ADMIN_SDK_DIR` có `firebase-admin`). Lần thử này lộ lỗi ở `functions/automation/engine.js` (bản đang phát hành cũng có): giao dịch engine trên máy chủ luôn bị Firestore từ chối. Đã sửa, chờ deploy Functions; máy chủ chỉ chạy quán trong `stores.json` (hiện `gg01`).
-- Còn lệch: đếm bán thành phẩm đơn vị ml vẫn ghi số gam làm số ml (POS cũ không cân món ml, cho gõ tay).
+- Đếm bán thành phẩm đơn vị ml: gõ tay theo ml như POS cũ (màn cân không quy gam cho món ml).
 
 ## Bổ sung bill thiếu (23/12)
 
@@ -167,7 +167,7 @@ Kiểm: `tools/noi_kho/e2e_noi_review3.js` (11) · ca lô hết hạn giữa lú
 - ~~**05** · Huỷ bill hoàn tồn quầy theo dấu đã lưu~~ — không còn tồn quầy.
 - **06** · Đơn chính đã huỷ mà topping chưa hoàn được: báo «đang chờ hoàn kho», không trả đơn về lịch sử, tự làm tiếp.
 
-Còn hở: topping bổ sung trả bằng chuyển khoản sau khi đã đóng ngày, rồi huỷ cả đơn, thì khoản đối soát của phần topping không tự gỡ.
+Đã vá (24/12): topping bổ sung trả bằng chuyển khoản sau khi đã đóng ngày, rồi huỷ cả đơn → khoản đối soát của phần topping được gỡ theo (`e2e_noi_review3.js`).
 
 
 ## Đếm ly (23/12)

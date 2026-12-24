@@ -245,8 +245,23 @@
     await (dangViec.get(id) || Promise.resolve()).catch(() => {});
     luuViec(id);
     if (don.bs.tru === 'before') { const x = await U.consume.voidBackfill(id); if (!x.ok) throw new Error('huỷ dòng giá vốn lỗi'); }
-    const ref = hoSoNgay(ngayKey(vnDate(don.bs.ngay))), cl = await ref.get();
+    await goKhoan(ngayKey(vnDate(don.bs.ngay)), id);
+  }
+  async function goKhoan(day, id) {
+    const ref = hoSoNgay(day), cl = await ref.get();
     if (cl.exists && ((cl.data() || {}).postCloseBills || {})[id]) await ref.update({ ['postCloseBills.' + id]: root.firebase.firestore.FieldValue.delete() });
+  }
+  // Topping chuyển khoản tới sau khi ngày đã chốt có khoản đối soát riêng (khoá = mã đơn + giờ thêm) → huỷ cả đơn thì gỡ theo.
+  async function goKhoanTopping(path) {
+    const id = path.split('/').pop(), o = (await han(db.ref(path).once('value'))).val() || {};
+    for (const x of Object.values(o.addons || {})) {
+      const luc = Date.parse(x.at);
+      if (x.method !== 'CHUYỂN KHOẢN' || !luc) continue;
+      const khoan = id + '_' + luc.toString(36);
+      luuViec(khoan);                                      // chưa kịp ghi thì bỏ việc, khỏi ghi lại sau khi đã gỡ
+      await (dangViec.get(khoan) || Promise.resolve()).catch(() => {});
+      await goKhoan(ngayKey(vnDate(luc)), khoan);
+    }
   }
   // manage / Quản lý chỉ tính lại một ngày đã qua khi có dấu pl_dirty. Lõi ghi một lượt từ gốc RT nên data_access
   // không tự thấy — bán bù, gửi muộn, xoá hay thêm topping vào bill ngày cũ phải ghi dấu ở đây.
@@ -313,6 +328,7 @@
     if (kq && kq.choHoan) theoDoiHoan(b.path, don.bill);
     if (kq && kq.choHoan) noDau(b.path);
     if (don.bs) goBoSung(b.path.split('/').pop(), don).catch(baoBoSung(don, 'việc gỡ khoản bổ sung'));
+    goKhoanTopping(b.path).catch(baoBoSung(don, 'việc gỡ khoản topping bổ sung'));
     return kq;
   };
 
