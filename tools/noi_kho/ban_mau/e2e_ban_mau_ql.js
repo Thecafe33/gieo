@@ -6,7 +6,7 @@ let loi = 0;
 const kiem = (t, d, x) => { console.log((d ? '  ✓ ' : '  ✗ ') + t + (d ? '' : ' → ' + JSON.stringify(x === undefined ? null : x).slice(0, 700))); if (!d) loi++; };
 const ngu = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const br = await chromium.launch(), c = await br.newContext({ viewport: { width: 412, height: 880 }, deviceScaleFactor: process.env.ANH_DIR ? 2 : 1 }), mang = [];
+  const br = await chromium.launch(), c = await br.newContext({ viewport: { width: 412, height: 880 }, hasTouch: true, deviceScaleFactor: process.env.ANH_DIR ? 2 : 1 }), mang = [];
   await c.route(/^(https?|wss?):/, r => { mang.push(r.request().url()); r.abort(); });
   const trang = await c.newPage();
   trang.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
@@ -27,6 +27,11 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await man('kho', "khoTab='xl'"); kiem('Cần xử lý: đủ các nhóm việc', await cho(async () => { const t = await chu(); return ['Chờ duyệt', 'Lệch tem', 'Vụ lệch', 'Việc chưa có người nhận', 'Lệch theo lô', 'Lệch định mức'].every(x => t.includes(x)); }), await chu()); await chup('can_xu_ly');
   await man('kho', "khoTab='dm'"); await chup('kho');
 
+  // Thanh dưới: chạm thật nhiều lượt, kể cả bấm dồn; nút không bị thay mới dưới ngón tay
+  const thanh = async i => { const v = await E(i => { const r = $('duoi').children[i].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, i); await trang.touchscreen.tap(...v); };
+  await E(() => { window.__nut = $('duoi').children[1]; }); const dung = [];
+  for (const i of [1, 2, 0, 1, 0, 2, 1]) { await thanh(i); await ngu(60); dung.push(await E(i => man === ['po', 'kho', 'mon'][i] && $('duoi').querySelectorAll('.on').length === 1 && $('duoi').children[i].classList.contains('on'), i)); }
+  kiem('thanh dưới: bấm lượt nào ăn lượt đó', dung.every(Boolean) && await E(() => __nut === $('duoi').children[1]), dung);
   // Duyệt phiếu kiểm và đổi giá món ở Quản lý
   await man('kho', "khoTab='xl';moSan.v_kk=true"); await ngu(300);
   await E(() => [...document.querySelectorAll('#noi button')].find(b => b.textContent.trim() === 'Xem & duyệt').click()); await ngu(300);

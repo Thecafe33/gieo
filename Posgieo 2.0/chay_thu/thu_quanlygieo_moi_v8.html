@@ -592,7 +592,8 @@ const nutMuc=([k,i,t],so)=>`<button class="muc ${k===man?'on':''}" style="--navc
 function ve(giuCho){
   const y=scrollY,n=soViec();
   $('ds-muc').innerHTML=MUC.map(m=>nutMuc(m,m[0]==='kho'?n:0)).join('')+`<div class="cuoi">${nutMuc(['cai','rang','Cài đặt'])}</div>`;
-  $('duoi').innerHTML=MUC.map(([k,i,t])=>`<button class="${k===man?'on':''}" style="--navc:${MAU_MUC[k]}" onclick="moTrang('${k}')">${ico(i)}<span>${t}</span></button>`).join('');
+  if(!$('duoi').firstChild)$('duoi').innerHTML=MUC.map(([k,i,t])=>`<button style="--navc:${MAU_MUC[k]}" onclick="moTrang('${k}')">${ico(i)}<span>${t}</span></button>`).join('');
+  MUC.forEach(([k],i)=>$('duoi').children[i].classList.toggle('on',k===man));
   document.querySelector('.nut-rang').innerHTML=ico('rang');
   $('quan-dau').innerHTML=[[-1,'Tất cả','∗','#0c3f79'],...QUAN.map((q,i)=>[i,q[0],i<9?'0'+(i+1):i+1,['#a36a08','#794cc5','#137f74','#c15a25'][i%4]])].map(([i,t,k,m])=>`<button class="${i===quan?'on':''}" style="--t:${m}" aria-pressed="${i===quan}" onclick="quan=${i};dong();ve(true)"><i>${k}</i>${t}</button>`).join('');
   $('vet').textContent=TUA[man];

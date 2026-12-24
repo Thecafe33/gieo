@@ -24,14 +24,22 @@ button small{display:block;color:#61636a;font-size:14px}
   const KHOA = 'gieo_mau_app', DAU = 'gieo_ban_mau:';
   const tam = () => { try { return new Map(JSON.parse(name.startsWith(DAU) ? name.slice(DAU.length) : '[]')); } catch (e) { return new Map(); } };
   const doc = () => { try { return localStorage.getItem(KHOA); } catch (e) { return tam().get(KHOA); } };
-  const mo = app => { const t = JSON.parse(document.getElementById('app-' + app).textContent); document.open(); document.write(t); document.close(); };
+  // Thay ruột trang rồi chạy lần lượt từng mã, không dùng document.write (nơi xem trước hay cài thêm mã riêng, document.open xoá mất).
+  const mo = app => {
+    const t = new DOMParser().parseFromString(JSON.parse(document.getElementById('app-' + app).textContent), 'text/html'), G = document.documentElement;
+    [...t.documentElement.attributes].forEach(a => G.setAttribute(a.name, a.value));
+    [...t.body.attributes].forEach(a => document.body.setAttribute(a.name, a.value));
+    document.head.replaceChildren(...t.head.childNodes); document.body.replaceChildren(...t.body.childNodes);
+    document.querySelectorAll('script').forEach(s => { const n = document.createElement('script'); [...s.attributes].forEach(a => n.setAttribute(a.name, a.value)); n.textContent = s.textContent; s.replaceWith(n); });
+    document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+  };
   window.MAU_SANG = true;                                // khung.js thấy thì hiện nút đổi app (FB_MAU.sang)
   document.querySelectorAll('[data-app]').forEach(b => { b.onclick = () => {
     try { localStorage.setItem(KHOA, b.dataset.app); } catch (e) { name = DAU + JSON.stringify([...tam().set(KHOA, b.dataset.app)]); }
     mo(b.dataset.app);
   }; });
   const chon = doc();
-  if (chon === 'quay' || chon === 'ql') addEventListener('DOMContentLoaded', () => mo(chon));
+  if (chon === 'quay' || chon === 'ql') addEventListener('load', () => mo(chon), { once: true });
 })();
 </script>
 </body>
