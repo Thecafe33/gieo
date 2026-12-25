@@ -8,6 +8,31 @@
   const p2 = n => String(n).padStart(2, '0');
   const app = () => !!window.AndroidPrinter;
   let In = null, P = null, T = null, suaCuoi = false, btDs = null, dangBill = false;
+  // Quét nối tiếp (chủ dự án chốt 25/12): vừa nhận một mã mà còn mã phải quét thì máy quét tự mở lại; bấm quay lại là dừng.
+  // Màn quét của Google che hết thông báo → mã bị từ chối thì DỪNG để nhân viên đọc được vì sao.
+  //   quet()  mở máy quét · nhan(kq) chạy đúng hàm cũ, trả true nếu vừa nhận mã VÀ còn mã phải quét · conO() còn ở đúng màn
+  const NGHI = 1000;           // đủ để thấy «đã quét» và đưa máy sang tem kế
+  let soLuot = 0, lucBam = 0;
+  N.quetNoi = async function ({ quet, nhan, conO, bao }) {
+    if (Date.now() - lucBam < 400) return;        // bấm đúp không mở hai máy quét
+    lucBam = Date.now();
+    let cu = '', lap = 0;
+    for (;;) {
+      let luot, tiep = false;
+      try {
+        const viec = quet();
+        luot = soLuot;          // số của đúng lượt này (ghi ngay lúc mở)
+        const r = await viec;
+        const ma = r.ok ? String(r.code || '').trim().toUpperCase() : '';
+        // Máy mở lại khi còn đang chĩa vào tem cũ sẽ đọc lại đúng mã đó — bỏ qua, mở lại (tối đa 2 lần).
+        if (ma && ma === cu) { if (++lap <= 2) { bao('Mã ' + ma.replace(/[<>&]/g, '') + ' vừa quét — đưa sang mã kế'); tiep = true; } }
+        else if (await nhan(r)) { cu = ma; lap = 0; tiep = true; }
+      } catch (e) { console.error(e); bao('Chưa lưu được: ' + String(e.message || e.code || e).replace(/[<>&]/g, '')); }
+      if (!tiep) return;
+      await new Promise(ok => setTimeout(ok, NGHI));
+      if (luot !== soLuot || !conO()) return;      // đã bấm quét việc khác, hoặc rời màn
+    }
+  };
   // Tin của hàm in cũ là chữ thường (có thể kèm biểu tượng) — bỏ biểu tượng, escape trước khi hiện.
   const bao = m => toast(esc(String(m).replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}]/gu, '').trim()));
 
@@ -278,6 +303,8 @@
     In = window.PosIn({ fstore: N.st, db: N.db, vnDate: window.PosGoc.vnDate, toast: bao, firebase: window.firebase, UnitEngine: window.UnitEngine,
       quan: N.quan, doi, posDateKey: () => window.PosGoc.vnDate().toISOString().split('T')[0],
       nguoiTrongCa: () => (typeof CIN !== 'undefined' ? CIN.map(c => c.ten).filter(Boolean) : []) });
+    const moQuet = In.posScan;
+    In.posScan = () => { soLuot++; return moQuet(); };
     P = In.POSPrinter; T = In.POSTemPrinter; N.in = In; theoDoiTem();
     IN.tem.ds = []; IN.tem.chon = null;
     In.syncPrinterLayoutFromCloud();

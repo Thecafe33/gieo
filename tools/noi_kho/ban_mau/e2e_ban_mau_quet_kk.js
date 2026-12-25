@@ -58,6 +58,24 @@ const kiem = (ten, dung, ct) => { if (!dung) loi++; console.log((dung ? 'ĐẠT 
   kiem('xác nhận tay: ghi rõ lý do', /chọn tay: Máy quét lỗi/.test(o.chu) && o.can, o);
   await chup('kk_da_xac_nhan');
 
+  // Quét nối tiếp: món có hai mã đang mở thì quét xong mã đầu, máy tự mở lại cho mã thứ hai.
+  await E(() => document.querySelector('#ca-cuon [data-the] [data-bo]').click()); await ngu(300);   // vẽ lại thẻ về ô chờ
+  const hai = await E(async i => {
+    const l = NoiKho.kiemKe.lines[i], u0 = l.units[0];
+    NoiKho.kiemKe.lines[i].units.push({ ...u0, id: 'gia2', code: 'GIA-2' });
+    const hang = [u0.code, 'GIA-2']; let lan = 0; const cu = window.AndroidScanner;
+    window.AndroidScanner = { getScannerVersion: () => 1, scan: id => { lan++; setTimeout(() => window.__androidScanResult({ id, ok: true, code: hang.shift() || 'THUA', format: 'QR_CODE' }), 50); } };
+    document.querySelector('#ca-cuon [data-the] [data-quet]').click();
+    await new Promise(ok => setTimeout(ok, 3500));
+    const ra = { lan, tt: l.units.map(u => u.state + ':' + u.confirmVia) };
+    l.units.pop(); window.AndroidScanner = cu;
+    return ra;
+  }, d.i);
+  kiem('hai mã một món: bấm một lần, quét được cả hai rồi dừng', hai.lan === 2 && hai.tt.join() === 'confirmed:scan,confirmed:scan', hai);
+  await E(() => document.querySelector('#ca-cuon [data-the] [data-bo]').click()); await ngu(200);
+  await E(() => document.querySelector('#ca-cuon [data-the] [data-tay]').click()); await ngu(200);
+  await E(() => { const r = document.querySelectorAll('#ca-cuon [data-the] .dem-l .kk-lydo input'); r[2].checked = true; document.querySelector('#ca-cuon [data-the] [data-cam]').click(); }); await ngu(200);
+
   // Cân / nhập cho mọi mã rồi nộp: mã đầu chọn tay, các mã còn lại quét.
   for (let n = 0; n < 30; n++) {
     const ma = await E(() => { const b = document.querySelector('#ca-cuon [data-quet]'); if (!b) return null; const [i, j] = b.dataset.quet.split('_').map(Number); window.__ma = NoiKho.kiemKe.lines[i].units[j].code; b.click(); return window.__ma; });

@@ -117,3 +117,4 @@ Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_luat.js`, `e2e_ban_mau_quet_kk.js`.
 
 - [x] Tem lô bán thành phẩm có mã QR (25/12). Quét ở màn Hao hụt nhảy đúng lô cần huỷ.
 - [x] Đếm BTP cuối ca / huỷ lô **chưa bắt buộc** quét mã — chọn lô bằng tay vẫn được (chủ dự án chốt 25/12).
+- [x] Quét nối tiếp (25/12): còn mã phải quét thì máy quét tự mở lại — cổng nguyên liệu nguyên, cân đầu / cuối ca, kiểm kê kho.

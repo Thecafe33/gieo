@@ -783,6 +783,7 @@
   });
 
   // Màn kiểm kê có món cân theo từng mã đang mở (engine ghi phần lệch). Đầu ca chỉ dùng khi Engine 2 giao dòng cân.
+  let kqSan = null;          // kết quả vừa quét (quét nối tiếp) — đưa cho hàm cũ, không mở máy lần hai
   let kkXet = null, kkVe = null;   // kkVe: vẽ lại thẻ một món (các hàm quét / chọn mã gọi)
   async function kiemKeCuoi() {
     if (await L.canDem('dong')) return lyCuoi(() => kiemKeCuoi());
@@ -834,6 +835,24 @@
         : l.needReload || l.units.some(u => u.gone || (u.state !== 'missing' && !(u.state === 'confirmed' && u.weighed !== null))));
     };
     const cap = k => k.split('_').map(Number);
+    // Quét xác nhận mã trước khi cân: món còn mã chờ quét thì máy quét tự mở lại.
+    const conCho = l => l.units.findIndex(u => u.state === 'pending' && !u.pickingManual && !u.gone);
+    const daXacNhan = l => l.units.filter(u => u.state === 'confirmed').length;
+    const quetCan = (i, j) => {
+      const l = lines[i];
+      const nhan = async r => {
+        const k = r.ok ? l.units.findIndex(u => String(u.code || '').toUpperCase() === String(r.code || '').trim().toUpperCase()) : -1;
+        const truoc = daXacNhan(l);
+        kqSan = r;
+        const viec = P.shiftWeighScanPOS(i, k >= 0 ? k : j);      // hàm này gọi máy quét ngay dòng đầu — nhận kqSan
+        kqSan = null;
+        await viec;
+        return daXacNhan(l) > truoc && conCho(l) >= 0;
+      };
+      if (!N.in || !N.quetNoi) return void chay(() => P.shiftWeighScanPOS(i, j))();
+      return N.quetNoi({ quet: () => N.in.posScan(), nhan, bao: m => toast(esc(m)),
+        conO: () => { const t = $('ca-cuon').querySelector(`[data-the="${i}"]`); return !!(t && t.getClientRects().length); } });
+    };
     const noiThe = the => {
       const nut = (ten, ham) => the.querySelectorAll(`[data-${ten}]`).forEach(n => { n.onclick = () => ham(...cap(n.dataset[ten])); });
       the.querySelectorAll('input[data-u]').forEach(o => { o.addEventListener('input', () => {
@@ -849,7 +868,7 @@
           o.value = g; o.dispatchEvent(new Event('input')); u.weighings = lan.map(x => ({ ...x })); veCanMa(khung); } });
       };
       the.querySelectorAll('[data-oi]').forEach(veCanMa);
-      nut('quet', chay((i, j) => P.shiftWeighScanPOS(i, j)));
+      nut('quet', quetCan);
       nut('tay', (i, j) => P.shiftWeighPickManualPOS(i, j, true));
       nut('lai', (i, j) => P.shiftWeighPickManualPOS(i, j, false));
       nut('cam', (i, j) => P.shiftWeighManualConfirmPOS(i, j));
@@ -1253,7 +1272,7 @@
       await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL(ten, GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
     U = window.UnitEngine; F = N.st;
     P = window.PosCa({ inTem: () => N.in && N.in.POSTemPrinter, fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items),
-      veMa: i => kkVe && kkVe(i), quet: () => N.in ? N.in.posScan() : Promise.resolve({ ok: false, code: '', error: 'no-scanner' }),
+      veMa: i => kkVe && kkVe(i), quet: () => kqSan ? Promise.resolve(kqSan) : N.in ? N.in.posScan() : Promise.resolve({ ok: false, code: '', error: 'no-scanner' }),
       tuBao: (m, tieu, them) => { toast(esc(String(m)) + ' — hệ thống đã tự báo Quản lý'); N.baoQuanLy(tieu || m, m, them); } });
     L = window.NoiLy;
     L.gan({ F, U, ngay, nowIso, sach,

@@ -314,6 +314,34 @@
       window.posScan = async () => r;                       // đã quét rồi: đưa đúng kết quả cho hàm cũ, không mở máy quét lần hai
       try { await quetNlGoc(); } finally { window.posScan = that; }
     };
+    // ── Quét nối tiếp: cổng nguyên liệu nguyên trước khi nấu, và kiểm kê ───
+    const hienRo = el => !!(el && el.getClientRects().length && (!window.frameElement || window.frameElement.getClientRects().length));
+    const chay1 = (f, r) => {                    // đã quét rồi: đưa đúng kết quả cho hàm cũ, không mở máy quét lần hai
+      const that = window.posScan; window.posScan = async () => r;
+      try { return f(); } finally { window.posScan = that; }
+    };
+    const noiTiep = (nhan, conO) => N.quetNoi ? N.quetNoi({ quet: () => posScan(), nhan, conO, bao: m => toast(m) }) : posScan().then(nhan);
+    const nauGoc = window.prepStartGateScan;
+    const thieu = () => prepStartScanState ? prepStartScanState.requirements.filter(x => x.scannedIds.length < x.required) : [];
+    const daQuet = () => prepStartScanState ? prepStartScanState.requirements.reduce((a, x) => a + x.scannedIds.length, 0) : 0;
+    window.prepStartGateScan = itemId => noiTiep(async r => {
+      const con = thieu();
+      if (!con.length) return false;
+      // Cầm gói nào quét gói đó: mã thuộc nguyên liệu nào còn thiếu thì ghi vào đúng dòng đó.
+      const c = r.ok ? await UnitEngine.codes.find(r.code) : null;
+      const dong = con.find(x => c && x.itemId === c.itemId) || con.find(x => x.itemId === itemId) || con[0];
+      const truoc = daQuet();
+      await chay1(() => nauGoc(dong.itemId), r);
+      return daQuet() > truoc && thieu().length > 0;        // đủ mã thì hàm cũ đã tự bắt đầu nấu
+    }, () => thieu().length > 0 && hienRo(document.querySelector('[onclick^="prepStartGateScan"]')));
+    const kkGoc = window.stockCountScan;
+    window.stockCountScan = () => noiTiep(async r => {
+      const truoc = stockCountState.scannedLog.length, xet = stockCountState.inMismatchReview;
+      await chay1(kkGoc, r);
+      if (!(stockCountState.scannedLog.length > truoc)) return false;
+      // Đếm mù: không để lộ còn bao nhiêu mã → cứ mở lại tới khi bấm quay lại. Màn «Kiểm tra lại» đã liệt kê mã thiếu → hết thì thôi.
+      return !xet || (stockCountState.inMismatchReview && stockCountState.mismatches.length > 0);
+    }, () => hienRo(document.getElementById('stockCountBody')));
     const veHuyBtpGoc = window.renderPrepWasteForm;
     window.renderPrepWasteForm = () => `<div class="hh-tiles" style="grid-template-columns:1fr">${_hhTile('quetLoHuy()', 'Quét mã lô', 'Tem trên khay, hũ', true, HH_QR_SVG)}</div>` + veHuyBtpGoc();
     let suKienDoLy = null;

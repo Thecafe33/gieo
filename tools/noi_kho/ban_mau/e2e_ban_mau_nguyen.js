@@ -163,6 +163,7 @@ const TEP = {
   await moNau();
   await w(`prepBatchSelect('p1'); 1`); await ngu(500); await w('prepBatchSetRatio(2); 1'); await ngu(300); await oKy(); await w('startPrepBatchGate(); 1'); await ngu(1500); await pin();
   await quetDong('KIT giả', kit);
+  await p.evaluate(() => { const n = document.querySelector('#mau-quet [data-v]'); n && n.click(); }); await ngu(300);   // máy quét đã tự mở cho mã thứ hai → bấm quay lại
   await w('cancelPrepStartGate(); 1'); await ngu(1800); await pin();
   kiem('huỷ lúc đang quét dở: chưa mã nào bị trừ, không có mẻ', (await me()).length === 0 && (await tem('KIT giả')).filter(x => x.endsWith(':sealed')).length === 2 && (await ton('KIT giả')) === 2, [(await me()).length, await tem('KIT giả'), await ton('KIT giả')]);
 
