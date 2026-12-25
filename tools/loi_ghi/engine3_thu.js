@@ -470,6 +470,45 @@ async function khoiTao(page, port) {
     kiem('dự báo: máy sau dùng lại bản đã lưu', JSON.stringify(r2) === '{"tc":{"10":80}}', r2);
   }
 
+  // ── Huỷ lô BTP lúc mất hồi đáp: ghi đúng một lần, không báo nhầm «máy khác vừa dùng bớt» ──
+  {
+    const lan = { fullName: 'Lan', id: 'l' };
+    const huyLo = (p, qty, con) => p.evaluate(async ([qty, con, staffEmp]) => { try { await UnitEngine.prep.discardByLots({ id: 'tc', name: 'Trân châu', unit: 'g' }, { qty, lines: [{ batchId: 'L', batchCode: 'M4', qty, con }], reason: 'đổ', totalCost: 0, ingredientBreakdown: [], weighings: {}, staffEmp }); return 'xong'; } catch (e) { return 'lỗi: ' + e.message; } }, [qty, con, lan]);
+    const xem = async p => ({ rt: (await kho('tc')).L?.unitBase ?? null, ...await p.evaluate(async () => ({ lo: (await doc('prep_batches_gieogieo/L')).qtyRemaining, ton: (await doc('prep_items_gieogieo/tc')).currentStock, dong: (await coll('prep_transactions_gieogieo')).filter(x => x.type === 'WASTE').length })) });
+    const bay = async port => { await nap({ tc: { L: tem(500, 4) } }); const p = await may(port); await p.evaluate(async () => { await st.doc('prep_items_gieogieo/tc').update({ currentStock: 500 }); await st.doc('prep_batches_gieogieo/L').update({ qtyRemaining: 500 }); }); return p; };
+    const DS = /documents:(commit|batchGet|runQuery)|\/Listen\//;
+    // Máy chủ đã ghi nhưng hồi đáp không về; `matHan`: sau đó mất mạng luôn cho tới khi gọi noi()
+    const matHoiDap = async (p, matHan) => { let da = false, mat = false;
+      await p.route(DS, async r => { if (mat) return r.abort(); if (!da && /:commit/.test(r.request().url())) { da = true; if (matHan) mat = true; await r.fetch(); return r.abort(); } return r.continue(); });
+      return async () => { await p.unroute(DS); }; };
+    const dung = (x, con) => x.rt === (con || null) && x.lo === con && x.ton === con && x.dong === 1;
+    {
+      const p = await bay(); await matHoiDap(p); const kq = await huyLo(p, 200, 500), x = await xem(p);
+      kiem('huỷ lô, mất hồi đáp: báo xong, trừ một lần, máy bán khớp sổ', kq === 'xong' && dung(x, 300), { kq, x });
+    }
+    {
+      const p = await bay(); await matHoiDap(p); const kq = await huyLo(p, 500, 500), x = await xem(p);
+      kiem('bỏ hết lô, mất hồi đáp: báo xong, lô rời khỏi máy bán', kq === 'xong' && dung(x, 0), { kq, x });
+    }
+    {
+      const p = await bay(), noi = await matHoiDap(p, true); const l1 = await huyLo(p, 200, 500); await noi(); const l2 = await huyLo(p, 200, 500), x = await xem(p);
+      kiem('mất mạng ngay sau khi ghi, bấm lại: báo xong, vẫn chỉ trừ một lần', /^lỗi/.test(l1) && l2 === 'xong' && dung(x, 300), { l1, l2, x });
+      const l3 = await huyLo(p, 200, 300), y = await xem(p);
+      kiem('huỷ thêm lượt mới cùng số: là lượt riêng, trừ tiếp', l3 === 'xong' && y.lo === 100 && y.rt === 100 && y.dong === 2, { l3, y });
+    }
+    {
+      const px = proxy(EMU); await px.nghe(); const p = await bay(px.port); await p.evaluate(() => { db.ref('active_units_gieogieo/tc').on('value', () => {}); }); await ngu(500);
+      px.chanVe = true; const cho = huyLo(p, 200, 500);
+      for (let i = 0; i < 60 && (await kho('tc')).L.unitBase !== 300; i++) await ngu(100);
+      px.ngat(); await ngu(200); px.noi(); const kq = await Promise.race([cho, ngu(20000).then(() => 'treo')]), x = await xem(p);
+      kiem('mất hồi đáp ở kho bán: thử lại không trừ lần hai, tồn khớp', kq === 'xong' && dung(x, 300), { kq, x }); px.dong();
+    }
+    {
+      const p = await bay(); await p.evaluate(() => st.doc('prep_batches_gieogieo/L').update({ qtyRemaining: 100, unitBase: 100 })); const kq = await huyLo(p, 200, 500), x = await xem(p);
+      kiem('máy khác dùng bớt thật: vẫn chặn, không ghi gì', /máy khác vừa dùng bớt/.test(kq) && x.dong === 0 && x.rt === 500 && x.lo === 100, { kq, x });
+    }
+  }
+
   await br.close(); web.close();
   console.log('\n' + dat + ' đạt, ' + loi + ' hỏng');
   process.exit(loi ? 1 : 0);

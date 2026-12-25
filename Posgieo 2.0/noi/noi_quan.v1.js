@@ -13,7 +13,7 @@
     const g = N.quan; if (!g) return;
     const ma = g.storeId.toUpperCase();
     document.querySelectorAll('.p-logo small').forEach(e => { e.textContent = ma; });
-    const s = document.querySelector('.mc2-tren span:last-child'); if (s) s.textContent = ma;
+    const s = document.querySelector('.mc2-tren span:last-child'); if (s && s.textContent !== ma) s.textContent = ma;
     const c = $('c-loi'); if (c) c.textContent = c.textContent.replace(/GG\d\d/, ma);
   }
   const moChaoGoc = window.moChao;
@@ -23,7 +23,8 @@
     const r = veSdbGoc.apply(this, a);
     veQuan();
     const k = document.querySelector('.mc2-kinh');
-    if (k) k.lastChild.textContent = CIN.length ? CIN.map(c => c.ten).join(', ') : sach(N.quan && N.quan.name) || 'Chưa ai check-in';
+    const ai = CIN.length ? CIN.map(c => c.ten).join(', ') : sach(N.quan && N.quan.name) || 'Chưa ai check-in';
+    if (k && k.lastChild.textContent !== ai) k.lastChild.textContent = ai;
     return r;
   };
 

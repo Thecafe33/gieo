@@ -94,8 +94,8 @@
       nghe(st.collection('prep_items_gieogieo'), r => { PREP_ITEMS_CACHE_POS = r.sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'vi')); })
     ]);
     PREP_VESSELS_CACHE_POS = [];
-    PREP_BATCHES_CACHE_POS = [];
-    await ensurePrepVesselsPOS(true);
+    PREP_BATCHES_CACHE_POS = []; WASTE_REASONS_CACHE = [];   // danh sách lý do mẫu của vỏ: bỏ, đọc danh sách Quản lý khai
+    await Promise.all([ensurePrepVesselsPOS(true), ensureOriginalPacksPOS(true)]);     // biết món nào cân được trước khi vào màn (món cân được thì không có ô gõ tay)
     await loadPrepBatchesPOS();
 
     for (const t of CHAN) if (window[t] === chua) window[t] = gocVo[t];
@@ -246,14 +246,43 @@
       if (!byId('ktxDiscardAck').checked) return toast('Xác nhận đúng mã trước khi huỷ');
       const lyDo = reasonFor('ktx'); if (!lyDo) return;
       const who = await nguoi('ktxStaff'); if (!who) return;
+      const chu = chuLyDo('ktx');
       await N.huyMa(c.id, lyDo, who, { taiKho: byId('ktxLoc')?.value === 'store' });
-      wasteDone('item');
+      wasteDone('item'); daGhi([['Đã huỷ', (c.itemName || '') + ' · mã ' + (c.code || c.id)], ['Lý do', chu], ['Người ghi', who.fullName]]);
     });
     submitFoundLostContainer = motLan(async id => {
       const who = await nguoi('foundLostStaff'); if (!who) return;
       await N.timLai(id, who);
       toast('Đã khôi phục ' + carton(id).code); openStockCountScreen();
     });
+    // Ghi hao hụt xong: hộp «Đã ghi» của vỏ nói rõ đã ghi gì, đứng yên tới khi bấm «Xong». Thiếu lý do thì ghi đỏ ngay dưới ô.
+    const chuLyDo = pre => { const s = byId(pre + 'ReasonSelect'); return s && s.value !== '__other__' ? s.selectedOptions[0].textContent.trim() : (byId(pre + 'Reason') || {}).value || ''; };
+    const thieuLyDo = pre => {
+      const s = byId(pre + 'ReasonSelect'), o = s && s.value !== '__other__' ? s : byId(pre + 'Reason'); if (!o) return;
+      const cho = o.closest('.hh-sel') || o; let l = cho.nextElementSibling;
+      if (!l || !l.classList.contains('thieu-ly')) {
+        l = document.createElement('div'); l.className = 'thieu-ly'; l.style.cssText = 'color:#e0313b;font-size:13px;margin:6px 8px 0'; cho.after(l);
+        for (const x of [s, byId(pre + 'Reason')]) if (x) x.addEventListener('input', () => { l.textContent = ''; });
+      }
+      l.textContent = 'Phải ghi lý do'; cho.scrollIntoView({ block: 'center' });
+    };
+    const luc = () => { const d = new Date(Date.now() + 7 * 3600000).toISOString(); return d.slice(11, 16); };
+    const daGhi = dong => N.daGhi ? N.daGhi('Đã ghi hao hụt', [...dong, ['Lúc', luc()]]) : toast('Đã ghi hao hụt');
+    // Hàm của vỏ trả về mã lý do (và hỏng khi quán chưa khai lý do nào) → trả đúng chữ như POS đang chạy ghi sổ.
+    reasonFor = pre => { const v = chuLyDo(pre).trim(); if (!v) { thieuLyDo(pre); toast('Phải ghi lý do'); } return v; };
+    wasteDone = target => {
+      if (target !== 'item') return void showScreen('khoScreen');
+      Object.assign(khoTxState, { scannedContainer: null, ntw: null, ntwFilter: '' }); refreshItems(); renderKhoTxForm();
+    };
+    // Hàm nguyên văn của POS chỉ báo bằng thông báo nhanh: đón câu «✅ …» để đưa vào hộp «Đã ghi».
+    const donKq = (f, pre) => async (...a) => {
+      const goc = window.toast, ly = chuLyDo(pre), kq = [];
+      window.toast = m => { m = String(m); if (m.startsWith('✅')) return void kq.push(m.replace(/^✅\s*(Đã ghi (hao hụt|huỷ) )?/, '')); if (/lý do/.test(m)) thieuLyDo(pre); goc(m); };
+      try { await f(...a); } finally { window.toast = goc; }
+      if (kq.length) daGhi([['Đã huỷ', kq[0].split(' — ')[0]], ['Thiệt hại', ((kq[0].split(' — thiệt hại ')[1]) || '')], ['Lý do', ly]]);
+    };
+    submitNoTemWaste = donKq(submitNoTemWaste, 'ntw');
+    submitPrepWaste = donKq(submitPrepWaste, 'pw');
     let suKienDoLy = null;
     submitDrinkWaste = motLan(async () => {
       const sl = byId('dwQty').valueAsNumber;
@@ -262,12 +291,13 @@
       const who = await nguoi('dwStaff'); if (!who) return;
       const mon = _drinkWasteMenu().find(m => m.id === khoTxState.drinkId);
       const tops = Object.entries(khoTxState.drinkToppings || {}).map(([id, sl2]) => ({ id, name: (TOPPINGS.find(t => t.id === id) || {}).name || id, qty: Number(sl2) || 1 }));
+      const chu = chuLyDo('dw'), dong = [['Đã đổ', sl + ' ly ' + mon.name + (khoTxState.drinkSize && khoTxState.drinkSize !== '-' ? ' ' + khoTxState.drinkSize : '')], ['Topping', tops.map(t => t.name + (t.qty > 1 ? ' ×' + t.qty : '')).join(', ')], ['Lý do', chu], ['Người ghi', who.fullName]];
       const khoa = JSON.stringify([mon.id, khoTxState.drinkSize, sl, tops, lyDo]);
       try {
         await N.huyDoUong({ mon: mon.id, ten: mon.name, size: khoTxState.drinkSize, sl, tops, khongLy: !!khoTxState.drinkNoCup, lyDo, nv: who,
           suKien: suKienDoLy && suKienDoLy.khoa === khoa ? suKienDoLy.id : undefined });
       } catch (e) { if (e.suKien) suKienDoLy = { khoa, id: e.suKien }; throw e; }
-      suKienDoLy = null; wasteDone('drink');
+      suKienDoLy = null; wasteDone('drink'); daGhi(dong);
     });
 
     // Bản giả lập chưa nối kho ảnh: báo rõ thay vì lặng lẽ bỏ ảnh phiếu nhận.

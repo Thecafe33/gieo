@@ -48,13 +48,13 @@ doi('  kc(2)\n', '  kc(5)\n');
 bo('<div class="pp thap an" id="o-lydo">', '<div class="pp ');
 bo('function moLyDo(){', 'function ', '');
 
-// ── Phí bán qua App chỉnh được trên máy (trước: cứng 10%) ──
-doi("const giamApp=()=>app?Math.round(tamTinh()*0.1):0;", "const phiApp=()=>{try{const x=JSON.parse(localStorage.getItem('appFeeSettings_gieogieo'));const p=x?Number(x.feePct):10;return p>=0&&p<=100?p:10}catch(e){return 10}};const giamApp=()=>app?Math.round(tamTinh()*phiApp()/100):0;");
+// ── Bán qua App: bật / tắt và % phí đặt ở Quản lý (noi_menu đổ vào APP_SAN); chưa bật thì quầy không hiện ──
+doi("const giamApp=()=>app?Math.round(tamTinh()*0.1):0;", "let APP_SAN={};const phiApp=()=>{const p=Number(APP_SAN.feePct);return p>0&&p<=100?p:10};const giamApp=()=>app?Math.round(tamTinh()*phiApp()/100):0;");
 doi("giamApp()?'Bán qua App −10%':''", "giamApp()?'Bán qua App −'+phiApp()+'%':''");
 doi("toast(app?'Bán qua App: khấu trừ phí sàn 10%':'Đã tắt Bán qua App')", "toast(app?'Bán qua App: khấu trừ phí sàn '+phiApp()+'%':'Đã tắt Bán qua App')");
 doi("d.app?' · Bán qua App (−10%)':''", "d.app?' · Bán qua App (−'+(d.phiApp??phiApp())+'%)':''");
-doi("   ['Máy in',`Bill", "   ['Phí bán qua App',`Đang trừ ${phiApp()}%`,'M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z','moPhiApp()',[]],\n   ['Máy in',`Bill");
 
+doi('<div class="muc" onclick="batApp()">', '<div class="muc an" id="muc-app" onclick="batApp()">');
 doi("<small>Khấu trừ phí sàn 10%</small>", "<small id=\"phi-chu\">Khấu trừ phí sàn</small>");
 
 // ── Giờ Việt Nam (A7): nạp vnDate trước mọi mã ở vỏ và khung Kho, bỏ vnDate giả theo giờ máy, đọc ngày giờ qua vnDate. ──

@@ -284,7 +284,7 @@
         chamBuoc(1, 4, 'dauCa') + `<div class="hai"><button class="nut trang" onclick="caMo()">Đếm lại</button><button class="nut" id="lq-ok">Vẫn mở ca</button></div>`);
       $('lq-ok').onclick = chay(async () => {
         const ly = $('lq-ly').value.trim();
-        if (!ly) { rungO($('lq-o')); return toast('Nhập lý do chênh lệch trước khi mở ca'); }
+        if (!ly) return N.loiO($('lq-o'), 'Nhập lý do chênh lệch trước khi mở ca');
         await ghiMoCa(ly);
       });
       hienMo();
@@ -295,11 +295,12 @@
 
   // ── Đếm hàng (giao ca, kiểm kê) ─────────────────────────────────────────
   const soGo = i => { const v = i.value.trim().replace(/\s/g, ''); return v === '' ? null : Number(v.replace(',', '.')); };
-  const dongSo = (ten, cho2, dv, k) => `<div class="dem-l"><div class="ca-row"><span><b>${esc(ten)}</b><small>${esc(cho2)}</small></span>${dv === 'g' ? `<button class="chip-nut dam" data-ten="${esc(ten)}" onclick="canDem(this,this.dataset.ten)">Cân trừ bì</button>` : ''}</div>
-    <div class="o-nhap o-dv"><input data-k="${k}" inputmode="decimal" placeholder="Đếm được..." aria-label="Số đếm ${esc(ten)}" oninput="soDem()"><em>${esc(dv)}</em></div></div>`;
+  // Món đã gắn dụng cụ thì chỉ có nút cân, chưa gắn mới có ô gõ (noi_can.v1.js).
+  const dongSo = (l, i) => N.dongSo({ ma: 'k' + i, itemId: l.itemId, ten: l.itemName, phu: l.locationName || '', dv: l.unit, thuoc: `data-k="${i}" oninput="soDem()"` });
   function manSo(tua, phu, lines, nut, chan, thoat, xong) {
-    caTrang(tua, `<div class="ca-phu">${phu}</div><div class="the">${lines.map((l, i) => dongSo(l.itemName, l.locationName || '', l.unit, i)).join('')}</div>`,
+    caTrang(tua, `<div class="ca-phu">${phu}</div><div class="the">${lines.map(dongSo).join('')}</div>`,
       chan + `<button class="nut" id="dem-ok" disabled>${nut}</button>`, thoat);
+    N.noiSo();
     $('dem-ok').onclick = chay(async () => {
       const so = lines.map((l, i) => soGo($('ca-cuon').querySelector(`input[data-k="${i}"]`)));
       if (so.some(x => x === null || !Number.isFinite(x) || x < 0)) return toast('Có ô đếm chưa hợp lệ');
@@ -318,10 +319,11 @@
     if (await L.canDem('mo')) return lyDau();
     const lines = await window.computeShiftInventoryCountLinesPOS('open');
     if (!lines.length) return dauCaThat(4);
+    await N.napCan();
     if (lines.some(l => l.mode === 'tem')) return manKiemKe('open', lines);       // Engine 2 giao thêm món cân theo mã
     manSo('Kiểm kê đầu ca', 'Đếm các nguyên liệu Quản lý chọn kiểm mỗi ca.', lines, 'Xác nhận kiểm kê', chamBuoc(2, 3, 'dauCa'), undefined,
       so => kyMo('Kiểm kê đầu ca', 'Nhập PIN người đếm (đang trong ca).', dangCa, async e => {
-        await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: [] })), e);
+        await ghiKiemKe('open', lines.map((l, i) => ({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so[i], countedAt: nowIso(), weighings: N.lanCan('k' + i) })), e);
         await dauCaThat(4);
       }));
   }
@@ -345,7 +347,7 @@
   let hanDs = [], hanRa = null;       // hanRa = việc làm tiếp sau khi xử lý xong hàng quá hạn lúc check-out; null = đang kiểm đầu ca
   const veHan = () => hanRa ? hanRaThat() : hanThat();
   const theHan = () => hanDs.map((x, i) => `<div class="the"><div class="the-t"><b>${esc(x.name)}</b></div>
-      <div class="ca-phu">${esc(x.code)} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
+      <div class="ca-phu">${esc(x.code)} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}${N.chuGiaHan(x)}</div>
       <div class="hai" style="margin:0">${x.extendable ? `<button class="nut trang" data-han="${i}" data-giu="1">Còn dùng được</button>` : ''}<button class="nut do-nhat" data-han="${i}" ${x.extendable ? '' : 'style="grid-column:1/-1"'}>Bỏ đi</button></div></div>`).join('');
   const noiHan = () => $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = () => hanChon(+b.dataset.han, !!b.dataset.giu); });
   // Check-out: còn hàng ĐÃ quá hạn thì xử lý trước (expiryAskOnCheckOut của POS đang chạy). true = đang hỏi, dừng check-out.
@@ -388,7 +390,13 @@
   N.boHan = (x, e, lyDo) => x.kind === 'item' ? N.baoHet(x.ref.id, gon(e), 'Hết hạn', false) : P.prepDiscardExpiredLotPOS(x.ref, x.left, e, lyDo);
   N.loiBo = x => 'Mã ' + x.code + (x.kind === 'item' ? ' sẽ báo hết, phần còn lại ghi hao hụt.' : ' sẽ huỷ và ghi hao hụt.');
   // Gia hạn ghi ngay (đã có người ký), rồi mở hộp in / dán tem; đóng hộp mới làm tiếp `sau`. Không giữ khoá trong lúc dán.
-  N.giaHan = async (x, e, nguon, sau) => {
+  // Chủ dự án chốt 25/12: lần đầu nhân viên tự gia hạn, từ lần hai phải có mã quản lý (thay luật 23/10 «không giới hạn số lần»).
+  const lanHan = x => ((x.ref || {}).expiryExtensions || []).length;
+  N.chuGiaHan = x => x.extendable && lanHan(x) ? `<br>Đã gia hạn ${lanHan(x)} lần — gia hạn nữa phải có mã quản lý` : '';
+  N.giaHan = async (x, e, nguon, sau) => lanHan(x)
+    ? hoiPin('Gia hạn lần ' + (lanHan(x) + 1) + ' · ' + x.name, 'Đã gia hạn ' + lanHan(x) + ' lần. Nhập mã quản lý để gia hạn thêm, không thì đóng lại rồi bỏ đi.', MA_QL, () => chay(giaHanNgay)(x, e, nguon + '_ql', sau))
+    : giaHanNgay(x, e, nguon, sau);
+  const giaHanNgay = async (x, e, nguon, sau) => {
     const o = await (x.kind === 'item' ? P.nlExtendOpenUnitPOS : P.prepExtendLotPOS)(x.ref, e, nguon);
     N.temHan.mo(x.kind, o, e).then(sau);
   };
@@ -617,7 +625,7 @@
   async function napBtp() {
     let ds;
     try {
-      await N.guiHet();
+      await N.guiHet(); await N.napCan();
       ds = (await P.computePrepCountLinesPOS()).filter(l => l.activeBatches.length);
       await soRT(ds);
     } catch (e) { return toast('Chưa đếm được — ' + e.message); }
@@ -628,24 +636,26 @@
   function veBtpThat() {
     btpDs[btpO].activeBatches.forEach(b => { if (quaHan(b)) btpDs[btpO].batchQty[b.id] = 0; });   // vừa quá hạn: không còn gì để cân
     const l = btpDs[btpO], cuoi = btpO === btpDs.length - 1, du = l.activeBatches.every(b => l.batchQty[b.id] !== null);
-    caTrang('Đếm bán thành phẩm', `<div class="ca-phu">${btpO + 1}/${btpDs.length} loại · cân từng lô.${l.activeBatches.some(quaHan) ? ' Lô quá hạn phải bỏ, lô còn hạn cân như thường.' : ''}</div>${btpO ? `<button class="chip-nut" style="margin-bottom:10px" id="btp-lui">‹ Xem lại loại trước</button>` : ''}
+    // Lời nhắc cân lại đứng yên trên màn tới khi cân xong; không nói số, không nói thừa hay thiếu (cân mù).
+    const nhacLai = l.recountDone && l.counted === null ? `<div class="ly-bao"><b>Cân lại ${esc(l.prepName)} một lần nữa.</b><br>Cân từng lô như lần đầu rồi bấm tiếp.</div>` : '';
+    caTrang('Đếm bán thành phẩm', `${nhacLai}<div class="ca-phu">${btpO + 1}/${btpDs.length} loại · cân từng lô.${l.activeBatches.some(quaHan) ? ' Lô quá hạn phải bỏ, lô còn hạn cân như thường.' : ''}</div>${btpO ? `<button class="chip-nut" style="margin-bottom:10px" id="btp-lui">‹ Xem lại loại trước</button>` : ''}
       <div class="the"><div class="the-t"><b>${esc(l.prepName)}</b><span class="tag">${l.activeBatches.length} lô</span></div>${l.activeBatches.map(b => {
         const v = l.batchQty[b.id], het = v === 0, can = v !== null && !het;
         return `<div class="dem-l"><div class="ca-row"><span><b>Mã lô ${esc(b.batchCode || b.id)}</b></span>${can ? `<span class="bt-tt can">✓ Đã cân ${fmtG(v)} ${esc(l.unit || '')}</span>` : het ? `<span class="bt-tt het">${quaHan(b) ? '✕ Quá hạn — bỏ' : '✓ Đã báo hết'}</span>` : '<span class="bt-tt">Chưa làm</span>'}</div>
-        ${quaHan(b) ? '' : `<div class="hai btp-nut"><button class="bt-can ${can ? 'chon' : ''} ${het ? 'mo' : ''}" data-can="${esc(b.id)}">${can ? '✓ Cân lại' : 'Cân trừ bì'}</button><button class="bt-het ${het ? 'chon' : ''}" data-het="${esc(b.id)}">${het ? '✓ Hết / mất tem' : 'Báo hết / không thấy tem'}</button></div>`}</div>`;
+        ${quaHan(b) ? '' : `${het ? '' : `<div class="oc">${N.khungCan({ nut: `data-can="${esc(b.id)}"`, v: can ? v : null, dv: l.unit, lan: l.batchWeighings[b.id], duoc: N.canDuoc({ prepId: l.prepId }) })}</div>`}<button class="oc-phu ${het ? 'chon' : ''}" data-het="${esc(b.id)}">${het ? '✓ Hết / mất tem' : 'Báo hết / không thấy tem'}</button>`}</div>`;
       }).join('')}</div>`,
       chanKc(5) + `<button class="nut" id="btp-ok" ${du ? '' : 'disabled'}>${du ? (cuoi ? 'Xác nhận & tiếp tục' : 'Loại tiếp theo') : 'Cân hoặc báo hết đủ các lô'}</button>`);
     const ve = () => { const y = $('ca-cuon').scrollTop; veBtpThat(); $('ca-cuon').scrollTop = y; };
     const lui = $('btp-lui'); if (lui) lui.onclick = () => { btpO--; veBtpThat(); };
     $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => {
       const id = n.dataset.can, b = l.activeBatches.find(x => x.id === id);
-      N.can({ prepId: l.prepId, ten: l.prepName + ' · lô ' + (b.batchCode || ''), onXong: g => { l.moc[id] = mocLo(l.prepId, id); l.batchQty[id] = r2(g); ve(); } });
+      N.can({ prepId: l.prepId, ten: l.prepName + ' · lô ' + (b.batchCode || ''), onXong: (g, lan) => { l.moc[id] = mocLo(l.prepId, id); l.batchQty[id] = r2(g); l.batchWeighings[id] = lan; ve(); } });
     }; });
     $('ca-cuon').querySelectorAll('[data-het]').forEach(n => { n.onclick = async () => {
       const id = n.dataset.het, b = l.activeBatches.find(x => x.id === id);
       if (l.batchQty[id] !== 0 && (Number(b.qtyRemaining) || 0) > 0.005 && N.hoiLai
         && !await N.hoiLai('Đổ bỏ lô ' + sach(b.batchCode) + '?', 'Trên sổ lô này vẫn còn hàng. Báo hết là đổ bỏ toàn bộ phần còn lại và ghi hao hụt. Còn khay / hũ thì bấm «Quay lại» rồi cân.', 'Đổ bỏ hết')) return;
-      l.moc[id] = null; l.batchQty[id] = l.batchQty[id] === 0 ? null : 0; ve();
+      l.moc[id] = null; l.batchQty[id] = l.batchQty[id] === 0 ? null : 0; l.batchWeighings[id] = []; ve();
     }; });
     $('btp-ok').onclick = chay(async () => {
       const luc = Date.now();
@@ -659,7 +669,6 @@
           if (!l.recountDone && g.needs) {
             l.attempt1 = l.counted; l.recountDone = true; l.suspect = false; l.counted = null;
             l.activeBatches.forEach(b => { l.batchQty[b.id] = quaHan(b) ? 0 : null; l.batchWeighings[b.id] = []; });
-            toast('Cân lại ' + sach(l.prepName) + ' thêm một lần nữa');
             return veBtpThat();
           }
           if (l.recountDone) l.suspect = !!g.needs;
@@ -709,6 +718,7 @@
     if (await L.canDem('dong')) return lyCuoi(() => kiemKeCuoi());
     const lines = await window.computeShiftInventoryCountLinesPOS('close');
     if (!lines.length) return kcThat(7);
+    await N.napCan();
     manKiemKe('close', lines);
   }
   function manKiemKe(pha, lines) {
@@ -718,14 +728,15 @@
       if (!v || v.finishedDebt || v.discardPending) { u.gone = true; u.baseline = null; return; }
       u.gone = false; u.baseline = Math.round((Number(v.unitBase) || 0) * 100) / 100; u.baselineSig = U.shift.absSig(v); u.countedAt = nowIso();
     };
-    // Số gam trên cân quy ra đơn vị của món (ml cần tỷ trọng). Không quy được thì không có nút cân — đúng POS đang chạy.
-    const heSo = l => P.posItemWeighFactor(N.du.items[l.itemId]);
-    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l.itemName, l.locationName || '', l.unit, i)}</div>` :
+    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l, i)}</div>` :
       `<div class="the"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${l.units.map((u, j) =>
-        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span><span style="display:flex;gap:6px">${heSo(l) ? `<button class="chip-nut dam" data-bi="${i}_${j}">Cân trừ bì</button>` : ''}<button class="chip-nut" data-mat="${i}_${j}">Không thấy mã</button></span></div>
-        <div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div></div>`).join('')}</div>`).join('');
+        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span></div>
+        <div data-khung="${i}_${j}">${N.canDuoc({ itemId: l.itemId }) ? `<input type="hidden" data-u="${i}_${j}"><div class="oc" data-oi="${i}_${j}"></div>`
+          : `<div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div>`}</div>
+        <button class="oc-phu" data-mat="${i}_${j}">Không thấy mã</button></div>`).join('')}</div>`).join('');
     caTrang(mo ? 'Kiểm kê đầu ca' : 'Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${than}`,
       (mo ? chamBuoc(2, 3, 'dauCa') : chanKc(6)) + '<button class="nut" id="kk-ok" disabled>Xác nhận kiểm kê</button>');
+    N.noiSo();
     const xet = kkXet = () => {
       if (!$('kk-ok')) return;
       $('kk-ok').disabled = lines.some((l, i) => l.mode !== 'tem' ? !$('ca-cuon').querySelector(`input[data-k="${i}"]`).value.trim()
@@ -737,17 +748,22 @@
       u.weighings = [];                                              // gõ tay: không có lần cân nào
       u.doc = moc(l, u).catch(() => { u.baseline = null; }); xet();
     }); });
-    $('ca-cuon').querySelectorAll('[data-bi]').forEach(n => { n.onclick = () => {
-      const [i, j] = n.dataset.bi.split('_').map(Number), l = lines[i], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
-      if (l.units[j].state === 'missing') return toast('Mã đang đánh dấu không thấy');
-      N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + l.units[j].code, onXong: (g, lan) => {
-        o.value = g; o.dispatchEvent(new Event('input')); l.units[j].weighings = lan.map(x => ({ ...x })); } });
-    }; });
+    const veCanMa = khung => {
+      const [i, j] = khung.dataset.oi.split('_').map(Number), l = lines[i], u = l.units[j], o = khung.previousElementSibling;
+      khung.innerHTML = N.khungCan({ nut: `data-bi="${i}_${j}"`, v: Number.isFinite(u.weighed) ? u.weighed : null, dv: l.unit, lan: u.weighings });
+      // Bao / hũ cạn đặt lên cân ra đúng bì là 0 — vẫn là số cân, không cần gõ.
+      khung.querySelector('[data-bi]').onclick = () => N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + u.code, allowZero: true, onXong: (g, lan) => {
+        o.value = g; o.dispatchEvent(new Event('input')); u.weighings = lan.map(x => ({ ...x })); veCanMa(khung); } });
+    };
+    $('ca-cuon').querySelectorAll('[data-oi]').forEach(veCanMa);
     $('ca-cuon').querySelectorAll('[data-mat]').forEach(n => { n.onclick = () => {
       const [i, j] = n.dataset.mat.split('_').map(Number), u = lines[i].units[j], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
-      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; u.weighings = []; o.value = ''; o.disabled = bat;
-      n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('dam', bat); xet();
+      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; u.weighings = []; o.value = '';
+      const khung = $('ca-cuon').querySelector(`[data-khung="${i}_${j}"]`), oi = khung.querySelector('[data-oi]');
+      khung.hidden = bat; if (oi) veCanMa(oi);
+      n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('chon', bat); xet();
     }; });
+    const nhacKk = chu => { let n = $('kk-nhac'); if (!n) { n = document.createElement('div'); n.id = 'kk-nhac'; n.className = 'ly-bao'; $('kk-ok').before(n); } n.textContent = chu; };
     const seed = 'k' + Date.now().toString(36);
     N.kiemKe = { lines, moc: (i, j) => moc(lines[i], lines[i].units[j]) };   // engine hỏi lại mốc qua đây
     const ghi = async e => {
@@ -757,7 +773,7 @@
         if (l.mode !== 'tem') {
           const so = soGo($('ca-cuon').querySelector(`input[data-k="${i}"]`));
           if (!Number.isFinite(so) || so < 0 || (P.shiftInventoryCountIntegerPOS(l.unit) && !Number.isInteger(so))) return toast('Số đếm chưa hợp lệ: ' + l.itemName);
-          out.push({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so, countedAt: nowIso(), weighings: [] });
+          out.push({ itemId: l.itemId, itemName: l.itemName, unit: l.unit, expectedQty: l.expectedQty, countedQty: so, countedAt: nowIso(), weighings: N.lanCan('k' + i) });
           continue;
         }
         for (const u of l.units) {
@@ -768,7 +784,7 @@
         }
         try { await U.shift.applyLine(l, ngay(), e, seed); }
         catch (err) {
-          if (err && err.code === 'SW_DEVIATION') { toast(err.message + ' Kiểm tra lại rồi bấm lần nữa để vẫn ghi.'); l._devAck = true; return; }
+          if (err && err.code === 'SW_DEVIATION') { l._devAck = true; nhacKk(err.message + ' Kiểm tra lại rồi bấm lần nữa để vẫn ghi.'); return; }
           // Mã đang mở đã đổi giữa lúc cân và lúc ghi: dựng lại danh sách để cân lại (POS đang chạy: «Tải lại mã»).
           if (err && err.code === 'SW_RELOAD') { toast(err.message); return mo ? kiemKeDau() : kiemKeCuoi(); }
           throw err;
@@ -899,6 +915,10 @@
     if (!e) { $('cp-loi').textContent = pin ? 'Sai mã PIN nhân viên' : 'Nhập mã PIN nhân viên'; return rungO($('cp-pin-o')); }
     await napCaNay();
     if (!dangCa(e)) { $('cp-loi').textContent = 'Bạn chưa check-in'; return rungO($('cp-pin-o')); }
+    // Vừa ghi một khoản y hệt (máy này hoặc máy khác) → hỏi lại. Khoản của chính lần bấm lại sau lỗi mạng thì không tính.
+    await napChi();
+    const trung = C.chi.find(x => (x._id || x.id) !== (chiCho && chiCho.key) && x.category === cpDm && Number(x.amount) === v && x.status !== 'rejected' && x.status !== 'voided' && Date.now() - Date.parse(x.createdAt) < 30 * 60000);
+    if (trung && !await N.hoiLai('Ghi thêm một khoản nữa?', 'Lúc ' + hm(Date.parse(trung.createdAt)) + ' ' + sach(trung.staff) + ' đã ghi ' + cpDm + ' ' + fmt(v) + '. Đúng là chi hai lần thì mới ghi thêm.', 'Ghi thêm')) return;
     if (!chiCho || chiCho.dm !== cpDm || chiCho.v !== v || chiCho.gc !== gc) chiCho = { dm: cpDm, v, gc, key: 'exp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) };
     await doc('expenses_gieogieo', chiCho.key).set({ periodType: 'onetime', date: ngay(), category: cpDm, amount: v, note: gc, ...ky(e),
       paymentMethodId: null, paymentMethodLabel: 'Tiền mặt', baseType: 'cash', status: 'pending_review', source: 'pos', createdAt: nowIso() });
@@ -906,7 +926,7 @@
     await napChi();
     ['cp-tien', 'cp-gc', 'cp-pin'].forEach(i => $(i).value = ''); $('cp-tien-o').previousElementSibling.textContent = 'Số tiền'; $('cp-pin-o').classList.remove('loi');
     if (cpTuCa) quayCp();
-    toast('Đã ghi chi phí — chờ Quản lý duyệt');
+    N.daGhi('Đã ghi chi phí', [['Danh mục', cpDm], ['Số tiền', fmt(v)], ['Ghi chú', gc], ['Người ghi', e.fullName], ['Lúc', hm(Date.now())], ['Trạng thái', 'Chờ Quản lý duyệt']]);
   });
 
   // ── Máy khác mở ca / đóng ngày / check-in ───────────────────────────────
@@ -961,6 +981,25 @@
   const nhomTen = t => (t.kind === 'mixup_reweigh' ? 'Cân lại trước khi bán · ' : 'Cân bàn giao · ') + sach(t.itemName);
   const nhomAi = t => (t.assigneeName ? 'Giao cho ' + sach(t.assigneeName) : 'Người đang trong ca') + (t.businessDate < ngay() ? ' · quá hạn từ ' + String(t.businessDate).split('-').reverse().join('/') : '');
   N.viecNhom = () => nhomCho().map(t => ({ kind: 'e2_nhom', id: t.id, title: nhomTen(t), reason: t.reason || '', employeeName: t.assigneeName || '' }));
+  // ── Quên đóng ngày: 7 ngày gần nhất có mở ca mà chưa đóng (loadStaleShiftDays của POS đang chạy). Chỉ nhắc, không chặn bán. ──
+  const TREO = { null: 'chưa kết ca', pending: 'đối soát tiền mặt chưa khớp', cash_passed: 'đã đếm tiền, chưa xong bước sau', cash_variance_recorded: 'đã đếm tiền, chưa xong bước sau',
+    bank_passed: 'đã đối soát, chưa bàn giao', handed_over: 'đã bàn giao, chưa bấm đóng ngày' };
+  let treo = { ngay: '', luc: 0, ds: [] };
+  async function napTreo() {
+    const nay = ngay();
+    if (treo.ngay === nay && Date.now() - treo.luc < 30 * 60000) return;      // 14 lượt đọc, nửa giờ một lần là đủ
+    const ds = Array.from({ length: 7 }, (_, i) => { const d = window.PosGoc.vnDate(); d.setDate(d.getDate() - i - 1); return P.posDateKey(d); });
+    const kq = await Promise.all(ds.map(k => Promise.all([doc('daily_openings_gieogieo', k).get(), doc('daily_closings_gieogieo', k).get()])));
+    treo = { ngay: nay, luc: Date.now(), ds: ds.map((k, i) => [k, kq[i][0].exists, kq[i][1].exists ? kq[i][1].data().status || null : null]).filter(x => x[1] && x[2] !== 'closed') };
+    if (!$('m-ca').classList.contains('an') && $('ca-cuon').querySelector('[onclick="caTrachNhiem()"]')) theTreo();
+  }
+  function theTreo() {
+    const cu = $('ca-treo'), tom = $('ca-cuon').querySelector('.ca-tom'); if (cu) cu.remove();
+    if (!tom || !treo.ds.length || treo.ngay !== ngay()) return;
+    tom.insertAdjacentHTML('afterend', `<div class="ly-bao" id="ca-treo"><b>Còn ${treo.ds.length} ngày chưa đóng</b>${treo.ds.map(([k, , st]) => `<br>${k.slice(8)}/${k.slice(5, 7)} · ${esc(TREO[st] || st)}`).join('')}
+      <div style="margin-top:6px;font-size:13px">Ngày cũ chỉ Quản lý đóng được — nhắn Quản lý giúp. Vẫn bán bình thường.</div></div>`);
+  }
+
   function theNhomViec() {
     const ds = nhomCho(), cu = $('ca-nhom-go');
     if (cu) cu.remove();
@@ -986,24 +1025,25 @@
   });
   // Mỗi món một thẻ: bán thành phẩm cân từng lô đang mở; nguyên liệu nhập tổng (cả gói chưa mở), ghi sẵn các mã đang mở.
   async function veNhom(t) {
+    await N.napCan();
     const me = (t.items || []).some(x => x.kind === 'prep') ? await P.computePrepCountLinesPOS() : [];
     const ds = await Promise.all((t.items || []).map(async x => {
       if (x.kind === 'prep') {
         const lo = (me.find(l => l.prepId === x.id) || {}).activeBatches || [];
-        return { x, o: lo.length ? lo.map(b => 'Mã lô ' + (b.batchCode || b.id)) : ['Tổng đang có'], phu: lo.length ? 'Cân từng lô đang mở' : 'Không thấy lô đang mở — nhập 0 nếu hết' };
+        return { x, o: lo.length ? lo.map(b => 'Mã lô ' + (b.batchCode || b.id)) : ['Tổng đang có'], phu: lo.length ? 'Cân từng lô đang mở' : 'Không thấy lô đang mở — hết thì ghi 0' };
       }
       const ma = Object.values((await U.units.ref(x.id).once('value')).val() || {}).map(u => u.code).filter(Boolean);
       return { x, o: ['Tổng đang có'], phu: 'Gồm cả gói chưa mở' + (ma.length ? ' · đang mở: ' + ma.join(', ') : '') };
     }));
-    caTrang('Cân nhóm dễ nhầm', `<div class="ca-phu">${esc(nhomTen(t))} — ${esc(nhomAi(t))}. Cân lúc không pha chế. Chỉ để kiểm tra, không đổi kho.</div>${ds.map((d, i) => `<div class="the"><div class="the-t"><b>${esc(sach(d.x.name))}</b></div><div class="ca-phu">${esc(sach(d.phu))}</div>${d.o.map((ten, j) => `
-      <div class="dem-l"><b>${esc(sach(ten))}</b><div class="o-nhap o-dv"><input data-o="${i}" id="nh-${i}-${j}" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><em>${esc(sach(d.x.unit || ''))}</em></div>${d.x.unit === 'g' ? `<div class="hai btp-nut" style="grid-template-columns:1fr"><button class="bt-can" data-can="nh-${i}-${j}">Cân trừ bì</button></div>` : ''}</div>`).join('')}</div>`).join('')}`,
+    caTrang('Cân nhóm dễ nhầm', `<div class="ca-phu">${esc(nhomTen(t))} — ${esc(nhomAi(t))}. Cân lúc không pha chế. Chỉ để kiểm tra, không đổi kho.</div>${ds.map((d, i) => `<div class="the"><div class="the-t"><b>${esc(sach(d.x.name))}</b></div><div class="ca-phu">${esc(sach(d.phu))}</div>${d.o.map((ten, j) =>
+      N.dongSo({ ma: `nh-${i}-${j}`, [d.x.kind === 'prep' ? 'prepId' : 'itemId']: d.x.id, ten: sach(ten), dv: sach(d.x.unit || ''), cho: '0', thuoc: `data-o="${i}" id="nh-${i}-${j}"` })).join('')}</div>`).join('')}`,
       `<button class="nut" id="nh-ok">Xác nhận</button>`, 'veCa()');
-    $('ca-cuon').querySelectorAll('[data-can]').forEach(n => { n.onclick = () => { const x = ds[Number(n.dataset.can.split('-')[1])].x; N.can({ [x.kind === 'prep' ? 'prepId' : 'itemId']: x.id, ten: 'Cân nhóm dễ nhầm · ' + sach(x.name), onXong: g => { $(n.dataset.can).value = Math.round(g * 100) / 100; } }); }; });
+    N.noiSo();
     $('nh-ok').onclick = () => {
       const counts = {};
       for (let i = 0; i < ds.length; i++) {
         const o = [...$('ca-cuon').querySelectorAll(`[data-o="${i}"]`)].map(n => n.value.trim().replace(',', '.'));
-        if (o.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return toast('Cân đủ các món trong danh sách — hết thì nhập 0');
+        if (o.some(v => v === '' || !Number.isFinite(Number(v)) || Number(v) < 0)) return toast('Cân đủ các món trong danh sách — hết thì bấm «Đã hết» hoặc nhập 0');
         counts[ds[i].x.id] = Math.round(o.reduce((a, v) => a + Number(v), 0) * 100) / 100;
       }
       N.xinKy(nhomTen(t), t.assigneeName ? 'Nhập PIN của ' + sach(t.assigneeName) + '.' : 'Nhập PIN người cân.', false, chay(async e => {
@@ -1033,24 +1073,41 @@
       viecXong: id => danhDau(id, { at: nowIso(), lyDo: '' }), boDauViec: id => danhDau(id, null),
       boViec: () => {
         const ly = $('bo-ly').value.trim();
-        if (!ly) { rungO($('bo-o')); return toast('Phải ghi lý do'); }
+        if (!ly) return N.loiO($('bo-o'), 'Phải ghi lý do');
         dongLop('o-boviec'); danhDau(boId, { at: nowIso(), lyDo: ly });
       },
       caDoiSoat: () => !daChot() || dangDem ? demVo() : window.kc(1),      // nút lui ở Bàn giao, ghi chi phí xong quay lại
       caKet: caKetThat, caBatDauKet: batDauKet, xacKetCa: xacKet, kc: xem(kcThat), dongNgay: dongNgayThat, caChuyen: giaoXong,
       // Bàn giao cuối ngày: người NHẬN ký bằng PIN (luật POS đang chạy).
       xongBanGiao: () => {
-        const giu = caCon();
-        hoiNv('Nhận bàn giao · ' + fmt(CA.dem - giu), 'Nhập PIN người nhận (có làm hôm nay).', daLam, async e => {
+        const giu = caCon(), dong = C.closing || {};
+        // Người nhận phải khác người đóng ngày (chủ dự án chốt 25/12). Hôm đó chỉ một người làm thì cho nhận; đông hơn mà
+        // ở quán chỉ còn người đóng thì phải có mã quản lý. Cả hai đều báo cho Quản lý xem.
+        const dongNg = C.emp.find(x => x.id === (dong.closingStaffId || (P.doan().filter(s => s.closingStaffId).slice(-1)[0] || {}).closingStaffId)) || C.emp.find(x => x.fullName === dong.closingStaff) || null;
+        const motMinh = new Set(C.caNay.map(s => s.employeeId)).size === 1, chinh = x => !!x && !!dongNg && x.id === dongNg.id;
+        let maQl = false;
+        const duoc = p => {
+          const x = empTheoPin(p);
+          maQl = !x && !!dongNg && !motMinh && p === MA_QL;
+          if (maQl || (daLam(x) && (motMinh || !chinh(x)))) return true;
+          if (chinh(x)) setTimeout(() => { $('pin-loi').textContent = x.ten + ' là người đóng ngày — phải là người khác nhận. Không còn ai thì nhập mã quản lý.'; });
+          return false;
+        };
+        hoiPin('Nhận bàn giao · ' + fmt(CA.dem - giu), motMinh ? 'Nhập PIN người nhận. Hôm nay chỉ có một người làm nên tự nhận được, Quản lý sẽ xem lại.' : 'Nhập PIN người nhận (có làm hôm nay, khác người đóng ngày).', duoc, p => chay(async e => {
+          const tuNhan = chinh(e) ? { selfReceived: true, selfReceivedReason: maQl ? 'manager_code' : 'only_one_worked' } : { selfReceived: false };
           const ban2 = Math.max(0, CA.dem - giu), luc = nowIso(), nguoi = (C.closing && C.closing.closingStaff) || '';
-          await doc('handover_records_gieogieo', ngay()).set({ businessDate: ngay(), actualCash: CA.dem, retainedAmount: giu, handedOverAmount: ban2, recipient: e.fullName, recipientEmployeeId: e.id, staff: nguoi, confirmedAt: luc });
-          await dongRa().set({ status: 'handed_over', handoverAt: luc, retainedAmount: giu, handedOverAmount: ban2, handoverRecipient: e.fullName }, { merge: true });
+          await doc('handover_records_gieogieo', ngay()).set({ businessDate: ngay(), actualCash: CA.dem, retainedAmount: giu, handedOverAmount: ban2, recipient: e.fullName, recipientEmployeeId: e.id, staff: nguoi, confirmedAt: luc, ...tuNhan });
+          await dongRa().set({ status: 'handed_over', handoverAt: luc, retainedAmount: giu, handedOverAmount: ban2, handoverRecipient: e.fullName, ...tuNhan }, { merge: true });
+          const bao = doc('alerts_gieogieo', 'handover_self_' + ngay());
+          if (tuNhan.selfReceived) await bao.set({ type: 'handover_self_received', title: 'Một người vừa đóng ngày vừa nhận bàn giao', businessDate: ngay(), staffName: e.fullName, staffEmployeeId: e.id, reason: tuNhan.selfReceivedReason,
+            message: e.fullName + ' tự nhận ' + fmt(ban2) + (maQl ? ' bằng mã quản lý vì không còn ai khác ở quán.' : ' vì hôm đó chỉ có một người làm.'), status: 'new', createdAt: luc });
+          else if (dong.selfReceived) await bao.set({ status: 'resolved', resolvedAt: luc }, { merge: true });   // bàn giao lại cho người khác
           giuLaiCho = giu;
           toast('Đã bàn giao');
           await kcThat(8);
-        });
+        })(maQl ? dongNg : empTheoPin(p)));
       },
-      veCa: () => { veCaGoc(); veThe(); theNhomViec(); },
+      veCa: () => { veCaGoc(); veThe(); theNhomViec(); theTreo(); napTreo().catch(e => console.warn('[ngày chưa đóng]', e)); },
       ghiChiPhi: ghiChiThat,
       moCaSan: () => toast('Đang dùng dữ liệu thật — mở ca trong màn Ca làm việc'),
       moCa: () => { napHet().then(() => moCaVo()).catch(e => toast('Không tải được ca: ' + e.message)); }

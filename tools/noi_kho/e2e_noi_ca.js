@@ -33,12 +33,12 @@ const DU_LIEU = () => ({
     e2: { fullName: 'Minh Thử', pin: '2222', active: true, payType: 'hourly', hourlyRate: 22000 }
   },
   inventory_items_gieogieo: {
-    tea: { name: 'Trà', unit: 'g', shiftCountTiming: 'close', countUnitName: 'gói', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 300, costPerUnit: 1, packagingUnits: [{ name: 'gói', baseQty: 1000 }] },
+    tea: { name: 'Trà', unit: 'g', vesselIds: ['v1'], shiftCountTiming: 'close', countUnitName: 'gói', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 300, costPerUnit: 1, packagingUnits: [{ name: 'gói', baseQty: 1000 }] },
     sugar: { name: 'Đường viên', unit: 'cái', trackingMode: 'none', stockManaged: true, active: true, currentStock: 500, costPerUnit: 1, packagingUnits: [], shiftCountTiming: 'both', locationStock: { bar: 20 } },
     cups: { name: 'Ly', unit: 'cái', trackingMode: 'none', stockManaged: true, active: true, currentStock: 100, packagingUnits: [], locationStock: { bar: 30 } }
   },
   refill_rules_gieogieo: { r1: { itemId: 'cups', itemName: 'Ly', unit: 'cái', active: true, mustCount: true, countTiming: 'both', refillTiming: 'close', blockingClose: true, minBase: 50, targetBase: 100, sourceLocationId: 'store', destLocationId: 'bar', sourceLocationName: 'Kho tổng', destLocationName: 'Quầy pha' } },
-  prep_items_gieogieo: { pearl: { name: 'Trân châu', unit: 'g', batchYield: 1000, batchInputs: [], currentStock: 1500, active: true } },
+  prep_items_gieogieo: { pearl: { name: 'Trân châu', unit: 'g', vesselIds: ['v1'], batchYield: 1000, batchInputs: [], currentStock: 1500, active: true } },
   prep_batches_gieogieo: {
     lo1: { prepId: 'pearl', prepName: 'Trân châu', status: 'active', qtyInitial: 1000, qtyRemaining: 1000, unitBase: 1000, batchCode: 'LO1', shelfLifeType: 'hours', finishedAt: new Date(Date.now() - 3600000).toISOString(), expiresAt: new Date(Date.now() + 90 * 86400000).toISOString(), unit: 'g' },
     cu: { prepId: 'pearl', prepName: 'Trân châu', status: 'active', qtyInitial: 500, qtyRemaining: 500, unitBase: 500, batchCode: 'LOCU', shelfLifeType: 'hours', finishedAt: new Date(Date.now() - 90000000).toISOString(), expiresAt: new Date(Date.now() - 3600000).toISOString(), unit: 'g' }
@@ -180,7 +180,12 @@ const DU_LIEU = () => ({
   await chup('han_dung');
   await bam('#ca-cuon [data-han="0"]:not([data-giu])');
   kiem('không có bước PIN thì «Bỏ đi» hỏi lại một lần', await cho(() => p.evaluate(() => !$('o-xn').classList.contains('an'))) && (await doc('prep_batches_gieogieo', 'cu')).status === 'active');
-  await p.evaluate(() => [...document.querySelectorAll('#o-xn button')].find(b => b.textContent.trim() === 'Bỏ đi').click());
+  const boDi = () => p.evaluate(() => { const o = $('o-xn'); if (!o.classList.contains('an')) [...o.querySelectorAll('button')].find(b => b.textContent.trim() === 'Bỏ đi').click(); });
+  await p.evaluate(() => { $('toast').textContent = ''; }); await boDi(); await ngu(600);
+  // Lần lưu kiểm kê chưa xong thì app báo đợi và chưa ghi gì → bấm lại như nhân viên.
+  for (let i = 0; i < 20 && await p.evaluate(() => /^Đang xử lý/.test($('toast').textContent)); i++) {
+    await p.evaluate(() => { $('toast').textContent = ''; }); await bam('#ca-cuon [data-han="0"]:not([data-giu])'); await ngu(300); await boDi(); await ngu(600);
+  }
   await cho(async () => (await doc('prep_batches_gieogieo', 'cu')).status !== 'active');
   kiem('huỷ lô quá hạn bằng engine', (await doc('prep_batches_gieogieo', 'cu')).qtyRemaining === 0, await doc('prep_batches_gieogieo', 'cu'));
 
@@ -192,7 +197,8 @@ const DU_LIEU = () => ({
   await p.evaluate(() => { dongLop('o-chan'); viecXong('c1'); });
   await p.evaluate(() => moBoViec('c4')); await p.evaluate(() => { $('bo-ly').value = 'hết ly ở kho'; boViec(); });
   kiem('đánh dấu chưa phải là xong: chưa ký thì chưa ghi, vẫn chặn bán', !((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length && await p.evaluate(() => duocBan() === false && $('o-pin').classList.contains('an')));
-  await ngu(400); await bam('#ky-viec');                                      // người mở ca ký luôn, không hỏi PIN
+  // Người mở ca ký luôn, không hỏi PIN. Máy còn bận việc trước thì app báo đợi → bấm lại như nhân viên.
+  await cho(async () => { if (((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length) return true; await p.evaluate(() => { const n = $('ky-viec'); if (n && !n.disabled) n.click(); }); await ngu(900); return false; });
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistDone || []).length === 1);
   await cho(async () => ((await doc('daily_openings_gieogieo', HOM_NAY)).checklistOverrides || []).length === 1);
   await ngu(500);
@@ -260,7 +266,7 @@ const DU_LIEU = () => ({
     const han = gio => new Date(Date.now() + gio * 3600000).toISOString(), st = NoiKho.st;
     // Hai loại, mỗi loại một lô quá hạn + một lô còn hạn, mỗi lô 200 g (qua ngưỡng cân lại 150 g).
     for (const [prep, ten, ds] of [['z', 'Z thạch', [['zcu', 'ZCU', -1], ['zmoi', 'ZMOI', 24]]], ['y', 'Zz sương sáo', [['ycu', 'YCU', -1], ['ymoi', 'YMOI', 24]]]]) {
-      await st.collection('prep_items_gieogieo').doc(prep).set({ name: ten, unit: 'g', currentStock: 400, active: true });
+      await st.collection('prep_items_gieogieo').doc(prep).set({ name: ten, unit: 'g', vesselIds: ['v1'], currentStock: 400, active: true });
       for (const [id, code, gio] of ds) {
         await st.collection('prep_batches_gieogieo').doc(id).set({ prepId: prep, prepName: ten, unit: 'g', status: 'active', qtyInitial: 200, qtyRemaining: 200, unitBase: 200, batchCode: code, shelfLifeType: 'hours', finishedAt: han(-2), expiresAt: han(gio) });
         await NoiKho.db.ref('active_units_gieogieo/' + prep + '/' + id).set({ code, unitBase: 200, openedAt: Date.now(), capacity: 200, unit: 'g', chgBase: 200, rev: 1 });
@@ -287,6 +293,8 @@ const DU_LIEU = () => ({
   await canLo('ymoi', '210');
   await bam('#btp-ok'); await ngu(1200);
   kiem('cân lệch: bắt cân lại lô còn hạn, lô quá hạn vẫn là «bỏ»', await p.evaluate(() => /YMOI/.test($('ca-cuon').innerText) && /Quá hạn — bỏ/.test($('ca-cuon').innerText) && !!document.querySelector('#ca-cuon [data-can="ymoi"]:not(.chon)') && $('btp-ok').disabled), await chu());
+  await ngu(2000);
+  kiem('lời nhắc cân lại đứng yên trên màn, không nói số hay thừa thiếu', await p.evaluate(() => { const t = ($('ca-cuon').querySelector('.ly-bao') || {}).innerText || ''; return /Cân lại .* một lần nữa/.test(t) && !/\d|thừa|thiếu|nhiều|ít/.test(t); }), await chu());
   await canLo('ymoi', '400');
   kiem('cân lại xong: nút xác nhận mở', await p.evaluate(() => !$('btp-ok').disabled), await chu());
   // Máy khác nấu thêm một lô giữa lúc đang đếm.
@@ -310,6 +318,7 @@ const DU_LIEU = () => ({
   kiem('kiểm kê cuối ca: món đếm số và món cân theo mã', await toiMan(/Kiểm kê cuối ca/), await chu());
   await chup('kiem_ke_cuoi');
   await p.evaluate(() => { const s = $('ca-cuon').querySelector('input[data-k]'); s.value = '18'; s.dispatchEvent(new Event('input', { bubbles: true })); soDem(); });
+  kiem('món cân được: chỉ có nút cân, không có ô gõ; món đếm cái vẫn gõ', await p.evaluate(() => !!document.querySelector('#ca-cuon .oc-nut[data-bi]') && [...document.querySelectorAll('#ca-cuon input[data-u]')].every(o => o.type === 'hidden') && document.querySelector('#ca-cuon input[data-k]').type !== 'hidden'), await chu());
   await bam('#ca-cuon [data-bi]'); await ngu(400);
   await p.evaluate(() => { '470'.split('').forEach(canPhim); canXong(); });          // 470 g cả khay − 200 g bì
   await ngu(600);

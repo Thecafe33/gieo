@@ -8,7 +8,7 @@
   const sach = s => String(s == null ? '' : s).replace(/[<>"'`&\\]/g, '');   // vỏ vẽ tên món bằng chuỗi HTML
   const mauOk = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#E23A5D';
   const idOk = k => /^[A-Za-z0-9_-]+$/.test(k);
-  const tho = { menu: null, togo: null, tp: null, km: null };
+  const tho = { menu: null, togo: null, tp: null, km: null, san: null };
   let cfg = {}, cho = false;
 
   // Dữ liệu ví dụ không được hiện khi đã nối: xoá trước, vẽ lại khi có menu thật.
@@ -21,11 +21,19 @@
   veLai();
 
   const gia = v => Number(v) > 0 ? Number(v) : 0;
+  // Bán qua App: Quản lý bật và đặt % (appFeeSettings_gieogieo). Đơn đang bán qua App giữ số cũ tới khi xong.
+  function apSan() {
+    if (app) return;
+    APP_SAN = tho.san || {};
+    $('muc-app').classList.toggle('an', APP_SAN.enabled !== true);
+    $('phi-chu').textContent = 'Khấu trừ phí sàn ' + phiApp() + '%';
+  }
   function apDung() {
+    apSan(); if (app) cho = true;
     if (tho.menu === null || tho.togo === null || tho.tp === null) return;
     // Giỏ đang có món thì đợi bán xong mới đổi menu — dòng trong giỏ còn tra giá theo menu.
     if (gio.length) { cho = true; return; }
-    cho = false;
+    cho = app;
     const tp = Object.entries(tho.tp).filter(([id, v]) => v && idOk(id)).map(([id, v]) => ({ id, ten: sach(v.name), gia: gia(v.priceTogo) }));
     TOP.length = 0; TOP.push(...tp);
     const coTp = new Set(tp.map(t => t.id));
@@ -43,6 +51,19 @@
     veLai();
     N.menuSanSang = true;
   }
+
+  // Topping tặng làm từ bán thành phẩm mà không còn lô nào dùng được: ghi «hết lô», đẩy xuống cuối, vẫn chọn được (chủ dự án chốt 25/12).
+  const hetLo = id => {
+    const r = N.bat && (N.du.topping || {})[id]; if (!r) return false;
+    const bay = Date.now(), nay = window.PosGoc.vnDate().toISOString().slice(0, 10);
+    return (r.batchInputs || []).some(x => x.refType === 'prep' && x.prepId && !Object.entries(N.du.dangMo[x.prepId] || {}).some(([k, n]) =>
+      k !== '__prepLock' && n && !n.discardPending && Number(n.unitBase) > 0 && !(n.han && (typeof n.han === 'string' ? n.han < nay : n.han <= bay))));
+  };
+  window.veFree2 = function () {
+    const ds = TANG_TP.tp.map(id => [id, hetLo(id)]);
+    $('free2-ds').innerHTML = [...ds.filter(d => !d[1]), ...ds.filter(d => d[1])].map(([id, het]) => `<div class="tp-chon ${freeTam === id ? 'co' : ''}" onclick="freeTam='${id}';veFree2()"><span class="radio"></span><span class="chu"><b>${topOf(id).ten}${het ? ' <span class="nhan tc">hết lô</span>' : ''}</b><small>${fmt(topOf(id).gia)} → 0đ</small></span></div>`).join('');
+    $('free2-ok').disabled = !freeTam;
+  };
 
   // Món chỉ có một size: nút size kia tắt. «Từ …K» lấy size rẻ nhất đang bán.
   const re = m => Math.min(...[m.M, m.L].filter(Boolean));
@@ -156,6 +177,7 @@
       if (khoa === 'km') cfg = s.val() || {}; else tho[khoa] = s.val() || {};
       apDung();
     }, e => toast('Không tải được menu: ' + esc(e.message)));
+    nghe('appFeeSettings_gieogieo', 'san');
     nghe('togoSettings_gieogieo', 'km');
     nghe('menu_gieogieo', 'menu');
     nghe('menu_togo_gieogieo', 'togo');

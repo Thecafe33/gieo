@@ -13,7 +13,8 @@
     const DAU_TEN = 'gieo_ban_mau:';
     let m; try { m = new Map(JSON.parse(root.name.startsWith(DAU_TEN) ? root.name.slice(DAU_TEN.length) : '[]')); } catch (e2) { m = new Map(); }
     giuTen = () => { root.name = DAU_TEN + JSON.stringify([...m]); };
-    ls = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
+    let h = 0; const hen = () => { if (!h) h = setTimeout(() => { h = 0; giuTen(); }, 0); };   // thứ app tự nhớ trên máy (phí sàn, tem chưa in…) cũng phải còn sau khi tải lại
+    ls = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); hen(); }, removeItem: k => { m.delete(k); hen(); }, clear: () => { m.clear(); hen(); }, key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
     Object.defineProperty(root, 'localStorage', { value: ls, configurable: true });
     root.MAU_TAM = true;
   }
@@ -308,13 +309,16 @@
   const firebase = { SDK_VERSION: 'mau', apps: [], initializeApp: () => { const a = app(); firebase.apps.push(a); return a; },
     database: Object.assign(() => mac().database(), { ServerValue }), firestore: Object.assign(() => mac().firestore(), { FieldValue, FieldPath: { documentId: () => ({ [MA_DOC]: true }) } }) };
 
+  // Có khung xem trước không cho trang tự nạp lại → báo rõ thay vì đứng im.
+  const taiLai = () => { root.location.reload(); setTimeout(() => root.alert('Nơi đang mở tệp không cho nạp lại trang. Hãy mở tệp bằng Chrome.'), 3000); };
   root.FB_MAU = {
     firebase, doiGio, moi: S.moi === true,
     gieo: (rt, fs) => { S.rt = sach(chep(rt)) || {}; S.fs = chep(fs); S.moi = false; luuNgay(); },
-    lamLai: () => { xoa = true; clearTimeout(henLuu); const n = []; for (let i = 0; i < ls.length; i++) n.push(ls.key(i)); n.forEach(k => ls.removeItem(k)); giuTen(); root.location.reload(); },
-    toiGio: ms => { S.lech += ms - root.Date.now(); luuNgay(); root.location.reload(); },
+    lamLai: () => { xoa = true; clearTimeout(henLuu); const n = []; for (let i = 0; i < ls.length; i++) n.push(ls.key(i)); n.forEach(k => ls.removeItem(k)); giuTen(); taiLai(); },
+    toiGio: ms => { S.lech += ms - root.Date.now(); luuNgay(); taiLai(); },
     // Hộp chờ của lõi bán: thay IndexedDB để cùng sống, cùng xoá với dữ liệu mẫu.
     hopCho: { put: async e => { S.hop = { ...S.hop, [e.id]: chep(e) }; luu(); }, del: async id => { const h = { ...S.hop }; delete h[id]; S.hop = h; luu(); }, all: async () => Object.values(S.hop).map(chep) },
+    sang: app => { ls.setItem('gieo_mau_app', app); luuNgay(); taiLai(); },   // bản gộp quầy + Quản lý (chon_app.html)
     xem: () => S
   };
   root.firebase = firebase;

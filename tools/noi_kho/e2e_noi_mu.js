@@ -231,7 +231,8 @@ const DU_LIEU = () => ({
   kiem('nút lui ở Bàn giao cũng bị khoá', !(await pinAn()) && /Bàn giao tiền/.test(await chu()), await chu());
   await p.evaluate(() => dongLop('o-pin'));
   await p.evaluate(() => xongBanGiao()); await ngu(300);
-  kiem('bàn giao: bước tiền vẫn hỏi PIN', !(await pinAn())); await pin('1111');
+  kiem('bàn giao: bước tiền vẫn hỏi PIN', !(await pinAn())); await pin('1111'); await ngu(200);
+  kiem('người đóng ngày không tự nhận bàn giao', !(await pinAn()) && /phải là người khác nhận/.test(await p.evaluate(() => $('pin-loi').textContent)), await chu()); await pin('2222');
   await toiMan(/Đóng ngày/, 12000); await ngu(500);
   const dn = await chu(); await chup('dong_ngay');
   kiem('đóng ngày: chỉ ghi «Đã ghi nhận lệch», không có số tiền', /Tiền mặt đã đối soát\s*Đã ghi nhận lệch/.test(dn) && !/45\.000|−|cả ngày/.test(dn), dn);

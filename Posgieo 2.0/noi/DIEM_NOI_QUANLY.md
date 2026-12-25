@@ -63,6 +63,7 @@ Kiểm: `tools/noi_ql/e2e_ql_po.js`, `e2e_ql_kho.js`, `e2e_ql_vt.js`, `e2e_ql_tr
 ## Món & ưu đãi
 - Món: sửa đúng nhánh quầy đang đọc (`menu_togo_gieogieo`, trống thì `menu_gieogieo`); giá M / L, nhóm, màu, khách tự chọn topping; công thức size M / L qua `saveRecipe` (có mốc lịch sử); xem lịch sử; xoá món. Không có nút «Đang bán» (dữ liệu cũ không có trường này).
 - Topping: tên, giá bán (`priceTogo`), công thức mẻ (`saveToppingRecipe`).
+- Bao bì: ô chọn vật tư chỉ liệt kê món đã bật «Vật tư bao bì» (25/12; app cũ liệt kê mọi nguyên liệu). Món khai từ trước mà chưa bật vẫn giữ và vẫn bị trừ, đầu tab có dòng nhắc.
 - Bao bì: bộ theo size, ngoại lệ theo món, quy tắc theo vật tư (kèm danh sách topping kích hoạt), túi & khay theo đơn (bảng số ly × đá chung / riêng), bảng thử số ly. Công thức túi ghép cặp đời cũ (`packaging_bagging_rules`) không nối: hệ mới bắt đầu bằng bảng.
   Các màn không có trong vỏ cũ (Theo vật tư, Bill ↔ Tem, tính đề xuất định mức, popup gợi ý bán): chủ dự án duyệt 23/12.
 - Khuyến mãi: mua X tặng Y, giảm theo số ly, tặng topping; gợi ý bán (bật / tắt, số gợi ý, thứ tự loại, mời nâng size), luật mời thêm, cặp món – topping, topping đẩy bán / loại trừ, hiệu quả 7 / 30 / 90 ngày, dựng lại bảng topping hay chọn (60 ngày). Chiến dịch: chủ dự án bỏ (23/12).

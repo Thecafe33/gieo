@@ -33,7 +33,7 @@ const DU_LIEU = () => {
   const nl = (name, unit, them) => ({ name, unit, trackingMode: 'unit', stockManaged: true, active: true, currentStock: 1000, costPerUnit: 1, packagingUnits: [{ name: 'gói', baseQty: 1000 }], countUnitName: 'gói', ...them });
   const tem = (itemId, code, unit, base) => ({ itemId, itemName: itemId, code, status: 'open', baseQty: 1000, unitBase: base, unit, labelPrinted: true, receivedAt: '2026-12-20T00:00:00Z', openedAt: '2026-12-21T01:00:00Z', openShelfLifeHours: 2400 });
   return {
-    inventory_items_gieogieo: { tea: nl('Trà', 'g'), milk: nl('Sữa', 'ml', { densityGPerMl: 1.03, shiftCountTiming: 'close' }), syrup: nl('Sirô', 'ml', { shiftCountTiming: 'close' }),
+    inventory_items_gieogieo: { tea: nl('Trà', 'g', { vesselIds: ['v1'] }), milk: nl('Sữa', 'ml', { densityGPerMl: 1.03, vesselIds: ['v1'], shiftCountTiming: 'close' }), syrup: nl('Sirô', 'ml', { vesselIds: ['v1'], shiftCountTiming: 'close' }),
       sugar: nl('Đường viên', 'cái', { trackingMode: 'none', shiftCountTiming: 'both', currentStock: 50, packagingUnits: [] }) },
     stock_containers_gieogieo: { A: tem('tea', 'STA', 'g', 300), M: tem('milk', 'STM', 'ml', 120), S: tem('syrup', 'STS', 'ml', 400) },
     employees_gieogieo: { e1: { fullName: 'Lan Thử', pin: '1111', active: true }, e2: { fullName: 'Minh Thử', pin: '2222', active: true } },

@@ -39,6 +39,12 @@
     N.dangDoi = true;
     try { localStorage.setItem(KHOA_XEM, id); } catch (e) { toast('Máy không nhớ được điểm đang chọn'); return; }
     location.reload();
+    // Nơi mở trang không cho nạp lại thì trả về điểm cũ, đừng để mọi nút chết theo cờ dangDoi.
+    setTimeout(() => {
+      N.dangDoi = false; quan = N.view === 'all' ? -1 : (N.quanDs || []).findIndex(s => s.id === N.view);
+      try { localStorage.setItem(KHOA_XEM, N.view); } catch (e) {}
+      ve(true); toast('Không đổi được điểm bán: nơi đang mở không cho nạp lại trang');
+    }, 3000);
   };
   const idDang = () => quan < 0 ? 'all' : (QUAN[quan] ? QUAN[quan][0].toLowerCase() : null);
   const veGoc = root.ve;

@@ -12,7 +12,7 @@ Dấu: `[ ]` chưa làm · `[x]` đã làm.
 - [x] **A3. Mở két tay** không hỏi lý do và người mở, không ghi nhật ký. Quản lý không biết ai mở.
 - [x] **A4. Chỉ tiêu ngày cho nhân viên.** Con số «68%» trên đầu màn đang là số giả; app cũ tính từ mục tiêu ngày.
 - [x] **A5. Lịch sử** chỉ tra được đơn hôm nay và hôm qua; app cũ tra được cả tuần này. (Bản đối chiếu đầu ghi «app cũ chọn được ngày» là nhầm: chỗ chọn ngày nằm ở màn Doanh thu, quầy mới đã có.)
-- [x] **A6. Phí bán qua App** viết cứng 10%; app cũ chỉnh được trên máy.
+- [x] **A6. Phí bán qua App** viết cứng 10%; app cũ chỉnh được trên máy. (25/12: chuyển sang Quản lý, mặc định tắt.)
 - [x] **A7. Giờ Việt Nam** — bill và lịch sử của quầy mới lấy ngày theo giờ trên máy; app cũ luôn tính giờ Việt Nam dù máy để sai múi giờ. Máy đặt đúng múi giờ thì không sao.
 
 ## B. Quản lý mới

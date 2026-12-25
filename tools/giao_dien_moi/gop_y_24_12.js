@@ -1,6 +1,7 @@
 // Góp ý của chủ dự án sau khi bấm thử (24/12) — dung_v35.js gọi trên vỏ quầy mới.
 //   1 check-in hiện rõ ngay ô PIN · 2 hộp dán tem gia hạn · 3 các bước của giỏ nằm sát đáy · 4 chỉ hỏi đá ly chưa có đá
 //   5 tên khách nổi bật · 6 một ly thì không tách bill · 7 một ly thì khỏi chọn ly khi thêm topping · 8 topping bổ sung nằm dưới món
+//   13 thông báo không che nút sidebar · 14 sidebar vẽ sẵn, chạm là trượt
 //   9 đơn tính riêng thêm topping được · 10 một kiểu ô chọn · 11 ly 0đ không thành một lần thu · 12 chỉ hiện món tặng chọn được
 'use strict';
 exports.vo = s => {
@@ -105,6 +106,29 @@ function billTang(d){const ds=lyTang(d);return ds.length?\`<div class="nhom-b ta
 function conPhutAddon(d){`);
   doi("else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}", "else if(!(tongCuoi()>0)){pt=null;veTT();toast('Đơn 0đ, không có gì để chuyển khoản · chọn Tiền mặt để xong bill')}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}");
 
+  // ── 13. Thông báo ở màn bán bắt đầu sau nút sidebar ──
+  doi("const r=pill.getBoundingClientRect(),d=$('dt').getBoundingClientRect();cl=Math.max(0,r.left-d.left-20)+'px';", "const r=pill.getBoundingClientRect(),d=$('dt').getBoundingClientRect();cl=Math.max(0,r.left-d.left-(trai||20))+'px';");
+  doi("  if(t.classList.contains('an')){   // mọc từ viên header", `  let trai=0;
+  if(manHienTai==='m-ban'){const m=document.querySelector('.p-menu').getBoundingClientRect(),d=$('dt').getBoundingClientRect();if(m.width&&m.bottom>d.top+16)trai=m.right-d.left+8}
+  t.style.left=trai?trai+'px':'';
+  if(t.classList.contains('an')){   // mọc từ viên header`);
+
+  // ── 14. Sidebar: tấm đã vẽ nằm chờ ngoài mép trái, chạm là trượt (trước đây mỗi lần mở dựng lại danh sách và vẽ cả tấm) ──
+  doi('<div class="an" id="o-sdb">', '<div class="an" id="o-sdb" inert>');
+  doi("clearTimeout(_dong[id]);e.classList.remove('dang-dong');if(!e.classList.contains('an'))return;", "clearTimeout(_dong[id]);e.classList.remove('dang-dong');if(id==='o-sdb')e.inert=false;if(!e.classList.contains('an'))return;");
+  doi("e.classList.add('dang-dong');_dong[id]=", "e.classList.add('dang-dong');if(id==='o-sdb')e.inert=true;_dong[id]=");
+  doi("  $('sdb-ds').innerHTML=SD.map(", "  const ds=SD.map(");
+  doi(`</svg>'}</div>\`}).join('')}
+veSdb();`, `</svg>'}</div>\`}).join('');if(ds!==_sdbCu)$('sdb-ds').innerHTML=_sdbCu=ds}
+veSdb();`);
+  doi('function veSdb(){', "let _sdbCu='';\nfunction veSdb(){");
+
+  // Mở ngay lúc ngón tay chạm xuống, không đợi nhấc lên; cú «click» theo sau của chính lần chạm đó không được đóng lại tấm vừa mở.
+  doi(`<div class="p-trang p-menu" onclick="veSdb();moLop('o-sdb')">`, `<div class="p-trang p-menu" role="button" aria-label="Mở menu" onpointerdown="if(event.pointerType!=='mouse')moSdb()" onclick="moSdb()">`);
+  doi(`<div class="nen-sdb" onclick="dongLop('o-sdb')">`, `<div class="nen-sdb" onclick="if(performance.now()-_sdbLuc>350)dongLop('o-sdb')">`);
+  doi("let _sdbCu='';", "let _sdbCu='',_sdbLuc=-1e9;\nfunction moSdb(){if($('o-sdb').classList.contains('an')||$('o-sdb').classList.contains('dang-dong'))_sdbLuc=performance.now();veSdb();moLop('o-sdb')}");
+  doi('function moMan(id){', 'function moMan(id){setTimeout(()=>veSdb(),420);');       // đổi màn xong thì vẽ sẵn mục đang chọn
+
   // ── 12. Chọn ly tặng: chỉ hiện món được chọn (bản nối kho làm ở noi_menu.v1.js) ──
   doi("$('qua-ds').innerHTML=MENU.slice(0,7).map(m=>{const chan=kieu==='tem'&&m.M>35000;", "$('qua-ds').innerHTML=MENU.slice(0,7).filter(m=>!(kieu==='tem'&&m.M>35000)).map(m=>{const chan=false;");
 
@@ -168,6 +192,14 @@ function conPhutAddon(d){`);
 .tach.tang{opacity:.6;cursor:default}.tach.tang .tick{visibility:hidden}
 .bill .nhom-b.tang,.nhom-b.tang{border-color:#cfd6df!important}.nhom-b.tang .dau{color:#475569!important}
 /* 2. Dán tem gia hạn */
+/* Góc bo: nút, ô một hàng = viên thuốc; khối chứa = 26px */
+.can-che button,.luoi-dm button,#m-ca .ca-chon,#m-cp .luoi-dm button,#m-cp #cp-dm button{border-radius:999px}
+#m-ca .ca-chon{padding:0 20px}#m-ca .lech,.ca-go{border-radius:26px}.ca-go .tron{border-radius:50%}
+#o-sdb.an{display:block!important}
+#o-sdb .nen-sdb{animation:none;opacity:0;pointer-events:none;transition:opacity .18s linear;will-change:opacity}
+#o-sdb .sdb{animation:none;transform:translate3d(-108%,0,0);transition:transform .2s cubic-bezier(.4,0,.8,.6);will-change:transform;contain:layout paint style}
+#o-sdb:not(.an):not(.dang-dong) .nen-sdb{opacity:1;pointer-events:auto}
+#o-sdb:not(.an):not(.dang-dong) .sdb{transform:none;transition:transform .24s cubic-bezier(.2,.9,.25,1)}
 #o-dan{z-index:67}
 .dan-tem{margin:14px auto 0;padding:14px;background:#e9edf2;border-radius:26px}
 .dan-tem canvas{display:block;width:100%;max-width:270px;margin:0 auto;border-radius:8px;background:#fff;border:1px solid #d6dbe3}

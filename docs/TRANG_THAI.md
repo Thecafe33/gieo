@@ -1,12 +1,41 @@
 # 25/12 — Trang trích dữ liệu dùng lại (chủ dự án yêu cầu) — CHƯA deploy
 - `trich_du_lieu.html` (gốc repo, trang độc lập, chỉ đọc): menu, công thức, nguyên liệu, dụng cụ đựng, bao bì gốc + cân nặng bì + ảnh, bao bì theo ly → tải 1 file JSON; báo chỗ còn thiếu (chưa cân, chưa công thức…).
 - Đang chờ: chủ dự án deploy Hosting, mở bằng Chrome, gửi lại file. Kiểm: `tools/trich_du_lieu/e2e_trich.js` (25).
+# 25/12 — `posgieo.html` đang bán: ẩn «Bán qua App» và ô phí sàn — CHƯA deploy
+- Chủ dự án yêu cầu (Gieo chưa bán qua sàn nào). Chỉ ẩn thẻ `#pmapp` (màn thanh toán) và `#tg-phi-san` (màn Khuyến mãi); JS đã phát hành không đổi. So với bản deploy 04/12 (gói 28/11) chỉ khác đúng chỗ này → deploy một file `posgieo.html` bản Giáng sinh. Khi bán qua sàn: đổi `display:none` của `#pmapp` về `flex`.
+
+# 25/12 — Quầy mới: sửa theo báo cáo trải nghiệm từ góc nhân viên (chủ dự án duyệt nhóm 1 + 2) — CHƯA deploy
+- Luật mới: nhận bàn giao phải khác người đóng ngày (một người làm cả ngày thì tự nhận, báo Quản lý); gia hạn hạn dùng từ lần hai cần mã quản lý (thay luật 23/10); «Bán qua App» bật / đặt phí CHỈ ở Quản lý, mặc định tắt và quầy ẩn nút (Gieo chưa bán qua sàn); topping tặng hết lô ghi «hết lô» và xuống cuối.
+- Giao diện: nhắc ngày chưa đóng, hộp «Đã ghi», chữ đỏ khi thiếu lý do, nhắc cân lại đứng yên, hỏi lại chi phí trùng, dấu «CHƯA IN N TEM».
+- Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_bao_cao.js`. `posgieo.html` đang chạy không đổi.
+
+# 24/12 — Bản bấm thử gộp quầy + Quản lý — CHƯA deploy
+- `Posgieo 2.0/chay_thu/gieo_moi_dung_thu.html`: một tệp, dữ liệu mẫu, không mạng. Màn đầu chọn Quầy / Quản lý, đổi qua lại bằng nút «Bản thử»; hai bên chung một bộ dữ liệu. `quay_moi_dung_thu.html` (chỉ quầy) vẫn giữ cho e2e.
+- Sinh: `node tools/noi_kho/ban_mau/dong_goi.js` (vỏ `thu_quanlygieo_moi_v8.html` + `noi/ql_*.js`); dữ liệu cho Quản lý ở `du_lieu_ql.js`, màn chọn `chon_app.html`. Kiểm: `e2e_ban_mau_ql.js` (thường và `KHUNG=1`).
+- Chủ dự án báo thanh dưới bấm một lần là đơ (chưa tái hiện được trên trình duyệt kiểm). Đã sửa: thanh dưới dựng một lần (`dung_ql_v8.js`), đổi điểm bán mà nơi mở không cho nạp lại trang thì tự hồi (`ql_noi.v1.js` `doiQuan`), màn chọn bỏ `document.write`.
+- Các bài `e2e_ql_*` dùng chung cổng 9123 / 8188: chạy lần lượt, không song song.
+
+# 25/12 — engine3: huỷ lô BTP lúc mất hồi đáp không trừ hai lần (chủ dự án duyệt) — CHƯA deploy
+- Lỗi: máy chủ đã ghi nhưng hồi đáp không về → SDK chạy lại transaction. Huỷ một phần: lô bị trừ hai lần (sổ chỉ một dòng); huỷ hết: báo nhầm «máy khác vừa dùng bớt», lô còn nguyên trên RT.
+- Sửa `prepDiscardByLots`: mã dòng sổ cố định theo lượt (giữ cả khi bấm lại trong 10 phút), dòng đã có thì không trừ nữa; trừ RT kèm dấu lượt và thử lại khi rớt mạng (`_wstTruRt`).
+- `unit_engine.v22.js` (đang chạy ở `posgieo.html`) có cùng đoạn mã, CHƯA sửa — muốn sửa phải ra v23.
+- Kiểm: `tools/loi_ghi/engine3_thu.js` (68).
+
+# 24/12 — Quầy mới: thông báo không che nút sidebar, sidebar mở nhanh (chủ dự án góp ý) — CHƯA deploy
+- Thông báo ở màn bán bắt đầu sau nút sidebar 8px; màn khác giữ nguyên.
+- Sidebar: tấm đã vẽ nằm chờ ngoài mép trái (`#o-sdb` không còn `display:none`, dùng `inert`), danh sách chỉ dựng lại khi nội dung đổi, mở ngay lúc ngón tay chạm xuống (`moSdb`). Sửa ở `gop_y_24_12.js` mục 13, 14. Kiểm: `e2e_ban_mau_gop_y.js`.
+
+# 24/12 — Quầy mới: món cân được thì bắt buộc cân, một món cân nhiều phần (chủ dự án yêu cầu) — CHƯA deploy
+- Món đã gắn dụng cụ đựng: chỉ còn nút to «Cân trừ bì», không có ô gõ, ở mọi màn đếm / nấu xong / huỷ. Chưa gắn dụng cụ thì mới gõ tay.
+- «+ Cân phần khác»: cân từng khay, hũ khác nhau, mỗi lần chọn lại vật đựng, máy cộng tổng và lưu từng phần.
+- Quy tắc + hàm: `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_can.js`.
 
 # 24/12 — Quầy mới: soát các commit mới, sửa hai lỗi — CHƯA deploy
 - Đóng ngày: bill chuyển khoản bán sau bước bàn giao không vào `finalExpectedBank` / `finalActualBank` của sổ kết ca → giờ tính lại lúc đóng ngày (`noi_ca.v1.js`).
 - Kho ▸ Tem kho ▸ tem gia hạn chờ dán: danh sách đổi khi màn đang mở thì «Đã dán» ghi nhầm sang mã khác → nút đi theo đúng mã của dòng (`noi_kho_man.v1.js`).
 - Chỉ tiêu: bill bù tới đúng lúc đang tải chỉ tiêu thì lệnh tải lại bị bỏ, số cũ nằm tới 30–40 phút → tải thêm một lượt (`noi_them.v1.js`).
 - Bỏ đổ bóng ở hộp dán tem. Kiểm: `tools/noi_kho/e2e_noi_ca.js` (55), `e2e_noi_han.js` (33), `e2e_noi_them.js` (19).
+
 # 24/12 — Quầy mới: góp ý sau lần bấm thử thứ hai (chủ dự án) — CHƯA deploy
 - Đơn tính riêng thêm topping được; ly tặng 0đ không còn thành một lần thu (hết «Chuyển khoản 0đ»); chọn ly tặng chỉ hiện món chọn được. Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối.
 - Ô chọn: một kiểu duy nhất cho mọi màn (`gop_y_24_12.js` mục 10), khung bọc cũ nhường viền và mũi tên.

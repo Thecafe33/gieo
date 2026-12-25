@@ -44,7 +44,7 @@ Lỗi ở bước này: bill vẫn trong hộp chờ, `flush()` làm nốt.
 
 ## Đã thử
 
-- `tools/loi_ghi/engine3_thu.js`: 62/62 ca trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
+- `tools/loi_ghi/engine3_thu.js`: 68/68 ca (6 ca huỷ lô lúc mất hồi đáp, 25/12) trên emulator (RT + Firestore), SDK thật trong Chromium. Cách chạy ghi ở đầu file.
 - `tools/loi_ghi/chay_thu.js`: 23/23 ca cũ với bộ luật đã sửa.
 
 ## Dự báo bán thành phẩm — «Nên nấu» (24/12)

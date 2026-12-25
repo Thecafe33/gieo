@@ -33,6 +33,37 @@
     if (In.orderCashAmountPOS(o) > 0) P.openCashDrawerIfConnected();
   }
 
+  // ── Đơn chưa in được tem: nhớ trên máy (máy nào bán máy đó in), hiện ở Lịch sử đơn tới khi in lại đủ ──
+  const KHOA_TEM = 'tem_chua_in_gieogieo';
+  let temCho = {};
+  try { temCho = JSON.parse(localStorage.getItem(KHOA_TEM) || '{}') || {}; } catch (e) { temCho = {}; }
+  for (const k of Object.keys(temCho)) if (Date.now() - temCho[k].luc > 7 * 86400000) delete temCho[k];
+  function datTem(id, v) {
+    if (v) temCho[id] = v; else if (temCho[id]) delete temCho[id]; else return;
+    try { localStorage.setItem(KHOA_TEM, JSON.stringify(temCho)); } catch (e) { /* đầy bộ nhớ: chỉ mất dấu nhắc */ }
+    if (!$('m-hi').classList.contains('an')) veHi();
+    if (!$('m-de').classList.contains('an') && deId === id && donOf(id)) veDe();
+  }
+  // Đang in thì chưa gọi là «chưa in»; quá một phút mà chưa có kết quả (đóng app giữa chừng) thì có.
+  const temThieu = id => { const x = temCho[id]; return x && (!x.dang || Date.now() - x.luc > 60000) ? x.n : 0; };
+  function theoDoiTem() {
+    const goc = T.printLabelsForItems;
+    T.printLabelsForItems = async function (o, items, tong, tu) {
+      const id = o && o.id, n = (items || []).reduce((s, x) => s + Math.max(1, (x && x.qty) || 1), 0), truoc = id && temCho[id], lanDau = tu == null;
+      if (!id || !n) return goc.apply(this, arguments);
+      if (lanDau) datTem(id, { n, luc: Date.now(), dang: true });
+      let duoc = 0;
+      try { const r = await goc.apply(this, arguments); duoc = (r && r.sentOk) || 0; return r; }
+      finally {
+        const con = (lanDau ? n : truoc ? truoc.n : 0) - duoc;
+        datTem(id, con > 0 ? { n: con, luc: Date.now() } : null);
+      }
+    };
+  }
+  const hiNhanVo = window.hiNhan;
+  window.hiNhan = d => { const n = temThieu(d.id); return hiNhanVo(d) + (n ? `<span class="nhan chua-tem">CHƯA IN ${n} TEM</span>` : ''); };
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '.nhan.chua-tem{background:#fde8e8;color:#c0262d}' }));
+
   // ── Màn Máy in: số liệu thật đổ vào IN của vỏ ──
   function dongBo() {
     const L = P.layout;
@@ -247,7 +278,7 @@
     In = window.PosIn({ fstore: N.st, db: N.db, vnDate: window.PosGoc.vnDate, toast: bao, firebase: window.firebase, UnitEngine: window.UnitEngine,
       quan: N.quan, doi, posDateKey: () => window.PosGoc.vnDate().toISOString().split('T')[0],
       nguoiTrongCa: () => (typeof CIN !== 'undefined' ? CIN.map(c => c.ten).filter(Boolean) : []) });
-    P = In.POSPrinter; T = In.POSTemPrinter; N.in = In;
+    P = In.POSPrinter; T = In.POSTemPrinter; N.in = In; theoDoiTem();
     IN.tem.ds = []; IN.tem.chon = null;
     In.syncPrinterLayoutFromCloud();
     if (app()) { P.tryReconnectBluetoothAppSilently().then(doi); In.temEnsureConnected().catch(() => {}); In.startTemConnectionWatchdog(); }

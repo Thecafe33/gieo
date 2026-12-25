@@ -2099,15 +2099,14 @@ function openPrepFinishForm(batchId) {
       <div style="font-size:13px;color:#5f6875;margin-bottom:10px;">Bắt đầu lúc ${fmtDateTimeShort(b.startedAt)} · ${Number(b.batchRatio).toLocaleString('vi-VN')} mẻ</div>
       <div class="wal-input-label" style="margin:0 0 6px;">Thực tế thu được (cân/đong)</div>
       ${prepCanWeighPOS(b.prepId)
-        ? weighBtnWide('openPrepFinishWeigh()', 'Cân cả khay vừa nấu', 'Đặt nguyên khay/nồi lên cân — máy tự trừ bì') + '<div style="height:9px;"></div>'
+        ? '<div id="prepFinishWeighBtn">' + weighBtnWide('openPrepFinishWeigh()', 'Cân trừ bì', 'Chia nhiều khay, nồi thì cân từng cái — máy tự cộng') + '</div>'
         : prepWeighHintHTML(b.prepId)}
-      <div class="wal-input-group" style="margin-bottom:2px;display:flex;align-items:center;gap:8px;">
-        ${prepCanWeighPOS(b.prepId) ? '<span style="font-size:13px;color:#5f6875;font-weight:600;flex-shrink:0;">hoặc</span>' : ''}
+      <div class="wal-input-group" style="margin-bottom:2px;display:${prepCanWeighPOS(b.prepId) ? 'none' : 'flex'};align-items:center;gap:8px;">
         <input id="prepFinishQty" type="number" inputmode="decimal" step="0.01" placeholder="Gõ tay số đã cân" oninput="onPrepFinishQtyInput(true)" style="flex:1;">
         <span style="font-size:13px;font-weight:700;color:var(--gd);white-space:nowrap;">${b.unit || ''}</span>
       </div>
       <div id="prepFinishWeighInfo"></div>
-      <div style="font-size:13px;color:#5f6875;margin:4px 2px 0;"><b>Cân/đong rồi gõ số thật.</b> Số này là số cộng vào kho VÀ là số dùng để tính giá vốn mỗi ${b.unit || 'đơn vị'}.</div>
+      <div style="font-size:13px;color:#5f6875;margin:4px 2px 0;"><b>${prepCanWeighPOS(b.prepId) ? 'Số lấy từ cân.' : 'Đong rồi gõ số thật.'}</b> Số này là số cộng vào kho VÀ là số dùng để tính giá vốn mỗi ${b.unit || 'đơn vị'}.</div>
       <div id="prepFinishCompare"></div>
       ${renderPinInput('prepFinishStaff')}
     </div>
@@ -2492,7 +2491,7 @@ async function _submitPrepFinishImpl() {
     toast('⚠️ NL còn chờ cân — chưa thể hoàn thành');return;
   }
   const qty = Number(document.getElementById('prepFinishQty').value) || 0;
-  if (!(qty > 0)) { toast('⚠️ Cân/đong rồi nhập số thật thu được'); return; }
+  if (!(qty > 0)) { toast('⚠️ Chưa có số thu được — cân (hoặc đong) mẻ vừa nấu trước'); return; }
   const staffEmp = await resolveStaffPinAndCheckin('prepFinishStaff');
   if (!staffEmp) return;
 
@@ -2656,7 +2655,7 @@ async function _submitPrepWasteImpl() {
   const coLo = pwBatchesFor(p.id).length > 0;
   const qty = lines.length ? lines.reduce((t, l) => t + l.qty, 0)
                            : (Number(document.getElementById('pwQty')?.value) || 0);
-  if (coLo && !lines.length) { toast('⚠️ Chọn lô bị huỷ — bấm "Cả lô" hoặc gõ số lượng của lô đó'); return; }
+  if (coLo && !lines.length) { toast('⚠️ Chọn lô bị huỷ — bấm «Bỏ hết» hoặc cân phần huỷ của lô đó'); return; }
   if (qty <= 0) { toast('⚠️ Nhập số lượng huỷ'); return; }
   const qua = lines.find(l => l.qty > l.con + 0.001);
   if (qua) { toast(`⚠️ Lô ${qua.batchCode} chỉ còn ${fmtPrepQty(qua.con)} ${p.unit || ''}`); return; }

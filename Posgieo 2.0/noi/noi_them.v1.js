@@ -63,21 +63,6 @@
     } catch (e) { toast('Không đọc được danh sách nhân viên: ' + esc(e.message || e.code)); }
   };
 
-  // ── Phí bán qua App: lưu trên máy, cùng khoá với POS đang chạy ──────────
-  hop('o-phi', `<div class="pp-tieu">Phí bán qua App</div><div class="pp-phu">Phần trăm sàn giữ lại, trừ khỏi bill khi bật «Bán qua App». Lưu trên máy này.</div>
-    <div class="o-nhap" style="margin-top:14px"><input id="phi-so" type="number" inputmode="numeric" min="0" max="100" placeholder="VD: 10"></div>
-    <div class="hai"><button class="nut xam" id="phi-huy">Huỷ</button><button class="nut" id="phi-luu">Lưu</button></div>`);
-  const veChuPhi = () => { const e = $('phi-chu'); if (e) e.textContent = 'Khấu trừ phí sàn ' + phiApp() + '%'; };
-  veChuPhi();
-  window.moPhiApp = function () { $('phi-so').value = phiApp(); moLop('o-phi'); };
-  $('phi-huy').onclick = () => dongLop('o-phi');
-  $('phi-luu').onclick = () => {
-    const v = $('phi-so').value.trim(), n = Math.round(Number(v));
-    if (v === '' || !(n >= 0 && n <= 100)) return toast('Phí sàn phải từ 0 đến 100 — chưa lưu');
-    localStorage.setItem('appFeeSettings_gieogieo', JSON.stringify({ feePct: n }));
-    dongLop('o-phi'); veSdb(); veTT(); veChuPhi(); toast('Đã lưu phí sàn ' + n + '%');
-  };
-
   // ── Chỉ tiêu ngày / tháng cho nhân viên (chỉ hiện %, không hiện tiền) ────
   // stPickConfig / stDailyTargets / stPct chép nguyên từ posgieo — cùng cấu hình Quản lý đặt.
   const vnD = window.PosGoc ? window.PosGoc.vnDate : (...a) => vnDate(...a);

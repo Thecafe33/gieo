@@ -16,8 +16,8 @@ Bản thử: `chay_thu/thu_posgieo_moi_v35.html` (mới nhất; v33 = v32 + lớ
 | `noi_in.v1.js` | Máy in bill, máy in tem, máy quét, két: chạy đúng mã in của POS đang chạy (`pos_in_goc.v1.js`, sinh bằng `tools/noi_kho/trich_in.js`). In khi bán, in lại (tem trong 20 phút, ghi `label_reprints`), phiếu + tem bổ sung, tem kho / tem mở / tem mẻ ở màn Kho và Chế biến. Kiểm: `tools/noi_kho/e2e_noi_in.js` (16 mục, cầu nối Android giả) |
 | `noi_bao.v1.js` | Chuông (đã hết / chưa hết, nên nấu, sắp hết hạn), việc được giao, cần cân lại, trách nhiệm của tôi, hỏi «dùng bù» lúc check-out và lúc kết ca. Kiểm: `tools/noi_kho/e2e_noi_bao.js` (18 mục) |
 | `ql_nl.v1.js` (Quản lý) | Form nguyên liệu: quy cách to bọc quy cách nhỏ, chọn chỗ đếm và chỗ nhập giá, thẻ ảnh vỏ gốc và dụng cụ (dùng chung cho form bán thành phẩm, chọn tối đa 5). Ảnh tải ở Danh mục ▸ Bì cân: có Storage thì tải lên đúng đường app cũ, không thì nhúng vào dữ liệu (≤ 140 KB); thay ảnh không xoá file cũ. Kiểm: `tools/noi_ql/e2e_ql_kho.js` |
-| `noi_them.v1.js` | Mở két tay (lý do + người mở, ghi `cash_drawer_logs_gieogieo`); chỉ tiêu ngày / tháng từ `staff_target_config_gieogieo` (viên đầu màn + hộp chuông, chỉ hiện %); phí bán qua App chỉnh ở menu (khoá `appFeeSettings_gieogieo`). Lịch sử tra cả tuần ở `noi_don`. Kiểm: `tools/noi_kho/e2e_noi_them.js` (16 mục) |
-| `noi_can.v1.js` | Thẻ cân có ảnh dụng cụ / bì gốc; giao ca, hao hụt, cân lại chỉ hiện vật đựng của đúng món (chưa gắn thì hiện tất cả, kèm lời nhắc); đơn vị không cân được (vd ml chưa có tỷ trọng) thì gõ tay. Kiểm: `tools/noi_kho/e2e_noi_can.js` (9 mục) |
+| `noi_them.v1.js` | Mở két tay (lý do + người mở, ghi `cash_drawer_logs_gieogieo`); chỉ tiêu ngày / tháng từ `staff_target_config_gieogieo` (viên đầu màn + hộp chuông, chỉ hiện %); phí bán qua App KHÔNG chỉnh ở quầy — đặt ở Quản lý ▸ Khuyến mãi (`appFeeSettings_gieogieo` `{enabled, feePct}`, `ql_km`), mặc định tắt = quầy ẩn nút (`noi_menu` `apSan`). Lịch sử tra cả tuần ở `noi_don`. Kiểm: `tools/noi_kho/e2e_noi_them.js` (16 mục) |
+| `noi_can.v1.js` | Thẻ cân có ảnh dụng cụ / bì gốc; giao ca, hao hụt, cân lại chỉ hiện vật đựng của đúng món (chưa gắn thì gõ tay); đơn vị không cân được (vd ml chưa có tỷ trọng) thì gõ tay. Kiểm: `tools/noi_kho/e2e_noi_can.js` (9 mục) |
 | `noi_goiy.v1.js` + `pos_goiy_goc.v1.js` | Gợi ý bán thêm: luật nguyên văn `pos_assist.v1.js` (`node tools/noi_kho/trich_goiy.js`), cấu hình `sales_assist_config_gieogieo`, nhật ký gợi ý, hồ sơ thói quen khách. Kiểm: `tools/noi_kho/e2e_noi_goiy.js` (15). Giỏ và thanh toán hiện một dòng gọn, bấm «+N» mới bung đủ |
 | `pos_goc.v1.js` | Tính định mức — nguyên văn từ POS đang chạy (`node tools/noi_kho/trich.js`) |
 | `pos_tem_goc.v1.js` | Tích tem, trừ ly đổi tem — nguyên văn từ `pos_customers.v1.js` (cùng lệnh trên) |
@@ -226,3 +226,27 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js`.
 - **Ly 0đ không phải một lần thu**: không vào danh sách tách bill, không có trong `splitGroups`; trên bill nằm ở khối «Ly tặng». «Tách bill» cần từ hai ly phải trả tiền. Đơn 0đ không mở chuyển khoản.
 - **Chọn ly tặng** (`moQua`): chỉ hiện món chọn được, không còn dòng mờ «Vượt trần…».
 - Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_gop_y.js`.
+
+## Món cân được thì bắt buộc cân (24/12, chủ dự án yêu cầu)
+- **Cân được** = món đã gắn dụng cụ (`vesselIds`) hoặc bì gốc, và đơn vị quy được ra gam: `NoiKho.canDuoc({itemId|prepId})` (gọi `await NoiKho.napCan()` trước khi vẽ màn; đọc hỏng thì báo lỗi, không lùi về gõ tay). Món đó CHỈ có nút to «Cân trừ bì»; chưa gắn dụng cụ mới có ô gõ. Như POS đang chạy ở bước giao ca, nay áp cho mọi màn: kiểm kê đầu / cuối ca, đếm bán thành phẩm, cân nhóm dễ nhầm, «Chưa hết — cân lại», cân lại việc được giao, nấu xong, huỷ lô, huỷ món không tem theo gam, kiểm kê Kho. Đã bỏ «Nhập tay, không cân» trong thẻ cân.
+- **Nhiều phần, nhiều vật đựng**: «+ Cân phần khác» cộng phần vừa cân rồi quay về chọn vật đựng (không giữ khay cũ, tránh trừ nhầm bì). Danh sách từng phần (vật, bì, số trên cân) lưu vào `weighings` / `batchWeighings`.
+- **Gói chưa mở** không cân: món đếm theo tổng có thêm ô «Số gói chưa mở» (× quy cách). Phải đủ cả hai số mới tính là đã đếm (không còn gói thì ghi 0). Hết phần đang mở thì bấm «Đã hết» / «Không có phần đang mở».
+- Vẫn gõ số: món đếm cái, nhận hàng, bán thành phẩm đơn vị ml, sửa sản lượng (có mã quản lý).
+- Hàm dùng chung: `khungCan`, `dongSo`, `noiSo`, `lanCan` (`noi_can.v1.js`); phần Kho sửa trong `tools/noi_kho/che_so_kho.js`. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_can.js`, `tools/noi_kho/e2e_noi_can.js`.
+
+**Góc bo** (chủ dự án góp ý 24/12): nút và ô một hàng = viên thuốc 999px, thẻ / khối chứa = 26px, hộp nổi = 36px. Phần Kho ghi đè trong `che_so_kho.js` (`khung`), phần quầy ở `gop_y_24_12.js`.
+
+## Báo cáo trải nghiệm từ góc nhân viên (25/12, chủ dự án duyệt nhóm 1 + 2)
+- **Ngày chưa đóng** (`napTreo` / `theTreo` ở `noi_ca`): màn Ca nhắc các ngày trong 7 ngày gần nhất có mở ca mà chưa `closed`. Chỉ nhắc, không chặn; lỗi mạng thì bỏ qua.
+- **Hộp «Đã ghi»** (`N.daGhi(tiêu đề, [[tên, giá trị]])` ở `noi_bao`): ghi chi phí và mọi loại hao hụt xong thì nói rõ đã ghi gì, đứng yên tới khi bấm «Xong».
+- **Thiếu lý do**: `N.loiO(ô, chữ)` ghi chữ đỏ ngay dưới ô, gõ vào mới mất. Màn Kho có `thieuLyDo` làm y vậy.
+- **Cân lại bán thành phẩm** và **số kiểm kê lệch xa**: lời nhắc nằm trên màn (`.ly-bao`), không nói số, không nói thừa hay thiếu.
+- **Chi phí trùng**: cùng danh mục, cùng số tiền trong 30 phút (máy nào ghi cũng tính) → hỏi lại trước khi ghi.
+- **Đơn chưa in được tem** (`theoDoiTem` ở `noi_in`): nhớ trên máy `tem_chua_in_gieogieo`, hiện «CHƯA IN N TEM» ở Lịch sử đơn và Chi tiết đơn, in lại đủ thì mất. Đóng app giữa lúc in cũng tính là chưa in.
+- **Nhận bàn giao**: người nhận khác người đóng ngày. Hôm đó chỉ một người làm → tự nhận được. Có người khác đã làm nhưng không còn ở quán → nhập mã quản lý vào đúng ô PIN đó. Hai trường hợp sau ghi `selfReceived`, `selfReceivedReason` (`only_one_worked` / `manager_code`) và cảnh báo `alerts_gieogieo/handover_self_{ngày}` (loại `handover_self_received`); Quản lý mới hiện ở «Cần xử lý», `manage.html` tự hiện ở «Chờ xử lý · Gieo».
+- **Gia hạn hạn dùng**: lần đầu nhân viên tự làm, từ lần hai cần mã quản lý (`source` có đuôi `_ql`). Thay luật 23/10 «không giới hạn số lần»; `posgieo.html` đang chạy chưa đổi.
+- **Bán qua App** (chủ dự án chốt 25/12): bật / tắt và % phí sàn chỉ ở Quản lý, quầy không cấu hình; Gieo chưa bán qua sàn nào nên mặc định tắt, quầy không hiện nút.
+- **Topping tặng hết lô** (`hetLo` ở `noi_menu`): công thức có bán thành phẩm không còn lô nào còn hạn và còn hàng → ghi «hết lô», xuống cuối, vẫn chọn được.
+- **Lý do hao hụt**: danh sách mẫu của vỏ từng che danh sách Quản lý khai; đổ ly và huỷ theo mã từng lưu mã lý do thay vì chữ. Đã sửa cả hai.
+- Giữ nguyên theo ý chủ dự án: đếm mù không báo thừa / thiếu, tự xác nhận chuyển khoản, mở két không hỏi PIN khi chỉ một người trong ca.
+- Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_bao_cao.js`.
