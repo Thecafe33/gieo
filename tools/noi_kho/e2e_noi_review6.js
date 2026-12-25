@@ -150,6 +150,9 @@ const DU_LIEU = () => ({
   await p.evaluate(async d => { await NoiKho.st.collection('expenses_gieogieo').doc('x1').set({ date: d, amount: 30000, baseType: 'cash', category: 'Ống hút', status: 'pending_review', createdAt: new Date().toISOString() }); }, HOM_NAY);
   r = await thuDong();
   kiem('02: có bill và khoản chi mới (bằng tiền) sau đối soát → bắt đếm lại', !r.pin && /đếm lại tiền/.test(r.tb), r);
+  await ngu(800);
+  const bao = Object.values((await p.evaluate(async () => (await NoiKho.st.collection('alerts_gieogieo').where('type', '==', 'cash_recount_forced').get()).docs.map(d => d.data()))));
+  kiem('02: Quản lý được báo là đã bắt đếm lại (một dòng)', bao.length === 1 && bao[0].status === 'new' && bao[0].businessDate === HOM_NAY, bao);
   await p.waitForFunction(() => !!$('ms-500000'), null, { timeout: 10000 });
   await demTien({ 500000: 1, 10000: 1 }); await p.evaluate(() => document.querySelector('#ca-ok').click());
   await cho(async () => (await doc('daily_closings_gieogieo', HOM_NAY)).finalCashExpenses === 30000);

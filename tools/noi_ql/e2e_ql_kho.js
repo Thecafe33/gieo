@@ -121,6 +121,9 @@ const web = http.createServer((q, r) => {
   await ngu(500);
   await the('Ly', 'Lịch sử');
   kiem('lịch sử hiện dòng vừa chỉnh', await cho(async () => (await pp()).includes('+85')), await pp());
+  await p.evaluate(() => { dong(); suaTon('milk'); });
+  await ngu(300);
+  kiem('món có tem: không sửa được con số tổng, chỉ đường sang sửa theo mã', /quản lý bằng tem/.test(await pp()) && !(await p.evaluate(() => !!$('ton-moi'))) && (await doc('inventory_items_gieogieo', 'milk')).currentStock === 2000, await pp());
   await p.evaluate(() => { dong(); temCua('milk'); });
   kiem('xem tem của nguyên liệu', await cho(async () => (await pp()).includes('ST001')), await pp());
   await p.evaluate(() => dong());

@@ -93,3 +93,22 @@ Rà ngày 24/12: các mục A, B, C ở trên đã làm. Hệ mới **chưa ch�
 - [x] Mốc lệch định mức: engine 3 tự đặt lại khi định mức đổi. Bỏ mọi công tắc «máy quầy đã cập nhật» (trước đó hệ mới không có chỗ bật nên cân lại luôn bị chặn).
 - [x] `manage` không còn nút mở `quanlygieo.html`.
 - Không thêm (engine 3 / hệ mới đã lo): kiểm tra toàn vẹn dữ liệu (chặn xoá mã đã dùng, tồn tính từ tem), hoạt động nhân viên theo ngày, đối chiếu bao bì với bill, khai danh mục chi (quầy dùng 8 mục cố định, lãi lỗ tự xếp loại).
+
+## I. Rà các LUẬT của app cũ (25/12)
+
+Lần đối chiếu trước so theo màn / chức năng. Lần này so theo luật chặn, cảnh báo, bằng chứng ghi lại.
+
+- [x] Việc đầu / cuối ca có «thời gian tối thiểu»: quầy mới từng bỏ qua dù Quản lý mới cho đặt. Nay khoá nút, đếm ngược, ghi `checklist_activity_logs_gieogieo`.
+- [x] Có bill / chi tiền mặt mới sau đối soát: bắt đếm lại **và** báo Quản lý (`cash_recount_forced`).
+- [x] Đổ ly: xem trước tính bằng định mức thật (từng hiện số mẫu); món / size chưa khai định mức thì chặn và báo Quản lý; dòng sổ ghi cả topping.
+- [x] Bán / thêm topping mà thiếu định mức: Quản lý nhận `missing_recipe`, đếm số lượt.
+- [x] Lỗi cần người xử lý ở màn Kho: tự báo Quản lý (`pos_auto_report`), không chỉ hiện chữ ở quầy.
+- [x] Gõ PIN hiện đúng tên nhân viên thật (từng dùng bảng PIN mẫu).
+- [x] Quản lý mới: nguyên liệu quản lý bằng tem không còn sửa được con số tổng.
+- [ ] Cân kiểm kê đầu / cuối ca không quét mã; gõ tay ghi lý do cố định «Chọn tay trên màn kiểm kê» (app cũ: quét, hoặc chọn lý do). **Cần bạn quyết.**
+- [ ] Sai PIN 3 lần khoá 60 giây: chưa có. **Cần bạn quyết.**
+- [ ] Chuyển bill cũ từ RTDB sang Firestore định kỳ (`runArchiveIfNeeded`): chưa có; chỉ ảnh hưởng dung lượng về lâu dài. **Cần bạn quyết.**
+- [ ] Quản lý mới chưa có chỗ xem nhật ký thời gian làm việc ca (dữ liệu đã ghi).
+- [ ] Phiếu đối chiếu mẻ nấu thiếu dòng «Đã giảm X · so với định mức ±Y» (chỉ là thông tin).
+
+Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_luat.js`.

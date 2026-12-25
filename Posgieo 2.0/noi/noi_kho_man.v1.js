@@ -74,13 +74,18 @@
       getBiggestPackagingUnit: item => parent.PosGoc.getBiggestPackagingUnitPOS(item),
       appFns: { computeOpenExpiry: PosGoc.computeOpenExpiry, posMgrError: PosGoc.posMgrError,
         prepReconClassifyUsage: (...a) => prepReconClassifyUsage(...a), prepReconExtraNeedsReview: (...a) => prepReconExtraNeedsReview(...a) },
-      hooks: { notify: m => toast(String(m).replace(/[<>&]/g, '')), report: m => console.warn('[kho]', m), fifoChanged: veLai, openUnitsChanged: veLai, closeScanSheet: () => closeStockScanSheet() }
+      hooks: { notify: m => toast(String(m).replace(/[<>&]/g, '')), report: (...a) => toastAutoReport(...a), fifoChanged: veLai, openUnitsChanged: veLai, closeScanSheet: () => closeStockScanSheet() }
     });
 
     // Gợi ý nấu và thanh cảnh báo dùng trước CHƯA nối — để trống, không hiện gợi ý giả.
     Object.defineProperty(_prepSug, 'list', { configurable: true, writable: true, value: [] });
     window.prepSugRefresh = window._prepSugLearnLead = window.refreshFifoAlert = async () => {};
-    window.toastAutoReport = m => toast(String(m).replace(/[<>&]/g, ''));
+    // Lỗi cần người xử lý thì báo Quản lý thật (như POS đang chạy), không chỉ hiện chữ ở quầy.
+    window.toastAutoReport = (m, tieu, them) => {
+      const chu = String(m).replace(/[<>&]/g, '');
+      toast(chu + ' — hệ thống đã tự báo Quản lý');
+      posAutoReportManager(tieu || chu, chu, them).catch(e => { console.warn('[tự báo QL]', e); toast(chu + ' — chưa gửi được cảnh báo, hãy báo Quản lý'); });
+    };
     window.refreshRecon = () => {};
     document.head.insertAdjacentHTML('beforeend', '<style>#prepSugCard:empty{display:none!important}</style>');
 
@@ -220,6 +225,11 @@
     let nguoiHien = '';
     currentSignerPOS = () => { const e = N.nguoiKho && N.nguoiKho(); if (!e) return null; nguoiHien = e.id; return { id: e.id, fullName: escHtmlPos(e.fullName) }; };
     const nguoi = async o => (await resolveStaffPinAndCheckin(o)) || null;
+    // Gõ PIN thì hiện đúng tên nhân viên thật (vỏ còn để bảng PIN mẫu).
+    window.onPinFieldInput = o => {
+      const pin = byId(o + 'Pin').value, ten = pin.length === 4 && N.tenTheoPin ? N.tenTheoPin(pin) : '';
+      byId(o + 'Confirm').textContent = ten || (pin.length === 4 ? 'Sai mã PIN nhân viên' : '');
+    };
 
     // Mở mã / báo hết: dùng đúng submitOpenContainer, submitFinishContainer của POS đang chạy (pos_kho_goc) — không viết lại ở đây.
     submitKhoTx = motLan(async () => {
@@ -266,13 +276,22 @@
     submitNoTemWaste = donKq(submitNoTemWaste, 'ntw');
     submitPrepWaste = donKq(submitPrepWaste, 'pw');
     let suKienDoLy = null;
+    const topDoLy = () => Object.entries(khoTxState.drinkToppings || {}).map(([id, sl]) => ({ id, name: (TOPPINGS.find(t => t.id === id) || {}).name || id, qty: Number(sl) || 1 }));
+    // Xem trước tính bằng đúng định mức thật (vỏ đang để số mẫu). Vẫn chỉ hiện số loại + tiền, không lộ định lượng.
+    window._drinkWasteConsumption = async (m, size, sl) => {
+      const r = N.dinhMucDoLy({ mon: m.id, ten: m.name, size, sl, tops: topDoLy(), khongLy: !!khoTxState.drinkNoCup });
+      return { agg: r.need, prepAgg: r.needPrep, skipped: r.skipped, missingRecipe: r.thieuMon };
+    };
     submitDrinkWaste = motLan(async () => {
       const sl = byId('dwQty').valueAsNumber;
       if (!(sl > 0 && Number.isInteger(sl))) return toast('Nhập số ly hợp lệ');
       const lyDo = reasonFor('dw'); if (!lyDo) return;
       const who = await nguoi('dwStaff'); if (!who) return;
       const mon = _drinkWasteMenu().find(m => m.id === khoTxState.drinkId);
-      const tops = Object.entries(khoTxState.drinkToppings || {}).map(([id, sl2]) => ({ id, name: (TOPPINGS.find(t => t.id === id) || {}).name || id, qty: Number(sl2) || 1 }));
+      if (!mon) return toast('Chưa chọn món');
+      const tops = topDoLy();
+      if (N.dinhMucDoLy({ mon: mon.id, ten: mon.name, size: khoTxState.drinkSize, sl, tops, khongLy: !!khoTxState.drinkNoCup }).thieuMon)
+        return toastAutoReport('Món/size này chưa khai định mức — chưa ghi được', 'Đổ ly: món chưa khai định mức', { ref: mon.id + '_' + khoTxState.drinkSize });
       const chu = chuLyDo('dw'), dong = [['Đã đổ', sl + ' ly ' + mon.name + (khoTxState.drinkSize && khoTxState.drinkSize !== '-' ? ' ' + khoTxState.drinkSize : '')], ['Topping', tops.map(t => t.name + (t.qty > 1 ? ' ×' + t.qty : '')).join(', ')], ['Lý do', chu], ['Người ghi', who.fullName]];
       const khoa = JSON.stringify([mon.id, khoTxState.drinkSize, sl, tops, lyDo]);
       try {

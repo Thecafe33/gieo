@@ -210,6 +210,8 @@ const DU_LIEU = () => {
   await kho1(() => { document.getElementById('dwQty').value = '1'; const s = document.getElementById('dwReasonSelect'); s.selectedIndex = [...s.options].findIndex(o => o.value && o.value !== '__other__'); return submitDrinkWaste(); });
   await cho(async () => (await kho('tea')).A.unitBase === 270);
   kiem('đổ ly: trừ trà và trân châu như một ly bán', (await kho('tea')).A.unitBase === 270 && (await kho('pearl')).lo1.unitBase === 1880, [await kho('tea'), await kho('pearl')]);
+  const dongDo = (await p.evaluate(async () => (await NoiKho.st.collection('stock_transactions_gieogieo').get()).docs.map(d => d.data()))).filter(x => x.wasteKind === 'drink' || (x.meta || {}).wasteKind === 'drink');
+  kiem('đổ ly: dòng sổ ghi kèm món, size, số ly và danh sách topping', dongDo.length > 0 && dongDo.every(x => { const m = x.meta || x; return m.drinkItemId === 'ts' && m.drinkSize === 'M' && m.drinkQty === 1 && Array.isArray(m.drinkToppings); }), dongDo.slice(0, 2));
 
   // ── Nhận hàng theo đơn đặt ──
   await f.evaluate(() => { window.posConfirm = async () => true; });

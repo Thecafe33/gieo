@@ -161,6 +161,8 @@
 
   root.suaTon = function (id) {
     const m = item(id);
+    // [TEM = SỰ THẬT] Món có tem: tồn = tổng các mã, không có «con số tổng» để sửa tay (như app cũ).
+    if (isTemTrackedItem(m)) return mo('Sửa tồn · ' + m.name, `<p class="goi" style="font-size:15px">«${esc(m.name)}» quản lý bằng tem — tồn = tổng các mã. Sửa theo từng mã ở «Tra cứu &amp; sổ», hoặc kiểm kê quét mã.</p><button class="nut rong" style="margin-top:14px" onclick="temCua(${q(id)})">Xem các mã</button>`);
     mo('Sửa tồn · ' + m.name, `<div style="margin-top:12px">${hang('Hệ thống đang ghi', '', `<b>${so(m.currentStock)} ${esc(m.unit)}</b>`)}</div>
       ${truong(`Tồn thực tế đúng là (${esc(m.unit)})`, `<input type="number" inputmode="decimal" id="ton-moi" value="${Number(m.currentStock) || 0}">`)}${truong('Lý do chỉnh (bắt buộc)', '<input id="ton-ly" placeholder="VD: cân lại">')}
       <button class="nut rong" id="ton-luu" style="margin-top:14px" onclick="luuTon(${q(id)})">Lưu chỉnh tồn</button>`);

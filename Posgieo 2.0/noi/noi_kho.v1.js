@@ -33,6 +33,30 @@
   const ghiNhat = (viec, ct) => { N.nhatKy.push({ viec, ct, luc: Date.now() }); };
   const canBat = () => { if (!N.bat) throw new Error('Kho chưa nối'); };
 
+  // ── Tự báo Quản lý (như POS đang chạy: toastAutoReport · reportMissingRecipePOS) ──
+  // Ghi nền, không chặn bán; mất mạng thì Firestore tự gửi sau. Id cố định theo ngày nên lặp lại không làm ngập hộp thư.
+  const maBao = s => String(s).replace(/[^\w\-]/g, '_').slice(0, 180);
+  const ghiCanhBao = (id, d) => st.collection('alerts_gieogieo').doc(id).set(d, { merge: true }).catch(e => ghiNhat('canh_bao_loi', e.message));
+  N.baoQuanLy = (tieu, noiDung, them = {}) => {
+    const day = ngayKey(vnDate()); let h = 0; for (const ch of String(tieu)) h = (h * 31 + ch.charCodeAt(0)) | 0;
+    return ghiCanhBao(maBao('pos_auto_' + day + '_' + (h >>> 0).toString(36) + '_' + String(them.ref || '')), {
+      type: 'pos_auto_report', severity: 'warning', status: 'new', title: tieu || 'POS cần Quản lý kiểm tra',
+      message: String(noiDung || ''), businessDate: day, createdAt: vnDate().toISOString(), ...them });
+  };
+  // Dòng bán ra mà KHÔNG trừ được kho: thiếu định mức món / topping / bao bì. Gộp theo tên + size + ngày, đếm số lượt.
+  function baoThieuDinhMuc(day, thieu) {
+    const daCo = new Set();
+    for (const sk of thieu || []) {
+      const ten = (sk && sk.name) || '(không rõ tên)', khoa = ten + '|' + (sk.size || '');
+      if (daCo.has(khoa)) continue;
+      daCo.add(khoa);
+      ghiCanhBao(maBao('missing_recipe_' + day + '_' + khoa), {
+        type: 'missing_recipe', severity: 'warning', status: 'new', businessDate: day, createdAt: vnDate().toISOString(),
+        title: 'Bán "' + ten + '" nhưng CHƯA trừ kho được', itemName: ten, size: sk.size || '', reason: sk.reason || '',
+        hitCount: root.firebase.firestore.FieldValue.increment(1) });
+    }
+  }
+
   // ── Khởi động ────────────────────────────────────────────────────────────
   N.khoiDong = async function (o = {}) {
     try {
@@ -64,7 +88,7 @@
         appFns: { computeOpenExpiry: root.PosGoc.computeOpenExpiry, posMgrError: root.PosGoc.posMgrError, handoverIsOverThreshold: root.PosGoc.handoverIsOverThreshold,
           shiftWeighCaptureBaselinePOS: (i, j) => N.kiemKe.moc(i, j) },
         state: { _shiftInventoryCountStatePOS: () => N.kiemKe },     // màn kiểm kê cuối ca (noi_ca)
-        hooks: { notify: m => N.thongBao(m), report: m => { ghiNhat('bao', m); N.thongBao(m); }, fifoChanged: bao, openUnitsChanged: bao, closeScanSheet: () => {} }
+        hooks: { notify: m => N.thongBao(m), report: (m, tieu, them) => { ghiNhat('bao', m); N.thongBao(m); N.baoQuanLy(tieu || m, m, them); }, fifoChanged: bao, openUnitsChanged: bao, closeScanSheet: () => {} }
       });
       await ngheDuLieu();
       N.bat = true;
@@ -184,7 +208,7 @@
         setTimeout(() => N.thongBao('Nộp ' + cash.toLocaleString('vi-VN') + 'đ tiền mặt này CHUNG với tiền bàn giao ngày ' + d + '/' + m + '/' + y + ' — không để lại két'), 2500);
       }
     }
-    if (t.skipped.length) ghiNhat('thieu_dinh_muc', t.skipped);
+    if (t.skipped.length) { ghiNhat('thieu_dinh_muc', t.skipped); baoThieuDinhMuc(day || ngayKey(vnDate()), t.skipped); }
     r.done.then(x => {
       if (x && x.chuaTru) N.thongBao('Bill ' + don.bill + ' đã lưu nhưng chưa trừ được kho');
     })
@@ -444,6 +468,7 @@
           addons: daCo.concat([{ ...bs, ma, may: MAY, ...(coKho ? { kho: { id: don.id + '_' + ma, need, needPrep } } : {}) }]), bsKhoa: null });
         gui.then(() => noDau(b.path), () => {});             // máy chủ nhận muộn (quá giờ chờ) vẫn ghi dấu
         await han(gui);
+        baoThieuDinhMuc(ngayKey(vnDate()), z.skipped.filter(x => !a.skipped.some(y => y.name === x.name && y.reason === x.reason)));   // topping thêm mà chưa khai
       } catch (e) {
         if (/mạng|máy chủ chậm/.test(e.message)) throw Object.assign(new Error('Chưa rõ đã lưu chưa — mở lại đơn kiểm tra trước khi thu tiền'), { chuaRo: true });
         throw e;
@@ -481,14 +506,25 @@
   N.soKho = tx => { canBat(); return U.ledger.apply(tx); };
   N.chuyenKho = o => { canBat(); return U.ledger.transfer(o); };
   N.huyBtp = (prepId, qty, ghiChu, nv, meta, txId) => { canBat(); return U.prep.wasteQty(prepId, qty, ghiChu, nv, meta, txId); };
+  // Đổ ly sẽ trừ những gì. thieuMon = CHÍNH món chưa có định mức (topping / bao bì thiếu khai chỉ là trừ chưa đủ).
+  N.dinhMucDoLy = ({ mon, ten, size, sl, tops = [], khongLy }) => {
+    const t = tinh([{ itemId: mon, name: ten || '', size, qty: sl, toppings: tops }], khongLy);
+    const thieu = khongLy ? t.skipped.filter(x => !/Bao bì/.test(x.reason || '')) : t.skipped;
+    const thieuMon = t.skipped.some(x => /^chưa có định mức|^chưa khai định mức cho size/.test(x.reason || ''))
+      || (!Object.keys(t.need).length && !Object.keys(t.needPrep).length);
+    return { need: t.need, needPrep: t.needPrep, skipped: thieu, thieuMon };
+  };
   // Đổ ly: cùng thứ tự với submitDrinkWaste của POS đang chạy (phân bổ mã trước, ghi sổ sau, lỗi thì hoàn mã).
   N.huyDoUong = async function (o) {
     canBat();
     const { mon, ten, size, sl, tops = [], khongLy, lyDo, nv } = o;
     const suKien = o.suKien || 'dw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const t = tinh([{ itemId: mon, name: ten || '', size, qty: sl, toppings: tops }], khongLy);
+    const t = N.dinhMucDoLy(o);
+    // Chặn hẳn như POS đang chạy: ghi một lần đổ không trừ được món chỉ làm tưởng là kho đã đúng.
+    if (t.thieuMon) throw Object.assign(new Error('Món/size này chưa khai định mức — chưa ghi được'), { thieuDinhMuc: true });
     const note = 'Đổ ly ' + (ten || mon) + ' ' + size + ' x' + sl + ' · ' + lyDo;
-    const meta = { wasteKind: 'drink', wasteEventId: suKien, drinkItemId: mon, drinkName: ten || '', drinkSize: size, drinkQty: sl, reason: lyDo, drinkNoCup: !!khongLy };
+    const meta = { wasteKind: 'drink', wasteEventId: suKien, drinkItemId: mon, drinkName: ten || '', drinkSize: size, drinkQty: sl, reason: lyDo,
+      drinkToppings: Array.from(tops, x => ({ id: x.id, name: x.name || x.id, qty: Number(x.qty) || 1 })), drinkNoCup: !!khongLy };   // Array.from: danh sách gửi sang từ khung Kho (cửa sổ khác)
     const co = async txId => (await st.collection('stock_transactions_gieogieo').doc(txId).get()).exists;
     const viec = Object.entries(t.need).map(async ([itemId, qty]) => {
       const txId = suKien + '_ing_' + itemId;
