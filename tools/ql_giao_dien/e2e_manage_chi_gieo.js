@@ -87,6 +87,17 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   await rows().filter({hasText:'Gas'}).getByRole('button',{name:'Xoá'}).click();
   await p.waitForFunction(()=>!__FS.expenses_gieogieo.cu);await cho();
   check(await rows().filter({hasText:'Gas'}).count()===0,width+': xoá khoản chi');
+  // [Két] Sửa khoản đã trả mà không đổi ngày / giờ trả → giờ tiền rời két giữ nguyên, quầy không trừ lại vào ca đang giữ két.
+  const sua=await p.evaluate(async()=>{
+   const truoc=new Date(Date.now()-3*3600000).toISOString(),ngay=__T,gio=new Date(Date.parse(ngay+'T00:00:40+07:00')).toISOString(),hhmm='00:00';
+   __FS.expenses_gieogieo.posnay={periodType:'onetime',date:ngay,category:'Gas',amount:20000,staff:'Minh',baseType:'cash',paymentMethodLabel:'Tiền mặt',status:'approved',source:'pos',createdAt:truoc};
+   __FS.expenses_gieogieo.qlnay={periodType:'onetime',date:ngay,paidDate:ngay,paidAt:gio,category:'Gas',amount:30000,amountKind:'actual',baseType:'cash',paymentMethodLabel:'Tiền mặt',status:'approved',source:'management',createdAt:gio};
+   const v={category:'Gas',amount:20000,periodType:'onetime',date:ngay,paidDate:ngay,estimate:false,unpaid:false,note:'thêm ghi chú',method:'keep',paidTime:''};
+   await backend.writeExpense('gg01','posnay',v);
+   await backend.writeExpense('gg01','qlnay',{...v,amount:30000,paidTime:hhmm});
+   const x=__FS.expenses_gieogieo;return{pos:x.posnay.paidAt,ql:x.qlnay.paidAt,gio,note:x.posnay.note}});
+  check(sua.note==='thêm ghi chú'&&sua.pos===undefined,width+': sửa ghi chú khoản quầy ghi hôm nay không dời giờ rời két ('+sua.pos+')');
+  check(sua.ql===sua.gio,width+': lưu lại giờ đang hiện không cắt mất giây ('+sua.ql+')');
   check(errors.length===0,width+': không lỗi JS '+errors.join(' | '));
   await p.close();
  }}finally{await b.close();server.close()}

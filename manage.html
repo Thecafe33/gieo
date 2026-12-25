@@ -2923,7 +2923,10 @@ async function writeGieoExpense(storeId,id,values){
   if(doc.periodType==='period'){if(ref)doc.date=firebase.firestore.FieldValue.delete();else delete doc.date}
   else if(!ref){delete doc.startDate;delete doc.endDate}
   // Giờ tiền RỜI KÉT (quầy chia vào đúng ca): giờ người ghi chọn; bỏ trống thì giữ giờ cũ nếu không đổi ngày trả, trả hôm nay = lúc ghi.
-  const gio=String(values.paidTime||''),paidAt=values.unpaid?null:validTime(gio)?vnDate(values.paidDate+'T'+gio+':00+07:00').toISOString():old&&old.paidDate===values.paidDate?undefined:values.paidDate===dkey(vnDate())?vnDate().toISOString():null;
+  // Sửa mà không đổi ngày trả, không chọn giờ khác → GIỮ NGUYÊN (ô giờ chỉ tới phút; phiếu quầy chưa có «ngày trả» thì đã trả vào ngày của phiếu).
+  const gio=String(values.paidTime||''),gioCu=old&&old.paidAt?(d=>[d.getHours(),d.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':'))(vnDate(old.paidAt)):'';
+  const giuGio=!!old&&(old.paidDate===undefined?old.date:old.paidDate)===values.paidDate&&(!gio||gio===gioCu);
+  const paidAt=values.unpaid?null:giuGio?undefined:validTime(gio)?vnDate(values.paidDate+'T'+gio+':00+07:00').toISOString():values.paidDate===dkey(vnDate())?vnDate().toISOString():null;
   if(paidAt)doc.paidAt=paidAt;else if(paidAt===null&&ref)doc.paidAt=firebase.firestore.FieldValue.delete();
   if(ref){await ref.update({...doc,editedAt:vnDate().toISOString()});return}
   const data={...doc,status:'approved',source:'management',staff:'',createdAt:vnDate().toISOString()};await col.add(data);return data;
