@@ -92,8 +92,8 @@
       });
       await ngheDuLieu();
       N.bat = true;
-      root.addEventListener('online', () => { guiCho().then(() => N.lamViecCon()).then(xaDau).catch(() => {}); });
-      guiCho().then(() => N.lamViecCon()).then(xaDau).catch(e => ghiNhat('flush', e.message));
+      root.addEventListener('online', () => { guiCho().then(huyTreo).then(() => N.lamViecCon()).then(xaDau).catch(() => {}); });
+      guiCho().then(huyTreo).then(() => N.lamViecCon()).then(xaDau).catch(e => ghiNhat('flush', e.message));
       xong(N);
       return N;
     } catch (e) { loiSanSang(e); throw e; }
@@ -325,6 +325,8 @@
   // Gửi hộp chờ của lõi; bill nào vừa tới máy chủ mà thuộc ngày đã qua thì ghi dấu.
   const guiCho = () => U.sale.flush().then(kq => { kq.forEach(x => { if (x && !x.error) noDau(x.path); }); return kq; });
   N.guiCho = guiCho;
+  // Lượt huỷ lô chưa trừ được trên máy bán (mất mạng, tắt app ngang): làm nốt khi mở lại / có mạng.
+  const huyTreo = () => U.sale.huyThuLai().catch(e => ghiNhat('huy_treo', e.message));
   N.noDau = noDau;
   N.billCua = id => bills.get(id) || null;
   N.nhoBill = (id, path, gui) => {                                   // đơn đọc từ máy chủ cũng xoá được
@@ -572,7 +574,7 @@
         throw new Error('chưa ghi được «' + (m.name || x.itemId) + '» vào Lệch tem');
     };
     for (const x of kq.thieuHoSo || []) await bao(x, 'mat_ho_so', (x.btp ? 'Lô ' : 'Tem ') + x.unitId + ' còn mở (' + tron(x.unitBase) + ') nhưng không thấy hồ sơ — kiểm lại ' + (x.btp ? 'lô' : 'tem') + ' này');
-    for (const x of kq.thieuHan || []) await bao(x, 'thieu_han', 'Lô ' + (x.code || x.unitId) + ' còn mở (' + tron(x.unitBase) + ') chưa ghi hạn dùng — vẫn bán bình thường, kiểm lại hạn của lô này');
+    for (const x of kq.thieuHan || []) await bao(x, 'thieu_han', 'Lô ' + (x.code || x.unitId) + ' còn mở (' + tron(x.unitBase) + ') chưa ghi hạn dùng — máy không tự trừ vào lô này khi bán, kiểm lại lô');
     return kq;
   };
   // Thiếu luật máy chủ thì hai máy bán cùng lúc trừ sai mà không báo. Mất mạng (null) = chưa biết, vẫn cho làm.

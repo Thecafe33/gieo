@@ -193,6 +193,22 @@ const DU_LIEU = () => {
   await p.evaluate(async () => { const w = $('warehouse').contentWindow; await w.openPrepBatchScreen(); await w.loadPrepBatchesPOS(); w.printPrepBatchLabelNow('cu'); });
   kiem('lô bán thành phẩm: in lại ở màn Chế biến cũng ra hạn mới', await cho(() => p.evaluate(() => INTEM.length === 4)) && await p.evaluate(h => INTEM[3][1] === 'CU' && INTEM[3][2] === h, cu.expiresAt), await p.evaluate(() => INTEM));
 
+  // [Review lần 8 · 5] hai màn mở sẵn cùng một lô: lần lưu sau không được lọt như «lần đầu», «Đã dán» tem cũ không nuốt tem mới.
+  await p.evaluate(h => NoiKho.st.collection('prep_batches_gieogieo').doc('hai').set({ prepId: 'pearl', prepName: 'Trân châu', batchCode: 'HAI', status: 'active', shelfLifeType: 'hours', shelfLifeHours: 4, unitBase: 100, qtyRemaining: 100, expiresAt: h }), GIO(2));
+  await p.evaluate(async () => {
+    const d = await NoiKho.st.collection('prep_batches_gieogieo').doc('hai').get();
+    const man = () => ({ kind: 'prep', name: 'Trân châu', code: 'HAI', ref: { id: 'hai', ...d.data() }, extendable: true, left: 100 });
+    NoiKho.giaHan(man(), { id: 'e1', fullName: 'Lan Thử' }, 'pos', () => {});
+    NoiKho.giaHan(man(), { id: 'e2', fullName: 'Minh Thử' }, 'pos', () => {});          // màn thứ hai còn thấy «chưa gia hạn lần nào»
+  });
+  kiem('hai máy cùng gia hạn: một lần được ghi, máy kia phải qua mã quản lý như lần hai', await cho(() => p.evaluate(() => !$('o-pin').classList.contains('an') && /Gia hạn lần 2/.test($('pin-tieu').textContent))) && (await doc('prep_batches_gieogieo', 'hai')).expiryExtensions.length === 1, await p.evaluate(() => $('pin-tieu').textContent));
+  const tem_A = await doc('prep_batches_gieogieo', 'hai');
+  await pin('3337'); await cho(async () => (await doc('prep_batches_gieogieo', 'hai')).expiryExtensions.length === 2); await hop(); await bam('#dan-sau');
+  await p.evaluate(o => NoiKho.temHan.daDan('prep', o, { fullName: 'Lan Thử' }), { id: 'hai', expiryExtensions: tem_A.expiryExtensions });
+  const e2 = (await doc('prep_batches_gieogieo', 'hai')).expiryExtensions;
+  kiem('bấm «Đã dán» cho tem A: tem B vẫn chờ dán', e2.length === 2 && e2[0].dan === true && e2[1].dan === false && e2[0].id !== e2[1].id, e2);
+  await p.evaluate(() => NoiKho.st.collection('prep_batches_gieogieo').doc('hai').update({ status: 'used_up', expiryExtensions: [] }));
+
   // Người giữ két giao két rồi check-out: két sang tay trước, xong mới hỏi «dùng bù» rồi hàng quá hạn.
   await p.evaluate(() => moCa()); await toiMan(/Chấm công|Ca làm việc/); await ngu(400);
   await go('#cin-pin', '2222'); await nutChu('Check-in'); await cho(async () => await ca2('e2') === 1); await ngu(500);

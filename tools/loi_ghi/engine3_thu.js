@@ -416,7 +416,7 @@ async function khoiTao(page, port) {
     await p.evaluate(() => st.doc('prep_batches_gieogieo/KHAN').update({ shelfLifeType: 'hours', shelfLifeHours: 4 }));
     await p.evaluate(() => ban({ id: 'bc1', total: 1, need: {}, needPrep: { tc: 600 } }));
     const k = await kho('tc'), kq = await p.evaluate(() => UnitEngine.sale.syncStock());
-    kiem('A lô hạn theo giờ thiếu hạn: vẫn bán bình thường, chốt tồn báo ra', k.L.unitBase === 0 && k.KHAN.unitBase === 200 && kq.thieuHan.length === 2 && kq.thieuHan.find(x => x.unitId === 'KB').code === 'KEM1' && kq.thieuHan.find(x => x.unitId === 'KHAN').btp, { k, kq });
+    kiem('A lô hạn theo giờ thiếu hạn: không tự trừ (review lần 8), chốt tồn báo ra', k.L.unitBase === 0 && k.KHAN.unitBase === 300 && k.MATHS.unitBase === 100 && kq.thieuHan.length === 2 && kq.thieuHan.find(x => x.unitId === 'KB').code === 'KEM1' && kq.thieuHan.find(x => x.unitId === 'KHAN').btp, { k, kq });
     kiem('C lô BTP mất hồ sơ: chốt tồn báo ra như tem nguyên liệu', kq.thieuHoSo.length === 1 && kq.thieuHoSo[0].unitId === 'MATHS' && kq.thieuHoSo[0].itemId === 'tc' && kq.thieuHoSo[0].btp, kq);
   }
   {
@@ -506,6 +506,69 @@ async function khoiTao(page, port) {
     {
       const p = await bay(); await p.evaluate(() => st.doc('prep_batches_gieogieo/L').update({ qtyRemaining: 100, unitBase: 100 })); const kq = await huyLo(p, 200, 500), x = await xem(p);
       kiem('máy khác dùng bớt thật: vẫn chặn, không ghi gì', /máy khác vừa dùng bớt/.test(kq) && x.dong === 0 && x.rt === 500 && x.lo === 100, { kq, x });
+    }
+  }
+
+  // ── 12. Review lần 8: huỷ lô đang bán, hạn chưa biết ──
+  {
+    const hai = async (them) => {
+      const p = await nap({ tc: { U: tem(35, 1), P: tem(165, 2) } });
+      await p.evaluate(async them => {
+        await st.doc('prep_items_gieogieo/tc').update({ currentStock: 200 });
+        for (const [k, q] of [['U', 35], ['P', 165]]) await st.doc('prep_batches_gieogieo/' + k).update(Object.assign({ qtyRemaining: q }, (them || {})[k] || {}));
+      }, them || null);
+      return p;
+    };
+    const ban20 = (p, id, q) => p.evaluate(([id, q]) => ban({ id, total: 1, needPrep: { tc: q } }), [id, q || 20]);
+    const huyU = (p, qty, con) => p.evaluate(async ([qty, con]) => {
+      try { const r = await UnitEngine.prep.discardByLots({ id: 'tc', name: 'Trân châu', unit: 'g' }, { qty, lines: [{ batchId: 'U', batchCode: 'M1', qty, con }], reason: 'đổ', totalCost: qty * 10, ingredientBreakdown: [], weighings: {}, staffEmp: { id: 'e1', fullName: 'Lan' } }); return { qty: r && r.qty }; }
+      catch (e) { return { loi: e.message }; }
+    }, [qty, con]);
+    const xem = async p => {
+      const rt = (await kho('tc')) || {}, fsx = await p.evaluate(async () => ({ U: await doc('prep_batches_gieogieo/U'), P: await doc('prep_batches_gieogieo/P'), ton: (await doc('prep_items_gieogieo/tc')).currentStock, huy: (await coll('prep_transactions_gieogieo')).filter(x => x.type === 'WASTE') }));
+      return { U: rt.U ? rt.U.unitBase : null, khoaU: !!(rt.U && rt.U.discardPending), P: rt.P ? rt.P.unitBase : null, soU: fsx.U.qtyRemaining, ttU: fsx.U.status, ton: fsx.ton, huy: fsx.huy.map(x => -x.qty), tien: fsx.huy.map(x => x.totalCost) };
+    };
+    const dongBo = p => p.evaluate(async () => { await UnitEngine.sale.syncStock({ preps: ['tc'] }); });
+
+    { const p = await hai(); await ban20(p, 'bill_81_a'); const kq = await huyU(p, 35, 35); await dongBo(p); const x = await xem(p);
+      kiem('8-1 bán xong bỏ lô ngay: chỉ ghi 15g còn thật, lô về 0, không mất phần bán', kq.qty === 15 && x.U === null && x.P === 165 && x.soU === 0 && x.ttU === 'discarded' && x.ton === 165 && JSON.stringify(x.huy) === '[15]' && x.tien[0] === 150, { kq, x }); }
+    { const p = await hai(); await ban20(p, 'bill_81_b', 35); const kq = await huyU(p, 35, 35); await dongBo(p); const x = await xem(p);
+      kiem('8-1 lô vừa bán hết mà còn bấm bỏ: ghi 0, không âm', kq.qty === 0 && !x.huy.length && !(x.U < 0) && x.P === 165 && x.soU === 0 && x.ton === 165, { kq, x }); }
+    { const p = await hai(), q = await may(); await ban20(p, 'bill_81_c'); const kq = await Promise.all([huyU(p, 35, 35), huyU(q, 35, 35)]); await dongBo(p); const x = await xem(p);
+      kiem('8-1 hai máy cùng bấm bỏ: một dòng hủy 15g', x.huy.length === 1 && x.huy[0] === 15 && x.U === null && x.P === 165 && x.ton === 165, { kq, x }); }
+    { const p = await hai(); await ban20(p, 'bill_81_d'); const kq = await huyU(p, 10, 35); const y = await xem(p); await ban20(p, 'bill_81_e', 5); await dongBo(p); const x = await xem(p);
+      kiem('8-1 bỏ một phần: trừ đúng 10g, lô mở khoá và còn bán tiếp được', kq.qty === 10 && y.U === 5 && !y.khoaU && x.U === 0 && x.P === 165 && x.ton === 165, { kq, y, x }); }
+    { const p = await hai(); await ban20(p, 'bill_81_f'); const kq = await huyU(p, 30, 35); const x = await xem(p);
+      kiem('8-1 bỏ một phần nhiều hơn số còn thật: chặn, không ghi, lô không bị khoá', /chỉ còn 15/.test(kq.loi || '') && !x.huy.length && x.U === 15 && !x.khoaU, { kq, x }); }
+    {
+      // 8-2: ghi sổ được nhưng máy bán chưa trừ (các lượt cập nhật tồn nhanh sau khi khoá đều lỗi)
+      const p = await hai();
+      await p.evaluate(() => {
+        window.soTx = 0; window.gocRef = db.ref.bind(db);
+        const boc = r => new Proxy(r, { get(t, k) { if (k === 'child') return id => boc(t.child(id)); if (k === 'transaction') return (...a) => (++window.soTx > 1 ? Promise.reject(new Error('mất mạng')) : t.transaction(...a)); const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
+        db.ref = path => (path === 'active_units_gieogieo/tc' ? boc(window.gocRef(path)) : window.gocRef(path));
+      });
+      const kq = await huyU(p, 35, 35); const a = await xem(p);
+      kiem('8-2 máy bán chưa trừ được: sổ đã ghi, lô đứng ngoài FIFO', a.huy[0] === 35 && a.U === 35 && a.khoaU, { kq, a });
+      const q = await may(); await ban20(q, 'bill_82_a'); const b = await xem(q);
+      kiem('8-2 bán trong lúc chờ: lấy lô khác, không lấy lô đã ghi huỷ', b.U === 35 && b.P === 145, b);
+      await dongBo(q); await dongBo(q); const c = await xem(q);
+      kiem('8-2 mở lại app, đồng bộ hai lần: một dòng hủy, U 0, P 145, sổ khớp', c.U === null && c.P === 145 && c.soU === 0 && c.huy.length === 1 && c.ton === 145, c);
+    }
+    {
+      // 8-3: lô hạn theo giờ thiếu giờ hết hạn
+      const mai = new Date(Date.now() + 3600000).toISOString();
+      const p = await hai({ U: { shelfLifeType: 'hours', shelfLifeHours: 2, expiresAt: null }, P: { shelfLifeType: 'hours', shelfLifeHours: 2, expiresAt: mai } });
+      await ban20(p, 'bill_83_a'); const x = await kho('tc');
+      kiem('8-3 lô thiếu giờ hết hạn không được tự trừ, lấy lô đã rõ hạn', x.U.unitBase === 35 && x.P.unitBase === 145, x);
+      const q = await hai({ U: { shelfLifeType: 'hours', shelfLifeHours: 2, expiresAt: null }, P: { shelfLifeType: 'hours', shelfLifeHours: 2, expiresAt: mai } });
+      await rest('PUT', 'active_units_gieogieo/tc/U/han', 0); await ngu(300); await ban20(q, 'bill_83_b');
+      kiem('8-3 máy bán còn mang dữ liệu cũ «không hạn»: vẫn theo hồ sơ (chưa biết)', (await kho('tc')).U.unitBase === 35, await kho('tc'));
+      const r = await q.evaluate(async () => UnitEngine.sale.syncStock());
+      kiem('8-3 đồng bộ vẫn báo lô thiếu hạn để kiểm', r.thieuHan.some(t => t.unitId === 'U'), r.thieuHan);
+      const s = await hai({ U: { shelfLifeType: 'hours', shelfLifeHours: 0, expiresAt: null } });
+      await ban20(s, 'bill_83_c');
+      kiem('8-3 loại «theo giờ» chưa đặt số giờ: coi như không áp dụng hạn, vẫn bán', (await kho('tc')).U.unitBase === 15, await kho('tc'));
     }
   }
 

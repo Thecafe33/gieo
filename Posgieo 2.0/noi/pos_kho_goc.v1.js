@@ -1583,7 +1583,7 @@ async function startPrepBatchGate() {
   renderPrepStartScanGate();
 }
 // ── js/posgieo/pos_prep.v2.js
-async function prepStartGateScan(itemId) {
+async function prepStartGateScan(itemId, daTra) {
   const st = prepStartScanState;
   if (!st) return;
   const reqRow = st.requirements.find(r => r.itemId === itemId);
@@ -1591,7 +1591,7 @@ async function prepStartGateScan(itemId) {
   if (typeof posScan !== 'function') { toast('⚠️ Máy này chưa quét được'); return; }
   const r = await posScan();
   if (!r.ok) { if (r.error !== 'cancelled') toast('⚠️ ' + posScanErrorText(r.error)); return; }
-  const c = await UnitEngine.codes.find(r.code);
+  const c = daTra ? daTra.c : await UnitEngine.codes.find(r.code);
   if (chanMaTrung(c)) return;
   if (!c) { toast('❌ Không có mã ' + r.code + ' trong hệ thống'); return; }
   if (c.itemId !== itemId) {
@@ -2689,12 +2689,13 @@ async function _submitPrepWasteImpl() {
   try {
     // [E4.6] Trừ tồn + trừ đúng từng lô + dòng sổ WASTE (một transaction) + đồng bộ RT + chốt tồn
     // — unit_engine.v1.js (prep.discardByLots). Ở đây chỉ đọc form và báo kết quả.
-    await UnitEngine.prep.discardByLots(p, { qty, lines, reason, totalCost, ingredientBreakdown,
+    const kq = await UnitEngine.prep.discardByLots(p, { qty, lines, reason, totalCost, ingredientBreakdown,
       weighings: _pwWeighings, staffEmp });
     const moTa = lines.length === 1
       ? ` lô ${lines[0].batchCode}`
       : (lines.length > 1 ? ` ${lines.length} lô` : '');
-    toast(`✅ Đã ghi huỷ ${fmtPrepQty(qty)} ${p.unit || ''}${moTa} — thiệt hại ${Math.round(totalCost).toLocaleString('vi-VN')}đ`);
+    const ghi = kq ? kq.qty : qty;
+    toast(!ghi ? 'Lô vừa bán hết — không còn gì để huỷ' : `✅ Đã ghi huỷ ${fmtPrepQty(ghi)} ${p.unit || ''}${moTa} — thiệt hại ${Math.round(totalCost * (qty ? ghi / qty : 0)).toLocaleString('vi-VN')}đ`);
     // Cache lô đang giữ số cũ; không nạp lại thì lần huỷ kế tiếp trong cùng phiên sẽ thấy
     // lô vẫn còn nguyên số. Chạy nền, không chặn.
     loadPrepBatchesPOS().catch(() => {});

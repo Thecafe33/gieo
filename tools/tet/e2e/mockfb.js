@@ -70,7 +70,7 @@
       get(){ const docs = snapDocs(coll, filters); return Promise.resolve({ docs, empty: !docs.length, size: docs.length, forEach(cb){ docs.forEach(cb); } }); },
       onSnapshot(cb){ const l={coll, fire:()=>setTimeout(()=>{const docs=snapDocs(coll,filters);cb({docs,empty:!docs.length,size:docs.length,forEach(fn){docs.forEach(fn)}})},5)}; listeners.push(l); l.fire(); return ()=>{ const i=listeners.indexOf(l); if(i>=0) listeners.splice(i,1); }; },
       add(d){ const id='n'+Math.random().toString(36).slice(2,8); (FS[coll]=FS[coll]||{})[id]=JSON.parse(JSON.stringify(d)); window.__WRITES.push(['add',coll,id,d]); notify(coll); return Promise.resolve({id}); },
-      doc(id){ const key = coll; return {
+      doc(id){ const key = coll; if(id===undefined) id='n'+Math.random().toString(36).slice(2,8); return {   // doc() không tham số: tự cấp mã như Firestore
         get(){ const d=(FS[key]||{})[id]; return Promise.resolve({exists:!!d, id, data:()=>d?JSON.parse(JSON.stringify(d)):undefined}); },
         set(d,o){ FS[key]=FS[key]||{}; if(o&&o.mergeFields){ const cur=FS[key][id]||{}; o.mergeFields.forEach(fp=>{ const [a,b]=fp.split('.'); cur[a]=cur[a]||{}; cur[a][b]=JSON.parse(JSON.stringify(d[a][b])); }); FS[key][id]=cur; window.__WRITES.push(['set',key,id,d]); notify(key); return Promise.resolve(); } FS[key][id]= (o&&o.merge) ? Object.assign({},FS[key][id]||{},d) : JSON.parse(JSON.stringify(d)); window.__WRITES.push(['set',key,id,d]); notify(key); return Promise.resolve(); },
         update(d){ FS[key][id]=Object.assign({},FS[key][id],d); window.__WRITES.push(['update',key,id,d]); notify(key); return Promise.resolve(); },

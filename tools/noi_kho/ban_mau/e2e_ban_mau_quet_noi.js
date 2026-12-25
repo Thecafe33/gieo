@@ -88,6 +88,7 @@ const TEP = {
 
   // ── 1. Bấm một lần, quét đủ cả mẻ ──
   await moCong();
+  await w(`(() => { const g = UnitEngine.codes.find; window.__tra = []; UnitEngine.codes.find = ma => { window.__tra.push(ma); return g(ma); }; return 1; })()`);
   await bamQuet('KIT giả'); await chon(k1);
   kiem('nhận một mã, còn thiếu: máy quét tự mở lại', await tuMo() && (await dem()) === 1, await dem());
   await chon(m1);
@@ -97,6 +98,8 @@ const TEP = {
   await chon(k2); await ngu(2000);
   kiem('quét đủ: mẻ tự bắt đầu, không mở thêm máy quét', (await me()).length === 1 && await khongMo(), (await me()).length);
 
+  const tra = await w('window.__tra.slice()');
+  kiem('mỗi lần quét chỉ tra mã một lần', tra.join() === [k1, m1, k2].join(), tra);
   // Trả mã về để thử tiếp.
   await p.evaluate(() => { const S = FB_MAU.xem(); Object.values(S.fs.stock_containers_gieogieo).forEach(c => { if (c.status === 'finished') c.status = 'sealed'; }); Object.values(S.fs.prep_batches_gieogieo).forEach(b => { if (b.status === 'cooking') b.status = 'cancelled'; }); });
 

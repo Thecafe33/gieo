@@ -67,6 +67,24 @@ for (const [ten, o] of [['nlExtendOpenUnitPOS', 'nc'], ['prepExtendLotPOS', 'nb'
   if (!t.includes('dan: false }') || !t.endsWith('return ' + o + ';\n}')) throw new Error('Hàm gia hạn đã đổi: ' + ten);
   k.text = t;
 }
+// Bỏ lô hết hạn: báo cho engine đây là bỏ CẢ lô (`con`) và hiện đúng số đã ghi (số bán còn nằm trên máy bán, sổ đi sau).
+{
+  const k = khai.get('prepDiscardExpiredLotPOS'), truoc = k.text;
+  k.text = truoc.replace("batchCode: b.batchCode || '', qty }]", "batchCode: b.batchCode || '', qty, con: qty }]")
+    .replace('await UnitEngine.prep.discardByLots(p, {', 'const kq = await UnitEngine.prep.discardByLots(p, {')
+    .replace("toast('✅ Đã ghi huỷ lô ' + (b.batchCode || '') + ' — ' + fmtPrepQty(qty) + ' ' + (b.unit || ''));",
+      "toast(kq && !kq.qty ? 'Lô ' + (b.batchCode || '') + ' vừa bán hết — không còn gì để huỷ' : '✅ Đã ghi huỷ lô ' + (b.batchCode || '') + ' — ' + fmtPrepQty(kq ? kq.qty : qty) + ' ' + (b.unit || ''));");
+  if (!k.text.includes('con: qty }]') || !k.text.includes('const kq = await') || !k.text.includes('kq ? kq.qty : qty')) throw new Error('Hàm bỏ lô hết hạn đã đổi');
+}
+// Gia hạn ghi qua transaction của engine: hai máy đang mở cùng một màn không gia hạn chồng nhau được.
+for (const [ten, nhom, bien] of [['prepExtendLotPOS', 'batches', 'b'], ['nlExtendOpenUnitPOS', 'containers', 'c']]) {
+  const k = khai.get(ten), n = 'n' + bien;
+  const cu = k.text;
+  k.text = cu.replace(`await UnitEngine.${nhom}.annotate(${bien}.id, { expiresAt: to, expiryExtensions: firebase.firestore.FieldValue.arrayUnion(ext) });`,
+      `const moi = await UnitEngine.${nhom}.extend(${bien}.id, ext, ${bien});`)
+    .replace(`const ${n} = { ...${bien}, expiresAt: to, expiryExtensions: [...(${bien}.expiryExtensions || []), ext] };`, `const ${n} = { ...${bien}, ...moi };`);
+  if (!k.text.includes('.extend(') || !k.text.includes('...moi }')) throw new Error('Hàm gia hạn đã đổi: ' + ten);
+}
 const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.\n'
   + 'window.PosCa = function (ctx) {\nvar fstore = ctx.fstore, db = ctx.db, UnitEngine = ctx.UnitEngine, vnDate = ctx.vnDate, toast = ctx.toast,\n'
   + '  toastAutoReport = ctx.tuBao || ctx.toast, shiftWeighRerenderLinePOS = ctx.veMa || function () {}, posScan = ctx.quet, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },\n'

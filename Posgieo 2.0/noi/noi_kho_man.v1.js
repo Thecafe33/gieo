@@ -145,16 +145,18 @@
     // Nút đi theo đúng mã của dòng đang hiện: danh sách mới có thể đã lệch chỗ (máy khác dán xong, chai vừa bán hết).
     let dangVe = [];
     const dongCho = i => { const d = dangVe[i], x = d && chuaDan().find(v => v.loai === d.loai && v.o.id === d.o.id); if (!x) { toast('Danh sách vừa đổi — xem lại'); renderStockLabelList(); } return x; };
-    window.inTemGiaHan = async i => { const x = dongCho(i); if (x) toast(await N.temHan.in(x.loai, x.o) ? 'Đã gửi tem ' + sachMa(x.ma) + ' — dán xong bấm «Đã dán»' : HONG_IN); };
+    window.inTemGiaHan = async i => { const x = dongCho(i); if (x) dangVe[i].lan = (x.o.expiryExtensions || []).at(-1); if (x) toast(await N.temHan.in(x.loai, x.o) ? 'Đã gửi tem ' + sachMa(x.ma) + ' — dán xong bấm «Đã dán»' : HONG_IN); };
     window.daDanGiaHan = motLan(async i => {
       const x = dongCho(i); if (!x) return;
-      const ds = await N.temHan.daDan(x.loai, x.o.id, N.nguoiKho && N.nguoiKho());
-      x.o.expiryExtensions = ds; loChua = loChua.filter(b => b !== x.o);
-      toast('Đã ghi nhận dán tem ' + sachMa(x.ma)); renderStockLabelList();
+      // Đánh dấu đúng lần gia hạn của tem đã in / đang hiện trên dòng, không phải lần mới nhất vừa nạp về.
+      const ds = await N.temHan.daDan(x.loai, { id: x.o.id, expiryExtensions: [dangVe[i].lan] }, N.nguoiKho && N.nguoiKho());
+      const con = N.temHan.choDan({ expiryExtensions: ds });
+      x.o.expiryExtensions = ds; if (con) x.o.expiresAt = ds.at(-1).to; else loChua = loChua.filter(b => b !== x.o);
+      toast(con ? N.temHan.MOI_HON : 'Đã ghi nhận dán tem ' + sachMa(x.ma)); renderStockLabelList();
     });
     const sachMa = m => String(m || '').replace(/[<>&]/g, '');
     const NUT = "flex-shrink:0;height:44px;padding:0 14px;border-radius:12px;font-family:'Google Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;";
-    const khoiChoDan = () => { const ds = dangVe = chuaDan(); return !ds.length ? '' : `<div class="wal-section" id="temGiaHanCho" style="margin:0 0 14px;background:#fff5f5;border:1.5px solid #fecaca;">
+    const khoiChoDan = () => { const ds = dangVe = chuaDan().map(v => ({ ...v, lan: (v.o.expiryExtensions || []).at(-1) })); return !ds.length ? '' : `<div class="wal-section" id="temGiaHanCho" style="margin:0 0 14px;background:#fff5f5;border:1.5px solid #fecaca;">
         <div class="wal-section-title" style="color:#991b1b;">Tem gia hạn · còn ${ds.length} chưa dán</div>
         <div style="font-size:13px;color:#7f1d1d;line-height:1.6;">Hàng đã gia hạn nhưng trên chai / khay vẫn là tem cũ. In, dán đè lên rồi bấm «Đã dán».</div>
         ${ds.map((x, i) => `<div style="padding:11px 0;border-top:1px solid #fecaca;">
@@ -331,7 +333,7 @@
       const c = r.ok ? await UnitEngine.codes.find(r.code) : null;
       const dong = con.find(x => c && x.itemId === c.itemId) || con.find(x => x.itemId === itemId) || con[0];
       const truoc = daQuet();
-      await chay1(() => nauGoc(dong.itemId), r);
+      await chay1(() => nauGoc(dong.itemId, r.ok ? { c } : undefined), r);   // tra mã một lần
       return daQuet() > truoc && thieu().length > 0;        // đủ mã thì hàm cũ đã tự bắt đầu nấu
     }, () => thieu().length > 0 && hienRo(document.querySelector('[onclick^="prepStartGateScan"]')));
     const kkGoc = window.stockCountScan;

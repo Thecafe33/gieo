@@ -9,7 +9,7 @@ mock+=`
 firebase.firestore.FieldPath={documentId(){return '__name__'}};
 firebase.database.ServerValue={TIMESTAMP:0};firebase.firestore.FieldValue={delete(){return null},serverTimestamp(){return null},increment(n){return n},arrayUnion(){return []}};firebase.storage=()=>({ref:()=>({put:()=>Promise.resolve()})});
 (function(){const F=firebase.firestore;const nf=function(){const f=F();f.batch=()=>{const w=[];return {set(r,d,o){w.push(()=>r.set(d,o));return this},update(r,d){w.push(()=>r.update(d));return this},commit:()=>Promise.all(w.map(fn=>fn()))}};
- f.runTransaction=async fn=>{const w=[];const r=await fn({get:ref=>ref.get(),update:(ref,d)=>{w.push(()=>ref.update(d))},set:(ref,d,o)=>{w.push(()=>ref.set(d,o))}});for(const x of w)await x();return r};
+ f.runTransaction=fn=>{const lam=async()=>{const w=[];const r=await fn({get:ref=>ref.get(),update:(ref,d)=>{w.push(()=>ref.update(d))},set:(ref,d,o)=>{w.push(()=>ref.set(d,o))}});for(const x of w)await x();return r};const r=(window.__hang||Promise.resolve()).then(lam);window.__hang=r.catch(()=>{});return r};
  f.collectionGroup=c=>f.collection(c);return f};Object.assign(nf,F);firebase.firestore=nf})();
 (function(){const vn=ms=>new Date(ms).toLocaleDateString('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}),now=Date.now(),T=vn(now),M=T.slice(0,7),Y=T.slice(8)==='01'?T:vn(now-86400000);
  const at=(d,h)=>new Date(d+'T'+String(h).padStart(2,'0')+':00:00+07:00').toISOString();
@@ -66,6 +66,10 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   await p.getByRole('button',{name:'Bổ sung ca'}).click();await p.selectOption('#shiftEmployee',{label:'Lan <Giờ>'});await dien('12:00','13:00',['barista']);await cho('cc');
   check(await soCa()===3,width+': ca nối tiếp được ghi');
   await p.evaluate(()=>deleteAttendance(shifts.find(s=>s.start==='12:00').id));await p.waitForFunction(()=>Object.keys(__FS.employee_shifts_gieogieo).length===2);await cho('cc');
+  // [Review 8 · 4] hai máy lưu cùng lúc hai ca chồng nhau → chỉ một ca được ghi.
+  const dua=await p.evaluate(async()=>{const v=(a,b)=>backend.writeShift('gg01',null,{employeeId:'h1',date:__Y,start:a,end:b,roles:['order']});return (await Promise.allSettled([v('21:00','23:00'),v('21:30','23:30')])).map(r=>r.status==='fulfilled'?'ghi':r.reason.message)});
+  check(await soCa()===3&&dua.filter(x=>x==='ghi').length===1&&dua.some(x=>x.includes('Trùng giờ')),width+': hai máy lưu cùng lúc chỉ ghi một ca '+JSON.stringify(dua));
+  await p.evaluate(()=>{const k=Object.entries(__FS.employee_shifts_gieogieo).find(([,x])=>x.checkedInAt>=new Date(__Y+'T21:00:00+07:00').toISOString())[0];delete __FS.employee_shifts_gieogieo[k]});
   check(moi&&moi[1].employeeId==='h1'&&moi[1].businessDate===await p.evaluate(()=>__Y)&&!('store' in moi[1])&&moi[1].checkedOutAt,width+': ca bù ghi đúng bảng quán Gieo '+JSON.stringify(moi));
   check(await p.evaluate(()=>__Y===__T||!!__FS.pl_dirty_gieogieo?.gg01?.m?.[__Y+'_'+__Y]),width+': ngày cũ đánh dấu tính lại lãi/lỗ');
   await p.evaluate(()=>editShift(shifts.find(s=>s.raw.manualEntry).id));

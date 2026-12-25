@@ -13,7 +13,7 @@ firebase.firestore.FieldPath={documentId(){return '__name__'}};
 (function(){const k=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const t=new Date(),dau=new Date(t.getFullYear(),t.getMonth()-1,1),M=k(dau).slice(0,7),D=i=>M+'-'+String(i).padStart(2,'0');window.__M=M;window.__D5=D(5);
  const at=(d,h,m)=>new Date(d+'T'+h+':'+m+':00+07:00').toISOString();
- __FS.stores_gieogieo={gg01:{name:'Gieo Nguyễn Trãi',active:true}};
+ __FS.stores_gieogieo={gg01:{name:'Gieo Nguyễn Trãi',active:true},gg02:{name:'Điểm 2',active:true}};
  __FS.employees_gieogieo={minh:{fullName:'Minh',pin:'1',payType:'hourly_part',hourlyRate:20000,active:true,workStores:['gieo']},chi:{fullName:'Chi',pin:'2',payType:'hourly_part',hourlyRate:20000,active:true,workStores:['gieo']}};
  __FS.employee_shifts_gieogieo={a:{employeeId:'minh',employeeName:'Minh',businessDate:D(3),checkedInAt:at(D(3),'07','00'),checkedOutAt:at(D(3),'15','00')},
   c:{employeeId:'chi',employeeName:'Chi',businessDate:D(3),checkedInAt:at(D(3),'14','55'),checkedOutAt:at(D(3),'21','00')}};
@@ -58,6 +58,16 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   await p.locator('#dialog button[type=submit]').click();r=await nhan();
   check(!r.cho.length&&r.tru.chi===400&&r.tru.minh===100&&(await p.evaluate(()=>tgBlocks(tgData())))===0,'H: gán xong thì tính vào người đó và hết chặn '+JSON.stringify(r));
   check(await p.evaluate(()=>{const x=__FS.stock_transactions_gieogieo.w2;return x.qty===-3&&x.responsibility.status==='assigned_by_manager'&&x.responsibility.employeeId==='chi'&&x.responsibility.note==='để quên ngoài tủ'&&x.staffEmployeeId==='chi'}),'H: chỉ ghi trách nhiệm lên dòng sổ, không đổi số lượng');
+  // [Review 8 · 4] hai ca cùng người chồng giờ → chưa cho chốt, sửa xong thì hết chặn.
+  await p.evaluate(()=>{const d=__M+'-03';__FS.employee_shifts_gieogieo.trung={employeeId:'minh',employeeName:'Minh',businessDate:d,checkedInAt:new Date(d+'T08:00:00+07:00').toISOString(),checkedOutAt:new Date(d+'T12:00:00+07:00').toISOString()};tgReload('gg01')});await p.waitForTimeout(200);await tinh();
+  c=await chot();
+  check(c.n===1&&c.khoa&&/việc chặn chốt/.test(c.loi)&&!c.daChot&&/Ca trùng giờ · Minh/.test(c.chu),'8-4: ca trùng giờ chặn chốt tháng '+JSON.stringify([c.n,c.khoa,c.loi]));
+  await p.evaluate(()=>{delete __FS.employee_shifts_gieogieo.trung;tgReload('gg01')});await p.waitForTimeout(200);await tinh();
+  check(await p.evaluate(()=>tgBlocks(tgData()))===0,'8-4: sửa xong ca trùng thì hết chặn');
+  await p.evaluate(()=>{const d=__M+'-03';__FS.employee_shifts_gieogieo__gg02={x:{employeeId:'minh',employeeName:'Minh',businessDate:d,checkedInAt:new Date(d+'T13:00:00+07:00').toISOString(),checkedOutAt:new Date(d+'T14:00:00+07:00').toISOString()}};tgReload('gg01')});await p.waitForTimeout(200);await tinh();
+  c=await chot();
+  check(c.n===1&&!c.daChot&&/một ca ở Gieo GG02/.test(c.chu),'8-4: trùng giờ với ca ở quán Gieo khác cũng chặn '+JSON.stringify([c.n,c.loi]));
+  await p.evaluate(()=>{delete __FS.employee_shifts_gieogieo__gg02;tgReload('gg01')});await p.waitForTimeout(200);await tinh();
   // Gán nhầm thì đổi người.
   await p.evaluate(()=>tgHaoHut('chi'));await p.getByRole('button',{name:'Đổi người'}).last().click();
   check(/chịu toàn bộ khoản này/.test(await p.locator('#dialog').innerText()),'H: đổi người nói rõ người được chọn chịu cả khoản');

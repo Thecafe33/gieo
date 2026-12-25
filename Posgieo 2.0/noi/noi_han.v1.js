@@ -6,7 +6,8 @@
   const q = new URLSearchParams(location.search), N = window.NoiKho;
   if (!N || q.get('kho') !== 'emu') return;
   const HAM = { item: 'printOpenLabel', prep: 'printPrepBatchLabel' }, DONG = { item: 'buildOpenLabelLines', prep: 'buildPrepBatchLabelLines' };
-  const BANG = { item: ['containers', 'stock_containers_gieogieo'], prep: ['batches', 'prep_batches_gieogieo'] };
+  const BANG = { item: 'containers', prep: 'batches' };
+  const MOI_HON = 'Vừa được gia hạn thêm — in và dán tem mới ở Kho ▸ Tem kho';
   const ten = (loai, o) => loai === 'item' ? o.itemName || '' : o.prepName || '', ma = (loai, o) => loai === 'item' ? o.code || '' : o.batchCode || '';
 
   const choDan = o => { const e = (o && o.expiryExtensions || []).at(-1); return !!e && e.dan === false; };
@@ -21,13 +22,10 @@
     } catch (e) { console.warn('[tem gia hạn] in lỗi', e); return false; }
   }
 
-  // Trả về danh sách lần gia hạn mới. Đọc lại máy chủ trước khi ghi để không đè lần gia hạn khác.
-  async function daDan(loai, id, nguoi) {
-    const [nhom, bang] = BANG[loai], s = await N.st.collection(bang).doc(id).get();
-    const ds = (s.exists && s.data().expiryExtensions || []).slice(), cuoi = ds.at(-1);
-    if (!cuoi || cuoi.dan !== false) return ds;
-    ds[ds.length - 1] = { ...cuoi, dan: true, danLuc: window.PosGoc.vnDate().toISOString(), danBoi: nguoi && nguoi.fullName || '' };
-    await window.UnitEngine[nhom].annotate(id, { expiryExtensions: ds });
+  // `o` = đúng hồ sơ đã dùng để in / đang hiện trên dòng: chỉ lần gia hạn đó được đánh dấu. Trả về danh sách mới nhất.
+  async function daDan(loai, o, nguoi) {
+    const ds = await window.UnitEngine[BANG[loai]].labelStuck(o.id, (o.expiryExtensions || []).at(-1),
+      { danLuc: window.PosGoc.vnDate().toISOString(), danBoi: nguoi && nguoi.fullName || '' });
     return ds;
   }
 
@@ -63,7 +61,7 @@
     nXong.onclick = async () => {
       if (ban || !daIn) return;
       ban = true; nIn.disabled = nXong.disabled = nSau.disabled = true;
-      try { await daDan(loai, o.id, nguoi); dong('dan'); }
+      try { const ds = await daDan(loai, o, nguoi); dong('dan'); if (choDan({ expiryExtensions: ds })) toast(MOI_HON); }
       catch (e) { console.error(e); noi('Chưa lưu được: ' + (e.message || e), 'hong'); nIn.disabled = nXong.disabled = nSau.disabled = false; }
       ban = false;
     };
@@ -71,5 +69,5 @@
     moLop('o-dan');
   });
 
-  N.temHan = { mo, in: inTem, daDan, choDan };
+  N.temHan = { mo, in: inTem, daDan, choDan, MOI_HON };
 })();

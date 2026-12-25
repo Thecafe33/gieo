@@ -2737,18 +2737,32 @@ async function hrCamTrung(store,id,empId,date,times){
  const cu=lists.flat().find(s=>!(s.id===id&&s.quan===store)&&s.employeeId===empId&&hrTrung(times,s));
  if(cu)throw new Error('Trùng giờ với ca '+clockVN(cu.checkedInAt)+'–'+(cu.checkedOutAt?clockVN(cu.checkedOutAt):'chưa ra')+' ngày '+cu.businessDate.split('-').reverse().join('/')+' · Gieo '+cu.quan.toUpperCase()+'. Mở ca đó để sửa.');
 }
+// [HAI MÁY LƯU CA] (review lần 8) Trình duyệt không chạy truy vấn trong transaction được: đọc số lượt `caLuot` trên hồ sơ
+// nhân viên (chung mọi quán Gieo), kiểm trùng, rồi ghi ca + tăng số trong một transaction; số đã đổi (máy khác vừa ghi) thì kiểm lại.
+async function hrGhiKhoa(empId,kiem,ghi){
+ const ref=fstore.collection('employees_gieogieo').doc(empId),luot=d=>Number((d.data()||{}).caLuot)||0;
+ for(let i=0;i<5;i++){
+  const truoc=luot(await ref.get());await kiem();
+  if(await fstore.runTransaction(async t=>{if(luot(await t.get(ref))!==truoc)return false;ghi(t);t.update(ref,{caLuot:truoc+1});return true}))return;
+ }
+ throw new Error('Đang có người khác sửa ca của nhân viên này — thử lại.');
+}
 async function writeShift(store,id,values){
  await ensureAuth();await hrStoreCheck(store);const times=shiftTimes(values.date,values.start,values.end);
  // Gieo: ca phải ghi vai trò — chia hao hụt pha chế theo đúng người đã pha.
  const vaiTro=lichGieo(store)?[...new Set((values.roles||[]).filter(r=>r==='barista'||r==='order'))]:null,thieuVaiTro='Chọn vai trò trong ca (Pha chế / Order) để chia hao hụt đúng người.';
  if(id){const ref=hrShiftColl(store).doc(id),doc=await ref.get();if(!doc.exists)throw new Error('Ca không còn tồn tại.');const old=doc.data();if(old.businessDate!==values.date||old.employeeId!==values.employeeId)throw new Error('Chỉ sửa giờ của ca hiện tại, không đổi nhân viên hoặc ngày.');if(vaiTro){
    if(!vaiTro.length&&!(Array.isArray(old.roles)&&old.roles.length))throw new Error(thieuVaiTro);
-   if(old.checkedInAt!==times.checkedInAt||(old.checkedOutAt||null)!==times.checkedOutAt)await hrCamTrung(store,id,old.employeeId,values.date,times);
   }
-  await ref.update({...times,...(vaiTro&&vaiTro.length?{roles:vaiTro}:{}),manualEdit:true,manualEditAt:vnDate().toISOString(),manualEditBy:'manage'})}
- else{const emp=await employeeAt(values.employeeId,store),snap=await hrShiftColl(store).where('businessDate','==',values.date).get();if(snap.docs.some(d=>{const s=d.data();return s.employeeId===emp.id&&s.checkedInAt===times.checkedInAt}))throw new Error('Đã có ca với đúng giờ vào này.');
-  if(vaiTro){if(!vaiTro.length)throw new Error(thieuVaiTro);await hrCamTrung(store,null,emp.id,values.date,times)}
-  await hrShiftColl(store).add({...(vaiTro?{roles:vaiTro,payTerms:{...empPayTermsOn(emp,values.date),snapshotAt:vnDate().toISOString()}}:{}),employeeId:emp.id,employeeName:emp.fullName,businessDate:values.date,...(lichGieo(store)?{}:{store}),...times,manualEntry:true,manualEditAt:vnDate().toISOString(),manualEditBy:'manage'})}
+  const patch={...times,...(vaiTro&&vaiTro.length?{roles:vaiTro}:{}),manualEdit:true,manualEditAt:vnDate().toISOString(),manualEditBy:'manage'};
+  if(vaiTro&&(old.checkedInAt!==times.checkedInAt||(old.checkedOutAt||null)!==times.checkedOutAt))await hrGhiKhoa(old.employeeId,()=>hrCamTrung(store,id,old.employeeId,values.date,times),t=>t.update(ref,patch));
+  else await ref.update(patch)}
+ else{const emp=await employeeAt(values.employeeId,store);
+  const daCo=async()=>{const snap=await hrShiftColl(store).where('businessDate','==',values.date).get();if(snap.docs.some(d=>{const s=d.data();return s.employeeId===emp.id&&s.checkedInAt===times.checkedInAt}))throw new Error('Đã có ca với đúng giờ vào này.')};
+  if(vaiTro&&!vaiTro.length){await daCo();throw new Error(thieuVaiTro)}
+  const moi={...(vaiTro?{roles:vaiTro,payTerms:{...empPayTermsOn(emp,values.date),snapshotAt:vnDate().toISOString()}}:{}),employeeId:emp.id,employeeName:emp.fullName,businessDate:values.date,...(lichGieo(store)?{}:{store}),...times,manualEntry:true,manualEditAt:vnDate().toISOString(),manualEditBy:'manage'};
+  if(vaiTro)await hrGhiKhoa(emp.id,async()=>{await daCo();await hrCamTrung(store,null,emp.id,values.date,times)},t=>t.set(hrShiftColl(store).doc(),moi));
+  else{await daCo();await hrShiftColl(store).add(moi)}}
  await hrShiftDirty(store,values.date);
 }
 async function deleteShift(store,id){await ensureAuth();await hrStoreCheck(store);const ref=hrShiftColl(store).doc(id),old=lichGieo(store)?await ref.get():null;await ref.delete();if(old?.exists)await hrShiftDirty(store,old.data().businessDate)}
@@ -3104,7 +3118,9 @@ async function readGieoMonth(store,month){
   const rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
   const range=(c,f)=>col(c).where(f,'>=',from).where(f,'<=',upto).get().then(rows);
   const P=firebase.firestore.FieldPath.documentId();
-  const [emps,schedules,shifts,expenses,assets,finance,hist,closes,alerts,adjust,items]=await Promise.all([
+  // Ca ở quán Gieo khác: chỉ để bắt trùng giờ (một người không đứng hai quán cùng lúc).
+  const caQuanKhac=gieoStores().then(ds=>Promise.all(ds.filter(r=>r.id!==store).map(r=>hrShiftColl(r.id).where('businessDate','>=',from).where('businessDate','<=',upto).get().then(q=>rows(q).map(x=>({...x,quanKhac:r.id})))))).then(l=>l.flat());
+  const [emps,schedules,shifts,expenses,assets,finance,hist,closes,alerts,adjust,items,caKhac]=await Promise.all([
     soft('nhân viên',loadEmployees(true),[]),soft('lịch làm việc',range('work_schedules_gieogieo','date'),[]),
     soft('chấm công',range('employee_shifts_gieogieo','businessDate'),[]),soft('chi phí',col('expenses_gieogieo').get().then(rows),[]),
     soft('tài sản',col('assets_gieogieo').get().then(rows),[]),soft('vốn đầu tư',col('finance_gieogieo').doc('current').get().then(d=>d.exists?d.data():{}),{}),
@@ -3112,7 +3128,7 @@ async function readGieoMonth(store,month){
     soft('kết ca',col('daily_closings_gieogieo').where(P,'>=',from).where(P,'<=',upto).get().then(rows),[]),
     soft('cảnh báo',col('alerts_gieogieo').where('createdAt','>=',from).where('createdAt','<=',end+'T99').get().then(rows),[]),
     soft('thưởng phạt',col('payroll_month_adjustments_gieogieo').where('monthKey','==',month).get().then(rows),[]),
-    soft('nguyên liệu',fstore.collection('inventory_items_gieogieo').get().then(rows),[])]);
+    soft('nguyên liệu',fstore.collection('inventory_items_gieogieo').get().then(rows),[]),soft('chấm công quán khác',caQuanKhac,[])]);
   // Ngưỡng trễ chỉ dùng cho phiếu lương — đọc lỗi thì theo 10 phút, không chặn chốt.
   const tre=await fstore.collection('hr_settings_gieogieo').doc('current').get().then(d=>Number(d.exists?d.data().lateGraceMinutes??10:10)).catch(()=>10);
   const byId=new Map(emps.map(e=>[e.id,e])),ten=id=>String(byId.get(id)?.fullName||'Nhân viên');
@@ -3172,7 +3188,7 @@ async function readGieoMonth(store,month){
   const gonBao=a=>({id:a.id,title:a.title||'',message:a.message||'',at:a.createdAt||''});
   return{month,store,ended,upto,miss,plError,hasPl:!!days,sum,soNgayThang:nDays,soNgayBan:(days||[]).filter(d=>d.doanhThu>0).length,
     viec:{thieuLich,thieuRa,cho,duDoan},
-    trung:caTrung(shifts).map(t=>({name:ten(t.employeeId),date:t.date,in:t.b.checkedInAt})),
+    trung:caTrung(shifts.concat(caKhac)).filter(t=>!(t.a.quanKhac&&t.b.quanKhac)).map(t=>({name:ten(t.employeeId),date:t.date,in:t.b.checkedInAt,quan:t.a.quanKhac||t.b.quanKhac||''})),
     biet:{ket:alerts.filter(a=>a.type==='handover_cash_variance').map(gonBao),kho:alerts.filter(a=>a.type==='duty_case'&&a.status!=='resolved').map(gonBao)},
     cash:{tienMat,chuyenKhoan,muaHang,chiKhac},von,choPhanBo,nguoi:emps.filter(e=>worksAt(e,'gieo')&&e.active!==false).map(e=>({id:e.id,name:ten(e.id)})),coCa:shifts.map(x=>[x.businessDate,x.employeeId]),staff:staff.sort((a,b)=>b.cost-a.cost),waste:wasteRows,ban:ban.slice(0,3),cham:ban.slice(3).slice(-3).reverse(),hist};
 }
@@ -3189,7 +3205,7 @@ function gieoPhieuCong(e,caTinh,caThat,lich,grace,today){
   });
   return r;
 }
-function gieoMonthBlocks(d){return d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1)}
+function gieoMonthBlocks(d){return (d.trung?.length||0)+d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1)}
 async function closeGieoMonth(store,month){
   const sm=await readGieoMonth(store,month);
   if(!sm.ended)throw new Error('Tháng chưa kết thúc, chưa chốt được.');
@@ -5107,7 +5123,7 @@ async function tgLoad(store){
  slot.loading=false;if(state.view==='thangket'&&state.closeMonth===month&&tgCache.get(key)===slot)render();
 }
 function tgReload(store){tgCache.delete(tgKey(store));render()}
-const tgBlocks=d=>d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1);
+const tgBlocks=d=>(d.trung?.length||0)+d.viec.thieuLich.length+d.viec.thieuRa.length+d.viec.cho.length+d.viec.duDoan.length+(d.choPhanBo?.length||0)+d.miss.length+(d.hasPl?0:1);
 function tgCard(st,month,head){
  const d=tgCache.get(tgKey(st.id,month))?.value,ended=tkMonthEnd(month)<currentDate(),n=d&&!d.future?tgBlocks(d):0;
  const[tone,text]=d&&!d.future?(n?['warn',n+' việc cần xử lý']:ended?['ready','Đủ số · chưa chốt']:['run','Đang chạy']):ended?['wait','Chưa chốt']:['run','Đang chạy'];
@@ -5138,10 +5154,12 @@ function tgViec(d,store,n){
   ...v.thieuRa.map(x=>row(esc(x.name)+' · thiếu giờ ra',`${tgNgay(x.date)} vào ${gio(x.in)}, chưa có giờ ra`,['Điền giờ ra',`tgGioRa(${q(x.id)})`])),
   ...v.cho.map(x=>row(esc(x.category)+' · chờ duyệt',`${esc(x.staff||'Nhân viên')} ghi ngày ${tgNgay(x.date)} · ${money(x.amount)}đ`,['Xem khoản',`tgKhoan(${q(x.id)})`])),
   ...v.duDoan.map(x=>row(esc(x.category)+' · đang là số dự đoán',`${money(x.amount)}đ, cần số thật trước khi chốt`,['Nhập số thật',`tgSoThat(${q(x.id)})`])),
+  // [Review 8] ca trùng giờ đang cộng đôi công: sửa xong mới chốt.
+  ...(d.trung||[]).map(x=>row('Ca trùng giờ · '+esc(x.name),`${tgNgay(x.date)} có hai ca chồng nhau từ ${gio(x.in)}${x.quan?' (một ca ở Gieo '+esc(x.quan.toUpperCase())+')':''}, giờ công đang cộng đôi`,['Xem chấm công',"navigate('cc')"])),
   // [Review 7 · H] còn hao hụt chờ chia thì chưa chốt: đợi hệ thống chia, hoặc quản lý gán người ở Quản lý Gieo rồi tải lại.
   ...(d.choPhanBo||[]).map(e=>row('Hao hụt chờ chia · '+esc(e.itemName),`${tgNgay(e.date)}${e.at?' '+clockVN(e.at):''} · ${money(e.value)}đ, chưa trừ vào ai. Đợi máy chia, hoặc tự gán người chịu`,['Gán người chịu',`tgGan(${q(e.id)})`]))];
  const taiLai=(d.choPhanBo||[]).length?`<div class="form-actions"><button class="btn secondary" onclick="tgReload('${store}')">Máy chia xong thì tải lại</button></div>`:'';
- const biet=[...(d.trung||[]).map(x=>row('Ca trùng giờ · '+esc(x.name),`${tgNgay(x.date)} có hai ca chồng nhau từ ${gio(x.in)}, giờ công đang cộng đôi`,['Xem chấm công',"navigate('cc')"])),...d.biet.ket.map((x,i)=>row('Lệch tiền giao ca '+tgNgay(x.at),esc(x.message||x.title||'Chưa xác minh'),['Xem ca',`tgKet(${i})`],' secondary')),
+ const biet=[...d.biet.ket.map((x,i)=>row('Lệch tiền giao ca '+tgNgay(x.at),esc(x.message||x.title||'Chưa xác minh'),['Xem ca',`tgKet(${i})`],' secondary')),
   ...d.biet.kho.map(x=>row('Vụ kho chưa rõ · '+esc(x.title||'Cần xem'),(esc(x.message||'')||'Phát hiện '+tgNgay(x.at))+' · xử lý ở Quản lý mới, mục Xử lý',null))];
  return `<section class="panel cost-pending lg-khoi"><div class="lg-head"><h2>${n?n+' việc cần xử lý trước khi chốt':d.ended?'Đã đủ số để chốt':'Đã đủ số tới hôm nay'}</h2><span class="small muted">Sửa xong quay lại đúng tháng này</span></div>${rows.join('')}${taiLai}</section>`+
   (biet.length?`<section class="panel lg-pad lg-khoi"><div class="lg-head"><h2>Cần biết · không chặn chốt</h2><span class="small muted">Các mục này không tự trừ vào lương</span></div>${biet.join('')}</section>`:'');

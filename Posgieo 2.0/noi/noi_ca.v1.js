@@ -425,7 +425,16 @@
     ? hoiPin('Gia hạn lần ' + (lanHan(x) + 1) + ' · ' + x.name, 'Đã gia hạn ' + lanHan(x) + ' lần. Nhập mã quản lý để gia hạn thêm, không thì đóng lại rồi bỏ đi.', MA_QL, () => chay(giaHanNgay)(x, e, nguon + '_ql', sau))
     : giaHanNgay(x, e, nguon, sau);
   const giaHanNgay = async (x, e, nguon, sau) => {
-    const o = await (x.kind === 'item' ? P.nlExtendOpenUnitPOS : P.prepExtendLotPOS)(x.ref, e, nguon);
+    let o;
+    try { o = await (x.kind === 'item' ? P.nlExtendOpenUnitPOS : P.prepExtendLotPOS)(x.ref, e, nguon); }
+    catch (err) {
+      if (err.code !== 'EXPIRY_CHANGED') throw err;
+      // Máy khác vừa đổi hạn: lấy hồ sơ mới rồi đi lại từ đầu — lần kế tiếp phải đúng người duyệt.
+      x.ref = { ...x.ref, ...err.meta.doc };
+      toast('Máy khác vừa gia hạn ' + x.name + ' — kiểm tra lại');
+      return N.giaHan(x, e, nguon, sau);
+    }
+    x.ref = o;
     N.temHan.mo(x.kind, o, e).then(sau);
   };
 
@@ -1220,12 +1229,15 @@
         hoiPin('Nhận bàn giao · ' + fmt(CA.dem - giu), motMinh ? 'Nhập PIN người nhận. Hôm nay chỉ có một người làm nên tự nhận được, Quản lý sẽ xem lại.' : 'Nhập PIN người nhận (có làm hôm nay, khác người đóng ngày).', duoc, p => chay(async e => {
           const tuNhan = chinh(e) ? { selfReceived: true, selfReceivedReason: maQl ? 'manager_code' : 'only_one_worked' } : { selfReceived: false };
           const ban2 = Math.max(0, CA.dem - giu), luc = nowIso(), nguoi = (C.closing && C.closing.closingStaff) || '';
-          await doc('handover_records_gieogieo', ngay()).set({ businessDate: ngay(), actualCash: CA.dem, retainedAmount: giu, handedOverAmount: ban2, recipient: e.fullName, recipientEmployeeId: e.id, staff: nguoi, confirmedAt: luc, ...tuNhan });
-          await dongRa().set({ status: 'handed_over', handoverAt: luc, retainedAmount: giu, handedOverAmount: ban2, handoverRecipient: e.fullName, ...tuNhan }, { merge: true });
+          // Phiếu giao, trạng thái ngày và cảnh báo ghi CÙNG một lượt: hỏng thì làm lại từ đầu, không mất cảnh báo (review lần 8).
+          const lo = F.batch();
+          lo.set(doc('handover_records_gieogieo', ngay()), { businessDate: ngay(), actualCash: CA.dem, retainedAmount: giu, handedOverAmount: ban2, recipient: e.fullName, recipientEmployeeId: e.id, staff: nguoi, confirmedAt: luc, ...tuNhan });
+          lo.set(dongRa(), { status: 'handed_over', handoverAt: luc, retainedAmount: giu, handedOverAmount: ban2, handoverRecipient: e.fullName, ...tuNhan }, { merge: true });
           const bao = doc('alerts_gieogieo', 'handover_self_' + ngay());
-          if (tuNhan.selfReceived) await bao.set({ type: 'handover_self_received', title: 'Một người vừa đóng ngày vừa nhận bàn giao', businessDate: ngay(), staffName: e.fullName, staffEmployeeId: e.id, reason: tuNhan.selfReceivedReason,
+          if (tuNhan.selfReceived) lo.set(bao, { type: 'handover_self_received', title: 'Một người vừa đóng ngày vừa nhận bàn giao', businessDate: ngay(), staffName: e.fullName, staffEmployeeId: e.id, reason: tuNhan.selfReceivedReason,
             message: e.fullName + ' tự nhận ' + fmt(ban2) + (maQl ? ' bằng mã quản lý vì không còn ai khác ở quán.' : ' vì hôm đó chỉ có một người làm.'), status: 'new', createdAt: luc });
-          else if (dong.selfReceived) await bao.set({ status: 'resolved', resolvedAt: luc }, { merge: true });   // bàn giao lại cho người khác
+          else if (dong.selfReceived) lo.set(bao, { status: 'resolved', resolvedAt: luc }, { merge: true });   // bàn giao lại cho người khác
+          await lo.commit();
           giuLaiCho = giu;
           toast('Đã bàn giao');
           await kcThat(8);

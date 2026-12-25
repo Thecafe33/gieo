@@ -175,11 +175,12 @@ function makeInventory(root,route) {
   }
   const _ueClone = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
   const _ueCarryKeys = ['chg', 'chgTrim', 'chgBase', 'rev', 'revOps', 'dutyVerifyOp', 'dutyVerifyGen', '_fifoCarry', 'lastConsumeOps', '_anomCarry', 'han'];
-  // số ms | 'YYYY-MM-DD' | 0 = không hạn | undefined = thiếu / sai định dạng
+  // số ms | 'YYYY-MM-DD' | 0 = không áp dụng hạn | undefined = CHƯA BIẾT (thiếu / sai định dạng) → không tự trừ khi bán.
+  // Lô «hạn theo giờ» mà thiếu giờ hết hạn là chưa biết; riêng món chưa đặt số giờ (shelfLifeHours = 0) thì không áp dụng hạn.
   function _hanCua(d, prep) {
     if (prep && d.shelfLifeType === 'none') return 0;
     if (prep && d.shelfLifeType === 'endOfDay') return /^\d{4}-\d\d-\d\d$/.test(d.businessDate || '') ? d.businessDate : undefined;
-    if (!d.expiresAt) return 0;
+    if (!d.expiresAt) return prep && d.shelfLifeType === 'hours' && d.shelfLifeHours !== 0 ? undefined : 0;
     const t = Date.parse(d.expiresAt); return Number.isFinite(t) ? t : undefined;
   }
   async function _hanGhi(id, prep) {
@@ -4706,6 +4707,72 @@ function makeInventory(root,route) {
   // [HUỶ LÔ — MẤT HỒI ĐÁP] Máy chủ đã ghi mà hồi đáp không về thì SDK tự chạy lại transaction, hoặc nhân viên bấm lại.
   // Mã dòng sổ giữ cố định cho cùng một lượt (món + lô + số lượng) tới khi biết chắc kết quả → dòng đã có = đã huỷ, không trừ lần hai.
   const _wstDo = new Map(), WST_DO_MS = 600000;   // lượt chưa rõ kết quả → { id, at }
+  // [HUỶ LÔ ĐANG BÁN] (review lần 8, mục 1–2) Lõi ghi mới: số đã bán nằm trên máy bán, sổ Firestore đi sau.
+  // Trước khi ghi huỷ: khoá lô trên RT (discardPending → đường bán bỏ qua, luật RT chặn lượt trừ chen vào) rồi lấy số còn THẬT.
+  // `huyCho` {op, qty, het} = việc chờ: còn trên lô nghĩa là máy bán chưa trừ → huyThuLai() làm tiếp đúng một lần, lô đứng ngoài FIFO.
+  async function _huyTx(prepId, lotId, fn) {
+    for (let i = 0; ; i++) {
+      try { return await _ueActiveUnitsRef(prepId, true).child(lotId).transaction(fn); }
+      catch (e) { if (i >= ALLOC_RETRY_MS.length) throw e; await new Promise(r => setTimeout(r, ALLOC_RETRY_MS[i])); }
+    }
+  }
+  // → {con, qty, het, rev} | 'roi' (lượt này đã trừ xong) | null (lô không có trên máy bán)
+  async function _huyKhoa(prepId, l, op) {
+    let kq = null, ban = false;
+    await _huyTx(prepId, l.batchId, cur => {
+      kq = null; ban = false;
+      if (!cur) return cur;
+      if (_ueOpsFind({ lo: cur }, op).length) { kq = 'roi'; return; }
+      if (cur.huyCho && cur.huyCho.op !== op) { ban = true; return; }
+      const con = round2(Number(cur.unitBase) || 0), cho = cur.huyCho;
+      const qty = cho ? cho.qty : l.het ? Math.max(0, con) : l.qty, het = cho ? cho.het : l.het || l.qty >= con - 0.001;
+      cur.discardPending = true; cur.huyCho = { op, qty, het, at: C.now() };
+      kq = { con, qty, het, rev: cur.rev === undefined ? null : cur.rev };
+      return cur;
+    });
+    if (ban) throw new Error(`Lô ${l.batchCode} đang được huỷ ở máy khác — đợi một lát rồi kiểm lại`);
+    if (kq && kq !== 'roi' && kq.rev === null) kq.rev = undefined;
+    return kq;
+  }
+  async function _huyMo(prepId, lotId, op) {
+    await _huyTx(prepId, lotId, cur => {
+      if (!cur || !cur.huyCho || cur.huyCho.op !== op) return cur;
+      delete cur.huyCho; delete cur.discardPending; return cur;
+    });
+  }
+  // Trừ lô trên máy bán và mở khoá trong một lượt; bỏ cả lô mà về đúng 0 thì gỡ lô. Dấu `op` giữ cho không trừ đôi.
+  async function _huyApDung(prepId, lotId, op) {
+    await _huyTx(prepId, lotId, cur => {
+      if (!cur || !cur.huyCho || cur.huyCho.op !== op) return cur;
+      const { qty, het } = cur.huyCho;
+      cur.unitBase = round2((Number(cur.unitBase) || 0) - qty);
+      _ueOpsPush(cur, op, qty);
+      delete cur.huyCho; delete cur.discardPending;
+      return het && Math.abs(cur.unitBase) <= 0.001 ? null : cur;
+    });
+  }
+  // Làm nốt việc huỷ còn treo (mất mạng, tắt app ngang). Có dòng sổ → trừ máy bán; chắc chắn không có và đã cũ → mở khoá.
+  async function huyThuLai(prepIds) {
+    if (!C.saleCore) return 0;
+    const ids = prepIds || (await C.fstore.collection('prep_items_gieogieo').get()).docs.map(d => d.id);
+    let xong = 0;
+    for (const id of ids) {
+      const rt = (await _saleRead('active_units_gieogieo/' + id)) || {};
+      let n = 0;
+      for (const [k, v] of Object.entries(rt)) {
+        if (k === '__prepLock' || !v || !v.huyCho) continue;
+        const so = await C.fstore.collection('prep_transactions_gieogieo').doc(v.huyCho.op).get({ source: 'server' });
+        if (so.exists) await _huyApDung(id, k, v.huyCho.op);
+        else if (C.now() - v.huyCho.at > WST_DO_MS) await _huyMo(id, k, v.huyCho.op);
+        else continue;                                        // có thể máy khác đang ghi dở
+        n++;
+      }
+      if (n) await _ueRecomputeCurrentStock(id, 'prep_batches_gieogieo').catch(() => {});
+      xong += n;
+    }
+    return xong;
+  }
+
   async function prepDiscardByLots(p, d) {
     const { qty, lines, reason, totalCost, ingredientBreakdown, staffEmp } = d;
     const _pwWeighings = d.weighings || {};
@@ -4715,18 +4782,46 @@ function makeInventory(root,route) {
     const txRef = do_ && C.now() - do_.at < WST_DO_MS ? soCol.doc(do_.id) : soCol.doc();
     _wstDo.set(luot, { id: txRef.id, at: C.now() });
     const now = new Date(C.now()).toISOString();
+    // [HUỶ LÔ ĐANG BÁN] khoá lô trên máy bán, lấy số còn thật trước khi ghi (xem _huyKhoa). `bo` = từng lô sẽ ghi huỷ bao nhiêu.
+    const bo = lines.map(l => ({ ...l, het: l.con !== undefined && l.qty >= l.con - 0.001 }));
+    const moKhoa = () => Promise.all(bo.filter(l => l.may).map(l => _huyMo(p.id, l.batchId, txRef.id).catch(() => {})));
+    if (C.saleCore && bo.length) {
+      await Promise.race([saleFlush().catch(() => {}), new Promise(r => setTimeout(r, 5000))]);   // đơn máy này chưa gửi: gửi trước
+      try {
+        for (const l of bo) {
+          const k = await _huyKhoa(p.id, l, txRef.id);
+          if (k === 'roi') l.roi = true;
+          if (!k || k === 'roi') continue;
+          l.may = true;
+          if (!l.het && l.qty > Math.max(0, k.con) + 0.001) throw new Error(`Lô ${l.batchCode} chỉ còn ${fmtPrepQty(Math.max(0, k.con))} ${p.unit || ''} (vừa bán thêm) — kiểm tra lại`);
+          l.qty = k.qty; l.het = k.het; l.conMay = k.con; l.revMay = k.rev;
+        }
+      } catch (e) { await moKhoa(); throw e; }
+    }
+    const xin = lines.reduce((t, l) => t + l.qty, 0), thuc = bo.reduce((t, l) => t + l.qty, 0);
+    const qtyGhi = lines.length ? round2(qty - xin + thuc) : qty, tiLe = qty > 0 ? qtyGhi / qty : 0;
+    const tiLeHoa = x => (tiLe === 1 || !x ? x : { ...x, ...(isFinite(x.qty) ? { qty: x.qty * tiLe } : {}), ...(isFinite(x.cost) ? { cost: x.cost * tiLe } : {}) });
+    if (lines.length && qtyGhi <= 0.001) {                       // đã bán hết sạch trong lúc chờ bấm: không có gì để ghi huỷ
+      for (const l of bo.filter(x => x.may)) {
+        await _ueSyncPrepLot(p.id, l.batchId, { unitBase: l.conMay, rev: l.revMay }, l.conMay >= -0.001 ? { status: 'used_up' } : {});
+        await _huyApDung(p.id, l.batchId, txRef.id);
+      }
+      _wstDo.delete(luot);
+      await _ueRecomputeCurrentStock(p.id, 'prep_batches_gieogieo').catch(() => {});
+      return { qty: 0 };
+    }
     const ghiSo = () => C.fstore.runTransaction(async (t) => {
       // Firestore bắt ĐỌC HẾT rồi mới được ghi, nên gom toàn bộ get() lên đầu.
       if ((await t.get(txRef)).exists) return;   // lượt này đã ghi rồi
       const doc = await t.get(prepRef);
       if (!doc.exists) throw new Error('Bán thành phẩm không tồn tại (có thể vừa bị xoá)');
       const loDocs = [];
-      for (const l of lines) {
+      for (const l of bo.filter(x => x.qty > 0.001)) {
         const ref = C.fstore.collection('prep_batches_gieogieo').doc(l.batchId);
         loDocs.push({ l, ref, snap: await t.get(ref) });
       }
 
-      const next = (Number(doc.data().currentStock) || 0) - qty;
+      const next = (Number(doc.data().currentStock) || 0) - qtyGhi;
       t.update(prepRef, { currentStock: next, updatedAt: now });
 
       // Trừ đúng từng lô. Đọc lại trong transaction chứ không tin số trong cache: giữa lúc
@@ -4734,18 +4829,21 @@ function makeInventory(root,route) {
       for (const d of loDocs) {
         if (!d.snap.exists) throw new Error(`Lô ${d.l.batchCode} không còn tồn tại`);
         const conThat = Number(d.snap.data().qtyRemaining) || 0;
-        if (d.l.qty > conThat + 0.001) throw new Error(`Lô ${d.l.batchCode} chỉ còn ${fmtPrepQty(conThat)} ${p.unit || ''} (máy khác vừa dùng bớt) — kiểm tra lại`);
-        const left = Math.max(0, conThat - d.l.qty);
+        const may = d.l.conMay !== undefined;                 // số còn thật lấy từ máy bán, bản sao Firestore đi sau
+        // Bỏ một phần còn đối chiếu thêm số trên sổ: sổ chỉ đi sau (cao hơn), thấp hơn nghĩa là có người vừa sửa thẳng lô.
+        if ((!may || !d.l.het) && d.l.qty > conThat + 0.001) throw new Error(`Lô ${d.l.batchCode} chỉ còn ${fmtPrepQty(conThat)} ${p.unit || ''} (máy khác vừa dùng bớt) — kiểm tra lại`);
+        const left = Math.max(0, (may ? d.l.conMay : conThat) - d.l.qty);
         // [BUG BTP hủy lô — FIX] Trước đây chỉ ghi qtyRemaining, KHÔNG đụng unitBase — bản
         // sao Firestore của unitBase (dùng làm nguồn cho các màn đọc trực tiếp Firestore,
         // vd chi tiết lô bên Quản lý) bị lệch, giữ nguyên số CŨ cao hơn thực tế sau khi huỷ.
         // unitBase có thể khác qtyRemaining nếu lô đang trong trạng thái nợ FIFO
         // (qtyRemaining luôn kẹp >=0, unitBase thì không) — trừ trên CHÍNH unitBase hiện tại,
         // không suy từ qtyRemaining.
-        const unitBaseThat = isFinite(Number(d.snap.data().unitBase)) ? Number(d.snap.data().unitBase) : conThat;
+        const unitBaseThat = may ? d.l.conMay : isFinite(Number(d.snap.data().unitBase)) ? Number(d.snap.data().unitBase) : conThat;
         t.update(d.ref, {
           qtyRemaining: left,
           unitBase: unitBaseThat - d.l.qty,
+          ...(may && d.l.revMay !== undefined ? { rtRev: Number(d.l.revMay) } : {}),
           // Huỷ sạch lô → 'discarded', khác 'used_up' (bán hết) và 'expired' (dọn cuối ngày),
           // để báo cáo phân biệt được hàng BÁN hết với hàng ĐỔ đi.
           ...(left <= 0 ? { status: 'discarded', discardedAt: now, discardReason: reason } : {})
@@ -4754,11 +4852,11 @@ function makeInventory(root,route) {
 
       t.set(txRef, _st({
         prepId: p.id, prepCode: p.code || '', prepName: p.name || '', unit: p.unit || '',
-        type: 'WASTE', qty: -Math.abs(qty), resultingStock: next,
-        reason, totalCost, ingredientBreakdown,
+        type: 'WASTE', qty: -Math.abs(qtyGhi), resultingStock: next,
+        reason, totalCost: round2((Number(totalCost) || 0) * tiLe), ingredientBreakdown: (ingredientBreakdown || []).map(tiLeHoa),
         // Huỷ lô nào, mỗi lô bao nhiêu — đây là thứ trước đây không ghi lại được.
-        batches: lines.map(l => ({
-          batchId: l.batchId, batchCode: l.batchCode, qty: l.qty, caLo: l.qty >= l.con - 0.001,
+        batches: bo.filter(l => l.qty > 0.001).map(l => ({
+          batchId: l.batchId, batchCode: l.batchCode, qty: l.qty, caLo: l.het,
           // [MỚI] Cân bằng dụng cụ thì kèm luôn bảng kê: cân cái gì, mấy khay, bì
           // bao nhiêu. Với kiểu "cân phần còn lại" thì số huỷ là HIỆU, không phải
           // số trên cân — không ghi rõ ra thì người đọc sau chắc chắn hiểu ngược.
@@ -4778,7 +4876,8 @@ function makeInventory(root,route) {
     try { await ghiSo(); }
     catch (e) {
       // Lỗi nhưng có khi máy chủ đã ghi: thấy dòng sổ thì coi là xong. Không đọc được → giữ mã cho lần bấm lại.
-      if (!(await txRef.get({ source: 'server' }).then(x => x.exists, () => false))) throw e;
+      const co = await txRef.get({ source: 'server' }).then(x => x.exists, () => null);
+      if (!co) { if (co === false) await moKhoa(); throw e; }   // chắc chắn chưa ghi → mở khoá; chưa rõ → giữ khoá, huyThuLai() xét sau
     }
     _wstDo.delete(luot);
     if (lines.length) {
@@ -4789,17 +4888,17 @@ function makeInventory(root,route) {
       // reject, nên dù RT đồng bộ lỗi vẫn cứ toast "✅ Đã ghi huỷ" như thành công hoàn toàn —
       // trong khi Firestore (qtyRemaining/currentStock) đã trừ xong nhưng RT giữ nguyên số cũ,
       // lệch mà không ai biết. Giờ gom lỗi lại và báo thẳng cho nhân viên như các luồng khác.
-      const rtResults = await Promise.allSettled(lines.map(l =>
-        _wstTruRt(p.id, l, txRef.id).then(() => {
-          // Lô đã huỷ sạch (discarded) thì gỡ luôn khỏi RT — không còn "đang mở" nữa.
-          const isDiscarded = lines.find(x => x.batchId === l.batchId) && (l.qty >= l.con - 0.001);
-          if (isDiscarded) return _ueActiveUnitsRef(p.id).child(l.batchId).remove();
-        })
+      const rtResults = await Promise.allSettled(bo.map(l =>
+        C.saleCore ? (l.may ? _huyApDung(p.id, l.batchId, txRef.id) : Promise.resolve())
+          : _wstTruRt(p.id, l, txRef.id).then(() => {
+            // Lô đã huỷ sạch (discarded) thì gỡ luôn khỏi RT — không còn "đang mở" nữa.
+            if (l.het) return _ueActiveUnitsRef(p.id).child(l.batchId).remove();
+          })
       ));
       const rtFailed = rtResults.filter(r => r.status === 'rejected');
       if (rtFailed.length) {
         console.warn('[UnitEngine] đồng bộ RT lúc huỷ lô BTP lỗi', rtFailed.map(r => r.reason));
-        C.hooks.report('⚠️ Đã ghi huỷ nhưng đồng bộ realtime lỗi (' + rtFailed.length + ' lô)', 'Huỷ lô BTP: lỗi đồng bộ realtime', { ref: String(Date.now()) });
+        C.hooks.report(C.saleCore ? '⚠️ Đã ghi huỷ, máy bán chưa trừ được — tự làm lại khi có mạng; lô này tạm không bán' : '⚠️ Đã ghi huỷ nhưng đồng bộ realtime lỗi (' + rtFailed.length + ' lô)', 'Huỷ lô BTP: lỗi đồng bộ realtime', { ref: String(Date.now()) });
       } else {
         // [BUG "Firestore/RT commit tách rời" — FIX] Trước đây recompute chạy VÔ ĐIỀU KIỆN dù
         // RT vừa lỗi — đọc RT lúc đó vẫn là số CŨ (chưa trừ), ghi đè currentStock về số cũ,
@@ -4809,6 +4908,7 @@ function makeInventory(root,route) {
         await _ueRecomputeCurrentStock(p.id, 'prep_batches_gieogieo').catch(() => {});
       }
     }
+    return { qty: qtyGhi };
   }
 
   // Trừ lô trên RT, kèm dấu của lượt huỷ trong cùng transaction → rớt kết nối thì thử lại được mà không trừ đôi.
@@ -5429,6 +5529,30 @@ function makeInventory(root,route) {
   function _ledgerColl(kind) { return kind === 'prep' ? 'prep_transactions_gieogieo' : 'stock_transactions_gieogieo'; }
   async function containersAnnotate(id, fields) { _checkAnnotate('containers', fields); await C.fstore.collection(STOCK_CONTAINERS_COLL).doc(id).update(fields); if ('expiresAt' in fields) await _hanGhi(id, false); }
   async function batchesAnnotate(id, fields) { _checkAnnotate('batches', fields); await C.fstore.collection('prep_batches_gieogieo').doc(id).update(fields); if ('expiresAt' in fields) await _hanGhi(id, true); }
+  // [Review lần 8] Gia hạn và «Đã dán» đi qua transaction. `da` = hồ sơ mà người bấm đang NHÌN THẤY: máy khác vừa gia hạn
+  // (hoặc đổi hạn) thì ném EXPIRY_CHANGED kèm hồ sơ mới, để lớp gọi hỏi đúng quyền của lần gia hạn kế tiếp.
+  const _hanRef = prep => id => C.fstore.collection(prep ? 'prep_batches_gieogieo' : STOCK_CONTAINERS_COLL).doc(id);
+  async function _giaHan(prep, id, ext, da) {
+    const ref = _hanRef(prep)(id), moi = { id: 'gh' + C.now().toString(36) + Math.random().toString(36).slice(2, 8), ...ext };
+    const kq = await C.fstore.runTransaction(async t => {
+      const d = await t.get(ref); if (!d.exists) throw UnitEngineError('NOT_FOUND', prep ? 'Lô không còn tồn tại' : 'Mã không còn tồn tại');
+      const x = d.data(), ds = x.expiryExtensions || [];
+      if (ds.length !== ((da && da.expiryExtensions) || []).length || (x.expiresAt || null) !== ((da && da.expiresAt) || null))
+        throw UnitEngineError('EXPIRY_CHANGED', 'Hạn vừa được đổi ở máy khác', { doc: { ...x, id } });
+      const sau = { expiresAt: moi.to, expiryExtensions: [...ds, moi] }; t.update(ref, sau); return sau;
+    });
+    await _hanGhi(id, prep); return kq;
+  }
+  // Đánh dấu đã dán ĐÚNG lần gia hạn của tem vừa dán; lần gia hạn sau đó (nếu có) vẫn còn chờ dán.
+  async function _danTem(prep, id, lan, dau) {
+    const ref = _hanRef(prep)(id), khoa = e => e.id || e.at + '|' + e.to;
+    return C.fstore.runTransaction(async t => {
+      const d = await t.get(ref), ds = (d.exists && d.data().expiryExtensions || []).slice();
+      const i = lan ? ds.findIndex(e => khoa(e) === khoa(lan)) : -1;
+      if (i < 0 || ds[i].dan !== false) return ds;
+      ds[i] = { ...ds[i], ...dau, dan: true }; t.update(ref, { expiryExtensions: ds }); return ds;
+    });
+  }
   // opts.kind: 'stock' (mặc định) | 'prep' — hoặc opts.coll truyền thẳng tên collection sổ.
   async function ledgerAnnotate(txId, fields, opts) {
     _checkAnnotate('ledger', fields);
@@ -6665,7 +6789,8 @@ function makeInventory(root,route) {
     const hanFs=(S.han||{})[prep?'btp':'nl']||{};
     for(const [id,qty] of Object.entries(need||{})){
       const map=S.cache[id]||{};
-      const han=k=>map[k].han!==undefined?map[k].han:hanFs[k],chuaRo=k=>han(k)===undefined;   // từng mã một, không suy cả nhóm
+      // Hồ sơ nói «chưa biết hạn» thì thắng số cũ còn nằm trên máy bán.
+      const han=k=>k in hanFs&&hanFs[k]===undefined?undefined:map[k].han!==undefined?map[k].han:hanFs[k],chuaRo=k=>han(k)===undefined;   // từng mã một, không suy cả nhóm
       const quaHan=k=>{const h=han(k);return !!h&&(typeof h==='string'?h<e.day:h<=e.luc);};
       const mo=Object.keys(map).filter(k=>k!=='__prepLock'&&map[k]&&!map[k].discardPending);
       const units=mo.filter(k=>!quaHan(k)&&!chuaRo(k)).map(k=>({id:k,openedAt:map[k].openedAt,unitBase:Number(map[k].unitBase)||0}));
@@ -7116,6 +7241,7 @@ function makeInventory(root,route) {
       _saleRowsOf(bills,true,null,day).forEach(r=>preps.add(r.prepId));
       Object.keys(cho.nl).forEach(k=>items.add(k));Object.keys(cho.btp).forEach(k=>preps.add(k));
     }
+    await huyThuLai(caNgay?null:[...preps]);
     // Chỉ xoá mốc nhớ khi hộp chờ rỗng và không có lượt bán mới chạm món đó trong lúc đang chốt.
     const rong=!(await _saleBox(S).all()).length,xong=(k,id)=>{const d=_saleDirty(S);if(rong&&cho[k][id]&&d[k][id]===cho[k][id])delete d[k][id];};
     const loiLech=await _lechGuiLai(),chot=[],loi=caNgay?loiLech:[],thieuHoSo=[],thieuHan=[];
@@ -7135,7 +7261,7 @@ function makeInventory(root,route) {
     for(const id of preps){
       const rt=(await _saleRead('active_units_gieogieo/'+id))||{},truoc=loi.length;
       for(let [k,n] of Object.entries(rt)){
-        if(k==='__prepLock'||!n)continue;
+        if(k==='__prepLock'||!n||n.huyCho)continue;
         if(n.chg&&Object.keys(n.chg).length>CHG_MAX)n=(await _saleTrimChg(id,k).catch(()=>null))||n;
         const r=await ghi(_ueSyncPrepLot(id,k,{unitBase:n.unitBase,rev:n.rev}),'lô '+k);
         if(r==='mat'&&!n.discardPending&&await _saleRead('active_units_gieogieo/'+id+'/'+k))thieuHoSo.push({itemId:id,unitId:k,unitBase:round2(n.unitBase),btp:true});
@@ -7145,7 +7271,7 @@ function makeInventory(root,route) {
     }
     // Lô hạn theo giờ chưa ghi hạn: xét MỌI lô còn hàng, kể cả món hôm nay không bán. Lô đã hết thì không còn gì để kiểm.
     if(caNgay)(await C.fstore.collection('prep_batches_gieogieo').where('status','==','active').get()).docs.forEach(d=>{const b=d.data(),con=round2(b.unitBase??b.qtyRemaining);
-      if(b.shelfLifeType==='hours'&&!b.expiresAt&&con>0.005)thieuHan.push({itemId:b.prepId,unitId:d.id,code:b.batchCode||'',unitBase:con,btp:true});});
+      if(b.shelfLifeType==='hours'&&_hanCua(b,true)===undefined&&con>0.005)thieuHan.push({itemId:b.prepId,unitId:d.id,code:b.batchCode||'',unitBase:con,btp:true});});
     _saleDirtySave(S);
     if(loi.length)throw new Error('chưa ghi được '+loi.length+' mã / lô ('+loi[0]+')');
     return {items:chot,preps:[...preps],thieuHoSo,thieuHan};
@@ -7156,7 +7282,7 @@ function makeInventory(root,route) {
     VERSION, init, P, fn, get storeId(){return C?.storeId;},
     isReady: () => !!C,
     // [E3-BÁN] lõi ghi một lượt khi bán
-    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, daySums: saleDaySums, hanOf: saleHanOf, syncStock: saleSyncStock, checkRules: saleRules },
+    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, daySums: saleDaySums, hanOf: saleHanOf, syncStock: saleSyncStock, huyThuLai, checkRules: saleRules },
     consts: { STOCK_CONTAINERS_COLL, STOCK_ANOMALY_COLL, PREP_RECON_LOCK_COLL, REVERSAL_CLAIM_STALE_MS },
     consume: { progress:fifoProgress, markOrderCancelled: consumeMarkOrderCancelled, compensateDuplicate: consumeCompensateDuplicate, recoverDuplicates: consumeRecoverDuplicates, reverseIngredient: _reverseIngredientConsumptionPOS, reversePrep: _reversePrepConsumptionPOS, allocate: unitEngineAllocateConsumption, reverse: unitEngineReverseAllocations, reverseClaimed: _ueClaimedReverseAllocations, prepSale: applyPrepConsumptionPOS,
       reverseOrder, reverseSales: reverseSalesConsumptionPOS, voidBackfill: _voidBackfillConsumptionPOS, backfillNoStock: consumeBackfillNoStock, writeTrace: consumeWriteTrace },
@@ -7166,8 +7292,8 @@ function makeInventory(root,route) {
     codes: { reprint: codesReprint, find: findContainerByCode, generate: capMaKhoDuyNhat, containerCode: genStockContainerCode, batchCode: genPrepBatchCode },
     classify: { isTemTracked: isTemTrackedNL, isAtomic: isAtomicUnitItem },
     ledger: { setLocationStockManual: setLocationStock, apply: applyStockTransactionPOS, applyManual: applyStockTransactionManual, transfer: applyStockTransferPOS, setLocationStock: setLocationStockFromCountPOS, annotate: ledgerAnnotate, annotateAuto: ledgerAnnotateAuto, autoReview: ledgerAutoReview, amend: ledgerAmend, amendInTx: ledgerAmendInTx },
-    containers: { adjust: ctnAdjustCore, annotate: containersAnnotate },
-    batches: { annotate: batchesAnnotate },
+    containers: { adjust: ctnAdjustCore, annotate: containersAnnotate, extend: (id, ext, da) => _giaHan(false, id, ext, da), labelStuck: (id, lan, dau) => _danTem(false, id, lan, dau) },
+    batches: { annotate: batchesAnnotate, extend: (id, ext, da) => _giaHan(true, id, ext, da), labelStuck: (id, lan, dau) => _danTem(true, id, lan, dau) },
     anomaly: { log: logStockAnomalyPOS, resolve: anomalyResolve },
     Error: UnitEngineError, ANNOTATABLE,
     prep: { cancelSettleRecon: prepCancelSettleRecon, reconReadUnits: prepReconReadUnits, reconIsLow: prepReconIsLow, reconCheckpointAtStart: prepReconCheckpointAtStart, reconAttachOpenUnit: prepReconAttachOpenUnit, shortageClearAll: prepShortageClearAll, wasteQty: _wastePrepQtyPOS, setBatchQty: prepBatchSetQtyCore, restoreBatch: prepBatchRestoreCore, adjustStock: prepAdjustStock, countCommitLine: prepCountCommitLine, finishBatch: prepFinishBatch, discardByLots: prepDiscardByLots, createBatch: prepCreateBatch, claimCancel: prepClaimCancel, recordCancelResult: prepRecordCancelResult, reconForceSettle: prepReconForceSettle,

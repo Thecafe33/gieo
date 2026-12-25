@@ -111,6 +111,11 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await bg(); await pin('1111'); await ngu(200);
   kiem('hai người làm: người đóng ngày không tự nhận được, nói rõ vì sao', await hien('o-pin') && /Lan là người đóng ngày — phải là người khác/.test(await E(() => $('pin-loi').textContent)), await E(() => $('pin-loi').textContent)); await chup('ban_giao');
   const phieu = () => S(`(S.fs.handover_records_gieogieo||{})['${HOM}']`), bao = () => S(`(S.fs.alerts_gieogieo||{})['handover_self_${HOM}']`);
+  // [Review lần 8 · 6] lượt ghi bàn giao hỏng: không được để lại nửa vời (đã giao mà mất cảnh báo).
+  await E(() => { const g = NoiKho.st.batch.bind(NoiKho.st); let hong = true; NoiKho.st.batch = () => { const b = g(); if (hong) { hong = false; window.__HONG = 1; b.commit = () => Promise.reject(new Error('mất mạng')); } return b; }; });
+  await pin('3337'); await cho(() => E(() => window.__HONG === 1)); await ngu(800);
+  kiem('ghi bàn giao hỏng: chưa giao, chưa có cảnh báo', !(await phieu()) && !(await bao()) && (await S(`S.fs.daily_closings_gieogieo['${HOM}'].status`)) === 'cash_passed', [await phieu(), await bao()]);
+  await E(() => xongBanGiao()); await cho(() => hien('o-pin'));
   await pin('3337'); kiem('không còn ai: mã quản lý thì nhận được, báo Quản lý xem', await cho(async () => ((await phieu()) || {}).selfReceivedReason === 'manager_code') && ((await bao()) || {}).status === 'new' && (await phieu()).recipientEmployeeId === nv('1111')[1], [await phieu(), await bao()]);
   await bg({ status: 'cash_passed' }); await pin('2222');
   kiem('người khác nhận: bình thường, cảnh báo cũ tự đóng', await cho(async () => (await phieu()).recipientEmployeeId === nv('2222')[1]) && (await phieu()).selfReceived === false && await cho(async () => (await bao()).status === 'resolved'), [await phieu(), await bao()]);

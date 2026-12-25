@@ -78,6 +78,23 @@ while (hang.length) {
 }
 const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.findIndex(x => x.node === k.node) === i)
   .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
+// Huỷ theo lô: hiện đúng số engine đã ghi (lô đang bán dở thì số trên form đi sau số thật).
+{
+  const k = ds.find(x => x.text.includes('await UnitEngine.prep.discardByLots(p, { qty, lines,'));
+  if (!k) throw new Error('Không thấy chỗ ghi huỷ theo lô');
+  k.text = k.text.replace('await UnitEngine.prep.discardByLots(p, { qty, lines,', 'const kq = await UnitEngine.prep.discardByLots(p, { qty, lines,')
+    .replace('toast(`✅ Đã ghi huỷ ${fmtPrepQty(qty)}', "const ghi = kq ? kq.qty : qty;\n    toast(!ghi ? 'Lô vừa bán hết — không còn gì để huỷ' : `✅ Đã ghi huỷ ${fmtPrepQty(ghi)}")
+    .replace('thiệt hại ${Math.round(totalCost)', 'thiệt hại ${Math.round(totalCost * (qty ? ghi / qty : 0))');
+  if (!k.text.includes('const kq = await') || !k.text.includes('const ghi = kq') || !k.text.includes('totalCost * (qty')) throw new Error('Đoạn báo huỷ theo lô đã đổi');
+}
+// Cổng nguyên liệu nguyên: lớp quét nối tiếp đã tra mã để chọn đúng dòng — nhận lại kết quả đó, không tra lần hai.
+{
+  const k = ds.find(x => x.text.startsWith('async function prepStartGateScan('));
+  if (!k) throw new Error('Không thấy cổng quét trước khi nấu');
+  k.text = k.text.replace('async function prepStartGateScan(itemId) {', 'async function prepStartGateScan(itemId, daTra) {')
+    .replace('const c = await UnitEngine.codes.find(r.code);', 'const c = daTra ? daTra.c : await UnitEngine.codes.find(r.code);');
+  if (!k.text.includes('(itemId, daTra)') || !k.text.includes('daTra ? daTra.c')) throw new Error('Cổng quét trước khi nấu đã đổi');
+}
 // Biến trùng tên vỏ (bản thật khai báo nhiều tên một dòng) sẽ làm lỗi nạp — đổi thành var.
 const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_kho.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/, trừ màu / cỡ chữ và phần giấu số sổ (tools/noi_kho/che_so_kho.js).\n'
   + ds.map(k => '// ── ' + k.file + '\n' + k.text).join('\n') + '\n';

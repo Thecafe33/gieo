@@ -28,7 +28,7 @@
         "$tem": {
           ".validate": "$tem === '__prepLock' || newData.hasChildren(['unitBase','openedAt'])",
           "unitBase": {
-            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val() || (data.parent().child('discardPending').val() !== true && (newData.val() >= -0.001 || newData.parent().child('noOk').val() !== data.parent().child('noOk').val())))"
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val() || (data.parent().child('discardPending').val() !== true && (newData.val() >= -0.001 || newData.parent().child('noOk').val() !== data.parent().child('noOk').val())) || (data.parent().child('huyCho').exists() && !newData.parent().child('huyCho').exists() && newData.val() >= -0.001))"
           },
           "ban": {
             ".validate": "newData.val() === data.val() || (newData.parent().child('discardPending').val() !== true && (!newData.parent().parent().child('__prepLock').exists() || (newData.parent().child('saleHeld').exists() && (!data.parent().child('saleHeld').exists() || newData.parent().child('saleHeld').val() > data.parent().child('saleHeld').val()))) && (data.parent().child('chgBase').exists() || !newData.parent().child('chgBase').exists() || newData.parent().child('chgBase').val() === data.parent().child('unitBase').val()))"
@@ -74,7 +74,7 @@
         "$tem": {
           ".validate": "$tem === '__prepLock' || newData.hasChildren(['unitBase','openedAt'])",
           "unitBase": {
-            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val() || (data.parent().child('discardPending').val() !== true && (newData.val() >= -0.001 || newData.parent().child('noOk').val() !== data.parent().child('noOk').val())))"
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val() || (data.parent().child('discardPending').val() !== true && (newData.val() >= -0.001 || newData.parent().child('noOk').val() !== data.parent().child('noOk').val())) || (data.parent().child('huyCho').exists() && !newData.parent().child('huyCho').exists() && newData.val() >= -0.001))"
           },
           "ban": {
             ".validate": "newData.val() === data.val() || (newData.parent().child('discardPending').val() !== true && (!newData.parent().parent().child('__prepLock').exists() || (newData.parent().child('saleHeld').exists() && (!data.parent().child('saleHeld').exists() || newData.parent().child('saleHeld').val() > data.parent().child('saleHeld').val()))) && (data.parent().child('chgBase').exists() || !newData.parent().child('chgBase').exists() || newData.parent().child('chgBase').val() === data.parent().child('unitBase').val()))"

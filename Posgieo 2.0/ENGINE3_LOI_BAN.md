@@ -82,7 +82,7 @@ Kiểm: `tests/engine3_du_bao.test.js`, `tools/noi_kho/e2e_noi_du_bao.js`. Ý t�
 
 Báo cáo `DANH_GIA_ENGINE3_843851c.md`, mục A–F, sửa đủ sáu:
 
-- **A** Lô hạn theo giờ thiếu ngày hết hạn: vẫn bán bình thường, lúc đóng ngày để một dòng «chưa ghi hạn dùng» cho Quản lý.
+- **A** Lô hạn theo giờ thiếu ngày hết hạn: lúc đóng ngày để một dòng «chưa ghi hạn dùng» cho Quản lý. (Bản đầu vẫn tự trừ vào lô này; từ review lần 8 thì **không** tự trừ — lấy lô đã rõ hạn, không đủ thì báo thiếu.)
 - **B** Huỷ bill khi hồ sơ món đã mất: để một dòng Sổ lệch `mat_ho_so` với số chưa cộng lại. Không tự cộng khi hồ sơ trở lại.
 - **C** Lô bán thành phẩm mất hồ sơ được báo như tem nguyên liệu. Dòng Sổ lệch ghi lỗi thì giữ trên máy và ghi lại sau; quầy chưa đóng ngày khi còn dòng chưa ghi.
 - **D** Số mẻ theo đúng hạn dùng khai cho món (trước đó hạn dưới 12 giờ bị tính là 12), cả công thức cũ (`hanNganCu`). Mẻ nhỏ nhất vẫn quá sức bán thì gợi ý mẻ nhỏ nhất.
@@ -120,3 +120,16 @@ Kiểm: `tests/engine3_hang_doi.test.js`, `tests/engine3_du_bao.test.js`, `tools
 | Quán khác `gg01` | Cần `data_access.v10` hoặc truyền `rootRef` |
 | Máy chủ (`functions/automation`) | Có công tắc (24/12): quán ghi trong `engine3.json` chạy bằng `engine3`. Đang để trống |
 | Máy Android thật, APK | Chưa thử IndexedDB, tụt pin đột ngột |
+
+## Sửa theo review lần 8 (25/12)
+
+`REVIEW_NOI_ENGINE3_V35_LAN_8.md`, sửa đủ bảy:
+
+1. **Bỏ lô ngay sau khi bán:** `prep.discardByLots` (lõi bán) xả hàng đợi, khoá lô ở RT (`discardPending` + `huyCho`), ghi đúng số còn thật (một dòng), trả `{ qty }`. Số RT là số thật; bỏ một phần nhiều hơn số còn thì chặn.
+2. **Sổ đã ghi mà máy bán chưa trừ:** dấu `huyCho` nằm trên lô, lô đứng ngoài FIFO; `sale.huyThuLai()` (mở app, có mạng lại, đồng bộ cuối ca) trừ đúng một lần. Luật `unitBase` phải cho phép lượt trừ này — `tools/loi_ghi/rules_thu.json` đã đổi, khi đặt luật thật dùng bản mới.
+3. **Lô hạn theo giờ thiếu ngày hết hạn:** không tự trừ khi bán (đổi so với mục A ở trên).
+4. **Hai máy nhập ca (`manage.html`):** ghi ca Gieo qua transaction có số lượt `caLuot` trên hồ sơ nhân viên; còn ca trùng giờ (kể cả ca ở quán Gieo khác) thì không chốt được tháng.
+5. **Gia hạn:** `containers.extend` / `batches.extend` so hồ sơ đang nhìn thấy, lệch thì `EXPIRY_CHANGED` → hỏi lại đúng quyền; «Đã dán» (`labelStuck`) chỉ đánh dấu đúng lần gia hạn của tem đó.
+6. **Cảnh báo tự nhận bàn giao:** ghi cùng một lượt với phiếu giao và trạng thái ngày.
+7. **Quét ở cổng nấu:** mỗi lần quét tra mã một lần.
+

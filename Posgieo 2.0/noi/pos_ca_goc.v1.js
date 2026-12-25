@@ -72,8 +72,8 @@ async function prepExtendLotPOS(b, who, source) {
   if (b.shelfLifeType === 'endOfDay') throw new Error('Loại hết hạn cuối ngày không được gia hạn');
   const to = expiryExtendTo(b.expiresAt, Date.now());
   const ext = { at: vnDate().toISOString(), by: who.fullName || '', byId: who.id || '', from: b.expiresAt || null, to, source: source || 'pos', dan: false };
-  await UnitEngine.batches.annotate(b.id, { expiresAt: to, expiryExtensions: firebase.firestore.FieldValue.arrayUnion(ext) });
-  const nb = { ...b, expiresAt: to, expiryExtensions: [...(b.expiryExtensions || []), ext] };
+  const moi = await UnitEngine.batches.extend(b.id, ext, b);
+  const nb = { ...b, ...moi };
   _expSyncCaches('prep', b.id, { expiresAt: to, expiryExtensions: nb.expiryExtensions });
   return nb;
 }
@@ -81,8 +81,8 @@ async function prepExtendLotPOS(b, who, source) {
 async function nlExtendOpenUnitPOS(c, who, source) {
   const to = expiryExtendTo(c.expiresAt, Date.now());
   const ext = { at: vnDate().toISOString(), by: who.fullName || '', byId: who.id || '', from: c.expiresAt || null, to, source: source || 'pos', dan: false };
-  await UnitEngine.containers.annotate(c.id, { expiresAt: to, expiryExtensions: firebase.firestore.FieldValue.arrayUnion(ext) });
-  const nc = { ...c, expiresAt: to, expiryExtensions: [...(c.expiryExtensions || []), ext] };
+  const moi = await UnitEngine.containers.extend(c.id, ext, c);
+  const nc = { ...c, ...moi };
   _expSyncCaches('item', c.id, { expiresAt: to, expiryExtensions: nc.expiryExtensions });
   return nc;
 }
@@ -92,11 +92,11 @@ async function prepDiscardExpiredLotPOS(b, left, who, reason) {
   if (!(qty > 0.005)) { toast('Lô này đã hết trên sổ — bỏ qua'); return; }
   let p = (PREP_ITEMS_CACHE_POS || []).find(i => i.id === b.prepId);
   if (!p) { const d = await fstore.collection('prep_items_gieogieo').doc(b.prepId).get(); p = d.exists ? { id: d.id, ...d.data() } : { id: b.prepId, name: b.prepName || '', unit: b.unit || '' }; }
-  await UnitEngine.prep.discardByLots(p, { qty, lines: [{ batchId: b.id, batchCode: b.batchCode || '', qty }],
+  const kq = await UnitEngine.prep.discardByLots(p, { qty, lines: [{ batchId: b.id, batchCode: b.batchCode || '', qty, con: qty }],
     reason: reason || 'Hết hạn — nhân viên xác nhận không dùng được', totalCost: round2(qty * (Number(p.costPerUnit) || 0)),
     ingredientBreakdown: [], weighings: {}, staffEmp: who });
   _expSyncCaches('prep', b.id, { qtyRemaining: 0, status: 'used_up' });
-  toast('✅ Đã ghi huỷ lô ' + (b.batchCode || '') + ' — ' + fmtPrepQty(qty) + ' ' + (b.unit || ''));
+  toast(kq && !kq.qty ? 'Lô ' + (b.batchCode || '') + ' vừa bán hết — không còn gì để huỷ' : '✅ Đã ghi huỷ lô ' + (b.batchCode || '') + ' — ' + fmtPrepQty(kq ? kq.qty : qty) + ' ' + (b.unit || ''));
 }
 // ── js/posgieo/pos_handover.v1.js
 var SEG_COLL = 'shift_segments_gieogieo';
