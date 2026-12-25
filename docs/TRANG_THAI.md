@@ -1,3 +1,7 @@
+# 25/12 — Trang trích dữ liệu dùng lại (chủ dự án yêu cầu) — CHƯA deploy
+- `trich_du_lieu.html` (gốc repo, trang độc lập, chỉ đọc): menu, công thức, nguyên liệu, dụng cụ đựng, bao bì gốc + cân nặng bì + ảnh, bao bì theo ly → tải 1 file JSON; báo chỗ còn thiếu (chưa cân, chưa công thức…).
+- Đang chờ: chủ dự án deploy Hosting, mở bằng Chrome, gửi lại file. Kiểm: `tools/trich_du_lieu/e2e_trich.js` (25).
+
 # 24/12 — Quầy mới: soát các commit mới, sửa hai lỗi — CHƯA deploy
 - Đóng ngày: bill chuyển khoản bán sau bước bàn giao không vào `finalExpectedBank` / `finalActualBank` của sổ kết ca → giờ tính lại lúc đóng ngày (`noi_ca.v1.js`).
 - Kho ▸ Tem kho ▸ tem gia hạn chờ dán: danh sách đổi khi màn đang mở thì «Đã dán» ghi nhầm sang mã khác → nút đi theo đúng mã của dòng (`noi_kho_man.v1.js`).

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Trích dữ liệu dùng lại</title>
+<!-- [TRÍCH-DÙNG-LẠI 25/12] Trang độc lập, không app nào nạp. CHỈ ĐỌC: menu, công thức, nguyên liệu,
+     dụng cụ đựng, bao bì gốc, bao bì theo ly (kèm cân nặng bì + ảnh thu nhỏ) → 1 file JSON.
+     Thử với Firebase giả lập: thêm ?kho=emu (&fs=cổng&rt=cổng). Kiểm: tools/trich_du_lieu/e2e_trich.js -->
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
+<style>
+:root{--g:#006241;--bg:#f4f5f3;--card:#fff;--line:#e3e5e1;--text:#111;--muted:#6b706b;--err:#b42318;--errbg:#fef3f2;--warn:#8a4b0f;--warnbg:#fff7e6}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:20px 14px 110px;line-height:1.5}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:22px}
+.sub{color:var(--muted);font-size:13px;margin:4px 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:15px;margin-bottom:8px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:8px 0 4px}
+input{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 16px;background:var(--g);color:#fff;cursor:pointer;width:100%}
+#btn-dn{margin-top:12px}
+button.vien{background:#fff;color:var(--g);border:1.5px solid var(--g)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.hop{border-radius:12px;padding:11px 13px;font-size:13px;margin-top:10px}
+.hop.err{background:var(--errbg);color:var(--err);font-weight:600}
+.so{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.so div{border:1px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center}
+.so b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.so small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
+details.card{padding:0}
+details.card summary{display:flex;justify-content:space-between;gap:10px;padding:15px 16px;font-weight:700;cursor:pointer}
+details.card summary span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+details.card>div{padding:0 16px 8px}
+.canh{background:var(--warnbg);border-color:#f2ddb0;color:var(--warn)}
+.canh li{margin-left:18px;font-size:13px;padding:2px 0}
+.canh h3{font-size:13px;margin-top:8px}
+.vat{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.vat img,.vat .khong{width:76px;height:76px;border-radius:12px;object-fit:contain;border:1px solid var(--line);background:#fff;flex:none}
+.vat .khong{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;text-align:center}
+.vat .chu{flex:1;min-width:0}
+.pl{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:3px 0}
+.pl img{width:30px;height:30px;border-radius:6px;object-fit:contain;border:1px solid var(--line)}
+.pl span{flex:1}
+.pl b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl.thieu b{color:var(--err);font-size:13px}
+.dong{border-top:1px solid var(--line);padding:9px 0;font-size:13px}
+.dong b{font-size:14px}
+.dong small{display:block;color:var(--muted)}
+.day{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.day button{display:block;max-width:640px;margin:0 auto;padding:16px;font-size:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Trích dữ liệu dùng lại</h1>
+  <p class="sub">Gom menu, công thức, dụng cụ đựng và bao bì (kèm cân nặng, ảnh) thành một file. Trang này chỉ đọc, không sửa gì.</p>
+
+  <div class="card" id="dang-nhap" hidden>
+    <h2>Đăng nhập tài khoản quản lý</h2>
+    <label class="f" for="email">Email</label><input id="email" type="email" autocomplete="username">
+    <label class="f" for="mk">Mật khẩu</label><input id="mk" type="password" autocomplete="current-password">
+    <button id="btn-dn">Đăng nhập</button>
+  </div>
+
+  <div id="than" hidden>
+    <div class="card">
+      <button class="vien" id="btn-doc">Đọc lại dữ liệu</button>
+      <p class="sub" id="tien" style="margin:8px 0 0"></p>
+      <div id="loi" class="hop err" hidden></div>
+    </div>
+    <div id="kq" hidden>
+      <div class="card"><div class="so" id="so"></div></div>
+      <details class="card canh" id="the-thieu" open hidden><summary><span>Còn thiếu</span><span id="thieu-so"></span></summary><div id="thieu"></div></details>
+      <div id="xem"></div>
+      <p class="sub">File có công thức và giá vốn: chỉ gửi cho người bạn tin.</p>
+    </div>
+  </div>
+</div>
+<div class="day" id="day" hidden><button id="btn-tai">Tải file</button></div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const THU = q.get('kho') === 'emu';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const so = n => Number(n || 0).toLocaleString('vi-VN');
+const tien = chu => { $('tien').textContent = chu; };
+
+firebase.initializeApp(THU ? { projectId: 'demo-gieo', apiKey: 'demo', databaseURL: 'https://demo-gieo-default-rtdb.firebaseio.com' } : {
+  apiKey: 'AIzaSyCNh1-16gYZ0P30Fkd-2tB-O89PXkPX9Lc', authDomain: 'the-cafe-33.firebaseapp.com', projectId: 'the-cafe-33',
+  databaseURL: 'https://the-cafe-33-default-rtdb.asia-southeast1.firebasedatabase.app' });
+const kho = firebase.firestore(), rtdb = firebase.database();
+
+// Số tồn / số máy tự học của quán (danh sách của data_access.v9.js) — hệ mới bắt đầu lại nên không mang sang.
+const BO = new Set(['currentStock', 'locationStock', 'unrefilledConsumption', 'refillUncertain', 'pendingShortage',
+  'untrackedPendingDelta', 'untrackedBase', 'lastCount', 'temCutoverAt', 'temCutoverSnapshot', 'yieldActualAvg',
+  'yieldSampleCount', 'yieldVariancePct', 'yieldStatsAt', 'shiftWeighPending', 'prepSaleHeld', 'updatedAt', 'createdAt', 'imagePath']);
+function gon(v) {
+  if (v && typeof v.toDate === 'function') return v.toDate().toISOString();
+  if (Array.isArray(v)) return v.map(gon);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !BO.has(k) && k[0] !== '_').map(([k, x]) => [k, gon(x)]));
+  return v;
+}
+
+// Đọc từ máy chủ (không lấy bản nhớ tạm). Một chỗ lỗi là dừng hẳn — không xuất file thiếu.
+const hanCho = (p, ten) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('quá 45 giây không phản hồi')), 45000))])
+  .catch(e => { throw new Error(ten + ': ' + (e.code || e.message || e)); });
+const docBang = ten => hanCho(kho.collection(ten).get({ source: 'server' }).then(s => s.docs.map(d => ({ ...gon(d.data()), id: d.id }))), ten);
+const docMot = ten => hanCho(kho.collection(ten).doc('current').get({ source: 'server' }).then(d => d.exists ? gon(d.data()) : null), ten);
+const docRt = ten => hanCho(rtdb.ref(ten).once('value').then(s => gon(s.val() || {})), ten);
+
+// Thu nhỏ ảnh cạnh dài 640px cho gọn. Máy chủ ảnh chặn đọc (CORS) → trả null, file giữ đường dẫn.
+const CANH = 640;
+async function nhung(url) {
+  const ac = new AbortController(), hen = setTimeout(() => ac.abort(), 20000);
+  try {
+    const r = await fetch(url, { signal: ac.signal, cache: 'reload' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const bmp = await createImageBitmap(await r.blob());
+    const tl = Math.min(1, CANH / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * tl)); c.height = Math.max(1, Math.round(bmp.height * tl));
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+    const ra = c.toDataURL('image/jpeg', 0.85);
+    return url.startsWith('data:image/') && url.length <= ra.length ? url : ra;
+  } catch (e) {
+    return url.startsWith('data:image/') ? url : null;
+  } finally { clearTimeout(hen); }
+}
+async function nhungAnh(vat) {
+  const cho = vat.flatMap(v => [v, ...(v.variants || [])]), can = cho.filter(h => h.imageUrl), nho = new Map();
+  let i = 0, xong = 0;
+  await Promise.all([1, 2, 3, 4].map(async () => {
+    while (i < can.length) {
+      const h = can[i++], url = String(h.imageUrl);
+      if (!nho.has(url)) nho.set(url, nhung(url));
+      const d = await nho.get(url);
+      if (d) h.anh = d; else h.anhUrl = url;
+      tien('Đang thu nhỏ ảnh ' + (++xong) + '/' + can.length + '…');
+    }
+  }));
+  cho.forEach(h => delete h.imageUrl);
+}
+
+// Mọi mã nguyên liệu / bán thành phẩm mà công thức hay bao bì còn trỏ tới.
+function gomMa(o, ra) {
+  if (Array.isArray(o)) o.forEach(x => gomMa(x, ra));
+  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) {
+    if ((k === 'itemId' || k === 'prepId') && typeof v === 'string') ra.add(v);
+    else if (k === 'triggerPrepIds' && Array.isArray(v)) v.forEach(x => ra.add(x));
+    else gomMa(v, ra);
+  }
+}
+
+async function docDuLieu() {
+  const [togo, thuong, topping, khuyenMai, nl, btp, ctMon, ctTp, dc, bb, quyTac, boSize, theoMon, cauHinh, bangTui, quyTacTui] = await Promise.all([
+    docRt('menu_togo_gieogieo'), docRt('menu_gieogieo'), docRt('toppings_gieogieo'), docRt('togoSettings_gieogieo'),
+    docBang('inventory_items_gieogieo'), docBang('prep_items_gieogieo'), docBang('recipes_gieogieo'), docBang('topping_recipes_gieogieo'),
+    docBang('prep_vessels_gieogieo'), docBang('ingredient_original_packs_gieogieo'),
+    docBang('packaging_rules_gieogieo'), docBang('packaging_presets_gieogieo'), docBang('packaging_item_overrides_gieogieo'),
+    docMot('packaging_rules_config_gieogieo'), docMot('packaging_bagging_table_gieogieo'), docMot('packaging_bagging_rules_gieogieo')
+  ]);
+  const theoId = ds => Object.fromEntries(ds.map(({ id, ...x }) => [id, x]));
+
+  // Đã «Ngừng sử dụng» thì bỏ, trừ khi công thức / bao bì còn dùng tới.
+  const dung = new Set();
+  gomMa([ctMon, ctTp, quyTac, boSize, theoMon, cauHinh, bangTui, quyTacTui], dung);
+  const giu = ds => ds.filter(x => x.active !== false || dung.has(x.id));
+  let btpGiu = [];
+  for (let truoc = -1; truoc !== dung.size;) { truoc = dung.size; btpGiu = giu(btp); btpGiu.forEach(p => gomMa(p.batchInputs, dung)); }
+  const nlGiu = giu(nl);
+  const vatDung = new Set([...nlGiu, ...btpGiu].flatMap(x => [...(x.vesselIds || []), x.originalPackId]).filter(Boolean));
+  const vatGiu = ds => ds.filter(x => x.active !== false || vatDung.has(x.id))
+    .sort((a, b) => String(a.code || a.name || '').localeCompare(String(b.code || b.name || ''), 'vi'));
+  const dungCu = vatGiu(dc), baoBiGoc = vatGiu(bb);
+  await nhungAnh([...dungCu, ...baoBiGoc]);
+
+  // Quầy bán theo menu mang đi; chưa có thì dùng menu thường (đúng như POS).
+  const coTogo = Object.keys(togo).length > 0;
+  const xep = ds => ds.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'vi'));
+  return {
+    loai: 'gieo-du-lieu-dung-lai', phienBan: 1, trichLuc: new Date().toISOString(), quan: 'gg01',
+    menu: { nguon: coTogo ? 'menu_togo_gieogieo' : 'menu_gieogieo', mon: coTogo ? togo : thuong, topping, khuyenMai },
+    congThuc: { mon: theoId(ctMon), topping: theoId(ctTp), banThanhPham: xep(btpGiu) },
+    nguyenLieu: xep(nlGiu), dungCu, baoBiGoc,
+    baoBiTheoLy: { quyTac, cauHinh, bangTui, kieuCu: { boTheoSize: boSize, theoMon, quyTacTui } }
+  };
+}
+
+// ── Soát chỗ thiếu ──────────────────────────────────────────────────────────
+function traCuu(d) {
+  const nl = new Map(d.nguyenLieu.map(x => [x.id, x])), btp = new Map(d.congThuc.banThanhPham.map(x => [x.id, x]));
+  const tp = d.menu.topping, mon = d.menu.mon;
+  const tenDong = r => r.refType === 'prep' ? btp.get(r.prepId) : r.refType === 'topping' ? tp[r.toppingId] : nl.get(r.itemId);
+  const ctCua = key => d.congThuc.mon['togo:' + key] || d.congThuc.mon[key];
+  const dong = (ct, size) => {
+    const k = Object.keys((ct && ct.sizes) || {}).find(s => s.trim().toUpperCase() === size);
+    return (k && ct.sizes[k]) || [];
+  };
+  const donVi = r => { const x = tenDong(r); return r.refType === 'topping' ? 'phần' : (x && x.unit) || ''; };
+  const dsMon = Object.entries(mon).filter(([, v]) => v && v.name).sort((a, b) => String(a[1].name).localeCompare(String(b[1].name), 'vi'));
+  return { nl, btp, tp, mon, tenDong, ctCua, dong, donVi, dsMon };
+}
+
+function soatThieu(d) {
+  const t = traCuu(d), ra = [];
+  const them = (nhom, chu) => ra.push({ nhom, chu });
+  for (const [loai, ds] of [['Dụng cụ', d.dungCu], ['Bao bì gốc', d.baoBiGoc]]) for (const v of ds) {
+    const pl = v.variants || [];
+    if (!pl.length) them('Cân nặng', `${loai} «${v.name}» chưa có phân loại cân`);
+    pl.filter(x => !(Number(x.tareG) > 0)).forEach(x => them('Cân nặng', `${loai} «${v.name}»${x.label ? ' · ' + x.label : ''}: chưa có số gam`));
+    if (![v, ...pl].some(h => h.anh || h.anhUrl)) them('Ảnh', `${loai} «${v.name}» chưa có ảnh`);
+  }
+  const coDc = new Set(d.dungCu.map(x => x.id)), coBb = new Set(d.baoBiGoc.map(x => x.id));
+  for (const x of [...d.nguyenLieu, ...d.congThuc.banThanhPham]) {
+    const vs = x.vesselIds || [];
+    if (vs.some(id => !coDc.has(id))) them('Liên kết', `«${x.name}» gắn một dụng cụ đã bị xoá`);
+    if (x.originalPackId && !coBb.has(x.originalPackId)) them('Liên kết', `«${x.name}» gắn một bao bì gốc đã bị xoá`);
+    if (/^(ml|l|lít)$/i.test(String(x.unit || '').trim()) && (vs.length || x.originalPackId) && !(Number(x.densityGPerMl) > 0))
+      them('Cân nặng', `«${x.name}» (${x.unit}) chưa có tỉ trọng, không cân quy ra được`);
+  }
+  for (const [key, m] of t.dsMon) {
+    const ct = t.ctCua(key);
+    for (const size of ['M', 'L']) {
+      if (!(Number(m['price' + size]) > 0)) continue;
+      const rows = t.dong(ct, size);
+      if (!rows.length) them('Công thức', `Món «${m.name}» size ${size} chưa có công thức`);
+      else if (rows.some(r => !t.tenDong(r))) them('Công thức', `Món «${m.name}» size ${size} còn dòng trỏ tới thứ đã bị xoá`);
+    }
+  }
+  for (const [id, v] of Object.entries(t.tp)) if (v && v.name && !((d.congThuc.topping[id] || {}).batchInputs || []).length) them('Công thức', `Topping «${v.name}» chưa có công thức`);
+  for (const p of d.congThuc.banThanhPham) if (!(p.batchInputs || []).length || !(Number(p.batchYield) > 0)) them('Công thức', `Bán thành phẩm «${p.name}» chưa đủ công thức mẻ`);
+  return ra;
+}
+
+// ── Xem trước ───────────────────────────────────────────────────────────────
+const anhCua = h => h.anh || h.anhUrl || '';
+const the = (ten, soMuc, trong) => soMuc ? `<details class="card"><summary><span>${esc(ten)}</span><span>${so(soMuc)}</span></summary><div>${trong}</div></details>` : '';
+const theVat = v => {
+  const chinh = anhCua(v) || (v.variants || []).map(anhCua).find(Boolean);
+  return `<div class="vat">${chinh ? `<img src="${esc(chinh)}" alt="" loading="lazy">` : '<div class="khong">chưa có ảnh</div>'}<div class="chu">
+    <b>${esc(v.code ? v.code + ' · ' + v.name : v.name)}</b>
+    ${(v.variants || []).map(x => `<div class="pl${Number(x.tareG) > 0 ? '' : ' thieu'}">${anhCua(x) ? `<img src="${esc(anhCua(x))}" alt="">` : ''}<span>${esc(x.label || 'Mặc định')}</span><b>${Number(x.tareG) > 0 ? so(x.tareG) + ' g' : 'chưa cân'}</b></div>`).join('')}
+  </div></div>`;
+};
+
+function veXem(d) {
+  const t = traCuu(d);
+  const dongCt = rows => rows.map(r => { const x = t.tenDong(r); return (x ? x.name : '(đã xoá)') + ' ' + so(r.qty) + ' ' + t.donVi(r); }).join(' · ') || 'chưa có';
+  const mon = t.dsMon.map(([key, m]) => {
+    const ct = t.ctCua(key);
+    return `<div class="dong"><b>${esc(m.name)}</b>${['M', 'L'].filter(s => Number(m['price' + s]) > 0)
+      .map(s => `<small>${s} · ${so(m['price' + s])}đ — ${esc(dongCt(t.dong(ct, s)))}</small>`).join('')}</div>`;
+  }).join('');
+  const tp = Object.entries(t.tp).filter(([, v]) => v && v.name).map(([id, v]) =>
+    `<div class="dong"><b>${esc(v.name)}</b><small>${so(v.priceTogo)}đ — ${esc(dongCt((d.congThuc.topping[id] || {}).batchInputs || []))}</small></div>`).join('');
+  const btp = d.congThuc.banThanhPham.map(p => `<div class="dong"><b>${esc(p.name)}</b>
+    <small>Một mẻ ra ${so(p.batchYield)} ${esc(p.unit)} — ${esc(dongCt(p.batchInputs || []))}</small></div>`).join('');
+  const nl = d.nguyenLieu.map(x => `<div class="dong"><b>${esc(x.name)}</b> (${esc(x.unit)})
+    <small>${(x.packagingUnits || []).map(p => esc('1 ' + p.name + ' = ' + so(p.baseQty) + ' ' + (x.unit || ''))).join(' · ') || 'chưa khai quy cách'}</small></div>`).join('');
+  const NHOM = { ly: 'Ly', nap: 'Nắp', muong: 'Muỗng', onghut: 'Ống hút', hu: 'Hũ topping', da: 'Đá' };
+  const tenNl = id => (t.nl.get(id) || {}).name || '(đã xoá)';
+  const quyTac = d.baoBiTheoLy.quyTac.map(r => `<div class="dong"><b>${esc(NHOM[r.group] || r.group)}: ${esc(tenNl(r.itemId))} ${r.qtyMode === 'per_jar_topping' ? '(mỗi topping cần hũ riêng)' : '× ' + so(r.qty)}</b>
+    <small>${esc([r.menuItemId ? 'chỉ món ' + ((t.mon[r.menuItemId] || {}).name || '(đã xoá)') : '', r.size && r.size !== 'ANY' ? 'size ' + r.size : 'mọi size',
+      r.ice === 'chung' ? 'đá chung / không đá' : r.ice === 'rieng' ? 'đá riêng' : '',
+      r.condition === 'has_tp' ? 'có topping' : r.condition === 'no_tp' ? 'không topping' : ''].filter(Boolean).join(' · '))}</small></div>`).join('');
+  const rows = (d.baoBiTheoLy.bangTui || {}).rows || {};
+  const tui = Object.keys(rows).sort((a, b) => a - b).map(n => `<div class="dong"><b>Bill ${esc(n)} ly</b>${['chung', 'rieng'].map(k =>
+    `<small>Đá ${k === 'chung' ? 'chung' : 'riêng'}: ${esc((rows[n][k] || []).map(x => tenNl(x.itemId) + ' × ' + so(x.qty)).join(' + ') || 'không dùng gì')}</small>`).join('')}</div>`).join('');
+
+  $('xem').innerHTML = the('Dụng cụ đựng', d.dungCu.length, d.dungCu.map(theVat).join(''))
+    + the('Bao bì gốc', d.baoBiGoc.length, d.baoBiGoc.map(theVat).join(''))
+    + the('Bao bì theo ly', d.baoBiTheoLy.quyTac.length + Object.keys(rows).length, quyTac + tui)
+    + the('Menu và công thức', t.dsMon.length, mon)
+    + the('Topping', Object.keys(t.tp).length, tp)
+    + the('Bán thành phẩm', d.congThuc.banThanhPham.length, btp)
+    + the('Nguyên liệu', d.nguyenLieu.length, nl);
+}
+
+let CHUOI = '';
+const ngayVN = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const co = b => b >= 1048576 ? (b / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+async function chay() {
+  $('btn-doc').disabled = true; $('kq').hidden = true; $('day').hidden = true; $('loi').hidden = true; CHUOI = '';
+  tien('Đang đọc dữ liệu…');
+  try {
+    const d = await docDuLieu();
+    d.thieu = soatThieu(d);
+    const t = traCuu(d), vat = [...d.dungCu, ...d.baoBiGoc].flatMap(v => [v, ...(v.variants || [])]);
+    const anh = vat.filter(h => h.anh).length, duong = vat.filter(h => h.anhUrl).length;
+    $('so').innerHTML = [[t.dsMon.length, 'món'], [d.congThuc.banThanhPham.length, 'bán thành phẩm'], [d.nguyenLieu.length, 'nguyên liệu'],
+      [d.dungCu.length, 'dụng cụ đựng'], [d.baoBiGoc.length, 'bao bì gốc'], [anh + duong, 'ảnh']]
+      .map(([n, chu]) => `<div><b>${so(n)}</b><small>${chu}</small></div>`).join('');
+    const nhom = [...new Set(d.thieu.map(x => x.nhom))];
+    $('the-thieu').hidden = !d.thieu.length; $('thieu-so').textContent = so(d.thieu.length);
+    $('thieu').innerHTML = nhom.map(n => `<h3>${esc(n)}</h3><ul>${d.thieu.filter(x => x.nhom === n).map(x => `<li>${esc(x.chu)}</li>`).join('')}</ul>`).join('');
+    veXem(d);
+    CHUOI = JSON.stringify(d);
+    $('btn-tai').textContent = 'Tải file · ' + co(new Blob([CHUOI]).size);
+    tien(duong ? duong + ' ảnh chưa thu nhỏ được vì máy chủ ảnh chặn đọc. File giữ đường dẫn của các ảnh đó, không mất.' : '');
+    $('kq').hidden = false; $('day').hidden = false;
+  } catch (e) {
+    console.warn(e);
+    tien('');
+    $('loi').textContent = 'Chưa đọc được dữ liệu — ' + (e.message || e) + '. Kiểm tra mạng rồi bấm «Đọc lại dữ liệu».';
+    $('loi').hidden = false;
+  }
+  $('btn-doc').disabled = false;
+}
+
+$('btn-doc').onclick = chay;
+$('btn-tai').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([CHUOI], { type: 'application/json' }));
+  a.download = 'gieo_du_lieu_dung_lai_' + ngayVN() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+
+let daMo = false;
+function mo() { $('dang-nhap').hidden = true; $('than').hidden = false; if (!daMo) { daMo = true; chay(); } }
+if (THU) {
+  kho.useEmulator('127.0.0.1', +q.get('fs') || 8188, { mockUserToken: { sub: 'trich' } });
+  rtdb.useEmulator('127.0.0.1', +q.get('rt') || 9123, { mockUserToken: { sub: 'trich' } });
+  mo();
+} else {
+  const auth = firebase.auth();
+  $('btn-dn').onclick = async () => {
+    $('btn-dn').disabled = true;
+    try { await auth.signInWithEmailAndPassword($('email').value.trim(), $('mk').value); }
+    catch (e) { alert('Không đăng nhập được: ' + (e.code || e.message)); }
+    $('btn-dn').disabled = false;
+  };
+  auth.onAuthStateChanged(u => { if (u) mo(); else { daMo = false; $('than').hidden = true; $('day').hidden = true; $('dang-nhap').hidden = false; } });
+}
+</script>
+</body>
+</html>
