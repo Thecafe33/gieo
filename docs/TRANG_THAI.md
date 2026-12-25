@@ -1,3 +1,6 @@
+# 25/12 — `posgieo.html` đang bán: ẩn «Bán qua App» và ô phí sàn — CHƯA deploy
+- Chủ dự án yêu cầu (Gieo chưa bán qua sàn nào). Chỉ ẩn thẻ `#pmapp` (màn thanh toán) và `#tg-phi-san` (màn Khuyến mãi); JS đã phát hành không đổi. So với bản deploy 04/12 (gói 28/11) chỉ khác đúng chỗ này → deploy một file `posgieo.html` bản Giáng sinh. Khi bán qua sàn: đổi `display:none` của `#pmapp` về `flex`.
+
 # 25/12 — Quầy mới: sửa theo báo cáo trải nghiệm từ góc nhân viên (chủ dự án duyệt nhóm 1 + 2) — CHƯA deploy
 - Luật mới: nhận bàn giao phải khác người đóng ngày (một người làm cả ngày thì tự nhận, báo Quản lý); gia hạn hạn dùng từ lần hai cần mã quản lý (thay luật 23/10); «Bán qua App» bật / đặt phí CHỈ ở Quản lý, mặc định tắt và quầy ẩn nút (Gieo chưa bán qua sàn); topping tặng hết lô ghi «hết lô» và xuống cuối.
 - Giao diện: nhắc ngày chưa đóng, hộp «Đã ghi», chữ đỏ khi thiếu lý do, nhắc cân lại đứng yên, hỏi lại chi phí trùng, dấu «CHƯA IN N TEM».

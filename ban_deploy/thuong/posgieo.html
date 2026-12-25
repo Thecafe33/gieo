@@ -1353,8 +1353,8 @@ body.assist-main-on .toast{bottom:calc(100px + var(--assist-h, 0px) + 10px);}
       </div>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="2.5" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
     </div>
-    <!-- Bán qua App button -->
-    <div onclick="toggleAppSale()" id="pmapp" style="background:#fff;border-radius:22px;padding:20px 16px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:all .15s;">
+    <!-- Bán qua App button — [ẨN 25/12] chưa bán qua sàn nào; phí sàn về sau đặt ở Quản lý, không ở POS. Giữ thẻ vì pos_thanh_toan đọc các id -->
+    <div onclick="toggleAppSale()" id="pmapp" style="background:#fff;border-radius:22px;padding:20px 16px;display:none;align-items:center;gap:14px;cursor:pointer;transition:all .15s;">
       <div id="pmapp-icon" style="width:60px;height:60px;border-radius:16px;background:#e8f4fd;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .2s;">
         <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><rect x="5" y="2" width="14" height="20" rx="3" fill="#1976d2" opacity=".15"/><rect x="5" y="2" width="14" height="20" rx="3" stroke="#1976d2" stroke-width="1.8"/><circle cx="12" cy="17" r="1.2" fill="#1976d2"/><path d="M9 7h6M9 10h4" stroke="#1976d2" stroke-width="1.5" stroke-linecap="round"/></svg>
       </div>
@@ -2102,7 +2102,8 @@ body.assist-main-on .toast{bottom:calc(100px + var(--assist-h, 0px) + 10px);}
       <button class="tg-save-btn" onclick="saveTgFreeTp()">💾 Lưu cài đặt Free Topping</button>
     </div>
 
-    <!-- Bán Qua App -->
+    <!-- Phí sàn Bán Qua App — [ẨN 25/12] không chỉnh ở POS -->
+    <div id="tg-phi-san" style="display:none;">
     <div style="padding:0 16px 6px;"><div style="font-size:11px;font-weight:700;color:var(--gt);text-transform:uppercase;letter-spacing:.7px;padding:10px 4px;">Phí Sàn Bán Qua App</div></div>
     <div class="tg-section">
       <div style="background:#e8f4fd;border-radius:14px;padding:14px;margin-bottom:12px;font-size:12px;font-weight:600;color:#1565c0;">
@@ -2115,6 +2116,7 @@ body.assist-main-on .toast{bottom:calc(100px + var(--assist-h, 0px) + 10px);}
         </div>
       </div>
       <button class="tg-save-btn" onclick="saveAppFeeSettings()" style="background:linear-gradient(135deg,#1565c0,#1976d2);">💾 Lưu cài đặt phí sàn</button>
+    </div>
     </div>
   </div>
 </div>
