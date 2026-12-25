@@ -1,3 +1,12 @@
+# 26/12 (làm đêm) — Quầy mới: mất mạng, qua ngày, hai máy, lượt đọc; một lỗi giờ chi ở `manage.html` — CHƯA deploy
+- Mất mạng: nút ghi kho và huỷ lô báo ngay thay vì treo, chạm nhiều lần chỉ chạy một lần; bán ngay sau khi mở máy vẫn trừ đúng tem; tra SĐT không được thì không mời «Tạo mới».
+- Hai máy cùng check-in / mở ca không ghi đôi, không đè quỹ. Qua nửa đêm chặn bán cho tới khi mở ca ngày mới.
+- Gợi ý SĐT dùng bản danh sách chung mỗi ngày như `posgieo.html` (không đọc cả bảng khách mỗi lần mở quầy).
+- Lỗi thô của máy chủ hiện thành câu tiếng Việt (`Posgieo 2.0/noi/noi_loi.v1.js`). Máy màn thấp không còn che thẻ «Khách đưa» và thẻ cuối màn Đặt hàng.
+- `manage.html` (chờ deploy, bản `ban_deploy/giangsinh/manage.html`): sửa khoản chi Gieo không còn làm dời giờ tiền rời két.
+- Chạy hết bài thử một lệnh: `node tools/thu_tat_ca.js`.
+- **Chờ chủ dự án quyết:** mục cuối `Posgieo 2.0/LICH_DEM_26-12.md`; đề xuất thao tác nhanh `Posgieo 2.0/DE_XUAT_THAO_TAC_NHANH_26-12.md`.
+
 # 25/12 — Quầy mới: soát luật «nguyên liệu nguyên» (chủ dự án yêu cầu), sửa 3 lỗi — CHƯA deploy
 - Đúng như app cũ (đã thử): «cái rời» và «nấu dùng nguyên gói» phải quét tem mới bắt đầu nấu; quét đủ thì mã chuyển «hết»; huỷ mẻ trả lại «còn nguyên»; gói đã mở / sai món / quét trùng đều từ chối.
 - Sửa: (1) «Mở mã tiếp theo» giữa mẻ không báo hết mã cũ, không đưa mã mới vào mẻ; (2) tab Kho vẫn mở được mã mới của nguyên liệu đang chờ cân cho mẻ; (3) hai phần cùng một mã không bị chặn. Gốc: các hàm này ở vỏ là bản giả / viết lại → nay lấy nguyên văn POS (`tools/noi_kho/trich_kho.js`, danh sách `DE`). Đừng viết lại chúng trong lớp nối.
