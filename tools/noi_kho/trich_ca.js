@@ -10,6 +10,9 @@ const DE = [
   'computeHandoverOpenLinesPOS', 'computeHandoverCloseLinesPOS', 'handoverIsOverThreshold',
   'computeShiftInventoryCountLinesPOS', 'shiftWeighSavedLinePOS', 'shiftWeighIsTemItemPOS', 'shiftInventoryCountIntegerPOS',
   'shiftWeighTemLinePOS', 'posItemWeighFactor',
+  // cân theo mã: xác nhận đang cầm đúng mã (quét, hoặc chọn tay kèm lý do) rồi mới cân
+  'STOCK_MANUAL_REASONS', '_shiftInventoryCountStatePOS', 'shiftWeighUnitPOS', 'shiftWeighConfirmPOS', 'shiftWeighScanPOS', 'chanMaTrung',
+  'shiftWeighPickManualPOS', 'shiftWeighManualConfirmPOS', 'shiftWeighMissingPOS', 'shiftWeighReloadLinePOS',
   'computeOpeningChecklistPOS', 'computeClosingChecklistPOS', 'computeRefillChecklistPOS', 'computeBlockingRefillItemsPOS',
   'computePrepCountLinesPOS', 'closeStaleEmployeeShifts', 'autoCheckOutAllOnClose', 'refillRulesSnapPOS',
   'loadPrevHandoverCloseInfo', 'hasRefillOverrideTodayPOS',
@@ -24,6 +27,7 @@ const DE = [
 const CAP = ['fstore', 'db', 'UnitEngine', 'vnDate', 'toast', 'toastAutoReport', 'orders', 'shiftState', 'firebase',
   'warmHandoverWeighPOS', 'loadEmployeeShiftsTodayCache', 'ensureKhoItemsPOS', 'KHO_ITEMS_CACHE', 'ensurePrepVesselsPOS',
   'POSPrinter', 'POSTemPrinter', 'temEnsureConnected', 'renderFifoAlertBar',
+  'shiftWeighRerenderLinePOS', 'posScan',
   'renderPrepShortageAsk', 'renderPrepUntrackedAsk', 'resolveStaffPinWorkedToday', '_continueAfterShiftInventoryClosePOS', 'doCheckOut', 'renderPinInput'];
 
 const html = fs.readFileSync(path.join(R, 'posgieo.html'), 'utf8');
@@ -65,7 +69,7 @@ for (const [ten, o] of [['nlExtendOpenUnitPOS', 'nc'], ['prepExtendLotPOS', 'nb'
 }
 const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.\n'
   + 'window.PosCa = function (ctx) {\nvar fstore = ctx.fstore, db = ctx.db, UnitEngine = ctx.UnitEngine, vnDate = ctx.vnDate, toast = ctx.toast,\n'
-  + '  toastAutoReport = ctx.toast, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },\n'
+  + '  toastAutoReport = ctx.tuBao || ctx.toast, shiftWeighRerenderLinePOS = ctx.veMa || function () {}, posScan = ctx.quet, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },\n'
   + '  KHO_ITEMS_CACHE = [], warmHandoverWeighPOS = async function () {}, loadEmployeeShiftsTodayCache = async function () {},\n'
   + '  ensureKhoItemsPOS = async function () { KHO_ITEMS_CACHE = ctx.getItems(); }, ensurePrepVesselsPOS = async function () {},\n'
   + '  POSTemPrinter = { printPrepBatchLabel: async function (b, n) { var p = ctx.inTem && ctx.inTem(); return p ? p.printPrepBatchLabel(b, n) : false; },\n'

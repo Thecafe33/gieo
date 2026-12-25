@@ -105,10 +105,10 @@ Lần đối chiếu trước so theo màn / chức năng. Lần này so theo lu
 - [x] Lỗi cần người xử lý ở màn Kho: tự báo Quản lý (`pos_auto_report`), không chỉ hiện chữ ở quầy.
 - [x] Gõ PIN hiện đúng tên nhân viên thật (từng dùng bảng PIN mẫu).
 - [x] Quản lý mới: nguyên liệu quản lý bằng tem không còn sửa được con số tổng.
-- [ ] Cân kiểm kê đầu / cuối ca không quét mã; gõ tay ghi lý do cố định «Chọn tay trên màn kiểm kê» (app cũ: quét, hoặc chọn lý do). **Cần bạn quyết.**
-- [ ] Sai PIN 3 lần khoá 60 giây: chưa có. **Cần bạn quyết.**
+- [x] Cân kiểm kê đầu / cuối ca (chủ dự án chốt 25/12: làm như cũ): phải quét mã, hoặc chọn tay kèm 1 trong 4 lý do, hoặc «Không thấy mã» — xong mới cân được. Hàm quét dùng nguyên văn của app cũ. Lỗi ở bước này cũng tự báo Quản lý. Màn mới không hiện «Cần cân hôm nay vì…» (giữ đếm mù).
+- [x] Sai PIN 3 lần liên tiếp khoá chỗ đó 60 giây (check-in, người ký màn Kho, phiếu chi, ô hỏi PIN nhân viên). Ô mã quản lý không đổi.
 - [ ] Chuyển bill cũ từ RTDB sang Firestore định kỳ (`runArchiveIfNeeded`): chưa có; chỉ ảnh hưởng dung lượng về lâu dài. **Cần bạn quyết.**
 - [ ] Quản lý mới chưa có chỗ xem nhật ký thời gian làm việc ca (dữ liệu đã ghi).
 - [ ] Phiếu đối chiếu mẻ nấu thiếu dòng «Đã giảm X · so với định mức ±Y» (chỉ là thông tin).
 
-Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_luat.js`.
+Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_luat.js`, `e2e_ban_mau_quet_kk.js`.

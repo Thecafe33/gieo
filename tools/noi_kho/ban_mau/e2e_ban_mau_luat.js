@@ -2,7 +2,8 @@
 //  - việc đầu ca có «thời gian tối thiểu»: chưa đứng làm đủ thì chưa đánh dấu xong được;
 //  - đổ ly món chưa khai định mức: chặn, báo Quản lý; xem trước tính bằng định mức thật (không phải số mẫu);
 //  - bán món chưa khai định mức: Quản lý nhận cảnh báo «chưa trừ kho được», đếm số lượt;
-//  - gõ PIN hiện đúng tên nhân viên thật.
+//  - gõ PIN hiện đúng tên nhân viên thật;
+//  - sai PIN 3 lần liên tiếp thì khoá chỗ đó 60 giây.
 // Dữ liệu ở đây là BỊA.   node tools/noi_kho/ban_mau/e2e_ban_mau_luat.js
 'use strict';
 const { chromium } = require('playwright'), moTrang = require('./mo_trang.js');
@@ -126,6 +127,20 @@ const TEP = {
   await ban(); await ban();
   const thieu = (await bao('missing_recipe')).filter(a => /chưa có định mức/.test(a.reason));
   kiem('Quản lý nhận «chưa trừ kho được», gộp một dòng, đếm 2 lượt', thieu.length === 1 && thieu[0].itemName === 'Món chưa khai' && thieu[0].hitCount === 2 && thieu[0].status === 'new' && /^\d{4}-\d\d-\d\d$/.test(thieu[0].businessDate), thieu);
+
+  // ── Sai mã PIN 3 lần thì khoá chỗ đó 60 giây ──
+  const thuPin = async ma => { await p.evaluate(m => { $('pin-nhap').value = m; xacPin(); }, ma); await ngu(250); return p.evaluate(() => ({ loi: $('pin-loi').textContent, mo: !$('o-pin').classList.contains('an') })); };
+  await p.evaluate(() => hoiPin('Việc thử', 'x', q => q === '2222', () => { window.__vao = (window.__vao || 0) + 1; })); await ngu(400);
+  await thuPin('0000'); await thuPin('0000'); const lan3 = await thuPin('0000');
+  kiem('ô hỏi PIN: sai 3 lần thì khoá', /tạm khoá/.test(lan3.loi) && lan3.mo, lan3);
+  const trongKhoa = await thuPin('2222');
+  kiem('đang khoá thì mã đúng cũng chưa vào', trongKhoa.mo && /tạm khoá/.test(trongKhoa.loi) && !await p.evaluate(() => window.__vao), trongKhoa);
+  await p.evaluate(() => { const g = Date.now; window.__giu = g; Date.now = () => g() + 61000; });
+  await thuPin('2222'); await ngu(300);
+  kiem('hết 60 giây thì vào được', await p.evaluate(() => window.__vao === 1));
+  await p.evaluate(() => { Date.now = window.__giu; });
+  const kho = await p.evaluate(async () => { const ra = []; for (const m of ['0000', '0000', '0000', '2222']) ra.push(!!(await NoiKho.kyNhanVien(m))); return ra; });
+  kiem('người ký ở màn Kho cũng khoá sau 3 lần sai', !kho.some(Boolean), kho);
 
   console.log(loi ? `\n${loi} mục CHƯA đạt` : '\nTất cả đạt.');
   await br.close(); process.exit(loi ? 1 : 0);

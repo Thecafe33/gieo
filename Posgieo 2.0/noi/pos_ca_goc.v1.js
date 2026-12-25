@@ -1,7 +1,7 @@
 // FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_ca.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.
 window.PosCa = function (ctx) {
 var fstore = ctx.fstore, db = ctx.db, UnitEngine = ctx.UnitEngine, vnDate = ctx.vnDate, toast = ctx.toast,
-  toastAutoReport = ctx.toast, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },
+  toastAutoReport = ctx.tuBao || ctx.toast, shiftWeighRerenderLinePOS = ctx.veMa || function () {}, posScan = ctx.quet, firebase = ctx.firebase, orders = [], shiftState = { businessDate: null, opening: null, closing: null },
   KHO_ITEMS_CACHE = [], warmHandoverWeighPOS = async function () {}, loadEmployeeShiftsTodayCache = async function () {},
   ensureKhoItemsPOS = async function () { KHO_ITEMS_CACHE = ctx.getItems(); }, ensurePrepVesselsPOS = async function () {},
   POSTemPrinter = { printPrepBatchLabel: async function (b, n) { var p = ctx.inTem && ctx.inTem(); return p ? p.printPrepBatchLabel(b, n) : false; },
@@ -609,6 +609,14 @@ function fmtPrepQty(n) {
   const r2 = Math.round(v * 100) / 100;
   return Number.isInteger(r2) ? r2.toLocaleString('vi-VN') : r2.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 }
+// ── js/posgieo/pos_print_ui.v1.js
+function posScanErrorText(err) {
+  if (err === 'no-scanner') return 'Máy này không quét được — cần mở bằng app của quán (bản mới).';
+  if (err === 'cancelled')  return 'Đã huỷ quét.';
+  if (err === 'timeout')    return 'Máy quét không phản hồi — thử lại hoặc chọn mã bằng tay.';
+  if (err === 'busy')       return 'Đang có một lượt quét khác.';
+  return err || 'Không quét được.';
+}
 // ── js/posgieo/pos_shift_closing.v2.js
 function posDateKeyToDisplay(dateKey) {
   const [y, m, d] = dateKey.split('-');
@@ -1131,6 +1139,8 @@ async function prepShortageSubmitAnswers(auto) {
   } finally { if (!auto) _posSubmitBusy = false; }
 }
 // ── js/posgieo/pos_shift_closing.v2.js
+var _shiftInventoryCountStatePOS = { phase:'', lines:[] };
+// ── js/posgieo/pos_shift_closing.v2.js
 function shiftInventoryCountIntegerPOS(unit){
   return /^(cái|chiếc|ly|phần|quả|trái|hộp|gói|chai|lon|túi|bịch|cây|pcs)$/i.test(String(unit||'').trim());
 }
@@ -1233,6 +1243,93 @@ async function shiftWeighAnomalyItemsPOS(day){
     else if(a.type==='allocate_rtdb_error') add(a.itemId,'Lỗi đồng bộ realtime lúc bán'); });
   if(an) an.forEach(d=>{ const a=d.data(); if(a.status==='open') add(a.itemId,'Có dòng Sổ lệch'); });
   return out;
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+function shiftWeighUnitPOS(i,j){
+  const l=_shiftInventoryCountStatePOS.lines[i];
+  return (l && l.mode==='tem') ? { l, u: l.units[j] } : { l:null, u:null };
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+function shiftWeighConfirmPOS(i,j,via,reason){
+  const {u}=shiftWeighUnitPOS(i,j); if(!u) return;
+  u.state='confirmed'; u.confirmVia=via; u.manualReason=reason||''; u.pickingManual=false;
+  UnitEngine.shift.resetUnit(u);
+  shiftWeighRerenderLinePOS(i);
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+async function shiftWeighScanPOS(i,j){
+  const {l}=shiftWeighUnitPOS(i,j); if(!l || l._rtDone) return;
+  const r=await posScan();
+  if(!r.ok){ if(r.error!=='cancelled') toast('⚠️ '+posScanErrorText(r.error)); return; }
+  const ma=String(r.code||'').trim().toUpperCase();
+  if(!ma) return;
+  const k=l.units.findIndex(u=>String(u.code||'').toUpperCase()===ma);
+  if(k>=0){
+    if(l.units[k].state==='confirmed'){ toast('ℹ️ Mã '+ma+' đã xác nhận rồi'); return; }
+    if(k!==j) toast('ℹ️ Đây là mã '+ma+' — đã ghi vào đúng ô của mã đó');
+    shiftWeighConfirmPOS(i,k,'scan','');
+    return;
+  }
+  const other=_shiftInventoryCountStatePOS.lines.find(x=>x.mode==='tem'&&x.units.some(u=>String(u.code||'').toUpperCase()===ma));
+  if(other){ toast('⚠️ Mã '+ma+' là của '+other.itemName+' — cân ở món đó'); return; }
+  const c=await UnitEngine.codes.find(ma);
+  if(!c){ toast('⚠️ Không tìm thấy mã '+ma); return; }
+  if(chanMaTrung(c)) return;
+  const k2=l.units.findIndex(u=>u.id===c.id);
+  if(k2>=0){
+    const u=l.units[k2];
+    if(u.state==='confirmed'){ toast('ℹ️ Mã '+ma+' đã xác nhận rồi'); return; }
+    u.code=c.code||ma;   // tem đã cấp lại — hiện đúng mã đang dán trên chai
+    shiftWeighConfirmPOS(i,k2,'scan','');
+    return;
+  }
+  const otherById=_shiftInventoryCountStatePOS.lines.find(x=>x.mode==='tem'&&x.units.some(u=>u.id===c.id));
+  if(otherById){ toast('⚠️ Mã '+ma+' là của '+otherById.itemName+' — cân ở món đó'); return; }
+  if(c.itemId!==l.itemId){ toast('⚠️ Mã '+ma+' là của '+(c.itemName||'nguyên liệu khác')+', không phải '+l.itemName); return; }
+  // Bước cân KHÔNG tự mở mã (đúng nguyên tắc: quét ở đây chỉ để xác nhận). Chai đã mở thật mà
+  // hệ thống còn ghi chưa mở thì phải đi đúng luồng mở ở Kho, rồi tải lại ô của món này.
+  if(c.status==='sealed'){ l.needReload=true; shiftWeighRerenderLinePOS(i); toast('⚠️ Mã '+ma+' chưa được mở trên hệ thống — vào Kho quét mở mã này, rồi bấm "Tải lại mã"'); return; }
+  if(c.status==='open'){
+    const live=(await UnitEngine.units.ref(c.itemId).child(c.id).once('value').catch(()=>null));
+    const v=live&&live.val();
+    if(v && !v.finishedDebt && !v.discardPending){ l.needReload=true; shiftWeighRerenderLinePOS(i); toast('ℹ️ Mã '+ma+' vừa mở sau khi tải danh sách — bấm "Tải lại mã"'); return; }
+    // Sổ ghi đang mở nhưng realtime không có mã này — cân ở đây không ghi vào đâu được.
+    toastAutoReport('⚠️ Mã '+ma+' đang mở trên sổ nhưng mất đồng bộ realtime — không cân được mã này',
+      'Mã đang mở bị mất khỏi realtime (phát hiện khi cân cuối ca)', { ref: ma, itemName: l.itemName });
+    return;
+  }
+  toast('⚠️ Mã '+ma+' không còn đang mở (đã báo hết/huỷ) — không cân mã này');
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+function shiftWeighPickManualPOS(i,j,on){
+  const {l,u}=shiftWeighUnitPOS(i,j); if(!u || l._rtDone) return;
+  u.pickingManual=!!on; shiftWeighRerenderLinePOS(i);
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+function shiftWeighManualConfirmPOS(i,j){
+  const el=document.querySelector(`input[name="swReason${i}_${j}"]:checked`);
+  if(!el){ toast('⚠️ Chọn lý do không quét được mã'); return; }
+  shiftWeighConfirmPOS(i,j,'manual',el.value);
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+function shiftWeighMissingPOS(i,j,on){
+  const {l,u}=shiftWeighUnitPOS(i,j); if(!u || l._rtDone) return;
+  u.state=on?'missing':'pending'; u.confirmVia=''; u.manualReason=''; u.pickingManual=false;
+  UnitEngine.shift.resetUnit(u);
+  shiftWeighRerenderLinePOS(i);
+}
+// ── js/posgieo/pos_shift_closing.v2.js
+async function shiftWeighReloadLinePOS(i){
+  const l=_shiftInventoryCountStatePOS.lines[i]; if(!l || l.mode!=='tem' || l._rtDone) return;
+  try{
+    const node=(await UnitEngine.units.ref(l.itemId).once('value')).val();
+    const {open}=shiftWeighSplitRtPOS(node);
+    const old=new Map(l.units.map(u=>[u.id,u]));
+    l.units=open.map(u=>{ const o=old.get(u.id); return (o && !o.gone) ? o : shiftWeighNewUnitPOS(u); });
+    l.needReload=false;
+    if(!l.units.length) toast('ℹ️ '+l.itemName+' không còn mã nào đang mở — món này không cần cân');
+    shiftWeighRerenderLinePOS(i);
+  }catch(err){ toast('⚠️ Không tải lại được mã: '+(err.message||err)); }
 }
 // ── js/posgieo/pos_shift_closing.v2.js
 var _swHealCleanDays = new Set();
@@ -1427,9 +1524,22 @@ async function loadPrevRetainedInfo() {
   return null;
 }
 // ── js/posgieo/pos_stock_units.v1.js
+var STOCK_MANUAL_REASONS = [
+  { k: 'tem_mo',    label: 'Tem mờ / rách, không quét được' },
+  { k: 'tem_bong',  label: 'Tem bong mất' },
+  { k: 'may_loi',   label: 'Máy quét lỗi' },
+  { k: 'chua_tem',  label: 'Chưa có tem (nhập trước khi bật tính năng)' }
+];
+// ── js/posgieo/pos_stock_units.v1.js
 var STOCK_OPEN_LIST = [];
 // ── js/posgieo/pos_stock_units.v1.js
 async function loadOpenContainers() { STOCK_OPEN_LIST = await UnitEngine.units.listOpen(); return STOCK_OPEN_LIST; }
+// ── js/posgieo/pos_stock_units.v1.js
+function chanMaTrung(c) {
+  if (!c || !c._trungMa) return false;
+  toastAutoReport('⛔ Mã ' + c.code + ' đang trùng trên ' + c.soChai + ' phần — chọn tay đúng thứ đang cầm', 'Mã tem bị trùng — cần cấp lại mã', { ref: c.code || '', itemName: c.itemName || '' });
+  return true;
+}
 // ── js/posgieo/pos_stock_units.v1.js
 var STOCK_ANOMALY_COLL = 'stock_anomalies_gieogieo';
 // ── js/posgieo/pos_ui.v1.js
@@ -2084,7 +2194,7 @@ function duBanText(x) {
   return { title: x.name, why: 'theo nhịp bán, có thể chưa bán hết trước khi hết hạn ' + luc };
 }
 
-return { duBanText: duBanText, duBaoNap: duBaoNap, raKetPOS: raKetPOS, docChiNgayPOS: docChiNgayPOS, posDateKey, posDateKeyToDisplay, posWeekdayKey, isExpenseIncludedInCash, orderCashAmountPOS, orderBankAmountPOS, computeExpectedCashPOS, computeExpectedBankPOS, loadSegmentsPOS, ensureOpeningSegmentPOS, currentSegmentPOS, segDocId, computeSegmentExpectedPOS, cashSalesWindowPOS, cashExpensesWindowPOS, handoverTolerancePOS, loadPrevRetainedInfo, getCashTolerancePOS, computeHandoverOpenLinesPOS, computeHandoverCloseLinesPOS, handoverIsOverThreshold, computeShiftInventoryCountLinesPOS, shiftWeighSavedLinePOS, shiftWeighIsTemItemPOS, shiftInventoryCountIntegerPOS, shiftWeighTemLinePOS, posItemWeighFactor, computeOpeningChecklistPOS, computeClosingChecklistPOS, computeRefillChecklistPOS, computeBlockingRefillItemsPOS, computePrepCountLinesPOS, closeStaleEmployeeShifts, autoCheckOutAllOnClose, refillRulesSnapPOS, loadPrevHandoverCloseInfo, hasRefillOverrideTodayPOS, _prepSugRefreshImpl, prepSugRefresh, prepSugLineText, prepSugOnUsage, EXP_SOON_MIN, prepShortageCollect, prepShortageBuild, prepShortageAskIfNeeded, prepShortageSubmitAnswers, prepUntrackedAskOnCheckOut, prepUntrackedSubmit, loadExpiryCheckLinesPOS, prepExtendLotPOS, prepDiscardExpiredLotPOS, nlExtendOpenUnitPOS,
+return { duBanText: duBanText, duBaoNap: duBaoNap, raKetPOS: raKetPOS, docChiNgayPOS: docChiNgayPOS, posDateKey, posDateKeyToDisplay, posWeekdayKey, isExpenseIncludedInCash, orderCashAmountPOS, orderBankAmountPOS, computeExpectedCashPOS, computeExpectedBankPOS, loadSegmentsPOS, ensureOpeningSegmentPOS, currentSegmentPOS, segDocId, computeSegmentExpectedPOS, cashSalesWindowPOS, cashExpensesWindowPOS, handoverTolerancePOS, loadPrevRetainedInfo, getCashTolerancePOS, computeHandoverOpenLinesPOS, computeHandoverCloseLinesPOS, handoverIsOverThreshold, computeShiftInventoryCountLinesPOS, shiftWeighSavedLinePOS, shiftWeighIsTemItemPOS, shiftInventoryCountIntegerPOS, shiftWeighTemLinePOS, posItemWeighFactor, STOCK_MANUAL_REASONS, _shiftInventoryCountStatePOS, shiftWeighUnitPOS, shiftWeighConfirmPOS, shiftWeighScanPOS, chanMaTrung, shiftWeighPickManualPOS, shiftWeighManualConfirmPOS, shiftWeighMissingPOS, shiftWeighReloadLinePOS, computeOpeningChecklistPOS, computeClosingChecklistPOS, computeRefillChecklistPOS, computeBlockingRefillItemsPOS, computePrepCountLinesPOS, closeStaleEmployeeShifts, autoCheckOutAllOnClose, refillRulesSnapPOS, loadPrevHandoverCloseInfo, hasRefillOverrideTodayPOS, _prepSugRefreshImpl, prepSugRefresh, prepSugLineText, prepSugOnUsage, EXP_SOON_MIN, prepShortageCollect, prepShortageBuild, prepShortageAskIfNeeded, prepShortageSubmitAnswers, prepUntrackedAskOnCheckOut, prepUntrackedSubmit, loadExpiryCheckLinesPOS, prepExtendLotPOS, prepDiscardExpiredLotPOS, nlExtendOpenUnitPOS,
   shiftState: shiftState, datDon: function (d) { orders = d; }, doan: function () { return _segments; },
   goiY: function () { return _prepSug; }, hoiKet: function () { return _prepShortAsk; }, hoiRa: function () { return _prepUntrackedAsk; },
   boHoiRa: function () { _prepUntrackedAsk = null; } };

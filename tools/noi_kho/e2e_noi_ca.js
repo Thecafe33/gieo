@@ -318,6 +318,7 @@ const DU_LIEU = () => ({
   kiem('kiểm kê cuối ca: món đếm số và món cân theo mã', await toiMan(/Kiểm kê cuối ca/), await chu());
   await chup('kiem_ke_cuoi');
   await p.evaluate(() => { const s = $('ca-cuon').querySelector('input[data-k]'); s.value = '18'; s.dispatchEvent(new Event('input', { bubbles: true })); soDem(); });
+  for (let n = 0; n < 20; n++) if (!await p.evaluate(() => { const b = document.querySelector('#ca-cuon [data-tay]'); if (!b) return false; b.click(); document.querySelector('#ca-cuon [data-cam]').click(); return true; })) break;   // xác nhận đang cầm mã (chọn tay)
   kiem('món cân được: chỉ có nút cân, không có ô gõ; món đếm cái vẫn gõ', await p.evaluate(() => !!document.querySelector('#ca-cuon .oc-nut[data-bi]') && [...document.querySelectorAll('#ca-cuon input[data-u]')].every(o => o.type === 'hidden') && document.querySelector('#ca-cuon input[data-k]').type !== 'hidden'), await chu());
   await bam('#ca-cuon [data-bi]'); await ngu(400);
   await p.evaluate(() => { '470'.split('').forEach(canPhim); canXong(); });          // 470 g cả khay − 200 g bì

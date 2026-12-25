@@ -44,6 +44,29 @@
     catch (e) { console.error(e); toast('Không tải được: ' + (e.message || e.code || e)); }
   };
   // Hỏi PIN đúng hộp của vỏ rồi trả về nhân viên; điều kiện theo luật POS (đang trong ca / có làm hôm nay).
+  // Như POS đang chạy: nhập sai mã PIN 3 lần liên tiếp thì khoá CHỖ ĐÓ 60 giây (mỗi nơi ký đếm riêng).
+  // Chỉ tính mã không phải của ai — đúng mã mà chưa check-in thì không tính. Mã quản lý không đổi.
+  const KHOA_PIN = {};
+  const conKhoa = o => Math.max(0, Math.ceil(((KHOA_PIN[o] || {}).den - Date.now()) / 1000)) || 0;
+  const chuKhoa = o => 'Đang tạm khoá do nhập sai nhiều lần — thử lại sau ' + conKhoa(o) + ' giây';
+  function demSai(o, pin, dung) {
+    if (!/^\d{4}$/.test(pin)) return;
+    const k = KHOA_PIN[o] || (KHOA_PIN[o] = { sai: 0, den: 0 });
+    if (dung) k.sai = 0;
+    else if (++k.sai >= 3) { k.sai = 0; k.den = Date.now() + 60000; toast('Nhập sai mã PIN 3 lần — tạm khoá 60 giây'); }
+  }
+  const hoiPinGoc = window.hoiPin;
+  window.hoiPin = function (tieu, phu, ma, cb, ...them) {
+    if (typeof ma !== 'function') return hoiPinGoc(tieu, phu, ma, cb, ...them);   // ô mã quản lý
+    const o = 'hoi:' + String(tieu).split(' · ')[0];
+    const noi = () => setTimeout(() => { $('pin-loi').textContent = chuKhoa(o); });
+    return hoiPinGoc(tieu, phu, p => {
+      if (conKhoa(o)) { noi(); return false; }
+      demSai(o, p, !!empTheoPin(p) || p === MA_QL);
+      if (conKhoa(o)) { noi(); return false; }
+      return ma(p);
+    }, cb, ...them);
+  };
   const hoiNv = (tieu, phu, dk, sau) => hoiPin(tieu, phu, p => !!dk(empTheoPin(p)), p => chay(sau)(empTheoPin(p)));
   // Một mình trong ca thì khỏi nhập PIN (currentSignerPOS của POS đang chạy). Từ hai người trở lên luôn hỏi — không đoán ai làm.
   // Bước tiền (mở ca, giao két, bàn giao, đóng ngày, chi phí) và check-in / check-out dùng hoiNv: luôn nhập PIN.
@@ -191,6 +214,8 @@
   const pinO = () => {
     const v = $('cin-pin').value, e = empTheoPin(v);
     if (!v && cinHien()) { cinMo(); return null; }
+    if (conKhoa('checkin')) { $('cin-loi').textContent = chuKhoa('checkin'); rungO($('cin-o')); return null; }
+    demSai('checkin', v, !!e);
     if (!e) { $('cin-loi').textContent = v ? 'Sai mã PIN nhân viên' : 'Nhập mã PIN nhân viên'; rungO($('cin-o')); }
     return e;
   };
@@ -246,6 +271,8 @@
       return null;
     }
     const e = empTheoPin(pin);
+    if (conKhoa('kho')) { toast(chuKhoa('kho')); return null; }
+    demSai('kho', pin, !!e);
     if (!e) { toast(pin ? 'Sai mã PIN nhân viên' : 'Nhập PIN nhân viên'); return null; }
     await napCaNay();
     if (!dangCa(e)) { toast(e.ten + ' chưa check-in ca hôm nay — vào Ca làm việc để check-in trước'); return null; }
@@ -756,7 +783,7 @@
   });
 
   // Màn kiểm kê có món cân theo từng mã đang mở (engine ghi phần lệch). Đầu ca chỉ dùng khi Engine 2 giao dòng cân.
-  let kkXet = null;
+  let kkXet = null, kkVe = null;   // kkVe: vẽ lại thẻ một món (các hàm quét / chọn mã gọi)
   async function kiemKeCuoi() {
     if (await L.canDem('dong')) return lyCuoi(() => kiemKeCuoi());
     const lines = await window.computeShiftInventoryCountLinesPOS('close');
@@ -768,44 +795,76 @@
     const mo = pha === 'open';
     const moc = async (l, u) => {
       const v = (await U.units.ref(l.itemId).child(u.id).once('value')).val();
-      if (!v || v.finishedDebt || v.discardPending) { u.gone = true; u.baseline = null; return; }
+      if (!v || v.finishedDebt || v.discardPending) { u.gone = true; u.baseline = null; toast('Mã ' + esc(u.code) + ' không còn đang mở — bấm «Tải lại mã» của món này'); kkVe && kkVe(lines.indexOf(l)); return; }
       u.gone = false; u.baseline = Math.round((Number(v.unitBase) || 0) * 100) / 100; u.baselineSig = U.shift.absSig(v); u.countedAt = nowIso();
     };
-    const than = lines.map((l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l, i)}</div>` :
-      `<div class="the"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${l.units.map((u, j) =>
-        `<div class="dem-l"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b></span></div>
-        <div data-khung="${i}_${j}">${N.canDuoc({ itemId: l.itemId }) ? `<input type="hidden" data-u="${i}_${j}"><div class="oc" data-oi="${i}_${j}"></div>`
-          : `<div class="o-nhap o-dv"><input data-u="${i}_${j}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" data-kk><em>${esc(l.unit)}</em></div>`}</div>
-        <button class="oc-phu" data-mat="${i}_${j}">Không thấy mã</button></div>`).join('')}</div>`).join('');
-    caTrang(mo ? 'Kiểm kê đầu ca' : 'Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${than}`,
+    // [TEM = SỰ THẬT] Như POS đang chạy: phải xác nhận đang cầm ĐÚNG mã (quét, hoặc chọn tay kèm lý do) rồi mới cân được.
+    P._shiftInventoryCountStatePOS.phase = pha; P._shiftInventoryCountStatePOS.lines = lines;
+    const lyDoTay = P.STOCK_MANUAL_REASONS, coQuet = () => !!(N.in && N.in.posScanAvailable());
+    const gioMa = t => { const d = window.PosGoc.vnDate(t); return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const oMa = (l, i, u, j) => {
+      const k = i + '_' + j, so = Number.isFinite(u.weighed) ? u.weighed : '';
+      let b;
+      if (u.gone) b = '<div class="kk-bao do">Mã này không còn đang mở — bấm «Tải lại mã» bên dưới.</div>';
+      else if (u.state === 'pending' && !u.pickingManual) b = `<div class="kk-chon">${coQuet() ? `<button class="nut" data-quet="${k}">Quét mã</button>` : ''}
+        <div class="hai"><button class="nut ${coQuet() ? 'trang' : ''}" data-tay="${k}">Chọn tay</button><button class="nut trang" data-mat="${k}">Không thấy mã</button></div></div>`;
+      else if (u.state === 'pending') b = `<fieldset class="kk-lydo"><legend>Vì sao không quét được mã?</legend>${lyDoTay.map((r, n) =>
+        `<label><input type="radio" name="swReason${k}" value="${r.k}" ${n ? '' : 'checked'}><span>${esc(r.label)}</span></label>`).join('')}</fieldset>
+        <div class="hai"><button class="nut" data-cam="${k}">Tôi đang cầm mã này</button><button class="nut trang" data-lai="${k}">Quay lại</button></div>`;
+      else if (u.state === 'missing') b = `<div class="kk-bao cam">Không có trên tay — món này sẽ được báo Quản lý và không chỉnh số mã nào.</div><button class="oc-phu chon" data-mat="${k}">✓ Không thấy mã</button>`;
+      else {
+        const qua = u.confirmVia === 'scan' ? 'đã quét' : 'chọn tay: ' + ((lyDoTay.find(r => r.k === u.manualReason) || {}).label || '');
+        b = `<div class="kk-bao xanh">✓ Đang cầm mã này (${esc(qua)})</div>
+          <div data-khung="${k}">${N.canDuoc({ itemId: l.itemId }) ? `<input type="hidden" data-u="${k}" value="${so}"><div class="oc" data-oi="${k}"></div>`
+            : `<div class="o-nhap o-dv"><input data-u="${k}" inputmode="decimal" placeholder="Còn lại..." aria-label="Còn lại ${esc(u.code)}" value="${so}" data-kk><em>${esc(l.unit)}</em></div>`}</div>
+          <button class="lien" data-bo="${k}">Bỏ xác nhận mã này</button>`;
+      }
+      return `<div class="dem-l" data-ma="${k}"><div class="ca-row"><span><b>Mã ${esc(u.code)}</b>${u.openedAt ? `<small>mở ${gioMa(u.openedAt)}</small>` : ''}</span></div>${b}</div>`;
+    };
+    const theMon = (l, i) => l.mode !== 'tem' ? `<div class="the">${dongSo(l, i)}</div>` :
+      `<div class="the" data-the="${i}"><div class="the-t"><b>${esc(l.itemName)}</b><span class="tag">${l.units.length} mã đang mở</span></div>${
+        l.units.length ? l.units.map((u, j) => oMa(l, i, u, j)).join('') : '<div class="kk-bao">Không còn mã nào đang mở — món này không cần cân.</div>'}${
+        l.needReload || l.units.some(u => u.gone) ? `<button class="nut trang" data-tai="${i}">Tải lại mã của món này</button>` : ''}</div>`;
+    caTrang(mo ? 'Kiểm kê đầu ca' : 'Kiểm kê cuối ca', `<div class="ca-phu">Đếm / cân các nguyên liệu Quản lý chọn kiểm mỗi ca.</div>${lines.map(theMon).join('')}`,
       (mo ? chamBuoc(2, 3, 'dauCa') : chanKc(6)) + '<button class="nut" id="kk-ok" disabled>Xác nhận kiểm kê</button>');
     N.noiSo();
     const xet = kkXet = () => {
       if (!$('kk-ok')) return;
       $('kk-ok').disabled = lines.some((l, i) => l.mode !== 'tem' ? !$('ca-cuon').querySelector(`input[data-k="${i}"]`).value.trim()
-        : l.units.some((u, j) => u.state !== 'missing' && !$('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`).value.trim()));
+        : l.needReload || l.units.some(u => u.gone || (u.state !== 'missing' && !(u.state === 'confirmed' && u.weighed !== null))));
     };
-    $('ca-cuon').querySelectorAll('input[data-u]').forEach(o => { o.addEventListener('input', () => {
-      const [i, j] = o.dataset.u.split('_').map(Number), l = lines[i], u = l.units[j];
-      l._devAck = false; u.weighed = soGo(o); u.state = u.weighed === null ? 'pending' : 'confirmed'; u.confirmVia = 'manual'; u.manualReason = 'Chọn tay trên màn kiểm kê';
-      u.weighings = [];                                              // gõ tay: không có lần cân nào
-      u.doc = moc(l, u).catch(() => { u.baseline = null; }); xet();
-    }); });
-    const veCanMa = khung => {
-      const [i, j] = khung.dataset.oi.split('_').map(Number), l = lines[i], u = l.units[j], o = khung.previousElementSibling;
-      khung.innerHTML = N.khungCan({ nut: `data-bi="${i}_${j}"`, v: Number.isFinite(u.weighed) ? u.weighed : null, dv: l.unit, lan: u.weighings });
-      // Bao / hũ cạn đặt lên cân ra đúng bì là 0 — vẫn là số cân, không cần gõ.
-      khung.querySelector('[data-bi]').onclick = () => N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + u.code, allowZero: true, onXong: (g, lan) => {
-        o.value = g; o.dispatchEvent(new Event('input')); u.weighings = lan.map(x => ({ ...x })); veCanMa(khung); } });
+    const cap = k => k.split('_').map(Number);
+    const noiThe = the => {
+      const nut = (ten, ham) => the.querySelectorAll(`[data-${ten}]`).forEach(n => { n.onclick = () => ham(...cap(n.dataset[ten])); });
+      the.querySelectorAll('input[data-u]').forEach(o => { o.addEventListener('input', () => {
+        const [i, j] = cap(o.dataset.u), l = lines[i], u = l.units[j];
+        l._devAck = false; u.weighed = soGo(o); u.weighings = [];          // gõ tay: không có lần cân nào
+        u.doc = moc(l, u).catch(() => { u.baseline = null; }); xet();
+      }); });
+      const veCanMa = khung => {
+        const [i, j] = cap(khung.dataset.oi), l = lines[i], u = l.units[j], o = khung.previousElementSibling;
+        khung.innerHTML = N.khungCan({ nut: `data-bi="${i}_${j}"`, v: Number.isFinite(u.weighed) ? u.weighed : null, dv: l.unit, lan: u.weighings });
+        // Bao / hũ cạn đặt lên cân ra đúng bì là 0 — vẫn là số cân, không cần gõ.
+        khung.querySelector('[data-bi]').onclick = () => N.can({ itemId: l.itemId, ten: l.itemName + ' · ' + u.code, allowZero: true, onXong: (g, lan) => {
+          o.value = g; o.dispatchEvent(new Event('input')); u.weighings = lan.map(x => ({ ...x })); veCanMa(khung); } });
+      };
+      the.querySelectorAll('[data-oi]').forEach(veCanMa);
+      nut('quet', chay((i, j) => P.shiftWeighScanPOS(i, j)));
+      nut('tay', (i, j) => P.shiftWeighPickManualPOS(i, j, true));
+      nut('lai', (i, j) => P.shiftWeighPickManualPOS(i, j, false));
+      nut('cam', (i, j) => P.shiftWeighManualConfirmPOS(i, j));
+      nut('bo', (i, j) => P.shiftWeighMissingPOS(i, j, false));
+      nut('mat', (i, j) => P.shiftWeighMissingPOS(i, j, lines[i].units[j].state !== 'missing'));
+      const tai = the.querySelector('[data-tai]');
+      if (tai) tai.onclick = chay(() => P.shiftWeighReloadLinePOS(Number(tai.dataset.tai)));
     };
-    $('ca-cuon').querySelectorAll('[data-oi]').forEach(veCanMa);
-    $('ca-cuon').querySelectorAll('[data-mat]').forEach(n => { n.onclick = () => {
-      const [i, j] = n.dataset.mat.split('_').map(Number), u = lines[i].units[j], o = $('ca-cuon').querySelector(`input[data-u="${i}_${j}"]`);
-      const bat = u.state !== 'missing'; u.state = bat ? 'missing' : 'pending'; u.confirmVia = ''; u.manualReason = ''; u.weighed = null; u.weighings = []; o.value = '';
-      const khung = $('ca-cuon').querySelector(`[data-khung="${i}_${j}"]`), oi = khung.querySelector('[data-oi]');
-      khung.hidden = bat; if (oi) veCanMa(oi);
-      n.textContent = bat ? '✓ Không thấy mã' : 'Không thấy mã'; n.classList.toggle('chon', bat); xet();
-    }; });
+    kkVe = i => {
+      const cu = $('ca-cuon').querySelector(`[data-the="${i}"]`);
+      if (!cu) return;
+      cu.insertAdjacentHTML('afterend', theMon(lines[i], i));
+      const moiThe = cu.nextElementSibling; cu.remove(); noiThe(moiThe); xet();
+    };
+    $('ca-cuon').querySelectorAll('[data-the]').forEach(noiThe);
     const nhacKk = chu => { let n = $('kk-nhac'); if (!n) { n = document.createElement('div'); n.id = 'kk-nhac'; n.className = 'ly-bao'; $('kk-ok').before(n); } n.textContent = chu; };
     const seed = 'k' + Date.now().toString(36);
     N.kiemKe = { lines, moc: (i, j) => moc(lines[i], lines[i].units[j]) };   // engine hỏi lại mốc qua đây
@@ -956,6 +1015,8 @@
     $('cp-loi').textContent = '';
     if (!v) { $('cp-loi').textContent = 'Nhập số tiền'; return rungO($('cp-tien-o')); }
     if (cpDm === 'Khác' && !gc) { $('cp-loi').textContent = 'Danh mục «Khác» phải ghi chú'; return rungO($('cp-gc-o')); }
+    if (conKhoa('chi')) { $('cp-loi').textContent = chuKhoa('chi'); return rungO($('cp-pin-o')); }
+    demSai('chi', pin, !!e);
     if (!e) { $('cp-loi').textContent = pin ? 'Sai mã PIN nhân viên' : 'Nhập mã PIN nhân viên'; return rungO($('cp-pin-o')); }
     await napCaNay();
     if (!dangCa(e)) { $('cp-loi').textContent = 'Bạn chưa check-in'; return rungO($('cp-pin-o')); }
@@ -1191,7 +1252,9 @@
     for (const ten of ['pos_ca_goc.v1.js', 'noi_ly.v1.js'])
       await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL(ten, GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
     U = window.UnitEngine; F = N.st;
-    P = window.PosCa({ inTem: () => N.in && N.in.POSTemPrinter, fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items) });
+    P = window.PosCa({ inTem: () => N.in && N.in.POSTemPrinter, fstore: N.st, db: N.db, UnitEngine: U, vnDate: window.PosGoc.vnDate, toast: m => toast(esc(String(m))), firebase: window.firebase, getItems: () => Object.values(N.du.items),
+      veMa: i => kkVe && kkVe(i), quet: () => N.in ? N.in.posScan() : Promise.resolve({ ok: false, code: '', error: 'no-scanner' }),
+      tuBao: (m, tieu, them) => { toast(esc(String(m)) + ' — hệ thống đã tự báo Quản lý'); N.baoQuanLy(tieu || m, m, them); } });
     L = window.NoiLy;
     L.gan({ F, U, ngay, nowIso, sach,
       nguoiCa: tu => [...new Set(C.caNay.filter(s => !s.checkedOutAt || !tu || s.checkedOutAt > tu).map(s => sach(s.employeeName)))] });

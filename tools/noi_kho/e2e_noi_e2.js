@@ -115,6 +115,7 @@ const DU_LIEU = () => {
   await p.evaluate(() => { moMan('m-ca'); return dauCa(3); });
   await toiMan(/Mã STA/);
   kiem('đầu ca: có dòng cân theo mã kèm ô đếm số', await p.evaluate(() => /Mã STA/.test($('ca-cuon').innerText) && !!document.querySelector('#ca-cuon input[data-k]')), await chu());
+  for (let n = 0; n < 20; n++) if (!await p.evaluate(() => { const b = document.querySelector('#ca-cuon [data-tay]'); if (!b) return false; b.click(); document.querySelector('#ca-cuon [data-cam]').click(); return true; })) break;   // xác nhận đang cầm mã (chọn tay)
   await canMa('STA', '470');
   await go('#ca-cuon input[data-k]', '48');
   await bam('#kk-ok');                                                 // một người trong ca: không hỏi PIN
@@ -140,6 +141,7 @@ const DU_LIEU = () => {
   await p.evaluate(() => { moMan('m-ca'); return kc(6); });
   await toiMan(/Kiểm kê cuối ca/);
   kiem('cuối ca: có thêm món Engine 2 điều phối, không giải thích lý do', await p.evaluate(() => /Trà[\s\S]*Mã STA/.test($('ca-cuon').innerText) && !/Engine|cần cân hôm nay/i.test($('ca-cuon').innerText)), await chu());
+  for (let n = 0; n < 20; n++) if (!await p.evaluate(() => { const b = document.querySelector('#ca-cuon [data-tay]'); if (!b) return false; b.click(); document.querySelector('#ca-cuon [data-cam]').click(); return true; })) break;   // xác nhận đang cầm mã (chọn tay)
   const coCan = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#ca-cuon .dem-l')].filter(x => x.querySelector('[data-u]')).map(x => [(x.innerText.match(/Mã (\S+)/) || [])[1], !!x.querySelector('[data-bi]')])));
   kiem('món ml không có tỷ trọng thì không có nút cân', coCan.STA === true && coCan.STM === true && coCan.STS === false, coCan);
   await canMa('STA', '450');                                     // 450 − 200 bì = 250 g

@@ -18,13 +18,16 @@ const kiem = (ten, dung, ct) => { if (!dung) loi++; console.log((dung ? 'ĐẠT 
 
   // Kiểm kê cuối ca: hai vật đựng cho một mã
   await E(() => { moMan('m-ca'); return kc(6); }); await cho(() => E(() => !!document.querySelector('#ca-cuon [data-bi]')));
+  await E(() => { for (let n = 0; n < 20; n++) { const b = document.querySelector('#ca-cuon [data-tay]'); if (!b) break; b.click(); document.querySelector('#ca-cuon [data-cam]').click(); } });   // xác nhận đang cầm từng mã (chọn tay)
   const kk = await E(() => ({ tay: [...document.querySelectorAll('#ca-cuon input:not([type=hidden])')].map(o => o.closest('.dem-l').innerText), nut: [...document.querySelectorAll('.oc-nut')].map(b => { const r = b.getBoundingClientRect(); return [r.height, r.width / b.closest('.dem-l').getBoundingClientRect().width]; }) }));
   kiem('kiểm kê: món cân được không có ô gõ, chỉ món đếm cái mới gõ', kk.nut.length >= 4 && kk.tay.length > 0 && kk.tay.every(t => /cái/.test(t)), kk);
   kiem('nút cân to, rộng hết thẻ', kk.nut.every(([h, w]) => h >= 70 && w > 0.98), kk.nut); await chup('kiem_ke');
   await p.click('#ca-cuon [data-bi]'); await can([[1, 500], [0, 125]], false); await chup('can_nhieu'); await E(() => canXong()); await ngu(300);
   kiem('một mã ở hai vật đựng: cộng 190 + 100, ghi rõ từng phần', await E(() => { const k = document.querySelector('.oc-kq'); return /290/.test(k.innerText) && /2 phần/.test(k.innerText) && document.querySelector('#ca-cuon input[data-u]').value === '290' && NoiKho.kiemKe.lines.some(l => (l.units || []).some(u => u.weighed === 290 && u.weighings.length === 2 && u.weighings.reduce((a, w) => a + w.net, 0) === 290)); }), await E(() => $('ca-cuon').innerText));
-  await E(() => document.querySelector('[data-mat]').click()); kiem('«Không thấy mã»: bỏ số cân, ẩn nút cân', await E(() => document.querySelector('#ca-cuon input[data-u]').value === '' && !document.querySelector('#ca-cuon [data-bi]').offsetParent));
-  await E(() => document.querySelector('[data-mat]').click()); kiem('bỏ dấu: cân lại từ đầu', await E(() => !!document.querySelector('#ca-cuon .oc-nut[data-bi]').offsetParent && !document.querySelector('.oc-kq')));
+  await E(() => document.querySelector('[data-bo]').click()); await E(() => document.querySelector('#ca-cuon [data-mat]').click());
+  kiem('«Không thấy mã»: bỏ số cân, không còn nút cân của mã đó', await E(() => { const o = document.querySelector('#ca-cuon [data-mat]').closest('.dem-l'); return !o.querySelector('[data-bi]') && !o.querySelector('input') && /không chỉnh số mã nào/.test(o.innerText); }));
+  await E(() => document.querySelector('#ca-cuon [data-mat]').click()); await E(() => { for (let n = 0; n < 20; n++) { const b = document.querySelector('#ca-cuon [data-tay]'); if (!b) break; b.click(); document.querySelector('#ca-cuon [data-cam]').click(); } });
+  kiem('bỏ dấu: xác nhận rồi cân lại từ đầu', await E(() => !!document.querySelector('#ca-cuon .oc-nut[data-bi]').offsetParent && !document.querySelector('.oc-kq')));
 
   // Đếm bán thành phẩm: có dụng cụ thì cân, đơn vị ml thì nhập số
   await E(() => kc(5)); await cho(() => E(() => /Đếm bán thành phẩm/.test($('m-ca').innerText)));
