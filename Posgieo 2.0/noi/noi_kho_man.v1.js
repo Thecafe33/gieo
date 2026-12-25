@@ -401,6 +401,16 @@
       const b = PREP_BATCHES_CACHE_POS.find(x => x.status === 'cooking');
       if (b) openPrepFinishForm(b.id);
     };
+
+    // [MẤT MẠNG] Ghi kho lúc đứt kết nối thì treo tới khi nối lại: nút bận mãi, các nút kho khác im theo.
+    // Chưa có mạng thì chờ tối đa 4 giây rồi báo, chưa ghi gì. Phải bọc SAU CÙNG (các nút đã gắn xong ở trên).
+    let coMang = false;
+    db.ref('.info/connected').on('value', s => { coMang = s.val() !== false; });
+    const choMang = () => new Promise(ok => { let n = 0; const t = setInterval(() => { if (coMang || ++n >= 20) { clearInterval(t); ok(coMang); } }, 200); });
+    for (const t of CHAN) {
+      const f = window[t];
+      if (typeof f === 'function') window[t] = (...a) => coMang ? f(...a) : choMang().then(ok => ok ? f(...a) : toast('Đang mất mạng — chưa ghi gì. Có mạng rồi bấm lại'));
+    }
   }
 
   // Chưa nối xong thì chưa cho vào màn con: vào sớm sẽ thấy danh sách trống và nằm im như vậy.

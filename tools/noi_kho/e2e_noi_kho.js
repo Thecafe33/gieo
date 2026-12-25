@@ -194,6 +194,23 @@ const DU_LIEU = () => {
 
   await kho1(async () => { closeStockScanSheet(); await openConfirmFinishSheet(carton('D'), false); });
   await ngu(300); await pin('finishCtStaff');
+  // Mất mạng lúc bấm «Báo hết»: phải báo ngay và không để nút kho bận mãi; có mạng thì bấm lại là xong.
+  const dut = await kho1(async () => {
+    const nghe = [], g = toast; toast = m => { nghe.push(String(m)); return g(m); };
+    const a = document.getElementById('finishPositiveWasteAck'); if (a) a.checked = true;
+    db.goOffline();
+    const kq = await Promise.race([Promise.resolve(submitFinishContainer('D', false)).then(() => 'về'), new Promise(r => setTimeout(() => r('treo'), 9000))]);
+    toast = g; db.goOnline(); return { kq, nghe: nghe.join(' | '), ban: _posSubmitBusy };
+  });
+  await ngu(1500);
+  kiem('mất mạng lúc báo hết: báo ngay, chưa ghi gì, không kẹt nút', dut.kq === 'về' && /mất mạng/i.test(dut.nghe) && !dut.ban && (await doc('stock_containers_gieogieo', 'D')).status === 'open' && (await kho('milk')).D?.unitBase === 1000, [dut, await doc('stock_containers_gieogieo', 'D')]);
+  await ngu(300); await pin('finishCtStaff');
+  // Đường «bỏ đi / báo hết» của màn ca (NoiKho.baoHet) cũng không được treo.
+  const dutCa = await p.evaluate(async () => { NoiKho.db.goOffline();
+    const kq = await Promise.race([NoiKho.baoHet('D', { id: 'e1', fullName: 'Lan Thử' }, 'Hết hạn', false).then(() => 'ghi', e => e.message), new Promise(r => setTimeout(() => r('treo'), 9000))]);
+    NoiKho.db.goOnline(); return kq; });
+  await ngu(1500);
+  kiem('mất mạng lúc bỏ đi ở màn ca: báo ngay, chưa ghi gì', /mất mạng/i.test(dutCa) && (await doc('stock_containers_gieogieo', 'D')).status === 'open', dutCa);
   await kho1(() => { const a = document.getElementById('finishPositiveWasteAck'); if (a) a.checked = true; return submitFinishContainer('D', false); });
   await cho(async () => (await doc('stock_containers_gieogieo', 'D')).status === 'finished');
   kiem('báo hết: mã chốt, số RT được dọn', (await doc('stock_containers_gieogieo', 'D')).status === 'finished' && !(await kho('milk')).D, [await doc('stock_containers_gieogieo', 'D'), await kho('milk')]);

@@ -32,6 +32,14 @@
   const bao = () => nghe.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
   const ghiNhat = (viec, ct) => { N.nhatKy.push({ viec, ct, luc: Date.now() }); };
   const canBat = () => { if (!N.bat) throw new Error('Kho chưa nối'); };
+  // Ghi kho lúc đứt kết nối thì treo tới khi nối lại → chờ nối tối đa 4 giây rồi báo, chưa ghi gì.
+  const canMang = () => new Promise((ok, hong) => {
+    const r = db.ref('.info/connected'); let xong = false;
+    const chot = v => { if (xong) return; xong = true; clearTimeout(hen); r.off('value', nghe); v ? ok() : hong(new Error('Đang mất mạng — chưa ghi gì. Có mạng rồi bấm lại')); };
+    const nghe = s => { if (s.val() !== false) chot(true); };
+    const hen = setTimeout(() => chot(false), 4000);
+    r.on('value', nghe);
+  });
 
   // ── Tự báo Quản lý (như POS đang chạy: toastAutoReport · reportMissingRecipePOS) ──
   // Ghi nền, không chặn bán; mất mạng thì Firestore tự gửi sau. Id cố định theo ngày nên lặp lại không làm ngập hộp thư.
@@ -489,7 +497,7 @@
   N.timMa = code => { canBat(); return U.codes.find(code); };
   // Cùng phân nhánh như pos_stock_units.v1.js của POS đang chạy.
   N.baoHet = async function (id, nv, lyDo, daQuet) {
-    canBat();
+    canBat(); await canMang();
     const c = await moiNhat(id), nguyen = U.classify.isAtomic(c);
     if (c.status === 'finished' && !nguyen) return U.lifecycle.finish(id, c, nv, lyDo, daQuet, ref(id));
     await U.prep.reconAssertFree(c.itemId);
