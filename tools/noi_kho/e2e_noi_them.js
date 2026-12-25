@@ -133,7 +133,7 @@ const duong = k => k.replace(/-/g, '/');
   kiem('mặc định 10%', (await p.evaluate(() => $('phi-so').value)) === '10', null);
   await p.fill('#phi-so', '150'); await p.click('#phi-luu'); await ngu(200);
   kiem('số ngoài 0–100 không lưu', (await p.evaluate(() => phiApp())) === 10 && !(await an('o-phi')), await tb());
-  await p.fill('#phi-so', '25'); await p.click('#phi-luu'); await ngu(300);
+  await p.fill('#phi-so', '25'); await p.click('#phi-luu'); await ngu(300); await p.evaluate(() => { $('pin-nhap').value = '3337'; xacPin(); }); await ngu(300);   // đổi phí cần mã quản lý
   const phi = await p.evaluate(() => ({ p: phiApp(), luu: localStorage.getItem('appFeeSettings_gieogieo'), chu: $('phi-chu').textContent, giam: (() => { const cu = app; app = true; const g = giamApp(), t = tamTinh(); app = cu; return [g, t]; })() }));
   kiem('lưu 25%: nhớ trên máy, menu và phép trừ theo số mới', phi.p === 25 && JSON.parse(phi.luu).feePct === 25 && /25%/.test(phi.chu) && phi.giam[0] === Math.round(phi.giam[1] / 4), phi);
 

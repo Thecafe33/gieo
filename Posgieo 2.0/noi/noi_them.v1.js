@@ -74,8 +74,13 @@
   $('phi-luu').onclick = () => {
     const v = $('phi-so').value.trim(), n = Math.round(Number(v));
     if (v === '' || !(n >= 0 && n <= 100)) return toast('Phí sàn phải từ 0 đến 100 — chưa lưu');
-    localStorage.setItem('appFeeSettings_gieogieo', JSON.stringify({ feePct: n }));
-    dongLop('o-phi'); veSdb(); veTT(); veChuPhi(); toast('Đã lưu phí sàn ' + n + '%');
+    dongLop('o-phi');
+    if (n === phiApp()) return;
+    // Phí đổi là tiền thu đổi: phải có mã quản lý (chủ dự án chốt 25/12).
+    hoiPin('Đổi phí sàn ' + phiApp() + '% → ' + n + '%', 'Nhập mã quản lý để lưu.', MA_QL, () => {
+      localStorage.setItem('appFeeSettings_gieogieo', JSON.stringify({ feePct: n }));
+      veSdb(); veTT(); veChuPhi(); toast('Đã lưu phí sàn ' + n + '%');
+    });
   };
 
   // ── Chỉ tiêu ngày / tháng cho nhân viên (chỉ hiện %, không hiện tiền) ────

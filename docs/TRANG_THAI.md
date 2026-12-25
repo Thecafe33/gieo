@@ -1,3 +1,8 @@
+# 25/12 — Quầy mới: sửa theo báo cáo trải nghiệm từ góc nhân viên (chủ dự án duyệt nhóm 1 + 2) — CHƯA deploy
+- Luật mới: nhận bàn giao phải khác người đóng ngày (một người làm cả ngày thì tự nhận, báo Quản lý); gia hạn hạn dùng từ lần hai cần mã quản lý (thay luật 23/10); đổi phí bán qua App cần mã quản lý; topping tặng hết lô ghi «hết lô» và xuống cuối.
+- Giao diện: nhắc ngày chưa đóng, hộp «Đã ghi», chữ đỏ khi thiếu lý do, nhắc cân lại đứng yên, hỏi lại chi phí trùng, dấu «CHƯA IN N TEM».
+- Chi tiết `Posgieo 2.0/noi/DIEM_NOI.md` mục cuối. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_bao_cao.js`. `posgieo.html` đang chạy không đổi.
+
 # 24/12 — Bản bấm thử gộp quầy + Quản lý — CHƯA deploy
 - `Posgieo 2.0/chay_thu/gieo_moi_dung_thu.html`: một tệp, dữ liệu mẫu, không mạng. Màn đầu chọn Quầy / Quản lý, đổi qua lại bằng nút «Bản thử»; hai bên chung một bộ dữ liệu. `quay_moi_dung_thu.html` (chỉ quầy) vẫn giữ cho e2e.
 - Sinh: `node tools/noi_kho/ban_mau/dong_goi.js` (vỏ `thu_quanlygieo_moi_v8.html` + `noi/ql_*.js`); dữ liệu cho Quản lý ở `du_lieu_ql.js`, màn chọn `chon_app.html`. Kiểm: `e2e_ban_mau_ql.js` (thường và `KHUNG=1`).

@@ -44,6 +44,19 @@
     N.menuSanSang = true;
   }
 
+  // Topping tặng làm từ bán thành phẩm mà không còn lô nào dùng được: ghi «hết lô», đẩy xuống cuối, vẫn chọn được (chủ dự án chốt 25/12).
+  const hetLo = id => {
+    const r = N.bat && (N.du.topping || {})[id]; if (!r) return false;
+    const bay = Date.now(), nay = window.PosGoc.vnDate().toISOString().slice(0, 10);
+    return (r.batchInputs || []).some(x => x.refType === 'prep' && x.prepId && !Object.entries(N.du.dangMo[x.prepId] || {}).some(([k, n]) =>
+      k !== '__prepLock' && n && !n.discardPending && Number(n.unitBase) > 0 && !(n.han && (typeof n.han === 'string' ? n.han < nay : n.han <= bay))));
+  };
+  window.veFree2 = function () {
+    const ds = TANG_TP.tp.map(id => [id, hetLo(id)]);
+    $('free2-ds').innerHTML = [...ds.filter(d => !d[1]), ...ds.filter(d => d[1])].map(([id, het]) => `<div class="tp-chon ${freeTam === id ? 'co' : ''}" onclick="freeTam='${id}';veFree2()"><span class="radio"></span><span class="chu"><b>${topOf(id).ten}${het ? ' <span class="nhan tc">hết lô</span>' : ''}</b><small>${fmt(topOf(id).gia)} → 0đ</small></span></div>`).join('');
+    $('free2-ok').disabled = !freeTam;
+  };
+
   // Món chỉ có một size: nút size kia tắt. «Từ …K» lấy size rẻ nhất đang bán.
   const re = m => Math.min(...[m.M, m.L].filter(Boolean));
   const veMenuGoc = window.veMenu;

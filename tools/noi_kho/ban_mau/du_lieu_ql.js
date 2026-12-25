@@ -83,7 +83,7 @@
     ghi('stock_lost_reports_gieogieo', 'MAT1', { itemId: 'suadac', itemName: 'Sữa đặc', code: kin, containerId: kin, status: 'pending_review', reportedBy: 'Minh', createdAt: truoc(4) });
     ghi('stock_anomalies_gieogieo', 'LT1', { itemId: 'duong', itemName: 'Đường cát', unit: 'g', qty: -120, kind: 'no_open_tem', note: 'Bán lúc chưa mở gói mới', status: 'open', absorbedQty: 0, businessDate: khoa(1), createdAt: truoc(20) });
     ghi('duty_cases_gieogieo', 'VU1', { type: 'btp', prepId: 'tcden', prepName: 'Trân châu đen', unit: 'g', variance: -210, value: 17000, status: 'contested', businessDate: khoa(1), createdAt: truoc(14), usageEvents: 46, usageTotal: 2100, countedBy: { name: 'Hà' },
-      contest: { by: 'Lan', reason: 'Lúc đó đang giao hàng, không đứng quầy', previousStatus: 'auto' }, allocations: [{ employeeId: 'nv1', employeeName: 'Lan', share: 1, value: 17000 }], pool: [], history: [], revision: 0 });
+      contest: { by: 'Lan', reason: 'Lúc đó đang giao hàng, không đứng quầy', previousStatus: 'auto' }, allocations: [{ employeeId: 'nv1', employeeName: 'Lan', share: 1, qty: -210, value: 17000, basis: ['chia_theo_so_ban'], confidence: 'medium' }], pool: [], history: [], revision: 0 });
     ghi('duty_digests_gieogieo/_automation/cases', 'VC1', { group: 'working', visible: true, assigneeMissing: true, title: 'Pudding trứng quá hạn', reason: 'Lô LO209 hết hạn, chưa ai trong ca nhận kiểm.' });
     ghi('recipe_suggestions_gieogieo', 'DM1', { scope: 'recipe', targetKey: 'togo:cpm', size: 'M', idx: fs.recipes_gieogieo['togo:cpm'].sizes.M.findIndex(r => r.itemId === 'suadac'), nhan: 'Cà phê muối M', itemId: 'suadac', tenNguyenLieu: 'Sữa đặc', donVi: 'g', giaTriGoc: 25, giaTriDeXuat: 27.5, soKy: 3, trangThai: 'de_xuat', taoLuc: truoc(9) });
 

@@ -62,6 +62,7 @@ const web = http.createServer((q, r) => {
       await ghi('stock_anomalies_gieogieo', id, { itemId, itemName: itemId === 'sugar' ? 'Đường' : 'Trà X', unit: 'g', qty, kind: 'no_open_tem', note: 'dòng ' + id, status, absorbedQty: bu, businessDate: hom, createdAt: gio(-3) });
     await ghi('prep_batches_gieogieo', 'L1', { prepId: 'tc', prepName: 'Trân châu', batchCode: 'TC-01', unit: 'g', status: 'active', qtyInitial: 2000, qtyRemaining: 600, expiresAt: gio(-1), startedAt: gio(-6) });
     await ghi('duty_digests_gieogieo/_automation/cases', 'g1', { group: 'working', visible: true, assigneeMissing: true, title: 'Lô <L1> hết hạn', reason: 'Chưa có người nhận: Minh và Chi không trong ca.' });
+    await ghi('alerts_gieogieo', 'handover_self_x', { type: 'handover_self_received', title: 'Một người vừa đóng ngày vừa nhận bàn giao', message: 'Lan tự nhận 200.000đ vì hôm đó chỉ có một người làm.', businessDate: hom, status: 'new', createdAt: gio(-1) });
     await ghi('duty_cases_gieogieo', 'D1', { type: 'btp', prepId: 'tc', prepName: 'Ly nhựa', unit: 'cái', variance: -34, value: 17000, status: 'contested', businessDate: hom, createdAt: gio(-12), usageEvents: 86, usageTotal: 96, countedBy: { name: 'Hà' }, contest: { by: 'Lan', reason: 'không đứng quầy', previousStatus: 'auto' }, allocations: [{ employeeId: 'e1', employeeName: 'Lan', share: 1, value: 17000 }], pool: [], history: [], revision: 0 });
   });
   await mo();
@@ -82,8 +83,9 @@ const web = http.createServer((q, r) => {
   kiem('việc lấy từ dữ liệu thật', t.includes('Sữa <tươi> dưới ngưỡng') && t.includes('TC-01') && t.includes('Kiểm kho') && t.includes('Báo mất tem ST002') && t.includes('không gắn được tem') && t.includes('Vụ lệch: Ly nhựa') && !t.includes('SD015'), t);
   const giao = await p.evaluate(() => { moSan.v_giao = true; ve(); return document.querySelector('[data-gap="v_giao"]').innerText; });
   kiem('việc không ai trực: quản lý thấy «chưa có người nhận», tên lô được escape', /Chưa có người nhận: Lô <L1> hết hạn[\s\S]*Minh và Chi không trong ca/.test(giao), giao);
+  kiem('một người tự nhận bàn giao: quản lý thấy', /Một người vừa đóng ngày vừa nhận bàn giao[\s\S]*Lan tự nhận 200\.000đ/.test(t), t);
   kiem('đường đủ hàng không bị kêu', !t.includes('Đường dưới ngưỡng'), t);
-  kiem('số trên tab khớp số việc', await p.evaluate(() => VIEC.length) === 9, await p.evaluate(() => VIEC.length));
+  kiem('số trên tab khớp số việc', await p.evaluate(() => VIEC.length) === 10, await p.evaluate(() => VIEC.length));
   kiem('lệch tem: chỉ cộng dòng còn mở, trừ phần đã bù; món đã xử lý hết không hiện', /Đường: -70 g không gắn được tem\s*Sổ lệch · 1 khoản/.test(t) && !t.includes('Trà X'), t.match(/Đường:[^\n]*\n[^\n]*/));
 
   // ── duyệt phiếu kiểm kho ──

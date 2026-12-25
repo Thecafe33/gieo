@@ -235,3 +235,18 @@ Kiểm: `tools/noi_kho/e2e_noi_kho.js`.
 - Hàm dùng chung: `khungCan`, `dongSo`, `noiSo`, `lanCan` (`noi_can.v1.js`); phần Kho sửa trong `tools/noi_kho/che_so_kho.js`. Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_can.js`, `tools/noi_kho/e2e_noi_can.js`.
 
 **Góc bo** (chủ dự án góp ý 24/12): nút và ô một hàng = viên thuốc 999px, thẻ / khối chứa = 26px, hộp nổi = 36px. Phần Kho ghi đè trong `che_so_kho.js` (`khung`), phần quầy ở `gop_y_24_12.js`.
+
+## Báo cáo trải nghiệm từ góc nhân viên (25/12, chủ dự án duyệt nhóm 1 + 2)
+- **Ngày chưa đóng** (`napTreo` / `theTreo` ở `noi_ca`): màn Ca nhắc các ngày trong 7 ngày gần nhất có mở ca mà chưa `closed`. Chỉ nhắc, không chặn; lỗi mạng thì bỏ qua.
+- **Hộp «Đã ghi»** (`N.daGhi(tiêu đề, [[tên, giá trị]])` ở `noi_bao`): ghi chi phí và mọi loại hao hụt xong thì nói rõ đã ghi gì, đứng yên tới khi bấm «Xong».
+- **Thiếu lý do**: `N.loiO(ô, chữ)` ghi chữ đỏ ngay dưới ô, gõ vào mới mất. Màn Kho có `thieuLyDo` làm y vậy.
+- **Cân lại bán thành phẩm** và **số kiểm kê lệch xa**: lời nhắc nằm trên màn (`.ly-bao`), không nói số, không nói thừa hay thiếu.
+- **Chi phí trùng**: cùng danh mục, cùng số tiền trong 30 phút (máy nào ghi cũng tính) → hỏi lại trước khi ghi.
+- **Đơn chưa in được tem** (`theoDoiTem` ở `noi_in`): nhớ trên máy `tem_chua_in_gieogieo`, hiện «CHƯA IN N TEM» ở Lịch sử đơn và Chi tiết đơn, in lại đủ thì mất. Đóng app giữa lúc in cũng tính là chưa in.
+- **Nhận bàn giao**: người nhận khác người đóng ngày. Hôm đó chỉ một người làm → tự nhận được. Có người khác đã làm nhưng không còn ở quán → nhập mã quản lý vào đúng ô PIN đó. Hai trường hợp sau ghi `selfReceived`, `selfReceivedReason` (`only_one_worked` / `manager_code`) và cảnh báo `alerts_gieogieo/handover_self_{ngày}` (loại `handover_self_received`); Quản lý mới hiện ở «Cần xử lý», `manage.html` tự hiện ở «Chờ xử lý · Gieo».
+- **Gia hạn hạn dùng**: lần đầu nhân viên tự làm, từ lần hai cần mã quản lý (`source` có đuôi `_ql`). Thay luật 23/10 «không giới hạn số lần»; `posgieo.html` đang chạy chưa đổi.
+- **Phí bán qua App**: lưu số mới cần mã quản lý.
+- **Topping tặng hết lô** (`hetLo` ở `noi_menu`): công thức có bán thành phẩm không còn lô nào còn hạn và còn hàng → ghi «hết lô», xuống cuối, vẫn chọn được.
+- **Lý do hao hụt**: danh sách mẫu của vỏ từng che danh sách Quản lý khai; đổ ly và huỷ theo mã từng lưu mã lý do thay vì chữ. Đã sửa cả hai.
+- Giữ nguyên theo ý chủ dự án: đếm mù không báo thừa / thiếu, tự xác nhận chuyển khoản, mở két không hỏi PIN khi chỉ một người trong ca.
+- Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_bao_cao.js`.

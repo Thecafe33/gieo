@@ -210,7 +210,8 @@ const DU_LIEU = () => {
   await cho(async () => !!(await phieu()));
   kiem('câu trả lời ghi đúng người giao két', Object.values((await phieu()).checkoutAnswers).map(a => a.employeeId + a.choice).join() === 'e1sub:prep:pearl', await phieu());
   kiem('trả lời xong thì hỏi tiếp hàng quá hạn, người giao chưa ra ca', await toiMan(/Còn hàng đã quá hạn/) && (await doc('shift_segments_gieogieo', HOM_NAY + '_2')).custodianId === 'e2' && await ca2('e1') === 1, await chu());
-  await the('CU', true); await dan();
+  await the('CU', true); await ngu(300);
+  kiem('gia hạn lần hai: hỏi mã quản lý, PIN nhân viên không qua', await p.evaluate(() => { const c = !$('o-pin').classList.contains('an') && /Gia hạn lần 2/.test($('pin-tieu').textContent); $('pin-nhap').value = '1111'; xacPin(); return c && !$('o-pin').classList.contains('an'); })); await pin('3337'); await dan();
   kiem('giao két rồi check-out: hàng quá hạn ghi tên người giao', (await doc(LO, 'cu')).expiryExtensions.at(-1).by === 'Lan Thử');
   kiem('giao két: xử lý xong thì người giao tự check-out', await cho(async () => await ca2('e1') === 0) && await ca2('e2') === 1, await chu());
 

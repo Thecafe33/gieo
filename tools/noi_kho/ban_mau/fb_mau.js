@@ -13,7 +13,8 @@
     const DAU_TEN = 'gieo_ban_mau:';
     let m; try { m = new Map(JSON.parse(root.name.startsWith(DAU_TEN) ? root.name.slice(DAU_TEN.length) : '[]')); } catch (e2) { m = new Map(); }
     giuTen = () => { root.name = DAU_TEN + JSON.stringify([...m]); };
-    ls = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
+    let h = 0; const hen = () => { if (!h) h = setTimeout(() => { h = 0; giuTen(); }, 0); };   // thứ app tự nhớ trên máy (phí sàn, tem chưa in…) cũng phải còn sau khi tải lại
+    ls = { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); hen(); }, removeItem: k => { m.delete(k); hen(); }, clear: () => { m.clear(); hen(); }, key: i => [...m.keys()][i] ?? null, get length() { return m.size; } };
     Object.defineProperty(root, 'localStorage', { value: ls, configurable: true });
     root.MAU_TAM = true;
   }

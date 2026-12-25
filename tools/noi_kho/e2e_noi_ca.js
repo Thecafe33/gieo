@@ -293,6 +293,8 @@ const DU_LIEU = () => ({
   await canLo('ymoi', '210');
   await bam('#btp-ok'); await ngu(1200);
   kiem('cân lệch: bắt cân lại lô còn hạn, lô quá hạn vẫn là «bỏ»', await p.evaluate(() => /YMOI/.test($('ca-cuon').innerText) && /Quá hạn — bỏ/.test($('ca-cuon').innerText) && !!document.querySelector('#ca-cuon [data-can="ymoi"]:not(.chon)') && $('btp-ok').disabled), await chu());
+  await ngu(2000);
+  kiem('lời nhắc cân lại đứng yên trên màn, không nói số hay thừa thiếu', await p.evaluate(() => { const t = ($('ca-cuon').querySelector('.ly-bao') || {}).innerText || ''; return /Cân lại .* một lần nữa/.test(t) && !/\d|thừa|thiếu|nhiều|ít/.test(t); }), await chu());
   await canLo('ymoi', '400');
   kiem('cân lại xong: nút xác nhận mở', await p.evaluate(() => !$('btp-ok').disabled), await chu());
   // Máy khác nấu thêm một lô giữa lúc đang đếm.

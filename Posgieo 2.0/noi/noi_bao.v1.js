@@ -32,6 +32,32 @@
     moLop('o-xn');
   });
 
+  // Ghi xong chi phí / hao hụt: hiện rõ đã ghi gì, đứng yên tới khi bấm «Xong» (thông báo nhanh 1,7 giây dễ lỡ rồi ghi hai lần).
+  const hopGhi = document.createElement('div');
+  hopGhi.id = 'o-ghi'; hopGhi.className = 'pp thap an'; hopGhi.style.zIndex = 70;
+  hopGhi.innerHTML = '<div class="pp-hop pp-giua"><div class="pp-tieu" id="ghi-tieu"></div><div id="ghi-than" style="margin-top:12px;text-align:left"></div><button class="nut" id="ghi-ok" style="margin-top:16px">Xong</button></div>';
+  document.body.append(hopGhi);
+  $('ghi-ok').onclick = () => dongLop('o-ghi');
+  N.daGhi = (tieu, dong) => {
+    $('ghi-tieu').textContent = '✓ ' + tieu; $('ghi-than').innerHTML = '';
+    dong.filter(d => d[1]).forEach(([ten, gt]) => {
+      const d = document.createElement('div'), a = document.createElement('span'), c = document.createElement('b');
+      d.className = 'dong-c'; a.className = 'chu'; a.textContent = ten; c.textContent = gt; c.style.textAlign = 'right';
+      d.append(a, c); $('ghi-than').append(d);
+    });
+    moLop('o-ghi');
+  };
+  // Thiếu gì thì ghi chữ đỏ ngay dưới ô đó, gõ vào mới mất.
+  N.loiO = (o, chu) => {
+    let l = o.nextElementSibling;
+    if (!l || !l.classList.contains('loi-chu')) {
+      l = document.createElement('div'); l.className = 'loi-chu'; l.style.textAlign = 'left'; o.after(l);
+      o.addEventListener('input', () => { l.textContent = ''; o.classList.remove('loi'); });
+    }
+    l.textContent = chu; rungO(o);
+  };
+  N.xoaLoiO = o => { const l = o.nextElementSibling; o.classList.remove('loi'); if (l && l.classList.contains('loi-chu')) l.textContent = ''; };
+
   // ── Chuông ──────────────────────────────────────────────────────────────
   function veSo() {
     const n = het.length + nau.length + han.length, e = document.querySelector('.bnp .tr em');
@@ -86,12 +112,12 @@
     try { await N.napCan(); } catch (e) { return toast('Không đọc được danh sách dụng cụ — thử lại khi có mạng'); }
     lanLai = []; veCanLai(null);
     $('can-phu').textContent = sach(dangCan.itemName) + ' · ' + sach(dangCan.code) + ' · còn lại bao nhiêu ' + sach(dangCan.unit) + '?';
-    $('can-so').value = ''; $('can-gc').value = ''; moLop('o-canlai');
+    $('can-so').value = ''; $('can-gc').value = ''; N.xoaLoiO($('can-gc-o')); moLop('o-canlai');
   };
   window.luuCanLai = function () {
     const c = dangCan, qty = Number(String($('can-so').value).replace(',', '.')), ghiChu = $('can-gc').value.trim();
     if (!(qty > 0)) { rungO(N.canDuoc({ itemId: c.itemId }) ? oCan : $('can-o')); return toast('Cần số cân thật, lớn hơn 0 — đã hết thì dùng «Quét mã xác nhận»'); }
-    if (!ghiChu) { rungO($('can-gc-o')); return toast('Phải ghi lý do'); }
+    if (!ghiChu) return N.loiO($('can-gc-o'), 'Phải ghi lý do');
     const lan = lanLai.map(x => ({ ...x }));
     dongLop('o-canlai');
     N.xinKy('Chưa hết — cân lại', 'Nhập PIN nhân viên đang trong ca.', false, chay(async e => {
@@ -108,7 +134,7 @@
     moMan('m-ca');
     if (!hanDs.length) { toast('Không có lô nào sắp hết hạn'); return veCa(); }
     caTrang('Kiểm hạn dùng', `<div class="ca-phu">Kiểm tra bằng mắt và mũi trước khi chọn.</div>${hanDs.map((x, i) => `<div class="the"><div class="the-t"><b>${esc(x.name)}</b></div>
-      <div class="ca-phu">${esc(x.code)} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}</div>
+      <div class="ca-phu">${esc(x.code)} · ${x.expired ? 'đã hết hạn' : 'hết hạn hôm nay'}${N.chuGiaHan(x)}</div>
       <div class="hai" style="margin:0">${x.extendable ? `<button class="nut trang" data-han="${i}" data-giu="1">Còn dùng được</button>` : ''}<button class="nut do-nhat" data-han="${i}" ${x.extendable ? '' : 'style="grid-column:1/-1"'}>Không dùng được</button></div></div>`).join('')}`,
       '<button class="nut trang" onclick="veCa()">Để sau</button>');
     $('ca-cuon').querySelectorAll('[data-han]').forEach(b => { b.onclick = async () => {
@@ -213,6 +239,7 @@
   // ── Trách nhiệm của tôi ─────────────────────────────────────────────────
   const CO_SO = { nhap_sai_da_xac_minh: 'nhập sai số (đã xác minh)', chia_theo_so_ban: 'có mặt lúc bán', nguoi_nau_me: 'nấu mẻ', chu_quyet_dinh: 'quản lý quyết định' };
   const TT = { auto: 'Đã chốt tự động', manual: 'Quản lý đã quyết', contested: 'Đang chờ quản lý xem phản đối', dispute: 'Chờ quản lý quyết', pending_verify: 'Chờ cân lại', closed_pool: 'Đã đóng' };
+  const ngayGon = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.slice(8) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : sach(s);
   let toi = null;
   window.caTrachNhiem = () => hoiPin('Trách nhiệm của tôi', 'Nhập PIN nhân viên để xem.', p => !!NV[p], chay(async p => {
     const s = await F.collection('employees_gieogieo').where('pin', '==', p).get();
@@ -227,13 +254,13 @@
     const ds = (await U.duty.listCases(tu, den)).filter(c => (c.allocations || []).some(a => a.employeeId === toi.id) || (c.countedBy && c.countedBy.id === toi.id && c.status === 'dispute'));
     caTrang('Trách nhiệm của tôi', `<div class="ca-phu">${esc(sach(toi.fullName))} · 30 ngày gần nhất</div>` + (ds.map((c, i) => {
       const a = (c.allocations || []).find(x => x.employeeId === toi.id);
-      return `<div class="the"><div class="the-t"><b>${esc(sach(c.prepName))}</b><small>${esc(sach(c.businessDate))}</small></div>
-        <div class="ca-phu">${a ? 'Phần của bạn: ' + fmtG(Math.abs(a.qty)) + ' ' + esc(sach(c.unit)) + ' (' + fmt(Math.round(Math.abs(so(a.value)))) + ')' : 'Đang chờ quản lý quyết'}<br>Cơ sở: ${esc(a ? (a.basis || []).map(b => CO_SO[b] || sach(b)).join(', ') : 'chờ quyết')} · ${esc(TT[c.status] || sach(c.status))}</div>
+      return `<div class="the"><div class="the-t"><b>${esc(sach(c.prepName))}</b><small>${esc(ngayGon(c.businessDate))}</small></div>
+        <div class="ca-phu">${a ? 'Phần của bạn: ' + (Number.isFinite(Number(a.qty)) && a.qty != null ? fmtG(Math.abs(a.qty)) + ' ' + esc(sach(c.unit)) + ' (' + fmt(Math.round(Math.abs(so(a.value)))) + ')' : fmt(Math.round(Math.abs(so(a.value))))) : 'Đang chờ quản lý quyết'}<br>Cơ sở: ${esc(a ? (a.basis || []).map(b => CO_SO[b] || sach(b)).join(', ') || 'chưa ghi' : 'chờ quyết')} · ${esc(TT[c.status] || sach(c.status))}</div>
         ${a && c.status !== 'contested' ? `<div class="o-nhap"><input data-ly="${i}" maxlength="200" placeholder="Lý do đề nghị xem lại"></div><button class="nut trang" style="margin-top:10px" data-gui="${i}">Đề nghị xem lại</button>` : ''}</div>`;
     }).join('') || '<div class="the"><div class="ca-phu" style="margin:0">Không có khoản nào.</div></div>'));
     $('ca-cuon').querySelectorAll('[data-gui]').forEach(b => { b.onclick = chay(async () => {
       const i = +b.dataset.gui, ly = $('ca-cuon').querySelector(`[data-ly="${i}"]`).value.trim();
-      if (!ly) return toast('Nhập lý do đề nghị');
+      if (!ly) return N.loiO($('ca-cuon').querySelector(`[data-ly="${i}"]`).parentElement, 'Ghi lý do đề nghị xem lại');
       await U.duty.contest(ds[i].id, { byId: toi.id, byName: toi.fullName, reason: ly });
       toast('Đã gửi đề nghị cho Quản lý');
       await veToi();
