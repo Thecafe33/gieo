@@ -20,5 +20,7 @@ assert(/\+beProfit\(s\)\}/.test(html),'storeDetails gọi beProfit');
 // Nhập nhiều ngày: nút chỉ hiện từ 2 ngày; ngày chưa kết ca / chưa phân loại không vào danh sách
 assert(/nReady>=2\?`<button class="cash-bulk"/.test(html),'nút chỉ khi ≥ 2 ngày chờ nhập');
 assert(/\.filter\(x=>!\(storeId!=='tc33'&&storeId!=='xofa'&&x\.r\.unclassified\)\)/.test(html),'bỏ ngày Gieo còn bill chưa phân loại');
-assert(/writeCashReceipt\(id,t\.d,t\.n,\{expected:t\.r\.expected,sales:t\.r\.sales,spent:t\.r\.spent\}\)/.test(html),'ghi từng ngày bằng đúng writeCashReceipt của nhập 1 ngày');
+// Cả hai đường (1 ngày: saveCash, nhiều ngày: cashDaySave) gọi đúng một hàm ghi với đúng bộ số.
+assert(/backend\.writeCashReceipt\(storeId,date,n,\{expected:r\.expected,sales:r\.sales,spent:r\.spent\}\)/.test(html),'nhập 1 ngày ghi bằng writeCashReceipt');
+assert(/async function cashDaySave[\s\S]{0,700}backend\.writeCashReceipt\(id,d,n,\{expected:r\.expected,sales:r\.sales,spent:r\.spent\}\)/.test(html),'ghi từng ngày bằng đúng writeCashReceipt của nhập 1 ngày');
 console.log('ALL PASS');
