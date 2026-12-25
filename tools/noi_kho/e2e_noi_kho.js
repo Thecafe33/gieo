@@ -208,6 +208,16 @@ const DU_LIEU = () => {
   await ngu(1500);
   kiem('mất mạng lúc báo hết: báo ngay, chưa ghi gì, không kẹt nút', dut.kq === 'về' && /mất mạng/i.test(dut.nghe) && !dut.ban && (await doc('stock_containers_gieogieo', 'D')).status === 'open' && (await kho('milk')).D?.unitBase === 1000, [dut, await doc('stock_containers_gieogieo', 'D')]);
   await ngu(300); await pin('finishCtStaff');
+  // Mất mạng, bấm đi bấm lại một nút trong lúc máy đang chờ nối: có mạng thì chỉ chạy MỘT lần (nút không tự chặn thì sẽ ghi đôi).
+  const bamDon = await kho1(async () => {
+    const nghe = [], g = toast; toast = m => { nghe.push(String(m)); return g(m); };
+    const cu = prepBatchState.prepId; prepBatchState.prepId = null;                 // chưa chọn món: chạy là chỉ báo, không ghi gì
+    db.goOffline(); await new Promise(r => setTimeout(r, 300));
+    const ds = [startPrepBatchGate(), startPrepBatchGate(), startPrepBatchGate()];
+    setTimeout(() => db.goOnline(), 800); await Promise.all(ds);
+    toast = g; prepBatchState.prepId = cu; return nghe.filter(m => /Chưa chọn thành phẩm/.test(m)).length;
+  });
+  kiem('mất mạng, chạm ba lần: có mạng thì chỉ chạy một lần', bamDon === 1, bamDon);
   // Đường «bỏ đi / báo hết» của màn ca (NoiKho.baoHet) cũng không được treo.
   const dutCa = await p.evaluate(async () => { NoiKho.db.goOffline();
     const kq = await Promise.race([NoiKho.baoHet('D', { id: 'e1', fullName: 'Lan Thử' }, 'Hết hạn', false).then(() => 'ghi', e => e.message), new Promise(r => setTimeout(() => r('treo'), 9000))]);

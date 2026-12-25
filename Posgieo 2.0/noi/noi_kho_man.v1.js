@@ -407,9 +407,16 @@
     let coMang = false;
     db.ref('.info/connected').on('value', s => { coMang = s.val() !== false; });
     const choMang = () => new Promise(ok => { let n = 0; const t = setInterval(() => { if (coMang || ++n >= 20) { clearInterval(t); ok(coMang); } }, 200); });
+    const dangCho = new Set();   // bấm thêm trong lúc chờ nối thì không xếp hàng: có mạng chỉ chạy một lần
     for (const t of CHAN) {
       const f = window[t];
-      if (typeof f === 'function') window[t] = (...a) => coMang ? f(...a) : choMang().then(ok => ok ? f(...a) : toast('Đang mất mạng — chưa ghi gì. Có mạng rồi bấm lại'));
+      if (typeof f === 'function') window[t] = (...a) => {
+        if (coMang) return f(...a);
+        const k = t + JSON.stringify(a);
+        if (dangCho.has(k)) return;
+        dangCho.add(k);
+        return choMang().then(ok => { dangCho.delete(k); return ok ? f(...a) : toast('Đang mất mạng — chưa ghi gì. Có mạng rồi bấm lại'); });
+      };
     }
   }
 
