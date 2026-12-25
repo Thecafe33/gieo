@@ -92,8 +92,8 @@
       });
       await ngheDuLieu();
       N.bat = true;
-      root.addEventListener('online', () => { guiCho().then(huyTreo).then(() => N.lamViecCon()).then(xaDau).catch(() => {}); });
-      guiCho().then(huyTreo).then(() => N.lamViecCon()).then(xaDau).catch(e => ghiNhat('flush', e.message));
+      root.addEventListener('online', () => { guiCho().then(() => { huyTreo(); return N.lamViecCon(); }).then(xaDau).catch(() => {}); });
+      guiCho().then(() => { huyTreo(); return N.lamViecCon(); }).then(xaDau).catch(e => ghiNhat('flush', e.message));   // việc huỷ treo không được chắn việc khác
       xong(N);
       return N;
     } catch (e) { loiSanSang(e); throw e; }

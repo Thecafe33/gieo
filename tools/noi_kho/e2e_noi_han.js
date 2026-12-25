@@ -189,6 +189,23 @@ const DU_LIEU = () => {
   await bamKho('temGiaHanCho', 'Đã dán'); await ngu(1200);
   kiem('dòng đã đổi chỗ: bấm «Đã dán» ở dòng SA không ghi nhầm sang SB', (await doc(TEM, 'SB')).expiryExtensions.at(-1).dan === false && /SB/.test(await khoi('temGiaHanCho')) && !/SA/.test(await khoi('temGiaHanCho')), [await doc(TEM, 'SB'), await khoi('temGiaHanCho')]);
   await chuaDanDat('SB', true);
+  // In tem rồi máy khác gia hạn tiếp, danh sách vẽ lại: «Đã dán» vẫn là tem đang cầm trên tay, tem mới còn chờ.
+  const goc = await doc(TEM, 'SB');
+  await chuaDanDat('SB', false);
+  await cho(() => p.evaluate(() => $('warehouse').contentWindow.eval("cartons.find(c => c.id === 'SB').expiryExtensions.at(-1).dan === false")));
+  await p.evaluate(() => moKhoMan('openStockLabelScreen'));
+  await cho(async () => /SB/.test(await khoi('temGiaHanCho')));
+  const inTruoc = await p.evaluate(() => INTEM.length);
+  await bamKho('temGiaHanCho', 'In tem'); await cho(() => p.evaluate(n => INTEM.length === n + 1, inTruoc)); await ngu(300);
+  await p.evaluate(async h => { const ref = NoiKho.st.collection('stock_containers_gieogieo').doc('SB'), e = (await ref.get()).data().expiryExtensions; await ref.update({ expiresAt: h, expiryExtensions: [...e, { id: 'gh_moi', at: h, to: h, dan: false }] }); }, GIO(48));
+  await cho(() => p.evaluate(() => $('warehouse').contentWindow.eval("cartons.find(c => c.id === 'SB').expiryExtensions.at(-1).id === 'gh_moi'")));
+  await p.evaluate(() => moKhoMan('openStockLabelScreen'));
+  await cho(async () => /SB/.test(await khoi('temGiaHanCho'))); await ngu(300);
+  await bamKho('temGiaHanCho', 'Đã dán'); await ngu(1200);
+  const eSB = (await doc(TEM, 'SB')).expiryExtensions;
+  kiem('in tem A rồi mới có lần gia hạn B: «Đã dán» chỉ tính tem A, B vẫn chờ dán', eSB.at(-2).dan === true && eSB.at(-1).dan === false && /SB/.test(await khoi('temGiaHanCho')), eSB);
+  await p.evaluate(async o => { await NoiKho.st.collection('stock_containers_gieogieo').doc('SB').update({ expiresAt: o.expiresAt, expiryExtensions: o.expiryExtensions }); }, goc);
+  await p.evaluate(n => { INTEM.length = n; }, inTruoc);
 
   await p.evaluate(async () => { const w = $('warehouse').contentWindow; await w.openPrepBatchScreen(); await w.loadPrepBatchesPOS(); w.printPrepBatchLabelNow('cu'); });
   kiem('lô bán thành phẩm: in lại ở màn Chế biến cũng ra hạn mới', await cho(() => p.evaluate(() => INTEM.length === 4)) && await p.evaluate(h => INTEM[3][1] === 'CU' && INTEM[3][2] === h, cu.expiresAt), await p.evaluate(() => INTEM));

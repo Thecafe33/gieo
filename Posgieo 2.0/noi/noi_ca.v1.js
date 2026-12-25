@@ -430,7 +430,7 @@
     catch (err) {
       if (err.code !== 'EXPIRY_CHANGED') throw err;
       // Máy khác vừa đổi hạn: lấy hồ sơ mới rồi đi lại từ đầu — lần kế tiếp phải đúng người duyệt.
-      x.ref = { ...x.ref, ...err.meta.doc };
+      x.ref = { ...x.ref, expiresAt: null, expiryExtensions: [], ...err.meta.doc };   // hạn lấy hẳn từ máy chủ, không lặp mãi
       toast('Máy khác vừa gia hạn ' + x.name + ' — kiểm tra lại');
       return N.giaHan(x, e, nguon, sau);
     }

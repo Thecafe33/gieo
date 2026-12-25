@@ -555,6 +555,28 @@ async function khoiTao(page, port) {
       await dongBo(q); await dongBo(q); const c = await xem(q);
       kiem('8-2 mở lại app, đồng bộ hai lần: một dòng hủy, U 0, P 145, sổ khớp', c.U === null && c.P === 145 && c.soU === 0 && c.huy.length === 1 && c.ton === 145, c);
     }
+    { const p = await hai(); await ban20(p, 'bill_81_g', 35);
+      const kq = await p.evaluate(async () => (await UnitEngine.prep.discardByLots({ id: 'tc', name: 'Trân châu', unit: 'g' }, { qty: 200, lines: [{ batchId: 'U', batchCode: 'M1', qty: 35, con: 35 }, { batchId: 'P', batchCode: 'M2', qty: 165, con: 165 }], reason: 'đổ', totalCost: 2000, ingredientBreakdown: [], weighings: {}, staffEmp: { fullName: 'Lan', id: 'l' } })));
+      await dongBo(p); const x = await xem(p), lo = await p.evaluate(async () => (await doc('prep_batches_gieogieo/U')));
+      kiem('8-1 huỷ hai lô, một lô vừa bán hết: sổ lô đó cũng về 0 / hết', kq.qty === 165 && x.U === null && x.P === null && lo.qtyRemaining === 0 && lo.status === 'used_up' && x.huy.join() === '165' && x.ton === 0, { kq, x, lo }); }
+    {
+      // 8-2: bấm huỷ lúc mất mạng tới máy bán → báo ngay, không treo màn, không khoá lô
+      const px = proxy(EMU); await px.nghe(); await hai(); const p = await may(px.port);
+      await p.evaluate(async () => { await new Promise(r => db.ref('active_units_gieogieo/tc').on('value', r)); await new Promise(r => db.ref('.info/connected').on('value', s => s.val() && r())); });
+      px.ngat(); await ngu(600);
+      const kq = await Promise.race([huyU(p, 35, 35), ngu(9000).then(() => 'treo')]);
+      px.noi(); await ngu(3000); const x = await xem(p);
+      kiem('8-2 bấm huỷ lúc mất mạng: báo lỗi ngay, không ghi, không khoá lô', kq !== 'treo' && /mất mạng/i.test(kq.loi || '') && !x.huy.length && x.U === 35 && !x.khoaU, { kq, x }); px.dong();
+    }
+    {
+      // 8-2: mạng còn nối nhưng không thông (không có hồi đáp) → hết hạn chờ thì báo, nối lại không để lô bị khoá
+      const px = proxy(EMU); await px.nghe(); await hai(); const p = await may(px.port);
+      await p.evaluate(async () => { await new Promise(r => db.ref('active_units_gieogieo/tc').on('value', r)); });
+      await ngu(500); px.chanVe = true;
+      const kq = await Promise.race([huyU(p, 35, 35), ngu(25000).then(() => 'treo')]);
+      px.ngat(); await ngu(300); px.noi(); await ngu(4000); const x = await xem(p);
+      kiem('8-2 mạng không thông: hết hạn chờ thì báo, không ghi, nối lại lô được mở', kq !== 'treo' && /mất mạng/i.test(kq.loi || '') && !x.huy.length && x.U === 35 && !x.khoaU, { kq, x }); px.dong();
+    }
     {
       // 8-3: lô hạn theo giờ thiếu giờ hết hạn
       const mai = new Date(Date.now() + 3600000).toISOString();

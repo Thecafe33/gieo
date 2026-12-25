@@ -144,12 +144,20 @@
     loadKhoScreen = function (...a) { const kq = veO.apply(this, a); if (noi) { soO(); napLo().then(soO).catch(e => console.warn('[tem gia hạn]', e)); } return kq; };
     // Nút đi theo đúng mã của dòng đang hiện: danh sách mới có thể đã lệch chỗ (máy khác dán xong, chai vừa bán hết).
     let dangVe = [];
+    const daInTem = new Map();   // lần gia hạn của tem vừa in ra, giữ qua các lượt vẽ lại danh sách
+    const khoaTem = x => x.loai + ':' + x.o.id;
     const dongCho = i => { const d = dangVe[i], x = d && chuaDan().find(v => v.loai === d.loai && v.o.id === d.o.id); if (!x) { toast('Danh sách vừa đổi — xem lại'); renderStockLabelList(); } return x; };
-    window.inTemGiaHan = async i => { const x = dongCho(i); if (x) dangVe[i].lan = (x.o.expiryExtensions || []).at(-1); if (x) toast(await N.temHan.in(x.loai, x.o) ? 'Đã gửi tem ' + sachMa(x.ma) + ' — dán xong bấm «Đã dán»' : HONG_IN); };
+    window.inTemGiaHan = async i => {
+      const x = dongCho(i); if (!x) return;
+      const lan = (x.o.expiryExtensions || []).at(-1), ok = await N.temHan.in(x.loai, x.o);
+      if (ok) daInTem.set(khoaTem(x), lan);
+      toast(ok ? 'Đã gửi tem ' + sachMa(x.ma) + ' — dán xong bấm «Đã dán»' : HONG_IN);
+    };
     window.daDanGiaHan = motLan(async i => {
       const x = dongCho(i); if (!x) return;
       // Đánh dấu đúng lần gia hạn của tem đã in / đang hiện trên dòng, không phải lần mới nhất vừa nạp về.
-      const ds = await N.temHan.daDan(x.loai, { id: x.o.id, expiryExtensions: [dangVe[i].lan] }, N.nguoiKho && N.nguoiKho());
+      const ds = await N.temHan.daDan(x.loai, { id: x.o.id, expiryExtensions: [daInTem.get(khoaTem(x)) || dangVe[i].lan] }, N.nguoiKho && N.nguoiKho());
+      daInTem.delete(khoaTem(x));
       const con = N.temHan.choDan({ expiryExtensions: ds });
       x.o.expiryExtensions = ds; if (con) x.o.expiresAt = ds.at(-1).to; else loChua = loChua.filter(b => b !== x.o);
       toast(con ? N.temHan.MOI_HON : 'Đã ghi nhận dán tem ' + sachMa(x.ma)); renderStockLabelList();

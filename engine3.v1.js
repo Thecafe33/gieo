@@ -4734,6 +4734,15 @@ function makeInventory(root,route) {
     if (kq && kq !== 'roi' && kq.rev === null) kq.rev = undefined;
     return kq;
   }
+  const HUY_CHO_MS = 15000, MAT_MANG_HUY = 'Mất mạng — chưa huỷ được lô, có mạng rồi bấm lại';
+  // Máy vừa mở / vừa có lại mạng cần một nhịp mới nối xong → chờ tối đa 4 giây rồi mới kết luận mất mạng.
+  const _rtNoi = () => new Promise(ok => {
+    const r = C.db.ref('.info/connected'); let xong = false;
+    const chot = v => { if (xong) return; xong = true; clearTimeout(hen); r.off('value', nghe); ok(v); };
+    const nghe = s => { if (s.val() !== false) chot(true); };
+    const hen = setTimeout(() => chot(false), 4000);
+    r.on('value', nghe);
+  });
   async function _huyMo(prepId, lotId, op) {
     await _huyTx(prepId, lotId, cur => {
       if (!cur || !cur.huyCho || cur.huyCho.op !== op) return cur;
@@ -4785,9 +4794,13 @@ function makeInventory(root,route) {
     // [HUỶ LÔ ĐANG BÁN] khoá lô trên máy bán, lấy số còn thật trước khi ghi (xem _huyKhoa). `bo` = từng lô sẽ ghi huỷ bao nhiêu.
     const bo = lines.map(l => ({ ...l, het: l.con !== undefined && l.qty >= l.con - 0.001 }));
     const moKhoa = () => Promise.all(bo.filter(l => l.may).map(l => _huyMo(p.id, l.batchId, txRef.id).catch(() => {})));
+    // Lô đã bán hết trong lúc chờ bấm: không ghi huỷ, nhưng bản sao trên sổ phải theo số bán trước khi lô rời máy bán.
+    const chotHet = l => _ueSyncPrepLot(p.id, l.batchId, { unitBase: l.conMay, rev: l.revMay }, l.conMay >= -0.001 ? { status: 'used_up' } : {});
     if (C.saleCore && bo.length) {
+      // Giao dịch RT lúc mất mạng không trả lời cho tới khi nối lại → hỏi trước, và có hạn chờ cho mạng «sống mà không thông».
+      if (!(await _rtNoi())) throw new Error(MAT_MANG_HUY);
       await Promise.race([saleFlush().catch(() => {}), new Promise(r => setTimeout(r, 5000))]);   // đơn máy này chưa gửi: gửi trước
-      try {
+      const khoa = (async () => {
         for (const l of bo) {
           const k = await _huyKhoa(p.id, l, txRef.id);
           if (k === 'roi') l.roi = true;
@@ -4796,16 +4809,22 @@ function makeInventory(root,route) {
           if (!l.het && l.qty > Math.max(0, k.con) + 0.001) throw new Error(`Lô ${l.batchCode} chỉ còn ${fmtPrepQty(Math.max(0, k.con))} ${p.unit || ''} (vừa bán thêm) — kiểm tra lại`);
           l.qty = k.qty; l.het = k.het; l.conMay = k.con; l.revMay = k.rev;
         }
-      } catch (e) { await moKhoa(); throw e; }
+        for (const l of bo) if (l.may && l.qty <= 0.001) await chotHet(l);
+      })();
+      let hen;
+      try {
+        await Promise.race([khoa, new Promise((_, no) => { hen = setTimeout(() => no(Object.assign(new Error(MAT_MANG_HUY), { quaHan: true })), HUY_CHO_MS); })]);
+      } catch (e) {
+        // Quá hạn: lượt khoá còn treo trong SDK → mở khi nó xong; lần bấm lại dùng mã lượt mới.
+        if (e.quaHan) { _wstDo.delete(luot); khoa.then(moKhoa, moKhoa).catch(() => {}); } else await moKhoa();
+        throw e;
+      } finally { clearTimeout(hen); }
     }
     const xin = lines.reduce((t, l) => t + l.qty, 0), thuc = bo.reduce((t, l) => t + l.qty, 0);
     const qtyGhi = lines.length ? round2(qty - xin + thuc) : qty, tiLe = qty > 0 ? qtyGhi / qty : 0;
     const tiLeHoa = x => (tiLe === 1 || !x ? x : { ...x, ...(isFinite(x.qty) ? { qty: x.qty * tiLe } : {}), ...(isFinite(x.cost) ? { cost: x.cost * tiLe } : {}) });
     if (lines.length && qtyGhi <= 0.001) {                       // đã bán hết sạch trong lúc chờ bấm: không có gì để ghi huỷ
-      for (const l of bo.filter(x => x.may)) {
-        await _ueSyncPrepLot(p.id, l.batchId, { unitBase: l.conMay, rev: l.revMay }, l.conMay >= -0.001 ? { status: 'used_up' } : {});
-        await _huyApDung(p.id, l.batchId, txRef.id);
-      }
+      for (const l of bo.filter(x => x.may)) await _huyApDung(p.id, l.batchId, txRef.id);
       _wstDo.delete(luot);
       await _ueRecomputeCurrentStock(p.id, 'prep_batches_gieogieo').catch(() => {});
       return { qty: 0 };

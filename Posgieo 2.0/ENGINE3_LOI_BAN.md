@@ -133,3 +133,9 @@ Kiểm: `tests/engine3_hang_doi.test.js`, `tests/engine3_du_bao.test.js`, `tools
 6. **Cảnh báo tự nhận bàn giao:** ghi cùng một lượt với phiếu giao và trạng thái ngày.
 7. **Quét ở cổng nấu:** mỗi lần quét tra mã một lần.
 
+### Tự soát lại 7 mục (đêm 25/12) — sửa thêm 3 chỗ
+- **Huỷ nhiều lô, một lô vừa bán hết**: lô đó rời máy bán nhưng sổ vẫn ghi còn (tồn ảo). Giờ chốt sổ lô ấy theo số bán trước khi ghi huỷ.
+- **Bấm huỷ lúc mất mạng**: màn treo (lỗi do bản sửa khoá lô). Giờ chờ nối tối đa 4 giây rồi báo; mạng nối mà không thông thì sau 15 giây báo, lô tự mở khoá khi nối lại.
+- **In tem A, có lần gia hạn B, rồi mới «Đã dán»** ở Tem kho: từng đánh dấu B. Giờ nhớ lần gia hạn của tem vừa in.
+- Kiểm: `tools/loi_ghi/engine3_thu.js` (83), `tools/noi_kho/e2e_noi_han.js`.
+
