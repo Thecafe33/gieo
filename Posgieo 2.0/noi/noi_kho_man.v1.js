@@ -221,25 +221,7 @@
     currentSignerPOS = () => { const e = N.nguoiKho && N.nguoiKho(); if (!e) return null; nguoiHien = e.id; return { id: e.id, fullName: escHtmlPos(e.fullName) }; };
     const nguoi = async o => (await resolveStaffPinAndCheckin(o)) || null;
 
-    submitOpenContainer = motLan(async (id, override) => {
-      const lyDo = byId('openOverrideReason')?.value.trim();
-      if (override && !lyDo) return toast('Nhập lý do mở thêm hộp');
-      const who = await nguoi('openCtStaff');
-      if (!who) return;
-      const kq = await N.moMa(id, { ...who }, override ? { lyDo } : {});
-      if (kq !== 'ok') return toast(kq === 'taken' ? 'Mã này đã được mở ở máy khác' : 'Không tìm thấy mã này');
-      _refreshStockUseListIfActive();
-      openOpenLabelPrintSheet({ ...carton(id), status: 'open', openPending: true });
-    });
-    submitFinishContainer = motLan(async (id, daQuet) => {
-      const xacNhan = byId('finishPositiveWasteAck');
-      if (xacNhan && !xacNhan.checked) return toast('Xác nhận lượng còn lại');
-      const who = await nguoi('finishCtStaff');
-      if (!who) return;
-      const lyDo = daQuet ? 'scanned' : (document.querySelector('[name=finishReason]:checked')?.value || 'khong_ro');
-      await N.baoHet(id, who, lyDo, daQuet);
-      closeStockScanSheet(); _refreshStockUseListIfActive(); toast('Đã báo hết');
-    });
+    // Mở mã / báo hết: dùng đúng submitOpenContainer, submitFinishContainer của POS đang chạy (pos_kho_goc) — không viết lại ở đây.
     submitKhoTx = motLan(async () => {
       const c = khoTxState.scannedContainer;
       if (!c) return toast('Quét mã trước');

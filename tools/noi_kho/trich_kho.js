@@ -15,7 +15,10 @@ const DE = [                                      // hàm vỏ đang làm giả 
   'openWasteScreen', '_submitNoTemWasteImpl', 'renderScannedWasteForm', 'openRefillScreen', 'refillRulesSnapPOS',
   'getPrimaryRefillRulePOS', '_submitRefillLineImpl', '_doSubmitStockCount', 'ensurePrepVesselsPOS', 'posDateKey',
   // hàm engine3 gọi ngược về app (appFns)
-  'prepReconClassifyUsage', 'prepReconExtraNeedsReview'];
+  'prepReconClassifyUsage', 'prepReconExtraNeedsReview',
+  // mở mã / báo hết / quét tem — vỏ đang làm giả: thiếu chặn mã trùng, chặn mở mã của nguyên liệu đang chờ cân cho mẻ,
+  // và «mở mã tiếp theo» giữa mẻ (báo hết mã cũ, ghi mã mới vào mẻ) chỉ có trong bản thật
+  'submitOpenContainer', 'submitFinishContainer', 'chanMaTrung', 'posScanErrorText', 'prepReconStockBatch'];
 // Vỏ lo (giao diện, người ký, hộp thoại) hoặc lớp nối gán riêng — không kéo bản thật vào.
 const BO = ['toast', 'showScreen', 'showLoading', 'db', 'fstore', 'firebase', 'UnitEngine', 'vnDate', 'escHtmlPos', 'signer',
   'resolveStaffPinAndCheckin', 'currentSignerPOS', 'openWeighPad', 'posConfirm', 'byId', 'getActiveMenu', 'TOPPINGS',

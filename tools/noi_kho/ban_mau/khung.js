@@ -3,7 +3,10 @@
   'use strict';
   const M = window.FB_MAU, QL = window.MAU_APP === 'ql';      // QL: đang chạy Quản lý, không phải quầy
   if (M.moi) {
-    const d = window.MAU_DU_LIEU(); M.gieo(d.rt, d.fs);
+    // Tệp dữ liệu quán (đóng gói riêng, hoặc vừa chọn trong bảng «Bản thử») thì dựng từ tệp, không thì bộ mẫu.
+    const chu = localStorage.getItem('gieo_mau_tep'), tep = window.MAU_TEP || (chu ? JSON.parse(chu) : null);
+    const d = tep ? window.MAU_TU_TEP(tep) : window.MAU_DU_LIEU(); M.gieo(d.rt, d.fs);
+    localStorage.removeItem('gieo_mau_tep');
     localStorage.setItem('gieo_store_v1', JSON.stringify({ storeId: 'gg01', code: 'GIEO01', name: 'Quán mẫu' }));
     localStorage.setItem('pos_printer_layout_cache', JSON.stringify(d.rt.printer_layout_gieogieo)); localStorage.setItem('pos_tem_last_ip', '192.168.1.50');
   }
@@ -82,11 +85,21 @@
     nen.innerHTML = `<div id="mau-hop"><h3>Bản thử, dữ liệu mẫu</h3><div>Không nối Firebase thật. Mọi thứ chỉ nằm trong máy này${window.MAU_TAM ? ', đóng trang là mất' : ''}.</div>
       ${QL ? '' : `<table><tr><td>Mã PIN nhân viên</td><td>Lan 1111<br>Minh 2222<br>Hà 3333</td></tr><tr><td>Mã quản lý</td><td>3337</td></tr><tr><td>Khách có sẵn</td><td>0911111111 (5 tem)<br>0922222222 (2 tem)<br>0933333333 (1 ly miễn phí)</td></tr><tr><td>Mã cửa hàng</td><td>GIEO01</td></tr></table>`}${window.MAU_SANG ? `<button type="button" data-v="sang" class="chinh">${QL ? 'Sang Quầy bán' : 'Sang Quản lý'}</button>` : ''}
       ${QL ? '' : '<button type="button" data-v="ck" class="chinh">Giả ngân hàng báo có tiền</button><button type="button" data-v="giay">Xem giấy vừa in</button><div id="mau-giay"></div><button type="button" data-v="mayin"></button>'}<button type="button" data-v="gio">Tua thêm 4 giờ</button><button type="button" data-v="mai">Sang 7:30 sáng mai</button>
+      <button type="button" data-v="tep">Nạp dữ liệu quán (tệp .json)</button><input type="file" id="mau-tep" accept=".json,application/json" hidden>
       <button type="button" data-v="lai" class="do">Xoá hết, làm lại từ đầu</button><button type="button" data-v="dong">Đóng</button></div>`;
     document.body.append(nut, nen);
     let hoi = false;
     const veMay = () => { nen.querySelector('[data-v=mayin]').textContent = May.bat ? 'Giả máy in bị tắt' : 'Bật lại máy in giả'; };
     const lai = nen.querySelector('[data-v=lai]');
+    // Chọn tệp → dựng thử ngay (tệp sai thì báo, giữ dữ liệu đang có) → xoá dữ liệu thử cũ, nạp lại từ tệp.
+    const $tep = nen.querySelector('#mau-tep');
+    $tep.onchange = async () => {
+      const f = $tep.files[0], nut = nen.querySelector('[data-v=tep]'); $tep.value = '';
+      if (!f) return;
+      nut.textContent = 'Đang đọc tệp…';
+      try { const chu = await f.text(); window.MAU_TU_TEP(JSON.parse(chu)); M.thayTep(chu); }
+      catch (e) { nut.textContent = 'Không nạp được: ' + (e instanceof SyntaxError ? 'tệp hỏng' : e.message); }
+    };
     nut.onclick = () => { hoi = false; lai.textContent = 'Xoá hết, làm lại từ đầu'; if (!QL) { nen.querySelector('[data-v=ck]').disabled = !(typeof CK !== 'undefined' && CK && CK.ma); veMay(); $('mau-giay').textContent = ''; } nen.hidden = false; };
     nen.onclick = async e => {
       const v = e.target === nen ? 'dong' : e.target.dataset.v;
@@ -97,6 +110,7 @@
       if (v === 'giay') { const g = $('mau-giay'); g.textContent = May.giay.length ? '' : 'Chưa in gì từ lúc mở trang.'; May.giay.forEach(t => { const d = document.createElement('div'); d.textContent = t.loai + ' · ' + hm(t.luc); g.append(d); if (t.url) g.append(Object.assign(new Image(), { src: t.url })); }); }
       if (v === 'gio') M.toiGio(Date.now() + 4 * 3600000);
       if (v === 'mai') { const n = new Date(Date.now() + 7 * 3600000); M.toiGio(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1, 0, 30)); }
+      if (v === 'tep') $tep.click();
       if (v === 'lai') { if (hoi) M.lamLai(); else { hoi = true; lai.textContent = 'Bấm lần nữa để xoá'; } }
     };
   });

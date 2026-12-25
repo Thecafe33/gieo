@@ -169,9 +169,16 @@ const DU_LIEU = () => ({
   const so = (await tat('stock_transactions_gieogieo')).find(t => t.itemId === 'tea' && t.type === 'ADJUSTMENT');
   kiem('lệch nhỏ không cần lý do nhưng vẫn vào sổ cho Quản lý xem', !!so && so.qty === -40 && so.needsReview === true && so.weighedBefore === 260 && so.responsibleEmployeeId === 'e1', so);
 
+  // ── «Trà» đang chờ cân cho mẻ: tab Kho không báo hết được (luật POS đang chạy) ──
+  await p.evaluate(() => { __toast.length = 0; });
+  await kho.evaluate(() => openConfirmFinishSheet(carton('A'), true)); await ngu(700);
+  const chan = await p.evaluate(() => __toast.join(' | '));
+  kiem('nguyên liệu đang chờ cân: báo hết ở tab Kho bị chặn', /đang chờ cân cho mẻ/.test(chan) && await kho.evaluate(() => !document.getElementById('finishPositiveWasteAck')), chan);
+
   // ── Báo hết: mã còn trên sổ thì hỏi, không nói còn bao nhiêu ──
-  await st('stock_containers_gieogieo', 'B', { itemId: 'tea', itemName: 'Trà', code: 'STB', status: 'open', baseQty: 777, unitBase: 777, unit: 'g', labelPrinted: true, receivedAt: '2026-12-20T00:00:00Z', openedAt: '2026-12-22T01:00:00Z', openShelfLifeHours: 24000 });
-  await rest('PUT', 'active_units_gieogieo/tea/B', { code: 'STB', unitBase: 777, openedAt: Date.now(), capacity: 777, unit: 'g', chgBase: 777, rev: 1 });
+  await st('inventory_items_gieogieo', 'coco', { name: 'Cốt dừa', unit: 'g', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 777, packagingUnits: [{ name: 'hộp', baseQty: 1000 }], countUnitName: 'hộp' });
+  await st('stock_containers_gieogieo', 'B', { itemId: 'coco', itemName: 'Cốt dừa', code: 'STB', status: 'open', baseQty: 777, unitBase: 777, unit: 'g', labelPrinted: true, receivedAt: '2026-12-20T00:00:00Z', openedAt: '2026-12-22T01:00:00Z', openShelfLifeHours: 24000 });
+  await rest('PUT', 'active_units_gieogieo/coco/B', { code: 'STB', unitBase: 777, openedAt: Date.now(), capacity: 777, unit: 'g', chgBase: 777, rev: 1 });
   await cho(() => kho.evaluate(() => !!carton('B')));
   await kho.evaluate(() => openConfirmFinishSheet(carton('B'), true)); await ngu(700);
   const bh = await kho.evaluate(() => document.getElementById('finishPositiveWasteAck').closest('.wal-section').innerText);

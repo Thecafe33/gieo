@@ -110,6 +110,8 @@
 
   // ── Nguyên liệu ─────────────────────────────────────────────────────────
   const quyCach = m => { const p = (m.packagingUnits || []).find(x => x.name === m.countUnitName && Number(x.baseQty) > 1); return p ? { name: p.name, f: Number(p.baseQty) } : null; };
+  // «Cái rời» — đúng luật UnitEngine.classify.isAtomic: POS bắt quét tem khi nấu / dùng.
+  const caiRoi = m => m.stockManaged !== false && m.trackingMode === 'unit' && String(m.unit || '').trim().toLowerCase() === 'cái' && !quyCach(m);
   function theNl(m) {
     const qc = quyCach(m), ton = Number(m.currentStock) || 0, min = Number(m.minStock) || 0, a = am(m), th = duoi(m), tat = m.active === false;
     const gia = Number(m.costPerUnit) || 0;
@@ -118,7 +120,7 @@
       thanh: min ? `<div class="oc-thanh"><i style="width:${Math.max(0, Math.min(100, ton / min * 50))}%"></i><s></s></div>` : '',
       nhan: [a ? ['Tồn ÂM', 'do-n'] : th ? ['Sắp hết', 'vang'] : null, tat ? ['Ngừng sử dụng', 'vang'] : null,
         m.trackingMode === 'unit' ? ['Tem từng gói'] : m.trackingMode === 'batch' ? ['Tem theo lô'] : null,
-        m.printOpenLabel ? ['In tem mở'] : null, m.prepWholePack ? ['Nấu nguyên gói'] : null, m.staffCounts === false ? ['NV không kiểm kê'] : null,
+        m.printOpenLabel ? ['In tem mở'] : null, m.prepWholePack ? ['Nấu nguyên gói'] : null, caiRoi(m) ? ['Cái rời · quét khi nấu'] : null, m.staffCounts === false ? ['NV không kiểm kê'] : null,
         (m.vesselIds || []).length ? ['Cân được'] : null],
       meta: `Ngưỡng ${so(min)} ${esc(m.unit)}`, bam: `temCua(${q(m.id)})`,
       nut: nutN('Sửa tồn', `ghi(()=>suaTon(${q(m.id)}))`, a || th) + nutSua(`ghi(()=>moNl(${q(m.id)}))`) + nutGio(`lichSuNl(${q(m.id)})`) + nutThem3(`ghi(()=>them3(${q(m.id)}))`) });

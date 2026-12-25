@@ -315,6 +315,8 @@
     firebase, doiGio, moi: S.moi === true,
     gieo: (rt, fs) => { S.rt = sach(chep(rt)) || {}; S.fs = chep(fs); S.moi = false; luuNgay(); },
     lamLai: () => { xoa = true; clearTimeout(henLuu); const n = []; for (let i = 0; i < ls.length; i++) n.push(ls.key(i)); n.forEach(k => ls.removeItem(k)); giuTen(); taiLai(); },
+    // Nạp bộ dữ liệu khác: bỏ hết dữ liệu thử đang có (giữ app đang chọn), để tệp lại cho lần mở sau dựng.
+    thayTep: chu => { xoa = true; clearTimeout(henLuu); const n = []; for (let i = 0; i < ls.length; i++) n.push(ls.key(i)); n.filter(k => k !== 'gieo_mau_app').forEach(k => ls.removeItem(k)); ls.setItem('gieo_mau_tep', chu); giuTen(); taiLai(); },
     toiGio: ms => { S.lech += ms - root.Date.now(); luuNgay(); taiLai(); },
     // Hộp chờ của lõi bán: thay IndexedDB để cùng sống, cùng xoá với dữ liệu mẫu.
     hopCho: { put: async e => { S.hop = { ...S.hop, [e.id]: chep(e) }; luu(); }, del: async id => { const h = { ...S.hop }; delete h[id]; S.hop = h; luu(); }, all: async () => Object.values(S.hop).map(chep) },

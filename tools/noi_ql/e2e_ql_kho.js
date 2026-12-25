@@ -84,6 +84,14 @@ const web = http.createServer((q, r) => {
   kiem('giữ quy cách khác, tỉ trọng, mẫu bì, hạn sau mở', m.packagingUnits.some(x => x.name === 'thùng') && m.densityGPerMl === 1.03 && m.originalPackId === 'bi1' && m.openShelfLifeHours === 48 && m.currentStock === 2000, m);
   kiem('mốc giá đổi ghi 30 → 33', (await moi('price_history_gieogieo')).some(x => x.itemId === 'milk' && x.price === 33 && x.oldPrice === 30), await moi('price_history_gieogieo'));
 
+  // ── KIT «1 Gói = 1 cái»: mở ra lưu lại không được mất quy cách ──
+  await p.evaluate(async () => { await NoiQL.st.collection('inventory_items_gieogieo').doc('kit').set({ name: 'KIT thử', unit: 'cái', trackingMode: 'unit', stockManaged: true, active: true, currentStock: 5, minStock: 0, costPerUnit: 2640, countUnitName: '', packagingUnits: [{ name: 'Gói', baseQty: 1 }] }); });
+  await cho(async () => (await chu()).includes('KIT thử'));
+  await the('KIT thử', 'Sửa'); await ngu(300); await p.click('#nl-luu');
+  await cho(async () => (await doc('inventory_items_gieogieo', 'kit')).staffCounts === true);
+  const k = await doc('inventory_items_gieogieo', 'kit');
+  kiem('quy cách «1 Gói = 1 cái» còn nguyên sau khi lưu', JSON.stringify(k.packagingUnits) === JSON.stringify([{ name: 'Gói', baseQty: 1 }]) && k.countUnitName === '' && k.costPerUnit === 2640, k);
+
   // ── bán thành phẩm ──
   await p.evaluate(() => { dmTab = 'btp'; ve(); moBtp(); }); await ngu(300);
   await p.fill('#btp-name', 'Kem sữa');

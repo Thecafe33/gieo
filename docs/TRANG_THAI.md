@@ -1,3 +1,13 @@
+# 25/12 — Quầy mới: soát luật «nguyên liệu nguyên» (chủ dự án yêu cầu), sửa 3 lỗi — CHƯA deploy
+- Đúng như app cũ (đã thử): «cái rời» và «nấu dùng nguyên gói» phải quét tem mới bắt đầu nấu; quét đủ thì mã chuyển «hết»; huỷ mẻ trả lại «còn nguyên»; gói đã mở / sai món / quét trùng đều từ chối.
+- Sửa: (1) «Mở mã tiếp theo» giữa mẻ không báo hết mã cũ, không đưa mã mới vào mẻ; (2) tab Kho vẫn mở được mã mới của nguyên liệu đang chờ cân cho mẻ; (3) hai phần cùng một mã không bị chặn. Gốc: các hàm này ở vỏ là bản giả / viết lại → nay lấy nguyên văn POS (`tools/noi_kho/trich_kho.js`, danh sách `DE`). Đừng viết lại chúng trong lớp nối.
+- Kèm theo: quầy mới chỉ hỏi in «tem mở» khi nguyên liệu bật «In tem khi mở» (trước hỏi mọi mã); Quản lý mới ghi rõ ở form / thẻ món nào bắt quét.
+- Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_nguyen.js` (dữ liệu bịa).
+
+# 25/12 — Bản bấm thử nạp được dữ liệu quán — CHƯA deploy
+- Nút «Bản thử» ▸ «Nạp dữ liệu quán (tệp .json)» (tệp từ `trich_du_lieu.html`). Bản mở sẵn dữ liệu: `node tools/noi_kho/ban_mau/dong_goi.js --tep=<tệp> --ra=<thư mục ngoài kho mã>`. **Tệp thật và bản dựng riêng không đưa vào git** (kho đang công khai). Hệ thật không cần nạp: quầy / Quản lý mới đọc đúng dữ liệu app cũ.
+- Sửa: Quản lý mới lưu nguyên liệu làm mất quy cách «1 Gói = 1 cái» (các KIT). Kiểm: `e2e_ban_mau_tep.js`, `tools/noi_ql/e2e_ql_kho.js`.
+
 # 25/12 — Trang trích dữ liệu dùng lại (chủ dự án yêu cầu) — CHƯA deploy
 - `trich_du_lieu.html` (gốc repo, trang độc lập, chỉ đọc): menu, công thức, nguyên liệu, dụng cụ đựng, bao bì gốc + cân nặng bì + ảnh, bao bì theo ly → tải 1 file JSON; báo chỗ còn thiếu (chưa cân, chưa công thức…).
 - Đang chờ: chủ dự án deploy Hosting, mở bằng Chrome, gửi lại file. Kiểm: `tools/trich_du_lieu/e2e_trich.js` (25).

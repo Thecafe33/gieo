@@ -166,6 +166,9 @@
   function ve_() {
     const h = $('o-pp').firstElementChild, cuon = $('o-pp').classList.contains('an') ? 0 : h.scrollTop;   // vẽ lại không nhảy về đầu
     const u = `<span data-u>${esc(ten(nl.dem))}</span>`, tem = nl.kho && nl.theo !== 'none', can = nl.kho && canDuoc();
+    // Nguyên liệu nguyên (cùng luật engine): «cái rời» tự suy ra từ đơn vị + cách dán tem; «nguyên hộp» là công tắc bên dưới.
+    const nguyen = tem && nl.theo === 'unit' && String(nl.unit).toLowerCase() === 'cái' && !(tong(nl.dem) > 1) ? `Cái rời: nấu phải quét tem ngay từ đầu, mở dùng cũng phải quét. Quét xong là mã hết (huỷ mẻ thì trả lại).`
+      : tem && tong(nl.dem) > 1 && nl.nguyen ? `Khi nấu phải quét ${u} còn nguyên mới bắt đầu được; mã chuyển hết, không cân. Số mẻ phải ra tròn ${u}.` : '';
     const gat_ = (t, k, p = '', nhan = t) => hang(t, p, gat(!!nl[k], `batNl('${k}')`, nhan));
     const o = (k, v, them = '') => `<input id="nl-${k}" value="${esc(v)}" oninput="datNl('${k}',this.value)" ${them}>`;
     const dvDs = nl.id && !STOCK_UNITS.includes(nl.unit) ? [nl.unit, ...STOCK_UNITS] : STOCK_UNITS;
@@ -186,6 +189,7 @@
     ${!nl.kho ? '<div class="goi">Đang tắt: không tem, không đếm, không cân, không cảnh báo (nước lọc, đá tự làm).</div>' : `
       <div class="truong"><span>Dán tem thế nào</span><div class="chon3">${theo('unit', `Mỗi ${u} một tem`, nl.baoBi)}${theo('batch', 'Một tem cho cả lô')}${theo('none', 'Không dán tem')}</div></div>
       ${tem ? `<div class="con">${truong(`Mở ${u} ra thì dùng được (giờ, 0 = không hạn)`, o('han', nl.han, 'type="number" inputmode="numeric"'))}${gat_(`In tem mới khi mở ${u}`, 'inTem', '', 'In tem khi mở')}${tong(nl.dem) > 1 ? gat_(`Nấu thì dùng nguyên ${u}`, 'nguyen', '', 'Nấu dùng nguyên quy cách') : ''}</div>` : ''}
+      ${nguyen ? `<div class="nhac" id="nl-nguyen" style="margin:8px 0 0;border-radius:16px"><span>${nguyen}</span></div>` : ''}
       <div style="display:grid;gap:8px;margin-top:10px">
         <div class="cau" style="margin:0">Báo sắp hết khi còn dưới ${oSo('nl-min', nl.min, "datNl('min',this.value)")} ${u} <span style="color:var(--mo)" id="nl-minqd">= ${f(nl.minBase, 3)} ${esc(nl.unit)}</span></div>
         ${gat_('Nhân viên kiểm kê món này', 'nv')}
@@ -212,11 +216,11 @@
     if (nl.tuNgay > dkey(vnDate())) return toast('Ngày áp dụng giá không được ở tương lai');
     const cu = nl.id ? item(nl.id) : null;
     const goi = nl.cap.map((c, i) => ({ ...(c.goc || {}), name: c.ten.trim(), baseQty: tong(i) }));
-    // Quy cách nhập giá đứng đầu danh sách (mở lại form thì ô giá nằm đúng chỗ cũ); quy cách = 1 đơn vị pha chế không cần ghi.
-    const packagingUnits = (nl.mua >= 0 ? [goi[nl.mua], ...goi.filter((_, i) => i !== nl.mua)] : goi).filter(p => p.baseQty !== 1);
+    // Quy cách nhập giá đứng đầu danh sách (mở lại form thì ô giá nằm đúng chỗ cũ). Quy cách = 1 đơn vị pha chế vẫn ghi như app cũ: «1 Gói = 1 cái» là tên cái tem của KIT.
+    const packagingUnits = nl.mua >= 0 ? [goi[nl.mua], ...goi.filter((_, i) => i !== nl.mua)] : goi;
     const cpu = nl.cpu, quanKho = nl.kho;
     const trackingMode = !quanKho ? 'none' : nl.baoBi && nl.theo === 'unit' ? 'batch' : nl.theo, tem = trackingMode !== 'none';
-    const demQc = quanKho && nl.dem >= 0 && goi[nl.dem] && goi[nl.dem].baseQty !== 1 ? goi[nl.dem] : null;
+    const demQc = quanKho && nl.dem >= 0 && goi[nl.dem] ? goi[nl.dem] : null;
     const can = quanKho && canDuoc(), dcCo = N.du.vessels.length ? nl.dc.filter(id => N.du.vessels.some(v => v.id === id)) : nl.dc;
     const du = { name, minStock: nl.minBase, costPerUnit: cpu, packagingUnits, staffCounts: nl.nv, nhomDeNham: nhomDeNhamNorm(nl.nhom),
       isPackagingMaterial: nl.baoBi, stockManaged: quanKho,

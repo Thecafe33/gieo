@@ -659,6 +659,8 @@ function computeAtomicRequirementsForPrep(p, ratio) {
     });
 }
 // ── js/posgieo/pos_prep.v2.js
+var PREP_RECON_LOCK_COLL = 'prep_ingredient_locks_gieogieo';
+// ── js/posgieo/pos_prep.v2.js
 var prepReconGate = null;
 // ── js/posgieo/pos_prep.v2.js
 function prepFlowError(msg, kind) { const e = new Error(msg); e.kind = kind; return e; }
@@ -2702,6 +2704,14 @@ async function _submitPrepWasteImpl() {
     toast('❌ Lỗi: ' + (err.code || err.message || err));
   }
 }
+// ── js/posgieo/pos_print_ui.v1.js
+function posScanErrorText(err) {
+  if (err === 'no-scanner') return 'Máy này không quét được — cần mở bằng app của quán (bản mới).';
+  if (err === 'cancelled')  return 'Đã huỷ quét.';
+  if (err === 'timeout')    return 'Máy quét không phản hồi — thử lại hoặc chọn mã bằng tay.';
+  if (err === 'busy')       return 'Đang có một lượt quét khác.';
+  return err || 'Không quét được.';
+}
 // ── js/posgieo/pos_receive.v2.js
 async function poReceiveUploadPhotos(recordId) {
   if (!storageRef || !poReceiveState.photoFiles.length) return [];
@@ -3083,7 +3093,160 @@ function posDateKey(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 // ── js/posgieo/pos_stock_units.v1.js
+function chanMaTrung(c) {
+  if (!c || !c._trungMa) return false;
+  toastAutoReport('⛔ Mã ' + c.code + ' đang trùng trên ' + c.soChai + ' phần — chọn tay đúng thứ đang cầm', 'Mã tem bị trùng — cần cấp lại mã', { ref: c.code || '', itemName: c.itemName || '' });
+  return true;
+}
+// ── js/posgieo/pos_stock_units.v1.js
 var prepReconOpeningContext = null;
+// ── js/posgieo/pos_stock_units.v1.js
+async function prepReconStockBatch(itemId) {
+  const lock=await fstore.collection(PREP_RECON_LOCK_COLL).doc(itemId).get();
+  if(!lock.exists)return null;
+  const batchId=lock.data().batchId;
+  const batch=await fstore.collection('prep_batches_gieogieo').doc(batchId).get();
+  const row=batch.data()?.reconcileInputs?.[itemId];
+  if(!batch.exists||batch.data().status!=='cooking'||!row||row.status!=='pending')
+    throw new Error('Nguyên liệu đang khóa để đối chiếu — mở mẻ đang nấu để tiếp tục');
+  return batchId;
+}
+// ── js/posgieo/pos_stock_units.v1.js
+async function submitOpenContainer(id, isOverride) {
+  if (_posSubmitBusy) { toast('⏳ Đang xử lý...'); return; }
+  _posSubmitBusy = true;
+  try {
+    let overrideReason = '';
+    if (isOverride) {
+      const reasonEl = document.getElementById('openOverrideReason');
+      overrideReason = (reasonEl && reasonEl.value.trim()) || '';
+      if (!overrideReason) { toast('⚠️ Cần ghi rõ lý do mới mở được bao thứ 2'); return; }
+    }
+    // [Khoá NL đang chờ cân] NL của mẻ đang nấu chưa cân xong: mở mã mới CHỈ làm từ màn Đối chiếu NL của mẻ
+    // (có prepReconOpeningContext) — kiểm ngay từ đầu, trước khi bắt nhập PIN.
+    {
+      const pre = await fstore.collection(STOCK_CONTAINERS_COLL).doc(id).get();
+      if (pre.exists) {
+        const lk = await fstore.collection('prep_ingredient_locks_gieogieo').doc(pre.data().itemId).get();
+        if (lk.exists && !(prepReconOpeningContext && prepReconOpeningContext.itemId === pre.data().itemId)) {
+          toast('⛔ Nguyên liệu này đang chờ cân cho mẻ chế biến — mở mã mới ở màn "Đối chiếu NL" của mẻ (Chế biến ▸ mẻ đang nấu), không mở ở tab Kho.'); closeStockScanSheet(); return;
+        }
+      }
+    }
+    const staffEmp = await resolveStaffPinAndCheckin('openCtStaff');
+    if (!staffEmp) return;
+    const ref = fstore.collection(STOCK_CONTAINERS_COLL).doc(id);
+    const doc = await ref.get();
+    if (!doc.exists) { toast('❌ Không tìm thấy mã này'); return; }
+    const c = doc.data();
+    const lockDoc=await fstore.collection('prep_ingredient_locks_gieogieo').doc(c.itemId).get();
+    if(prepReconOpeningContext && prepReconOpeningContext.itemId===c.itemId){
+      const batchDoc=await fstore.collection('prep_batches_gieogieo').doc(prepReconOpeningContext.batchId).get();
+      const batch=batchDoc.data(),row=batch&&batch.reconcileInputs&&batch.reconcileInputs[c.itemId];
+      if(!batchDoc.exists||batch.status!=='cooking'||!row||row.status!=='pending'
+          ||!lockDoc.exists||lockDoc.data().batchId!==prepReconOpeningContext.batchId)
+        throw new Error('Mẻ đã chốt hoặc không còn giữ khóa nguyên liệu — tải lại mẻ trước khi mở mã');
+    }
+    const activePrepBatch=lockDoc.exists ? await prepReconStockBatch(c.itemId) : null;
+    if(lockDoc.exists && !activePrepBatch){toast('⚠️ NL đang chờ đối chiếu — mở lại mẻ');return;}
+    // Đọc lại trạng thái ngay trước khi ghi: hai máy cùng quét một chai thì máy sau phải
+    // biết chai đã được mở rồi, chứ không ghi đè ngày mở của máy trước.
+    if (c.status !== 'sealed') { toast('ℹ️ ' + (c.code || '') + ' không còn nguyên seal'); closeStockScanSheet(); _refreshStockUseListIfActive(); return; }
+    if(prepReconOpeningContext?.exhaustedId && activePrepBatch===prepReconOpeningContext.batchId){
+      const oldRef=fstore.collection(STOCK_CONTAINERS_COLL).doc(prepReconOpeningContext.exhaustedId);
+      const oldDoc=await oldRef.get(),old=oldDoc.data();
+      if(!oldDoc.exists||old.itemId!==c.itemId)throw new Error('Không tìm thấy mã cũ cần báo hết');
+      if(old.status==='open')await UnitEngine.lifecycle.finish(oldRef.id,old,staffEmp,'prep_reconcile',false,
+        oldRef,activePrepBatch,true);
+      else if(old.status!=='finished'||old.prepReconPendingBatchId!==activePrepBatch)
+        throw new Error('Mã cũ đã đổi trạng thái — mở lại đối chiếu mẻ');
+    }
+
+    // [MỚI] Chốt chặn thật của khoá "1 nguyên liệu = 1 bao đang mở" — đọc tươi ngay trước
+    // khi ghi (khác với gợi ý hiển thị ở openConfirmOpenSheet() dựa vào cache). Bỏ qua nếu
+    // đã có lý do override hợp lệ ở trên. Lỗi đọc (mất mạng...) thì cho qua, không chặn bán
+    // hàng/vận hành vì lỗi hạ tầng.
+    if (!isOverride) {
+      let dangMoKhac = null;
+      try {
+        dangMoKhac = await fstore.collection(STOCK_CONTAINERS_COLL)
+          .where('itemId', '==', c.itemId).where('status', '==', 'open').get();
+      } catch (err) { console.warn('[khoá 1 bao mở] không kiểm tra được, cho qua', err); }
+      let blockingDocs = (dangMoKhac && !dangMoKhac.empty) ? dangMoKhac.docs : [];
+      // [UNIT ENGINE v2] Bao đã CẠN (unitBase<=0, đang chờ carry-forward hấp thụ nợ khi mở
+      // bao mới) không phải "2 bao cùng mở thật" — đó chính xác là luồng bình thường của
+      // engine mới (hết mà chưa kịp quét báo hết thì mở luôn bao kế tiếp). Đọc RT (nguồn thật
+      // của phần đang mở) để lọc đúng những bao THẬT SỰ còn hàng ra khỏi khoá này.
+      if (blockingDocs.length) {
+        try {
+          const liveSnap = await UnitEngine.units.ref(c.itemId).once('value');
+          const live = liveSnap.val() || {};
+          blockingDocs = blockingDocs.filter(d => {
+            const base = (live[d.id] && typeof live[d.id].unitBase === 'number')
+              ? live[d.id].unitBase : Number(d.data().unitBase);
+            return !(isFinite(base) && base <= 0); // base<=0 → đã cạn, không chặn
+          });
+        } catch (err) { console.warn('[UnitEngine] không đọc được RT để lọc khoá mở bao, dùng nguyên danh sách', err); }
+      }
+      if (blockingDocs.length) {
+        const otherCodes = blockingDocs.map(d => d.data().code || '—').join(', ');
+        toast('⛔ ' + (c.itemName || 'Nguyên liệu này') + ' đang có bao mở: ' + otherCodes + ' — báo hết bao đó trước, hoặc quét lại và chọn "Vẫn mở" kèm lý do');
+        closeStockScanSheet();
+        _refreshStockUseListIfActive();
+        return;
+      }
+    }
+
+    // [RACE FIX] Trước đây get() rồi update() RIÊNG — 2 máy cùng quét 1 mã lúc còn 'sealed'
+    // đều đọc thấy 'sealed' và CẢ HAI đều ghi 'open' thành công, rồi cả hai đều gọi
+    // unitEngineOnOpen() cho CÙNG containerId (unitEngineOnOpen đã tự vá thành idempotent ở
+    // trên, không còn mất số nếu bị gọi 2 lần — nhưng bản thân việc claim sealed→open vẫn nên
+    // atomic để đúng ngữ nghĩa). Gộp đọc+kiểm tra+ghi vào 1 transaction Firestore: chỉ đúng 1
+    // máy "thắng" claim này, máy còn lại thấy status không còn 'sealed' ngay trong transaction
+    // và tự dừng sạch, không ghi gì cả.
+    const nowISO = vnDate().toISOString();
+    // [TEM MỞ] Nguyên liệu dùng thẳng không qua chế biến (topping đóng gói sẵn...) mà bao bì
+    // gốc mang mã tem sẽ bị vứt ngay khi mở — cấu hình ở tab Nguyên liệu (quanlygieo.html).
+    // Ghi cờ "cần in tem mở" NGAY TRONG transaction claim, cùng lúc với status:'open': nếu
+    // tách thành một lượt ghi riêng sau đó, lượt ghi đó có thể trượt (mất mạng, đóng app giữa
+    // chừng) và để lại một chai đã mở nhưng vĩnh viễn không lọt vào hàng chờ dán tem mở.
+    // Đọc tươi cờ này từ doc nguyên liệu, không dựa vào KHO_ITEMS_CACHE: cache chỉ được nạp
+    // khi đã vào màn Kho (quét mở từ màn Nấu chế biến có thể chưa có) và không biết Quản lý
+    // vừa bật cờ — cache trống/cũ là tem mở bị bỏ qua mà không ai hay.
+    let itemCfg = KHO_ITEMS_CACHE.find(x => x.id === c.itemId);
+    try {
+      const itemDoc = await fstore.collection('inventory_items_gieogieo').doc(c.itemId).get();
+      if (itemDoc.exists) itemCfg = { id: itemDoc.id, ...itemDoc.data() };
+    } catch (err) { console.warn('[tem mở] đọc cấu hình nguyên liệu lỗi, dùng cache', err); }
+    const canPrintOpenLabel = !!(itemCfg && itemCfg.printOpenLabel);
+    // [E4.2] Claim sealed→open (transaction) + đăng ký RT/hấp thụ nợ + chốt tồn nằm trong
+    // unit_engine.v1.js (lifecycle.openSealed). Ở đây chỉ xử lý kết quả cho màn hình.
+    const opened = await UnitEngine.lifecycle.openSealed(id, c, { nowISO, staffEmp, isOverride, overrideReason, canPrintOpenLabel });
+    if (opened === 'not_found') { toast('❌ Không tìm thấy mã này'); return; }
+    if (opened === 'taken') {
+      toast('ℹ️ ' + (c.code || '') + ' vừa được mở ở máy khác rồi');
+      closeStockScanSheet();
+      _refreshStockUseListIfActive();
+      return;
+    }
+    fifoOlderSealedHint(id, c).catch(() => {});
+    if(activePrepBatch) await UnitEngine.prep.reconAttachOpenUnit(activePrepBatch,c.itemId,id)
+      .catch(err=>toast('⚠️ Đã mở mã nhưng chưa ghi được vào mẻ — mở màn đối chiếu để thử lại: '+(err.message||err)));
+    const reconOpening=prepReconOpeningContext;
+    prepReconOpeningContext=null;
+    toast('✅ Đã mở ' + (c.code || ''));
+    if (canPrintOpenLabel) {
+      openOpenLabelPrintSheet({ id, code: c.code, itemName: c.itemName, unit: c.unit, openedAt: nowISO, openedBy: staffEmp.fullName });
+    } else {
+      closeStockScanSheet();
+    }
+    _refreshStockUseListIfActive();
+    if(reconOpening)openPrepReconForm(reconOpening.batchId,reconOpening.itemId);
+  } catch (err) {
+    console.error('submitOpenContainer lỗi', err);
+    toast('❌ Không lưu được: ' + (err.message || err));
+  } finally { _posSubmitBusy = false; }
+}
 // ── js/posgieo/pos_stock_units.v1.js
 async function scanToFinishContainerForItem(expectedItemId) {
   if (typeof posScan !== 'function') { toast('⚠️ Máy này chưa quét được'); return; }
@@ -3112,6 +3275,77 @@ async function scanToFinishContainerForItem(expectedItemId) {
   // làm dở, quét xong phải tự bấm quay lại — đúng thứ bị phàn nàn là "mắc công chuyển về
   // tab cũ rất mệt".
   openConfirmFinishSheet(c, true);
+}
+// ── js/posgieo/pos_stock_units.v1.js
+async function submitFinishContainer(id, daQuet) {
+  if (_posSubmitBusy) { toast('⏳ Đang xử lý...'); return; }
+  _posSubmitBusy = true;
+  try {
+    const staffEmp = await resolveStaffPinAndCheckin('finishCtStaff');
+    if (!staffEmp) return;
+    const lyDoEl = document.querySelector('input[name="finishReason"]:checked');
+    const lyDo = daQuet ? 'scanned' : (lyDoEl ? lyDoEl.value : 'khong_ro');
+
+    const ref = fstore.collection(STOCK_CONTAINERS_COLL).doc(id);
+    const doc = await ref.get();
+    if (!doc.exists) { toast('❌ Không tìm thấy mã này'); return; }
+    const c = doc.data();
+    // v19: sổ/mã đã chốt nhưng lượt dọn marker RT có thể lỗi. Cho engine tiếp tục
+    // hoặc no-op nếu đã xong; không chặn retry chỉ vì status đã là finished.
+    if (c.status === 'finished' && !isAtomicUnitContainer(c)) {
+      await UnitEngine.lifecycle.finish(id, c, staffEmp, lyDo, daQuet, ref);
+      return;
+    }
+    const activePrepBatch=await prepReconStockBatch(c.itemId);
+    if(activePrepBatch){toast('⛔ Nguyên liệu này đang chờ cân cho mẻ chế biến — báo hết mã ở màn "Đối chiếu NL" của mẻ (Chế biến ▸ mẻ đang nấu), không báo hết ở tab Kho.');closeStockScanSheet();return;}
+    await UnitEngine.prep.reconAssertFree(c.itemId,activePrepBatch);
+    const laDonViNguyen = isAtomicUnitContainer(c);
+    // Đơn vị nguyên (cái rời) cho phép chốt thẳng từ 'sealed' (mở+dùng hết gộp
+    // một lượt quét) — mọi loại khác vẫn phải qua 'open' trước như cũ.
+    if (c.status !== 'open' && !(c.status === 'sealed' && laDonViNguyen)) {
+      toast('ℹ️ ' + (c.code || '') + ' không ở trạng thái đang mở'); closeStockScanSheet(); _refreshStockUseListIfActive(); return;
+    }
+
+    // Đơn vị nguyên: không có khái niệm "còn thừa một phần" như chai đo được
+    // dung tích còn lại — dùng là dùng hết trọn cái, nên KHÔNG chạy phép trừ
+    // tồn sổ/tồn lịch sử/chai nguyên bên dưới (phép trừ đó chỉ có nghĩa với
+    // hàng đo ml/g). Luôn chốt wasteBase=0, không cần Quản lý xem lại.
+    if (laDonViNguyen) {
+      await UnitEngine.lifecycle.finishAtomic(ref, c, staffEmp, lyDo, daQuet);
+      toast('✅ Đã chốt ' + (c.code || ''));
+      refreshFifoAlert().catch(() => {}); // gỡ khỏi pill "cần xác nhận đã hết" nếu có
+      closeStockScanSheet();
+      _refreshStockUseListIfActive();
+      return;
+    }
+
+    const remaining=await finishContainerRemaining(id,c);
+    if(remaining>0.005 && !document.getElementById('finishPositiveWasteAck')?.checked){
+      toast('⚠️ Mã '+(c.code||'')+' còn '+fmtPrepQty(remaining)+' '+(c.unit||'')+'. Xác nhận gói đã hết trước khi báo hết.');
+      return;
+    }
+    // [UNIT ENGINE v2] unitBase đã LÀ số dư thật của đúng tem này (đồng bộ liên tục qua RT
+    // mỗi lượt bán) — tính waste thẳng từ đó, không cần tái dựng qua tồn sổ/tồn lịch sử/chai
+    // nguyên nào cả.
+    await UnitEngine.lifecycle.finish(id, c, staffEmp, lyDo, daQuet, ref, activePrepBatch);
+    return;
+
+  } catch (err) {
+    console.error('submitFinishContainer lỗi', err);
+    toast('❌ Không lưu được: ' + (err.message || err));
+  } finally { _posSubmitBusy = false; }
+}
+// ── js/posgieo/pos_stock_units.v1.js
+async function fifoOlderSealedHint(id, c) {
+  if (!c || !c.itemId) return;
+  const snap = await fstore.collection(STOCK_CONTAINERS_COLL)
+    .where('itemId', '==', c.itemId).where('status', '==', 'sealed').get();
+  const mine = String(c.receivedAt || c.createdAt || '');
+  if (!mine) return;
+  const older = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(x => x.id !== id && String(x.receivedAt || '') && String(x.receivedAt) < mine.slice(0, 10))
+    .sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)));
+  if (older.length) toast('ℹ️ Còn ' + older.length + ' mã ' + (c.itemName || '') + ' nhập sớm hơn (vd ' + (older[0].code || '') + ') — lần sau mở mã cũ trước');
 }
 // ── js/posgieo/pos_stock_units.v1.js
 function atomicUnitInputsForPrep(prepId) {

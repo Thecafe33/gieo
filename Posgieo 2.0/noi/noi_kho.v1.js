@@ -460,11 +460,6 @@
   const ref = id => st.collection(U.consts.STOCK_CONTAINERS_COLL).doc(id);
   const moiNhat = async id => { const s = await ref(id).get(); if (!s.exists) throw new Error('Không tìm thấy mã này'); return { id, ...s.data() }; };
   N.timMa = code => { canBat(); return U.codes.find(code); };
-  N.moMa = async function (id, nv, o = {}) {
-    canBat();
-    return U.lifecycle.openSealed(id, await moiNhat(id), {
-      staffEmp: nv, isOverride: !!o.lyDo, overrideReason: o.lyDo || '', canPrintOpenLabel: true });
-  };
   // Cùng phân nhánh như pos_stock_units.v1.js của POS đang chạy.
   N.baoHet = async function (id, nv, lyDo, daQuet) {
     canBat();
