@@ -32,6 +32,7 @@ Việc «Nâng cấp» không đổi nghiệp vụ, không thêm nút ở màn b
 ## Nhật ký
 - 23:50 (trước lịch): tự soát 7 mục review lần 8, sửa thêm 3 lỗi (huỷ nhiều lô, huỷ lúc mất mạng, «Đã dán» tem cũ) — chi tiết `ENGINE3_LOI_BAN.md`. Emulator: engine 83/0, phần nối đạt hết. Chưa thử trên máy thật.
 - 00:00 Rà soát mất mạng đường kho (không có review mới): **báo hết, báo mất / huỷ mã, bỏ đi ở màn ca** bấm lúc mất mạng thì treo, nút kẹt bận, các nút kho khác im theo. Đã sửa ở lớp nối: chờ nối 4 giây rồi báo «Đang mất mạng», chưa ghi gì (cả mở mã, huỷ mẻ và các nút ghi kho khác). `e2e_noi_kho` 58/0, phần nối và bản dùng thử đạt. Còn lại: mạng đứt **giữa chừng** (sau khi đã bấm) vẫn chờ tới khi nối lại rồi tự xong.
+- 00:30 Kiểm tra bán lúc mất mạng (không có review mới): đơn chờ gửi, xoá bill chưa gửi / đã gửi, tắt app ngang đều đúng tiền và kho. **1 lỗi**: mở app, chưa bán đơn nào, mất mạng quá 15 giây rồi bán → đơn ghi «thiếu» hết, tem không trừ (máy chưa tải hạn dùng). Đã sửa: tải sẵn hạn dùng khi mở máy (`noi_kho`). Bài thử mới hỏng trước khi sửa, `e2e_noi_kho` 60/0.
 
 ## Chờ bạn quyết
 - Lúc mất mạng, các nút ghi kho giờ **từ chối ngay** (trước đây treo rồi tự ghi khi có mạng). Nếu muốn kiểu «nhận rồi ghi sau» thì phải làm hàng đợi riêng — báo tôi nếu cần.

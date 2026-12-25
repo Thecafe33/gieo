@@ -100,6 +100,9 @@
       });
       await ngheDuLieu();
       N.bat = true;
+      // [MẤT MẠNG] Tải sẵn hạn dùng tem / lô đang mở ngay khi mở máy. Không có sẵn thì bán lúc mất mạng quá 15 giây
+      // bị ghi «thiếu» hết, tem không trừ (engine chờ hạn dùng tối đa chừng đó).
+      U.sale.hanOf('_', false).catch(() => {});
       root.addEventListener('online', () => { guiCho().then(() => { huyTreo(); return N.lamViecCon(); }).then(xaDau).catch(() => {}); });
       guiCho().then(() => { huyTreo(); return N.lamViecCon(); }).then(xaDau).catch(e => ghiNhat('flush', e.message));   // việc huỷ treo không được chắn việc khác
       xong(N);

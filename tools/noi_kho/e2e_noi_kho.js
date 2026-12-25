@@ -471,6 +471,26 @@ const DU_LIEU = () => {
     if (await nut.isVisible()) { await p.locator('input:visible').first().fill('ABC123'); await nut.click(); await ngu(900); await p.getByRole('button', { name: /vào bán hàng/ }).click(); await ngu(4000); await p.evaluate(() => { typeof dongChao === 'function' && dongChao(); dongLop('o-qua'); veBan(); $('toast').classList.add('an'); }); await ngu(1200); }
     await p.screenshot({ path: process.env.ANH_MENU }); }
 
+  // ── Máy vừa mở (chưa bán đơn nào, chưa tải hạn dùng), mất mạng lâu rồi bán: vẫn phải trừ đúng tem đang mở ──
+  {
+    const q = await trang();                       // máy sạch: không việc treo, không bản lưu
+    await q.goto(WEB + '?kho=emu&rt=' + RT + '&fs=' + FS);
+    await q.waitForFunction(() => window.NoiKho && NoiKho.bat && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
+    await q.evaluate(() => { CA.tt = 'mo'; CA.buoc = 5; VIEC.dau = []; if (!CIN.length) CIN.push({ ten: 'Lan Thử', vao: Date.now() }); });
+    await q.waitForFunction(() => NoiKho.du.recipes['togo:ts']); await ngu(6000);
+    const soTra = async () => Object.values(await kho('tea')).reduce((t, u) => t + (u.unitBase || 0), 0);
+    const truoc = await soTra(), so = (await bills()).length;
+    await q.evaluate(async () => { NoiKho.db.goOffline(); await NoiKho.st.disableNetwork(); });
+    await q.evaluate(async () => { monDangChon = monOf('ts'); themMon('M'); await xongDon('Tiền mặt', 0); });
+    // Chốt ca lúc này phải bị chặn; lời chặn tới sau 20 giây — lâu hơn mức máy chờ hạn dùng (15 giây).
+    kiem('mất mạng: chốt ca bị chặn', /^chặn/.test(await q.evaluate(() => NoiKho.ketCa().then(() => 'đi tiếp', e => 'chặn: ' + e.message))));
+    await q.evaluate(async () => { NoiKho.db.goOnline(); await NoiKho.st.enableNetwork(); });
+    await cho(async () => (await bills()).length === so + 1 && (await soTra()) !== truoc, 20000);
+    const moi = (await bills()).sort((a, b) => b.luc - a.luc)[0];
+    kiem('máy vừa mở, mất mạng rồi bán: trừ tem như thường, không ghi «thiếu»', (await soTra()) === truoc - 10 && !((moi.thieu || {}).nl || {}).tea, { truoc, sau: await soTra(), thieu: moi.thieu });
+    await q.context().close();
+  }
+
   // ── Không có ?kho=emu: vỏ như cũ ──
   const p2 = await trang();
   await p2.goto(WEB);
