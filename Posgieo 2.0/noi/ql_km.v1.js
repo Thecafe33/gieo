@@ -43,7 +43,7 @@
   const tpBb = items => (items || []).map(r => [nl(r.itemId)?.name || '(đã xoá)', `${Number(r.qty) || 0} ${nl(r.itemId)?.unit || ''}`]).map(([k, v]) => [esc(k), esc(v)]);
   const vonBb = items => (items || []).reduce((s, r) => s + (Number(r.qty) || 0) * (Number(nl(r.itemId)?.costPerUnit) || 0), 0);
   function manBb() {
-    const tb = chips([['size', 'Bộ theo size'], ['ngoai', 'Ngoại lệ theo món'], ['vt', 'Theo vật tư'], ['don', 'Túi & khay theo đơn'], ['thu', 'Bảng số ly']], bbTab, 'bbTab');
+    const tb = chips([['size', 'Bộ theo size'], ['ngoai', 'Ngoại lệ theo món'], ['vt', 'Theo vật tư'], ['don', 'Túi & khay theo đơn'], ['thu', 'Bảng số ly']], bbTab, 'bbTab') + canhCo();
     const luat = Object.keys(D.bbLuat).length ? '<div class="ds-ghi">Đang có quy tắc bao bì theo vật tư — quầy trừ bao bì theo quy tắc đó, không theo bộ theo size.</div>' : '';
     if (bbTab === 'vt') return tb + manLuat();
     if (bbTab === 'don') return tb + manTui();
@@ -59,10 +59,20 @@
         nut: nutSua(`ghi(()=>bbNgoai(${q(x.khoa)},${q(x.s)}))`) + nutXoa(`ghi(()=>bbBoNgoai(${q(x.khoa)},${q(x.s)}))`, 'Xoá ngoại lệ') }))) : trong('Chưa có ngoại lệ nào.'));
   }
   let bb = null; // bản nháp: {nhom: {ten: [{itemId, qty}]}}
+  // Chỉ món đã bật «Vật tư bao bì»; món đang khai sẵn mà chưa bật vẫn giữ ở đúng dòng của nó để không mất khai báo cũ.
+  const laBb = x => x.isPackagingMaterial === true;
   const chonBb = r => { const co = root.INVENTORY_ITEMS.some(x => x.id === r.itemId); return (co ? '' : `<option value="${esc(r.itemId || '')}" selected>${r.itemId ? '(đã xoá)' : 'Chọn vật tư'}</option>`)
-    + root.INVENTORY_ITEMS.filter(x => x.active !== false || x.id === r.itemId).map(x => `<option value="${esc(x.id)}" ${x.id === r.itemId ? 'selected' : ''}>${esc(x.name)}</option>`).join(''); };
+    + root.INVENTORY_ITEMS.filter(x => (x.active !== false && laBb(x)) || x.id === r.itemId).map(x => `<option value="${esc(x.id)}" ${x.id === r.itemId ? 'selected' : ''}>${esc(x.name)}</option>`).join(''); };
+  const ghiBb = () => root.INVENTORY_ITEMS.some(x => x.active !== false && laBb(x)) ? '' : '<div class="ds-ghi">Chưa có món nào bật «Vật tư bao bì». Bật ở Kho → Nguyên liệu → Sửa.</div>';
+  // Món đang bị trừ như bao bì mà công tắc chưa bật: nói rõ, vì ô chọn sẽ không còn liệt kê món đó.
+  function canhCo() {
+    const dung = new Set([...Object.values(D.bb || {}).flatMap(x => mang(x.items)), ...Object.values(D.bbMon || {}).flatMap(o => Object.values(o.sizes || {}).flatMap(x => [...mang(x.noTopping?.items), ...mang(x.withTopping?.items)])),
+      ...Object.values(D.bbLuat || {}), ...Object.values(D.tui?.rows || {}).flatMap(r => [...mang(r?.chung), ...mang(r?.rieng)])].map(r => r.itemId));
+    const thieu = [...dung].map(nl).filter(x => x && !laBb(x));
+    return thieu.length ? `<div class="ds-ghi"><b>Đang khai ở bao bì nhưng chưa bật «Vật tư bao bì»:</b> ${thieu.map(x => esc(x.name)).join(', ')}. Quầy vẫn trừ các món này; bật ở Kho → Nguyên liệu → Sửa, hoặc bỏ khỏi bao bì.</div>` : '';
+  }
   const bangBb = n => bb.nhom[n].map((r, j) => `<div class="tp-dong"><select aria-label="Vật tư ${j + 1}" onchange="bbDoi('${n}',${j},'itemId',this.value)">${chonBb(r)}</select><input type="number" inputmode="decimal" aria-label="Số lượng dòng ${j + 1}" value="${r.qty || ''}" oninput="bbDoi('${n}',${j},'qty',this.value)"><em>${esc(nl(r.itemId)?.unit || '')}</em><button class="tp-x" aria-label="Xoá dòng ${j + 1}" onclick="bbBo('${n}',${j})">✕</button></div>`).join('')
-    + `<button class="tp-them" onclick="bbThem('${n}')">+ Thêm vật tư</button><div class="tp-tong"><span>${bb.tong || 'Bao bì mỗi ly'}</span><b>${tien(Math.round(vonBb(bb.nhom[n])))}</b></div>`;
+    + ghiBb() + `<button class="tp-them" onclick="bbThem('${n}')">+ Thêm vật tư</button><div class="tp-tong"><span>${bb.tong || 'Bao bì mỗi ly'}</span><b>${tien(Math.round(vonBb(bb.nhom[n])))}</b></div>`;
   const veBb = n => { $('bb-' + n).innerHTML = bangBb(n); };
   root.bbThem = n => { bb.nhom[n].push({ itemId: '', qty: 1 }); veBb(n); };
   root.bbBo = (n, j) => { bb.nhom[n].splice(j, 1); veBb(n); };
@@ -205,7 +215,7 @@
   const oChon = (id, ds, dang_) => `<select id="${id}">${ds.map(([k, t]) => `<option value="${esc(k)}" ${k === dang_ ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   function veLuat() {
     const sizes = [...new Set(['M', 'L', ...Object.keys(D.bb || {})])];
-    mo(lu.id ? 'Sửa quy tắc' : 'Thêm quy tắc', `<div class="chip" style="flex-wrap:wrap">${NHOM_VT.map(([k, t]) => `<button type="button" class="${lu.group === k ? 'on' : ''}" onclick="luatNhom('${k}')">${t}</button>`).join('')}</div>
+    mo(lu.id ? 'Sửa quy tắc' : 'Thêm quy tắc', `<div class="chip" style="flex-wrap:wrap">${NHOM_VT.map(([k, t]) => `<button type="button" class="${lu.group === k ? 'on' : ''}" onclick="luatNhom('${k}')">${t}</button>`).join('')}</div>${ghiBb()}
       <div class="luoi-o">${truong('Vật tư', `<select id="lu-nl">${chonBb(lu)}</select>`)}${truong('Số lượng mỗi ly', `<input id="lu-so" type="number" inputmode="decimal" value="${lu.qty || ''}">`)}
       ${truong('Khi nào', oChon('lu-dk', DK, lu.condition))}${truong('Tình trạng đá', oChon('lu-da', DA, lu.ice))}
       ${truong('Size', oChon('lu-size', [['ANY', 'Mọi size'], ...sizes.map(x => [x, 'Size ' + x])], lu.size))}${truong('Món', oChon('lu-mon', [['', 'Mọi món'], ...monDs().map(m => [m.id, m.ten])], lu.menuItemId || ''))}</div>

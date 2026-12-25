@@ -47,10 +47,10 @@ const web = http.createServer((q, r) => {
     await ghi('stores_gieogieo', 'gg01', { name: 'Gieo Nguyễn Trãi', active: true, catalogReady: true });
     const nl = (ten, unit, them) => ({ name: ten, unit, trackingMode: 'none', stockManaged: true, active: true, currentStock: 500, costPerUnit: 20, ...them });
     await ghi('inventory_items_gieogieo', 'tra', nl('Trà <ô long>', 'g', { costPerUnit: 400 }));
-    await ghi('inventory_items_gieogieo', 'ly', nl('Ly M', 'cái', { costPerUnit: 500 }));
-    await ghi('inventory_items_gieogieo', 'ong', nl('Ống hút', 'cái', { costPerUnit: 100 }));
-    await ghi('inventory_items_gieogieo', 'tui1', nl('Túi đơn', 'cái', { costPerUnit: 350 }));
-    await ghi('inventory_items_gieogieo', 'khay', nl('Khay 4', 'cái', { costPerUnit: 1200 }));
+    await ghi('inventory_items_gieogieo', 'ly', nl('Ly M', 'cái', { isPackagingMaterial: true, costPerUnit: 500 }));
+    await ghi('inventory_items_gieogieo', 'ong', nl('Ống hút', 'cái', { isPackagingMaterial: true, costPerUnit: 100 }));
+    await ghi('inventory_items_gieogieo', 'tui1', nl('Túi đơn', 'cái', { isPackagingMaterial: true, costPerUnit: 350 }));
+    await ghi('inventory_items_gieogieo', 'khay', nl('Khay 4', 'cái', { isPackagingMaterial: true, costPerUnit: 1200 }));
     await ghi('prep_items_gieogieo', 'cot', { name: 'Cốt trà', unit: 'ml', active: true, batchYield: 1000, batchInputs: [{ itemId: 'tra', qty: 100 }], costPerUnit: 40, currentStock: 0 });
     await ghi('prep_items_gieogieo', 'duong', { name: 'Đường nước', unit: 'ml', active: true, batchYield: 1000, batchInputs: [], costPerUnit: 10, currentStock: 500 });
     await ghi('prep_shortage_recons_gieogieo', 'S1', { businessDate: hom, prepId: 'cot', prepName: 'Cốt trà', unit: 'ml', sourceKind: 'prep', shortageQty: 450, newLotShortfall: 100, remainder: 350, costPerUnit: 40, status: 'substitution_pending',

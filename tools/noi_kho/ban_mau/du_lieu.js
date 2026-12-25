@@ -41,7 +41,7 @@ window.MAU_DU_LIEU = function () {
   tem('suatuoi', 220, { openedAt: iso(-52), openShelfLifeHours: 48, expiresAt: iso(-4) });
   fs.inventory_items_gieogieo.suatuoi.currentStock += 220;
   for (const [id, ten, ton, gia] of [['ly_m', 'Ly nhựa size M', 850, 650], ['ly_l', 'Ly nhựa size L', 620, 780], ['ong_hut', 'Ống hút', 1500, 120]])
-    ghi('inventory_items_gieogieo', id, { name: ten, unit: 'cái', trackingMode: 'none', stockManaged: true, active: true, currentStock: ton, costPerUnit: gia, packagingUnits: [], locationStock: { bar: 120 }, ...(id === 'ong_hut' ? {} : { shiftCountTiming: 'both' }) });
+    ghi('inventory_items_gieogieo', id, { name: ten, unit: 'cái', isPackagingMaterial: true, trackingMode: 'none', stockManaged: true, active: true, currentStock: ton, costPerUnit: gia, packagingUnits: [], locationStock: { bar: 120 }, ...(id === 'ong_hut' ? {} : { shiftCountTiming: 'both' }) });
   for (const [id, ten] of [['ly_m', 'Ly nhựa size M'], ['ly_l', 'Ly nhựa size L']])
     ghi('refill_rules_gieogieo', 'dem_' + id, { itemId: id, itemName: ten, unit: 'cái', active: true, mustCount: true, countTiming: 'both', refillTiming: 'close', minBase: 50, targetBase: 150, sourceLocationId: 'store', destLocationId: 'bar', sourceLocationName: 'Kho tổng', destLocationName: 'Quầy pha' });
 

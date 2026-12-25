@@ -48,8 +48,9 @@ const web = http.createServer((q, r) => {
   await p.evaluate(async () => {
     const st = NoiQL.st, ghi = (t, id, d) => st.collection(t).doc(id).set(d);
     await ghi('stores_gieogieo', 'gg01', { name: 'Gieo Nguyễn Trãi', active: true, catalogReady: true });
-    await ghi('inventory_items_gieogieo', 'cup', { name: 'Ly nhựa M', unit: 'cái', active: true, costPerUnit: 850, currentStock: 0 });
-    await ghi('inventory_items_gieogieo', 'lid', { name: 'Nắp', unit: 'cái', active: true, costPerUnit: 150, currentStock: 0 });
+    await ghi('inventory_items_gieogieo', 'cup', { isPackagingMaterial: true, name: 'Ly nhựa M', unit: 'cái', active: true, costPerUnit: 850, currentStock: 0 });
+    await ghi('inventory_items_gieogieo', 'lid', { isPackagingMaterial: true, name: 'Nắp', unit: 'cái', active: true, costPerUnit: 150, currentStock: 0 });
+    await ghi('inventory_items_gieogieo', 'bot', { name: 'Bột sữa', unit: 'g', active: true, costPerUnit: 80, currentStock: 0 });   // không bật «Vật tư bao bì»
   });
   await mo();
   const doc = async (ten, id) => p.evaluate(async ([ten, id]) => { const s = await NoiQL.st.collection(ten).doc(id).get(); return s.exists ? s.data() : null; }, [ten, id]);
@@ -68,12 +69,25 @@ const web = http.createServer((q, r) => {
 
   // ── bộ theo size ──
   await bam('noi', 'Sửa'); await ngu(300);
-  await bam('pp-noi', 'Thêm vật tư'); await chon('#bb-s select', 'cup');
+  await bam('pp-noi', 'Thêm vật tư');
+  const coChon = sel => p.evaluate(sel => [...document.querySelector(sel).options].map(o => o.value).filter(Boolean), sel);
+  kiem('ô chọn vật tư: chỉ món đã bật «Vật tư bao bì»', JSON.stringify((await coChon('#bb-s select')).sort()) === '["cup","lid"]', await coChon('#bb-s select'));
+  await chon('#bb-s select', 'cup');
   await bam('pp-noi', 'Thêm vật tư'); await chon('#bb-s .tp-dong:nth-child(2) select', 'lid');
   t = await pp();
   kiem('cộng giá bao bì', t.includes('1.000đ'), t);
   await p.click('#km-luu');
   kiem('lưu bộ bao bì', await cho(async () => { const d = await doc('packaging_presets_gieogieo', 'M'); return d && d.items.length === 2 && d.costPerUnit === 1000; }), await doc('packaging_presets_gieogieo', 'M'));
+  // Khai từ trước mà công tắc chưa bật: vẫn giữ ở dòng của nó và có dòng nhắc; bật lên thì hết nhắc
+  await p.evaluate(() => NoiQL.st.collection('packaging_presets_gieogieo').doc('XL').set({ label: 'XL', items: [{ itemId: 'bot', qty: 1 }], costPerUnit: 80 }));
+  kiem('món cũ chưa bật: có nhắc ở tab Bao bì', await cho(async () => /chưa bật «Vật tư bao bì»:\s*Bột sữa/.test(await chu())), await chu());
+  await p.evaluate(() => bbSua('XL')); await ngu(200);
+  kiem('món cũ chưa bật: dòng khai vẫn còn nguyên', await p.evaluate(() => document.querySelector('#bb-s select').value) === 'bot'); await p.evaluate(() => { dong(); bbSua('M'); }); await ngu(200);
+  kiem('dòng khác không chọn được món đó', !(await coChon('#bb-s select')).includes('bot')); await p.evaluate(() => { dong(); luatSua(); }); await ngu(200);
+  kiem('quy tắc theo vật tư: cũng chỉ món đã bật', !(await coChon('#lu-nl')).includes('bot')); await p.evaluate(() => dong());
+  await p.evaluate(() => NoiQL.st.collection('inventory_items_gieogieo').doc('bot').update({ isPackagingMaterial: true }));
+  kiem('bật công tắc: hết nhắc', await cho(async () => !/chưa bật «Vật tư bao bì»/.test(await chu())));
+  await p.evaluate(() => NoiQL.st.collection('packaging_presets_gieogieo').doc('XL').delete()); await ngu(300);
   await ngu(500);
   kiem('thẻ hiện thành phần', (await chu()).includes('Ly nhựa M') && (await chu()).includes('1.000đ'), await chu());
   await p.screenshot({ path: process.env.ANH || '/tmp/ql_km.png' });

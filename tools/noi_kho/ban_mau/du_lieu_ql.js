@@ -14,7 +14,7 @@
     fs.stores_gieogieo.gg01.catalogReady = true;
     for (const [id, min] of Object.entries({ suatuoi: 8000, botsua: 3000, caphe: 1000, suadac: 2500, matcha: 200, duong: 3000, tckho: 2000, whip: 2000, ly_m: 500, ly_l: 400, ong_hut: 1000 })) NL[id].minStock = min;
     for (const [id, ten, ton, gia] of [['nap_ly', 'Nắp ly', 1400, 180], ['tui_don', 'Túi 1 ly', 620, 350], ['tui_doi', 'Túi 2 ly', 380, 520], ['khay_bon', 'Khay 4 ly', 90, 1300]])
-      ghi('inventory_items_gieogieo', id, { name: ten, unit: 'cái', trackingMode: 'none', stockManaged: true, active: true, currentStock: ton, costPerUnit: gia, minStock: id === 'khay_bon' ? 100 : 200, packagingUnits: [] });
+      ghi('inventory_items_gieogieo', id, { name: ten, unit: 'cái', isPackagingMaterial: true, trackingMode: 'none', stockManaged: true, active: true, currentStock: ton, costPerUnit: gia, minStock: id === 'khay_bon' ? 100 : 200, packagingUnits: [] });
     for (const p of Object.values(BTP)) p.costPerUnit = tron(p.batchInputs.reduce((t, x) => t + x.qty * (NL[x.itemId] || {}).costPerUnit, 0) / p.batchYield);
     for (const s of ['M', 'L']) ghi('packaging_presets_gieogieo', s, { label: s, items: [{ itemId: 'nap_ly', qty: 1 }], costPerUnit: 180 });
     const tui = (id, qty = 1) => ({ chung: [{ itemId: id, qty }], rieng: [{ itemId: id, qty }] });
