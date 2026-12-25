@@ -127,10 +127,13 @@
     window.timKhach = function () {
       const so = chuanSdt($('sdt').value);
       if (!N.bat || so.length !== 10) return timGoc();
-      docKhach(so).catch(e => {
-        if (KHACH[so] && KHACH[so].nhe) KHACH[so] = { ...KHACH[so], tem: 0 };   // mất mạng: chưa biết tem → không mời đổi ly
+      docKhach(so).then(() => true, e => {
+        const co = KHACH[so];
+        if (co && co.nhe) KHACH[so] = { ...co, tem: 0 };   // mất mạng: chưa biết tem → không mời đổi ly
         bao('Chưa tra được thành viên: ' + e.message);
-      }).then(() => { if (chuanSdt($('sdt').value) === so) timGoc(); });
+        // Máy cũng chưa biết số này thì không mời «Tạo mới» (tạo đè khách đã có sẽ về 0 tem) — như POS đang chạy.
+        return !!co;
+      }).then(tiep => { if (tiep && chuanSdt($('sdt').value) === so) timGoc(); });
     };
     const goiYGoc = window.veGoiY;
     window.veGoiY = function (so) {

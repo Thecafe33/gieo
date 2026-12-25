@@ -99,6 +99,20 @@ const ly = (name, ton) => ({ name, unit: 'cái', trackingMode: 'none', demLy: tr
   g = await goiY();
   kiem('khách vừa tạo: mở lại máy vẫn được gợi ý', g.length === 1 && /Khách Mới/.test(g[0]) && /0\/6 tem/.test(g[0]), g);
 
+  // Khách đăng ký ở máy khác SAU khi dựng danh sách, rồi máy này mất mạng: không được mời «Tạo mới» (tạo đè sẽ về 0 tem).
+  await ghi('customers', '0966000222', { nickname: 'Khách quán khác', total_points: 9, stamp_count: 4 });
+  await p.evaluate(async () => { boKhach(true); await NoiKho.st.disableNetwork(); });
+  await go('0966000222'); await ngu(3000);
+  const moiTao = () => p.evaluate(() => /Tạo mới/.test($('kh-goi').innerText));
+  kiem('mất mạng, số máy chưa biết: báo chưa tra được, không mời tạo mới', !(await moiTao()) && (await p.evaluate(() => !khach)) && /Chưa tra được/i.test(await p.evaluate(() => $('toast').textContent)), await p.evaluate(() => [$('kh-goi').innerText, $('toast').textContent]));
+  await go('09000101'); await ngu(300); await go('0900010007'); await ngu(3000);
+  kiem('mất mạng, số có trong danh sách: vẫn chọn được, không mời đổi ly', await p.evaluate(() => !!khach && khach.ten === 'Khách 7' && khach.tem <= 1), await p.evaluate(() => khach));
+  await p.evaluate(async () => { boKhach(true); await NoiKho.st.enableNetwork(); }); await ngu(1500);
+  await go('09660002'); await go('0966000222'); await ngu(2000);
+  kiem('có mạng lại: ra đúng khách, tem còn nguyên', (await p.evaluate(() => khach && khach.ten + ' ' + khach.tem)) === 'Khách quán khác 4' && (await doc('customers', '0966000222')).fields.stamp_count.integerValue === '4', await p.evaluate(() => khach));
+  await p.evaluate(() => { boKhach(true); $('sdt').value = '0955000333'; timKhach(); }); await ngu(1200);
+  kiem('có mạng, số chưa từng có: vẫn mời tạo mới như cũ', await moiTao(), await p.evaluate(() => $('kh-goi').innerText));
+
   console.log('\n' + dat + ' đạt, ' + loi + ' hỏng');
   await br.close(); web.close();
   process.exit(loi ? 1 : 0);
