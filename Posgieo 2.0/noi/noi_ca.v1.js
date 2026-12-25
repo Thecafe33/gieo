@@ -202,7 +202,10 @@
       otThresholdHours: Number(e.otThresholdHours) || 8, otRate: Number(e.otRate) || 0,
       fixedMonthlySalary: Number(e.fixedMonthlySalary) || 0, snapshotAt: nowIso()
     };
-    await F.collection('employee_shifts_gieogieo').add({ employeeId: e.id, employeeName: e.fullName, businessDate: ngay(), payTerms, roles, checkedInAt: nowIso(), checkedOutAt: null });
+    // Mã phiếu theo người + lượt trong ngày + phút: hai máy cùng bấm check-in một người thì ghi trùng MỘT phiếu, không thành hai ca.
+    const luc = nowIso(), lan = C.caNay.filter(s => s.employeeId === e.id).length + 1;
+    await doc('employee_shifts_gieogieo', [ngay(), e.id, lan, luc.slice(11, 16).replace(':', '')].join('_'))
+      .set({ employeeId: e.id, employeeName: e.fullName, businessDate: ngay(), payTerms, roles, checkedInAt: luc, checkedOutAt: null });
     await napCaNay();
   }
   async function ra(e) {
@@ -289,7 +292,17 @@
       ...(prev ? { prevRetainedDate: prev.dateKey, prevRetainedAmount: prev.retainedAmount, prevVariance: quy - prev.retainedAmount } : {}),
       ...(lyDo ? { openingVarianceNote: lyDo, openingVarianceAcknowledged: true } : {})
     };
-    await moRa().set(d);
+    // Hai máy cùng mở ca: máy bấm sau không được đè quỹ đầu ca của máy trước. Mất mạng thì giao dịch không chạy — vẫn cho mở như cũ.
+    try {
+      await F.runTransaction(async tx => {
+        if ((await tx.get(moRa())).exists) throw Object.assign(new Error('Ngày hôm nay đã mở ca rồi'), { daMo: true });
+        tx.set(moRa(), d);
+      });
+    } catch (err) {
+      if (err.daMo) { cho = null; await napHet(); return toast(err.message); }
+      if (err.code !== 'unavailable' && !/offline/i.test(err.message)) throw err;
+      await moRa().set(d);
+    }
     C.opening = P.shiftState.opening = d;
     await P.loadSegmentsPOS(ngay());
     await P.ensureOpeningSegmentPOS();
