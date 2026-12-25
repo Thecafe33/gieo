@@ -1,7 +1,8 @@
 // Nguyên liệu NGUYÊN ở quầy mới (bản bấm thử), giữ đúng luật app cũ:
 //  - «cái rời» và «nấu dùng nguyên gói» phải quét tem mới bắt đầu nấu được; quét xong mã chuyển hết;
 //  - đang chờ cân cho mẻ thì tab Kho không mở được mã mới; «mở mã tiếp theo» ở màn đối chiếu đưa mã mới vào mẻ;
-//  - hai phần cùng một mã thì không cho quét.
+//  - hai phần cùng một mã thì không cho quét;
+//  - nhân viên huỷ mẻ thì mã đã quét phải quay lại «còn» (huỷ lúc đang quét, đang nấu, có nguyên liệu cân, rớt mạng).
 // Dữ liệu ở đây là BỊA.   node tools/noi_kho/ban_mau/e2e_ban_mau_nguyen.js
 'use strict';
 const { chromium } = require('playwright'), moTrang = require('./mo_trang.js');
@@ -17,9 +18,9 @@ const TEP = {
   menu: { nguon: 'menu_togo_gieogieo', khuyenMai: {}, topping: {}, mon: { m1: { name: 'Trà giả', type: 'Trà', color: '#1a5276', priceM: 20000, priceL: 25000 } } },
   congThuc: { topping: {}, mon: {}, banThanhPham: [
     btp('p1', 'Cốt kit', [{ itemId: 'kit', qty: 1 }, { itemId: 'duong', qty: 80 }]),
-    btp('p2', 'Cốt trái', [{ itemId: 'trai', qty: 600 }])] },
+    btp('p2', 'Cốt trái', [{ itemId: 'trai', qty: 600 }]), btp('p3', 'Cốt kit đơn', [{ itemId: 'kit', qty: 1 }])] },
   nguyenLieu: [nl('kit', 'KIT giả', 'cái', 1, 'Gói'), nl('duong', 'Đường giả', 'g', 1000, 'Bao', { vesselIds: ['v1'] }), nl('trai', 'Trái giả', 'g', 600, 'Hộp', { prepWholePack: true })],
-  dungCu: [{ id: 'v1', name: 'Ca giả', anh: ANH, variants: [{ label: 'Không nắp', tareG: 50, anh: ANH }] }],
+  dungCu: [{ id: 'v1', name: 'Ca giả', anh: ANH, variants: [{ id: 'pl1', label: 'Không nắp', tareG: 50, anh: ANH }] }],
   baoBiGoc: [], baoBiTheoLy: {}
 };
 
@@ -27,6 +28,7 @@ const TEP = {
   const br = await chromium.launch(), c = await br.newContext({ viewport: { width: 420, height: 860 } });
   await c.route(/^(https?|wss?):/, r => r.abort());
   const trang = await c.newPage();
+  trang.on('dialog', d => d.accept());
   trang.on('pageerror', e => { console.log('pageerror', String(e.stack || e.message).split('\n').slice(0, 4).join(' | ')); loi++; });
   const { p } = await moTrang(trang);
   const vao = () => p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
@@ -60,7 +62,7 @@ const TEP = {
   const tem = ten => S(`Object.values(S.fs.stock_containers_gieogieo).filter(x => x.itemName === ${JSON.stringify(ten)}).map(x => x.code + ':' + x.status)`);
   const ton = ten => S(`Object.values(S.fs.inventory_items_gieogieo).find(x => x.name === ${JSON.stringify(ten)}).currentStock`);
   const maCua = (ten, tt) => S(`Object.values(S.fs.stock_containers_gieogieo).find(x => x.itemName === ${JSON.stringify(ten)} && x.status === '${tt}').code`);
-  const me = () => S(`Object.values(S.fs.prep_batches_gieogieo).filter(b => b.status === 'cooking')`);
+  const me = () => S(`Object.entries(S.fs.prep_batches_gieogieo).filter(([, b]) => b.status === 'cooking').map(([id, b]) => ({ ...b, id }))`);
   const loiNhac = async () => { const t = await p.evaluate(() => window.__t.splice(0)); return t.join(' | '); };
   const oKy = () => w(`document.querySelectorAll('input[id$="Pin"]').forEach(e => e.value = '1111'); 1`);
   const bam = (re, goc = 'document') => w(`(() => { const b = [...${goc}.querySelectorAll('button')].filter(b => b.offsetParent).find(b => ${re}.test(b.textContent) || ${re}.test(b.getAttribute('onclick') || '')); if (!b) return false; b.click(); return true; })()`);
@@ -119,6 +121,62 @@ const TEP = {
   kiem('gói đã mở: từ chối', /đã mở/.test(await loiNhac()) && (await me()).length === 1);
   await quetDong('Trái giả', nguyen); await ngu(1500);
   kiem('gói còn nguyên: mẻ bắt đầu, gói chuyển hết, tồn giảm đúng 600 g', (await me()).length === 2 && (await tem('Trái giả')).includes(nguyen + ':finished') && (await ton('Trái giả')) === truoc - 600, [await tem('Trái giả'), await ton('Trái giả'), truoc]);
+
+  // ── 7. Huỷ mẻ: mã đã quét phải quay lại «còn» ──
+  const cuaMe = async ten => (await me()).find(b => b.prepName === ten);
+  const huy = async id => {
+    await moNau(); await w(`openPrepCancelForm('${id}'); 1`); await ngu(900);
+    await w(`[...document.querySelectorAll('#prepBatchBody button')].filter(b => /Không thể hoàn trả/.test(b.textContent)).forEach(b => b.click()); 1`); await ngu(400);
+    await w(`document.getElementById('prepCancelReason') && (document.getElementById('prepCancelReason').value = 'thử huỷ'); 1`); await oKy();
+    await w('submitPrepCancel(); 1'); await ngu(900);
+    const dongY = `(() => { const b = [...document.querySelectorAll('button')].find(b => b.offsetParent && b.textContent.trim() === 'Huỷ mẻ' && !b.closest('#prepBatchBody')); if (b) { b.click(); return true; } return false; })()`;
+    if (!await w(dongY)) await p.evaluate(dongY);
+    await ngu(2000); await pin(); await ngu(800);
+  };
+  const trangThai = id => S(`S.fs.prep_batches_gieogieo['${id}'].status`);
+
+  // 7a. Nguyên gói
+  const meTrai = await cuaMe('Cốt trái');
+  await huy(meTrai.id);
+  kiem('huỷ mẻ nguyên gói: gói quay lại «còn nguyên», tồn về như trước', (await trangThai(meTrai.id)) === 'cancelled' && (await tem('Trái giả')).includes(nguyen + ':sealed') && (await ton('Trái giả')) === truoc, [await trangThai(meTrai.id), await tem('Trái giả'), await ton('Trái giả'), truoc]);
+
+  // 7b. Cái rời trong mẻ còn nguyên liệu phải cân: app bắt cân xong mới cho huỷ
+  const meKit = await cuaMe('Cốt kit'); await loiNhac();
+  await huy(meKit.id);
+  kiem('còn nguyên liệu chưa cân: chưa cho huỷ, mẻ và mã giữ nguyên', /trước khi hủy mẻ/.test(await loiNhac()) && (await trangThai(meKit.id)) === 'cooking' && (await tem('KIT giả')).includes(kit + ':finished'));
+  await moNau();
+  await w(`(() => { const b = [...document.querySelectorAll('#prepBatchBody button')].find(b => /Cân còn lại/.test(b.textContent)); b && b.click(); return !!b; })()`); await ngu(1200);
+  const so = await S(`Object.values(S.fs.stock_containers_gieogieo).find(x => x.code === '${duongMoi}').unitBase`);
+  await w(`(() => { const b = [...document.querySelectorAll('#prepBatchBody button')].find(b => /Cân trừ bì/.test(b.textContent)); b && b.click(); return !!b; })()`); await ngu(900);
+  await quet(duongMoi); await ngu(600);
+  await p.evaluate(() => { const b = $('can-than').querySelector('button'); b && b.click(); }); await ngu(500);
+  await p.evaluate(so => { const b = [...$('can-than').querySelectorAll('button')].find(b => /bì [\d.,]+ g/.test(b.innerText)); b && b.click();
+    const bi = Number(((b && b.innerText.match(/bì ([\d.,]+) g/)) || [])[1]?.replace(',', '.') || 0); [...String(Math.round(so - 80 + bi))].forEach(canPhim); canXong(); }, so);
+  await ngu(1500);
+  await w(`(() => { document.querySelectorAll('#prepBatchBody select').forEach(x => { if (x.options.length > 1) { x.selectedIndex = 1; x.dispatchEvent(new Event('change', { bubbles: true })); } }); const g = document.querySelector('#prepBatchBody input[placeholder="Ghi ngắn lý do"]'); if (g) { g.value = 'thử'; g.dispatchEvent(new Event('input', { bubbles: true })); } return 1; })()`); await ngu(400);
+  await oKy(); await bam('/Chốt đối chiếu/', `document.getElementById('prepBatchBody')`); await ngu(2500);
+  if (await bam('/Đúng, tôi chắc chắn/')) await ngu(2500);
+  await huy(meKit.id);
+  kiem('huỷ mẻ cái rời: mã quay lại «còn nguyên», tồn cộng lại', (await trangThai(meKit.id)) === 'cancelled' && (await tem('KIT giả')).includes(kit + ':sealed') && (await ton('KIT giả')) === 2, [await trangThai(meKit.id), await tem('KIT giả'), await ton('KIT giả')]);
+
+  // 7c. Huỷ lúc đang quét dở (mẻ ×2 cần 2 mã, mới quét 1)
+  await moNau();
+  await w(`prepBatchSelect('p1'); 1`); await ngu(500); await w('prepBatchSetRatio(2); 1'); await ngu(300); await oKy(); await w('startPrepBatchGate(); 1'); await ngu(1500); await pin();
+  await quetDong('KIT giả', kit);
+  await w('cancelPrepStartGate(); 1'); await ngu(1800); await pin();
+  kiem('huỷ lúc đang quét dở: chưa mã nào bị trừ, không có mẻ', (await me()).length === 0 && (await tem('KIT giả')).filter(x => x.endsWith(':sealed')).length === 2 && (await ton('KIT giả')) === 2, [(await me()).length, await tem('KIT giả'), await ton('KIT giả')]);
+
+  // 7d. Rớt mạng đúng lúc trả mã: mẻ giữ nút «Hoàn tiếp», bấm thì mã về
+  await batDau('Cốt kit đơn'); await quetDong('KIT giả', kit); await ngu(1500);
+  const meMat = await cuaMe('Cốt kit đơn');
+  await w(`(() => { window.__tra = UnitEngine.lifecycle.reverseAtomicFinish; UnitEngine.lifecycle.reverseAtomicFinish = async () => { throw new Error('mất mạng'); }; return 1; })()`);
+  await huy(meMat.id);
+  const dang = await tem('KIT giả');
+  await w('UnitEngine.lifecycle.reverseAtomicFinish = window.__tra; 1');
+  await moNau();
+  const coNut = await w(`!!document.getElementById('prepCancelRetry_${meMat.id}')`);
+  await w(`retryPrepCancelSettle('${meMat.id}'); 1`); await ngu(2500);
+  kiem('rớt mạng lúc trả mã: hiện «Hoàn tiếp», bấm xong mã quay lại', dang.includes(kit + ':finished') && coNut && (await tem('KIT giả')).includes(kit + ':sealed') && (await ton('KIT giả')) === 2, [dang, coNut, await tem('KIT giả'), await ton('KIT giả')]);
 
   await br.close();
   console.log(loi ? '\n' + loi + ' chỗ HỎNG' : '\nĐạt hết');

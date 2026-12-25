@@ -2,6 +2,7 @@
 - Đúng như app cũ (đã thử): «cái rời» và «nấu dùng nguyên gói» phải quét tem mới bắt đầu nấu; quét đủ thì mã chuyển «hết»; huỷ mẻ trả lại «còn nguyên»; gói đã mở / sai món / quét trùng đều từ chối.
 - Sửa: (1) «Mở mã tiếp theo» giữa mẻ không báo hết mã cũ, không đưa mã mới vào mẻ; (2) tab Kho vẫn mở được mã mới của nguyên liệu đang chờ cân cho mẻ; (3) hai phần cùng một mã không bị chặn. Gốc: các hàm này ở vỏ là bản giả / viết lại → nay lấy nguyên văn POS (`tools/noi_kho/trich_kho.js`, danh sách `DE`). Đừng viết lại chúng trong lớp nối.
 - Kèm theo: quầy mới chỉ hỏi in «tem mở» khi nguyên liệu bật «In tem khi mở» (trước hỏi mọi mã); Quản lý mới ghi rõ ở form / thẻ món nào bắt quét.
+- Chủ dự án chốt 25/12: giữ «hết» ngay khi quét đủ; huỷ mẻ thì mã phải quay lại «còn». Đã đúng sẵn (nguyên gói, cái rời, huỷ lúc đang quét, rớt mạng ▸ «Hoàn tiếp»); mẻ có nguyên liệu cân thì app bắt cân xong mới cho huỷ.
 - Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_nguyen.js` (dữ liệu bịa).
 
 # 25/12 — Bản bấm thử nạp được dữ liệu quán — CHƯA deploy
