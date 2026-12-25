@@ -13,7 +13,7 @@ firebase.firestore.FieldPath={documentId(){return '__name__'}};
 (function(){const k=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const t=new Date(),dau=new Date(t.getFullYear(),t.getMonth()-1,1),M=k(dau).slice(0,7),D=i=>M+'-'+String(i).padStart(2,'0');window.__M=M;window.__D5=D(5);
  const at=(d,h,m)=>new Date(d+'T'+h+':'+m+':00+07:00').toISOString();
- __FS.stores_gieogieo={gg01:{name:'Gieo Nguyễn Trãi',active:true},gg02:{name:'Gieo Quận 3',active:true}};
+ __FS.stores_gieogieo={gg01:{name:'Gieo Nguyễn Trãi',active:true,code:'K7M<2X'},gg02:{name:'Gieo Quận 3',active:true}};
  const nay=k(t),qua=k(new Date(t.getTime()-86400000));window.__NAY=nay;
  __FS['duty_digests_gieogieo/_automation/cases']={c1:{assigneeMissing:true,visible:true,title:'Lô <L1> hết hạn',reason:'Chưa có người nhận: Minh và Chi không trong ca.'},an:{assigneeMissing:true,visible:false,title:'ẩn'},co:{assigneeMissing:false,visible:true,title:'đã có người'}};
  __FS['duty_digests_gieogieo/_engine2/tasks']={
@@ -39,6 +39,8 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
   await bell.waitFor();
   const so=await bell.innerText();check(so.trim()==='3',width+': chuông trên đúng card gg01, đếm 3 — '+so);
   check(await p.locator('.widget-bell').count()===1,width+': card khác không có chuông');
+  // Mã cửa hàng nhỏ trên card: quán đã có mã thì hiện (đã escape), quán chưa có mã / TC33 / XOFA thì không.
+  check((await card('gg01').locator('.widget-ma').innerText()).replace(/\s+/g,' ').trim()==='Mã K7M<2X'&&await p.locator('.widget-ma').count()===1,width+': card gg01 có mã cửa hàng');
   if(process.env.ANH){await p.waitForTimeout(900);await card('gg01').screenshot({path:process.env.ANH+'/cb-card-'+width+'.png'})}
   check(await p.evaluate(()=>{const c=document.querySelector('.outlet-widget[data-store="gg01"]');return c.scrollHeight<=c.clientHeight+1&&c.scrollWidth<=c.clientWidth+1}),width+': card không bị tràn');
   await bell.click();await menu.waitFor();
