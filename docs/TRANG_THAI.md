@@ -4,6 +4,12 @@
 - Chủ dự án báo thanh dưới bấm một lần là đơ (chưa tái hiện được trên trình duyệt kiểm). Đã sửa: thanh dưới dựng một lần (`dung_ql_v8.js`), đổi điểm bán mà nơi mở không cho nạp lại trang thì tự hồi (`ql_noi.v1.js` `doiQuan`), màn chọn bỏ `document.write`.
 - Các bài `e2e_ql_*` dùng chung cổng 9123 / 8188: chạy lần lượt, không song song.
 
+# 25/12 — engine3: huỷ lô BTP lúc mất hồi đáp không trừ hai lần (chủ dự án duyệt) — CHƯA deploy
+- Lỗi: máy chủ đã ghi nhưng hồi đáp không về → SDK chạy lại transaction. Huỷ một phần: lô bị trừ hai lần (sổ chỉ một dòng); huỷ hết: báo nhầm «máy khác vừa dùng bớt», lô còn nguyên trên RT.
+- Sửa `prepDiscardByLots`: mã dòng sổ cố định theo lượt (giữ cả khi bấm lại trong 10 phút), dòng đã có thì không trừ nữa; trừ RT kèm dấu lượt và thử lại khi rớt mạng (`_wstTruRt`).
+- `unit_engine.v22.js` (đang chạy ở `posgieo.html`) có cùng đoạn mã, CHƯA sửa — muốn sửa phải ra v23.
+- Kiểm: `tools/loi_ghi/engine3_thu.js` (68).
+
 # 24/12 — Quầy mới: thông báo không che nút sidebar, sidebar mở nhanh (chủ dự án góp ý) — CHƯA deploy
 - Thông báo ở màn bán bắt đầu sau nút sidebar 8px; màn khác giữ nguyên.
 - Sidebar: tấm đã vẽ nằm chờ ngoài mép trái (`#o-sdb` không còn `display:none`, dùng `inert`), danh sách chỉ dựng lại khi nội dung đổi, mở ngay lúc ngón tay chạm xuống (`moSdb`). Sửa ở `gop_y_24_12.js` mục 13, 14. Kiểm: `e2e_ban_mau_gop_y.js`.

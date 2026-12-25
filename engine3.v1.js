@@ -4703,14 +4703,21 @@ function makeInventory(root,route) {
   // (posgieo.html): một transaction trừ tồn + trừ đúng từng lô (đọc lại trong transaction) + dòng
   // sổ WASTE; rồi đồng bộ RT theo đúng lô đã chọn (không qua FIFO) và chốt tồn khi RT khớp 100%.
   // d = { qty, lines, reason, totalCost, ingredientBreakdown, weighings, staffEmp }.
+  // [HUỶ LÔ — MẤT HỒI ĐÁP] Máy chủ đã ghi mà hồi đáp không về thì SDK tự chạy lại transaction, hoặc nhân viên bấm lại.
+  // Mã dòng sổ giữ cố định cho cùng một lượt (món + lô + số lượng) tới khi biết chắc kết quả → dòng đã có = đã huỷ, không trừ lần hai.
+  const _wstDo = new Map(), WST_DO_MS = 600000;   // lượt chưa rõ kết quả → { id, at }
   async function prepDiscardByLots(p, d) {
     const { qty, lines, reason, totalCost, ingredientBreakdown, staffEmp } = d;
     const _pwWeighings = d.weighings || {};
     const prepRef = C.fstore.collection('prep_items_gieogieo').doc(p.id);
-    const txRef = C.fstore.collection('prep_transactions_gieogieo').doc();
+    const luot = JSON.stringify([p.id, qty, lines.map(l => [l.batchId, l.qty])]), do_ = _wstDo.get(luot);
+    const soCol = C.fstore.collection('prep_transactions_gieogieo');
+    const txRef = do_ && C.now() - do_.at < WST_DO_MS ? soCol.doc(do_.id) : soCol.doc();
+    _wstDo.set(luot, { id: txRef.id, at: C.now() });
     const now = new Date(C.now()).toISOString();
-    await C.fstore.runTransaction(async (t) => {
+    const ghiSo = () => C.fstore.runTransaction(async (t) => {
       // Firestore bắt ĐỌC HẾT rồi mới được ghi, nên gom toàn bộ get() lên đầu.
+      if ((await t.get(txRef)).exists) return;   // lượt này đã ghi rồi
       const doc = await t.get(prepRef);
       if (!doc.exists) throw new Error('Bán thành phẩm không tồn tại (có thể vừa bị xoá)');
       const loDocs = [];
@@ -4768,6 +4775,12 @@ function makeInventory(root,route) {
         createdAt: now, businessDate: C.businessDate(), source: _src()
       }));
     });
+    try { await ghiSo(); }
+    catch (e) {
+      // Lỗi nhưng có khi máy chủ đã ghi: thấy dòng sổ thì coi là xong. Không đọc được → giữ mã cho lần bấm lại.
+      if (!(await txRef.get({ source: 'server' }).then(x => x.exists, () => false))) throw e;
+    }
+    _wstDo.delete(luot);
     if (lines.length) {
       // [UNIT ENGINE v2] Huỷ theo lô là staff TỰ CHỌN lô (không qua FIFO tự động), nên đồng
       // bộ thẳng RTDB theo đúng batchId đã chọn thay vì gọi unitEngineAllocateConsumption
@@ -4777,11 +4790,7 @@ function makeInventory(root,route) {
       // trong khi Firestore (qtyRemaining/currentStock) đã trừ xong nhưng RT giữ nguyên số cũ,
       // lệch mà không ai biết. Giờ gom lỗi lại và báo thẳng cho nhân viên như các luồng khác.
       const rtResults = await Promise.allSettled(lines.map(l =>
-        _ueActiveUnitsRef(p.id, true).child(l.batchId).transaction(cur => {
-          if (!cur) return cur;
-          cur.unitBase = (Number(cur.unitBase) || 0) - l.qty;
-          return cur;
-        }).then(() => {
+        _wstTruRt(p.id, l, txRef.id).then(() => {
           // Lô đã huỷ sạch (discarded) thì gỡ luôn khỏi RT — không còn "đang mở" nữa.
           const isDiscarded = lines.find(x => x.batchId === l.batchId) && (l.qty >= l.con - 0.001);
           if (isDiscarded) return _ueActiveUnitsRef(p.id).child(l.batchId).remove();
@@ -4799,6 +4808,21 @@ function makeInventory(root,route) {
         // Firestore) — RT lỗi thì giữ nguyên currentStock đã trừ đúng ở transaction phía trên.
         await _ueRecomputeCurrentStock(p.id, 'prep_batches_gieogieo').catch(() => {});
       }
+    }
+  }
+
+  // Trừ lô trên RT, kèm dấu của lượt huỷ trong cùng transaction → rớt kết nối thì thử lại được mà không trừ đôi.
+  async function _wstTruRt(prepId, l, opKey) {
+    for (let i = 0; ; i++) {
+      try {
+        return await _ueActiveUnitsRef(prepId, true).child(l.batchId).transaction(cur => {
+          if (!cur) return cur;
+          if (_ueOpsFind({ lo: cur }, opKey).length) return;
+          cur.unitBase = (Number(cur.unitBase) || 0) - l.qty;
+          _ueOpsPush(cur, opKey, l.qty);
+          return cur;
+        });
+      } catch (e) { if (i >= ALLOC_RETRY_MS.length) throw e; await new Promise(r => setTimeout(r, ALLOC_RETRY_MS[i])); }
     }
   }
 
