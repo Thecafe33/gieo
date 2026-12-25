@@ -194,6 +194,9 @@ const DU_LIEU = () => {
 
   await kho1(async () => { closeStockScanSheet(); await openConfirmFinishSheet(carton('D'), false); });
   await ngu(300); await pin('finishCtStaff');
+  // Lỗi thô từ máy chủ hiện ra cho nhân viên phải là tiếng Việt — cả khi phát từ khung Kho.
+  await kho1(() => toast('❌ Lỗi: unavailable'));
+  kiem('lỗi thô ở khung Kho được dịch', /mất mạng hoặc mạng yếu/i.test(await p.evaluate(() => document.getElementById('toast').textContent)), await p.evaluate(() => document.getElementById('toast').textContent));
   // Mất mạng lúc bấm «Báo hết»: phải báo ngay và không để nút kho bận mãi; có mạng thì bấm lại là xong.
   const dut = await kho1(async () => {
     const nghe = [], g = toast; toast = m => { nghe.push(String(m)); return g(m); };

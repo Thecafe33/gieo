@@ -154,7 +154,7 @@
       }
       const ds = so_.concat(ban).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)).slice(0, 40);
       $('pp-noi').innerHTML = bangLichSu(ds, x.unit) + '<div class="goi">40 dòng gần nhất; bán hàng tính 14 ngày.</div>';
-    } catch (e) { $('pp-noi').innerHTML = `<div class="trong">Không đọc được: ${esc(e.message)}</div>`; }
+    } catch (e) { $('pp-noi').innerHTML = `<div class="trong">Không đọc được: ${esc(dichLoi(e.message))}</div>`; }
   }
   root.lichSuNl = id => lichSu('nl', item(id));
   root.lichSuBtp = id => lichSu('btp', prep(id));

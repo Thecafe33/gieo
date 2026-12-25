@@ -62,6 +62,7 @@ ghi('quay_moi_dung_thu.html', h);
 // ── Quản lý (vỏ v8) ──
 const maQl = { 'engine3.v1.js': ma['engine3.v1.js'], 'data_access.v9.js': ma['data_access.v9.js'], 'unit_engine2_export_v2.js': doc(R, 'unit_engine2_export_v2.js') };
 for (const f of fs.readdirSync(NOI).filter(f => /^ql_.*\.js$/.test(f))) maQl[f] = doc(NOI, f);
+maQl['noi_loi.v1.js'] = ma['noi_loi.v1.js'];
 maQl['ql_noi.v1.js'] = thay(thay(maQl['ql_noi.v1.js'], 'document.currentScript.src', "'https://mau/a/b/ql_noi.v1.js'", 1), 'location.search', "'?kho=emu'", 1);
 const ql = lap(doc(R, 'Posgieo 2.0/chay_thu/thu_quanlygieo_moi_v8.html'), maQl, nen(maQl, 'ql'));
 
