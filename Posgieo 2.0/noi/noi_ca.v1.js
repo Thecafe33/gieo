@@ -1202,13 +1202,22 @@
     };
   }
 
+  let dangSang = false;                                   // đang đọc lại ca cho ngày mới
+  function sangNgay() {
+    if (dangSang || ban) return;
+    dangSang = true;
+    napHet().then(ngheCa).catch(e => console.warn('[ca] sang ngày', e)).finally(() => { dangSang = false; });
+  }
+
   // ── Gắn vào vỏ ──────────────────────────────────────────────────────────
   function gan() {
     const veCaGoc = window.veCa, soDemGoc = window.soDem;
     window.soDem = () => ($('kk-ok') && kkXet ? kkXet() : $('dem-ok') && soDemGoc());   // «Cân trừ bì» gọi soDem() ở cả hai màn
     DICH.dau = ['Việc đầu ca', () => { moMan('m-ca'); window.tiepDauCa(); }];           // quay lại đúng bước còn dở
     const lyGoc = window.lyDoChan;                          // như POS đang chạy: chưa ai check-in thì không bán
-    window.lyDoChan = () => (N.daDong ? { tieu: 'Đã đóng ngày', phu: 'Hôm nay đã chốt sổ nên không tạo được bill mới.' } : null) || lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
+    // Qua nửa đêm mà màn còn giữ ca hôm qua: chặn bán ngay (đợi lượt kiểm mỗi phút thì bill rơi vào ngày chưa mở ca).
+    const quaNgay = () => P.shiftState.businessDate && P.shiftState.businessDate !== ngay();
+    window.lyDoChan = () => (quaNgay() ? (sangNgay(), { tieu: 'Đã sang ngày mới', phu: 'Mở ca của ngày mới rồi bán.' }) : null) || (N.daDong ? { tieu: 'Đã đóng ngày', phu: 'Hôm nay đã chốt sổ nên không tạo được bill mới.' } : null) || lyGoc() || (CIN.length ? null : { tieu: 'Chưa ai check-in', phu: 'Check-in trong màn Ca làm việc rồi mới bán được.', nut: 'Check-in', ham: 'moCa()' });
     const caGiaoVo = window.caGiao;
     demQuyVo = window.caMo;
     Object.assign(window, {
@@ -1318,6 +1327,6 @@
     N.caSanSang = true;
     // Tóm tắt vài ngày gần đây còn «đang xử lý phân bổ» → lập lại nếu đã có kết quả.
     for (let i = 1; i <= 3; i++) U.duty.refreshDigest(vnDate(Date.parse(ngay() + 'T12:00:00Z') - i * 86400000).toISOString().slice(0, 10)).catch(e => console.warn('[duty] lập lại tóm tắt', e));
-    setInterval(() => { if (!ban && P.shiftState.businessDate !== ngay()) napHet().then(ngheCa).catch(e => console.warn('[ca] sang ngày', e)); }, 60000);
+    setInterval(() => { if (P.shiftState.businessDate !== ngay()) sangNgay(); }, 60000);
   }).catch(e => { console.error(e); toast('Không tải được dữ liệu ca: ' + (e.message || e)); });
 })();
