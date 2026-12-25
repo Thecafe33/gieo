@@ -8,7 +8,7 @@
   const sach = s => String(s == null ? '' : s).replace(/[<>"'`&\\]/g, '');   // vỏ vẽ tên món bằng chuỗi HTML
   const mauOk = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#E23A5D';
   const idOk = k => /^[A-Za-z0-9_-]+$/.test(k);
-  const tho = { menu: null, togo: null, tp: null, km: null };
+  const tho = { menu: null, togo: null, tp: null, km: null, san: null };
   let cfg = {}, cho = false;
 
   // Dữ liệu ví dụ không được hiện khi đã nối: xoá trước, vẽ lại khi có menu thật.
@@ -21,11 +21,19 @@
   veLai();
 
   const gia = v => Number(v) > 0 ? Number(v) : 0;
+  // Bán qua App: Quản lý bật và đặt % (appFeeSettings_gieogieo). Đơn đang bán qua App giữ số cũ tới khi xong.
+  function apSan() {
+    if (app) return;
+    APP_SAN = tho.san || {};
+    $('muc-app').classList.toggle('an', APP_SAN.enabled !== true);
+    $('phi-chu').textContent = 'Khấu trừ phí sàn ' + phiApp() + '%';
+  }
   function apDung() {
+    apSan(); if (app) cho = true;
     if (tho.menu === null || tho.togo === null || tho.tp === null) return;
     // Giỏ đang có món thì đợi bán xong mới đổi menu — dòng trong giỏ còn tra giá theo menu.
     if (gio.length) { cho = true; return; }
-    cho = false;
+    cho = app;
     const tp = Object.entries(tho.tp).filter(([id, v]) => v && idOk(id)).map(([id, v]) => ({ id, ten: sach(v.name), gia: gia(v.priceTogo) }));
     TOP.length = 0; TOP.push(...tp);
     const coTp = new Set(tp.map(t => t.id));
@@ -169,6 +177,7 @@
       if (khoa === 'km') cfg = s.val() || {}; else tho[khoa] = s.val() || {};
       apDung();
     }, e => toast('Không tải được menu: ' + esc(e.message)));
+    nghe('appFeeSettings_gieogieo', 'san');
     nghe('togoSettings_gieogieo', 'km');
     nghe('menu_gieogieo', 'menu');
     nghe('menu_togo_gieogieo', 'togo');

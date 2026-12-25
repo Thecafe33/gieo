@@ -121,7 +121,7 @@ const nguon = require('fs').readFileSync(require('path').join(__dirname, '../../
   await E(() => { window.__muc = document.querySelector('.sdi'); });
   const cc = await trang.context().newCDPSession(trang), cham = (type, x) => cc.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 38 }] });
   await cham('touchStart', 43); await ngu(120); kiem('ngón tay vừa chạm, chưa nhấc: sidebar đã mở', await E(() => !$('o-sdb').classList.contains('an'))); await cham('touchEnd'); await ngu(450); const sm = await sb(); await chup('sidebar');
-  kiem('chạm: trượt vào đủ, dùng lại danh sách đã vẽ', sm.trai === 10 && sm.trung && !sm.dung && await E(() => document.querySelector('.sdi') === window.__muc && document.querySelectorAll('.sdi').length === 10), sm);
+  kiem('chạm: trượt vào đủ, dùng lại danh sách đã vẽ', sm.trai === 10 && sm.trung && !sm.dung && await E(() => document.querySelector('.sdi') === window.__muc && document.querySelectorAll('.sdi').length === 9), sm);
   kiem('nhấc tay không làm đóng lại', (await sb()).trai === 10); await E(() => document.querySelector('.nen-sdb').click()); await ngu(500); kiem('chạm nền: đóng lại', await sb().then(x => x.trai <= -x.rong && !x.trung));
   await p.click('.p-menu'); await ngu(400); await E(() => [...document.querySelectorAll('.sdi')].find(x => /Ca làm việc/.test(x.innerText)).click()); await ngu(700);
   kiem('chọn mục: sang màn đó, sidebar tự đóng', await E(() => !$('m-ca').classList.contains('an')) && !(await sb()).trung); await E(() => moMan('m-ban')); await ngu(400);

@@ -56,11 +56,8 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   await E(() => { moCa(); caTrachNhiem(); }); await pin('1111');
   kiem('trách nhiệm: thiếu số lượng / cơ sở vẫn không ra NaN, ngày kiểu Việt', await toi(/Trân châu đen/) && !/NaN|undefined/.test(await chu()) && /17\.000/.test(await chu()) && /chưa ghi/.test(await chu()) && (await chu()).includes(lui(1).split('-').reverse().join('/')), await chu()); await chup('trach_nhiem');
 
-  // ── Phí sàn: mã quản lý ──
-  const phi = () => E(() => phiApp());
-  await E(() => { veBan(); moPhiApp(); }); await p.fill('#phi-so', '22'); await p.click('#phi-luu'); await ngu(300);
-  kiem('đổi phí sàn: hỏi mã quản lý, chưa lưu', await hien('o-pin') && await phi() === 10, await phi()); await chup('phi_san');
-  await pin('1111'); kiem('PIN nhân viên không đổi được phí', await phi() === 10 && await hien('o-pin')); await pin('3337'); kiem('mã quản lý: lưu 22%', await cho(async () => await phi() === 22));
+  // ── Bán qua App: chưa bật ở Quản lý thì quầy không hiện, không chỉnh được ──
+  kiem('quầy không có «Bán qua App» và phí sàn', await E(() => { veBan(); veSdb(); return $('muc-app').classList.contains('an') && !window.moPhiApp && !document.body.innerText.includes('Phí bán qua App'); }));
 
   // ── Gia hạn: lần đầu tự làm, lần hai cần mã quản lý ──
   const loPud = () => S("S.fs.prep_batches_gieogieo.LO209"), dan = async () => { await cho(() => hien('o-dan')); await p.click('#dan-in'); await p.waitForFunction(() => !$('dan-xong').disabled); await p.click('#dan-xong'); await ngu(400); };

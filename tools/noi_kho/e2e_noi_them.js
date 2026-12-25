@@ -128,14 +128,16 @@ const duong = k => k.replace(/-/g, '/');
   await chon('Kiểm đếm két'); await p.evaluate(() => $('ket-mo').click());
   kiem('một người trong ca: không hỏi PIN, ghi tên người đó', await cho(async () => (await nhatKy()).some(x => x.employeeName === 'Lan Thử' && x.reason === 'Kiểm đếm két')) && (await an('o-pin')), await nhatKy());
 
-  // ── phí bán qua App ──
-  await p.evaluate(() => { moPhiApp(); }); await ngu(300);
-  kiem('mặc định 10%', (await p.evaluate(() => $('phi-so').value)) === '10', null);
-  await p.fill('#phi-so', '150'); await p.click('#phi-luu'); await ngu(200);
-  kiem('số ngoài 0–100 không lưu', (await p.evaluate(() => phiApp())) === 10 && !(await an('o-phi')), await tb());
-  await p.fill('#phi-so', '25'); await p.click('#phi-luu'); await ngu(300); await p.evaluate(() => { $('pin-nhap').value = '3337'; xacPin(); }); await ngu(300);   // đổi phí cần mã quản lý
-  const phi = await p.evaluate(() => ({ p: phiApp(), luu: localStorage.getItem('appFeeSettings_gieogieo'), chu: $('phi-chu').textContent, giam: (() => { const cu = app; app = true; const g = giamApp(), t = tamTinh(); app = cu; return [g, t]; })() }));
-  kiem('lưu 25%: nhớ trên máy, menu và phép trừ theo số mới', phi.p === 25 && JSON.parse(phi.luu).feePct === 25 && /25%/.test(phi.chu) && phi.giam[0] === Math.round(phi.giam[1] / 4), phi);
+  // ── bán qua App: chỉ Quản lý bật và đặt phí ──
+  const san = () => p.evaluate(() => ({ an: $('muc-app').classList.contains('an'), chu: $('phi-chu').textContent, chinh: typeof window.moPhiApp, menu: (() => { veSdb(); return document.body.textContent.includes('Phí bán qua App'); })(), giam: (() => { const cu = app; app = true; const g = [giamApp(), tamTinh()]; app = cu; return g; })() }));
+  let sn = await san(); kiem('chưa bật sàn: quầy không hiện nút, không có chỗ chỉnh phí', sn.an && sn.chinh === 'undefined' && !sn.menu, sn);
+  await rest('PUT', 'appFeeSettings_gieogieo', { feePct: 25 }); await ngu(500);
+  kiem('chỉ có % mà chưa bật: vẫn ẩn', (await san()).an);
+  await rest('PUT', 'appFeeSettings_gieogieo', { enabled: true, feePct: 25 });
+  kiem('Quản lý bật 25%: quầy hiện nút, trừ đúng 25%', await cho(async () => { const x = await san(); return !x.an && /25%/.test(x.chu) && x.giam[0] === Math.round(x.giam[1] / 4); }), await san());
+  await p.evaluate(() => batApp()); await rest('PUT', 'appFeeSettings_gieogieo', { enabled: false, feePct: 30 }); await ngu(600);
+  kiem('đang bán dở qua App: giữ phí cũ', await p.evaluate(() => app && phiApp() === 25 && !$('muc-app').classList.contains('an')));
+  await p.evaluate(() => donMoi()); kiem('xong đơn: nút ẩn theo Quản lý', (await san()).an);
 
   // ── lịch sử cả tuần ──
   await p.evaluate(() => moHi()); await ngu(1200);

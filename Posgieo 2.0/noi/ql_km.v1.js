@@ -4,7 +4,7 @@
   'use strict';
   const N = root.NoiQL;
   if (!N || !N.du.mon) return;
-  const D = N.du.mon, K = { tg: null, tro: null };
+  const D = N.du.mon, K = { tg: null, tro: null, san: null };
   const q = s => esc(JSON.stringify(String(s)));
   const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
   const loi = e => root.showError((e && (e.message || e.code)) || String(e));
@@ -21,7 +21,7 @@
   N.batPhan.push(async () => {
     const rt = (path, khoa) => new Promise((ok, hong) => N.db.ref(path).on('value', s => { K[khoa] = s.val() || {}; ok(); N.veLai(); }, hong));
     const doc = (ten, khoa) => new Promise((ok, hong) => root.fstore.collection(ten).doc('current').onSnapshot(s => { D[khoa] = s.exists ? s.data() : {}; ok(); N.veLai(); }, hong));
-    await Promise.all([rt('togoSettings_gieogieo', 'tg'), rt('sales_assist_config_gieogieo', 'tro'),
+    await Promise.all([rt('togoSettings_gieogieo', 'tg'), rt('sales_assist_config_gieogieo', 'tro'), rt('appFeeSettings_gieogieo', 'san'),
       doc('packaging_bagging_table_gieogieo', 'tui'), doc('packaging_rules_config_gieogieo', 'cfgBb')]);
   });
 
@@ -275,7 +275,8 @@
     const goiY = dongKm('Gợi ý bán trên quầy', `Tối đa ${c.maxSuggestions} gợi ý một lúc`, c.enabled, "ghi(()=>troGat('enabled'))", 'ghi(()=>troSo())')
       + dongKm('Mời nâng size', 'Tự tính từ giá size M và L', c.upsell.autoUpsize.enabled !== false, "ghi(()=>troGat('upsize'))")
       + loai.map((k, i) => `<div class="hang"><span class="chu">${i + 1}. ${esc(ASSIST_KIND_LABEL[k])}</span><button class="tron-n" aria-label="Đưa lên" ${i ? '' : 'disabled style="opacity:.3"'} onclick="ghi(()=>troDoi('${k}',-1))">↑</button><button class="tron-n" aria-label="Đưa xuống" ${i < loai.length - 1 ? '' : 'disabled style="opacity:.3"'} onclick="ghi(()=>troDoi('${k}',1))">↓</button>${gat(c.kinds[k].enabled !== false, `ghi(()=>troGat('${k}'))`, ASSIST_KIND_LABEL[k])}</div>`).join('');
-    return `<div class="luoi2"><div class="the">${dauThe('tang', 'Khuyến mãi', 'Áp ở quầy khi đủ điều kiện')}${khuyen}</div><div class="the">${dauThe('chuong', 'Gợi ý bán', 'Các máy quầy nhận ngay')}${goiY}${themGoiY(c)}</div></div>`;
+    return `<div class="luoi2"><div class="the">${dauThe('tang', 'Khuyến mãi', 'Áp ở quầy khi đủ điều kiện')}${khuyen}</div><div class="the">${dauThe('chuong', 'Gợi ý bán', 'Các máy quầy nhận ngay')}${goiY}${themGoiY(c)}</div>
+      <div class="the">${dauThe('so', 'Bán qua App', 'Đơn từ ứng dụng giao hàng')}${dongKm('Nhận đơn qua App', sanPt() ? `Trừ phí sàn ${sanPt()}% khỏi bill` : 'Chưa đặt phí sàn', K.san?.enabled === true, 'ghi(()=>sanGat())', 'ghi(()=>sanSua())')}${giaiThich('Tắt thì quầy không hiện nút «Bán qua App».')}</div></div>`;
   }
   const ghiKm = async (phan, gia) => {
     await N.db.ref('togoSettings_gieogieo/' + phan).set(gia);
@@ -285,6 +286,21 @@
     try { const c = km(phan); c.enabled = !c.enabled; await ghiKm(phan, c); toast(c.enabled ? 'Đã bật' : 'Đã tắt'); }
     catch (e) { loi(e); }
   };
+  // Phí sàn: ghi lên cloud, mọi quầy nhận ngay; quầy không chỉnh được.
+  const sanPt = () => { const p = Number(K.san?.feePct); return p > 0 && p <= 100 ? p : 0; };
+  const ghiSan = async sua => { await N.db.ref('appFeeSettings_gieogieo').update(sua); logAudit('update', 'app_fee', 'current', sua); };
+  root.sanGat = async function () {
+    if (K.san?.enabled !== true && !sanPt()) return root.sanSua(true);          // bật lần đầu: phải có % trước
+    try { const enabled = K.san?.enabled !== true; await ghiSan({ enabled }); toast(enabled ? 'Đã bật — quầy hiện nút Bán qua App' : 'Đã tắt — quầy ẩn nút Bán qua App'); }
+    catch (e) { loi(e); }
+  };
+  root.sanSua = bat => mo('Phí sàn', `<div class="luoi-o">${oSo('Phí sàn (%)', 'san-pt', sanPt())}</div>${giaiThich('Phần trăm sàn giữ lại, trừ khỏi bill khi quầy bật «Bán qua App».')}${chanLuu2(`sanLuu(${bat === true})`)}`);
+  root.sanLuu = bat => luu(async () => {
+    const pct = soO('san-pt');
+    if (!pct || pct > 100) return toast('Nhập phí sàn từ 1 đến 100');
+    await ghiSan({ feePct: pct, ...(bat ? { enabled: true } : {}) });
+    dong(); toast(bat ? 'Đã lưu và bật Bán qua App' : 'Đã lưu phí sàn');
+  });
   const soO = id => Number(String($(id).value).replace(/\D/g, '')) || 0;
   const oSo = (t, id, v) => truong(t, `<input id="${id}" inputmode="numeric" value="${v ? soVN(v) : ''}">`);
   const giaiThich = t => `<div class="ds-ghi">${t}</div>`;

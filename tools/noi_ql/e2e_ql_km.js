@@ -129,6 +129,15 @@ const web = http.createServer((q, r) => {
   await bam('km-mon', 'Sữa đường đen'); await bam('km-top', 'Trân châu'); await p.click('#km-luu');
   kiem('lưu tặng topping', await cho(async () => { const c = await rest('GET', 'togoSettings_gieogieo/freeTopping'); return c && c.itemIds[0] === 'm1' && c.toppingIds[0] === 't1'; }));
 
+  // ── bán qua App: mặc định tắt, bật lần đầu phải đặt % ──
+  const san = () => rest('GET', 'appFeeSettings_gieogieo'), gatSan = '.gat[aria-label="Nhận đơn qua App"]';
+  await ngu(400); kiem('bán qua App mặc định tắt', (await san()) === null && !(await p.evaluate(s => document.querySelector(s).classList.contains('on'), gatSan)) && (await chu()).includes('Chưa đặt phí sàn'), await san());
+  await p.click(gatSan); await ngu(300); await p.click('#km-luu'); await ngu(300);
+  kiem('thiếu %: không lưu', (await san()) === null);
+  await p.fill('#san-pt', '25'); await p.screenshot({ path: process.env.ANH3 || '/tmp/ql_san.png' }); await p.click('#km-luu');
+  kiem('đặt 25% và bật', await cho(async () => { const c = await san(); return c && c.enabled === true && c.feePct === 25; }), await san());
+  await ngu(500); await p.click(gatSan); kiem('tắt lại, giữ %', await cho(async () => { const c = await san(); return c.enabled === false && c.feePct === 25; }), await san());
+
   // ── gợi ý bán ──
   await ngu(400); await p.click('.gat[aria-label="Gợi ý bán trên quầy"]');
   kiem('tắt gợi ý, giữ chiến dịch cũ', await cho(async () => { const c = await rest('GET', 'sales_assist_config_gieogieo'); return c.enabled === false && c.campaigns[0].id === 'giuLai'; }), await rest('GET', 'sales_assist_config_gieogieo'));

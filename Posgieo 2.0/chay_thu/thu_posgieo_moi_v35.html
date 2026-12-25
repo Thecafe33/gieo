@@ -1102,7 +1102,7 @@ so-c{display:inline-block}
     <div class="o-tat2" id="pt-bank" onclick="chonPT('bank')"><span class="tron"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg></span><span><b>Chuyển khoản</b><small>VietQR · tự xác nhận</small></span></div>
   </div>
   <div class="muc" id="muc-tach" onclick="moTach()"><span class="tron" style="background:#f2994a1a;color:#d9771f"><svg class="ico" viewBox="0 0 24 24"><path d="M16 3h5v5M8 3H3v5M3 16v5h5M21 16v5h-5M12 7v10M7 12h10"/></svg></span><span class="chu"><b>Tách bill</b><small id="tach-chu">Chia bill cho từng khách</small></span><svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
-  <div class="muc" onclick="batApp()"><span class="tron" style="background:#1565c01a;color:#1565c0"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg></span><span class="chu"><b>Bán qua App</b><small id="phi-chu">Khấu trừ phí sàn</small></span><span class="gat" id="gat-app"></span></div>
+  <div class="muc an" id="muc-app" onclick="batApp()"><span class="tron" style="background:#1565c01a;color:#1565c0"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></svg></span><span class="chu"><b>Bán qua App</b><small id="phi-chu">Khấu trừ phí sàn</small></span><span class="gat" id="gat-app"></span></div>
 </div></div>
 
 <!-- ========== MÀN TIỀN MẶT ========== -->
@@ -1520,7 +1520,7 @@ const topOf=id=>TOP.find(t=>t.id===id), monOf=id=>MENU.find(m=>m.id===id);
 const giaLy=l=>l.gia+l.tops.reduce((a,t)=>a+(t.mien?0:t.gia*t.sl),0);
 const tienDong=l=>giaLy(l)*l.sl;
 const tamTinh=()=>gio.reduce((a,l)=>a+tienDong(l),0);
-const phiApp=()=>{try{const x=JSON.parse(localStorage.getItem('appFeeSettings_gieogieo'));const p=x?Number(x.feePct):10;return p>=0&&p<=100?p:10}catch(e){return 10}};const giamApp=()=>app?Math.round(tamTinh()*phiApp()/100):0;
+let APP_SAN={};const phiApp=()=>{const p=Number(APP_SAN.feePct);return p>0&&p<=100?p:10};const giamApp=()=>app?Math.round(tamTinh()*phiApp()/100):0;
 function giamKm(){return 0}
 const tongCuoi=()=>tamTinh()-giamApp()-giamKm();
 const soLy=()=>gio.reduce((a,l)=>a+l.sl,0);
@@ -2427,7 +2427,6 @@ function veSdb(){veCham();const dot=k=>`<span style="color:${IN[k].ket?'#16a34a'
    ['Ca làm việc','Mở ca / Kết ca / Đối soát','M12 4a4 4 0 100 8 4 4 0 000-8zM4 21a8 8 0 0116 0','moCa()',['m-ca']],
    ['Mở két tiền','Ngoài lúc thanh toán','M2 10h20v10H2zM6 10V6h12v4M9 15h6','moKet()',[]],null,
    ['Bổ sung bill thiếu','Bill lùi ngày cho ca đã kết (cần mã)','M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 15l2 2 4-4','moBs()',[]],
-   ['Phí bán qua App',`Đang trừ ${phiApp()}%`,'M19 5L5 19M6.5 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z','moPhiApp()',[]],
    ['Máy in',`Bill ${dot('bill')} · Tem ${dot('tem')}`,'M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v7H6z','moIn()',['m-in']]];
   const ds=SD.map(x=>{if(!x)return '<div class="nhom">Khác</div>';const on=x[4].includes(manHienTai);
     return `<div class="sdi ${on?'on':''}" onclick="dongLop('o-sdb');setTimeout(()=>{${x[3].replace(/"/g,'&quot;')}},140)"><span class="tron"><svg class="ico" viewBox="0 0 24 24"><path d="${x[2]}"/></svg></span><span class="chu"><b>${x[0]}</b><small>${x[1]}</small></span>${on?'':'<svg class="ico mui" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'}</div>`}).join('');if(ds!==_sdbCu)$('sdb-ds').innerHTML=_sdbCu=ds}
