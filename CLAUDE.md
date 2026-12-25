@@ -85,6 +85,7 @@
 - CLAUDE.md đầy đủ cũ: `docs/luu_tru/CLAUDE_MD_DAY_DU_06-11-2026.md` — chỉ tra cứu.
 
 ## Kiểm tra
+- **Chạy hết một lệnh**: `node tools/thu_tat_ca.js` (bộ gốc + giả lập + bản dùng thử + `manage`, ~30 phút, in bảng đạt / hỏng; chọn nhóm `goc loi quay quanly mau manage` hoặc `-k <tên>`). Cần Java + firebase-tools.
 - `npm i` một lần (test cần `acorn`).
 - `sh tools/sinh_lai_tat_ca.sh` — sinh lại + chạy `tests/run_all.sh`. **Mốc hiện tại: 6 FAIL có sẵn ở `tools/tach_posgieo` (test 8, 11)** — chỉ lo khi số / danh sách FAIL khác mốc.
 - Cú pháp: tách `<script>` inline ra file tạm rồi `node --check` (hoặc `new Function`).

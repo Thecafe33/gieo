@@ -20,7 +20,7 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
 
 
 mock+=`window.__BEDWATCH=new Map();window.__bedEmit=(path,data)=>{for(const cb of __BEDWATCH.get(path)||[])cb({val:()=>data})};(function(){const original=firebase.database;firebase.database=function(){const db=original(),ref=db.ref;db.ref=function(path){const r=ref(path);if(!path.startsWith('bedBookings/'))return r;r.on=(event,cb)=>{if(!__BEDWATCH.has(path))__BEDWATCH.set(path,new Set());__BEDWATCH.get(path).add(cb);cb({val:()=>({})});return cb};r.off=(event,cb)=>__BEDWATCH.get(path)?.delete(cb);return r};return db};firebase.database.ServerValue={TIMESTAMP:0};})();`;
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;const b=await chromium.launch({executablePath:'/usr/bin/chromium'});let n=0;const check=(v,m)=>{assert.ok(v,m);n++;console.log('ok '+m)};
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;const b=await chromium.launch({executablePath:require('../../tests/lib/e2e').chromiumPath()});let n=0;const check=(v,m)=>{assert.ok(v,m);n++;console.log('ok '+m)};
 try{for(const width of [1366,390]){
 const p=await b.newPage({viewport:{width,height:850},timezoneId:'America/New_York'});
 await p.route('**/*',r=>{const u=r.request().url();if(u.includes('firebase-app-compat'))return r.fulfill({contentType:'application/javascript',body:mock});if(u.includes('firebasejs'))return r.fulfill({contentType:'application/javascript',body:''});if(u.startsWith(base+'/'))return r.continue();return r.abort()});
@@ -28,11 +28,11 @@ await p.goto(base+'/manage.html');await p.waitForFunction(()=>typeof live!=='und
 check(await p.evaluate(()=>[...__BEDWATCH.values()].reduce((n,s)=>n+s.size,0)===2),width+': only two day listeners');
 await p.evaluate(()=>{const day=BED_LIVE.day;__bedEmit('bedBookings/'+day.replace(/-/g,'/'),{w:{bedId:'WAITING',name:'Khách chờ',createdAt:new Date(Date.now()-12*60000).toISOString(),start:'15:00',end:'16:00'},a:{bedId:1,name:'Khách dùng',status:'active',start:'00:00',end:'00:01'},done:{status:'đã xong'}})});
 await p.locator('#bedLiveButton').click();check((await p.locator('#bedLiveMenu').innerText()).includes('Đặt 12 phút trước'),width+': age in minutes');check((await p.locator('#bedLiveMenu').innerText()).includes('Quá giờ'),width+': overdue');
-check(await p.locator('.bed-live-row').count()===2,width+': only waiting and active');
+check(await p.locator('#bedLiveMenu .bed-tile:not(.sum)').count()===2,width+': only waiting and active');
 const box=await p.locator('#bedLiveMenu').boundingBox();check(box.x>=0&&box.x+box.width<=width,width+': viewport fit');
 await p.evaluate(()=>{for(let i=0;i<5;i++){bedSync();bedPaint()}});check(await p.evaluate(()=>[...__BEDWATCH.values()].reduce((n,s)=>n+s.size,0)===2),width+': repeated renders no extra listeners');
 await p.screenshot({path:'/workspace/work/manage-bed/'+width+'.png'});
-await p.evaluate(()=>__bedEmit('bedBookings/'+BED_LIVE.day.replace(/-/g,'/'),{}));check(await p.locator('.bed-live-row').count()===0,width+': removal updates open panel');
+await p.evaluate(()=>__bedEmit('bedBookings/'+BED_LIVE.day.replace(/-/g,'/'),{}));check(await p.locator('#bedLiveMenu .bed-tile:not(.sum)').count()===0,width+': removal updates open panel');
 await p.evaluate(()=>navigate('cc'));check(await p.evaluate(()=>[...__BEDWATCH.values()].reduce((n,s)=>n+s.size,0)===0),width+': leaving overview detaches');
 await p.close();}console.log('ALL PASS '+n)}finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;server.close()});
