@@ -103,10 +103,14 @@
     if (s.exists) { KHACH[so] = thanhKhach(s.data()); if (N.nhoKhach) N.nhoKhach(so, s.data()); } else delete KHACH[so];
     return KHACH[so];
   }
+  // [GIẢM-ĐỌC] Danh sách gợi ý SĐT lấy như POS đang chạy (máy → 1 tài liệu dùng chung → cả bảng, mỗi ngày một lần).
+  // Dòng gợi ý chỉ có tên + số (`nhe`); tem đọc khi số đó hiện ra, đủ 10 số thì đọc thẳng hồ sơ như cũ.
   async function napKhach() {
-    const s = await N.st.collection('customers').get();
-    for (const k of Object.keys(KHACH)) delete KHACH[k];
-    s.docs.forEach(d => { if (/^0\d{9}$/.test(d.id)) { KHACH[d.id] = thanhKhach(d.data()); if (N.nhoKhach) N.nhoKhach(d.id, d.data()); } });
+    for (const k of Object.keys(KHACH)) delete KHACH[k];      // bỏ khách mẫu của vỏ
+    for (const c of await Tem.napGoiY()) {
+      const so = String(c.id);
+      if (/^0\d{9}$/.test(so) && !KHACH[so]) KHACH[so] = { ten: c.nickname || c.name || 'Khách hàng', tem: '…', mienPhi: 0, homNay: 0, nhe: true };
+    }
   }
   async function sauBan(d, kq, chup) {
     const billId = kq.path.split('/').pop(), dong = kq.dong, ly = chup.find(l => l.tang === 'tem' && l.sdtTem);
@@ -123,7 +127,17 @@
     window.timKhach = function () {
       const so = chuanSdt($('sdt').value);
       if (!N.bat || so.length !== 10) return timGoc();
-      docKhach(so).catch(e => bao('Chưa tra được thành viên: ' + e.message)).then(() => { if (chuanSdt($('sdt').value) === so) timGoc(); });
+      docKhach(so).catch(e => {
+        if (KHACH[so] && KHACH[so].nhe) KHACH[so] = { ...KHACH[so], tem: 0 };   // mất mạng: chưa biết tem → không mời đổi ly
+        bao('Chưa tra được thành viên: ' + e.message);
+      }).then(() => { if (chuanSdt($('sdt').value) === so) timGoc(); });
+    };
+    const goiYGoc = window.veGoiY;
+    window.veGoiY = function (so) {
+      goiYGoc(so);
+      if (!N.bat || so.length < 5 || (khach && khach.so === so)) return;
+      const thieu = Object.keys(KHACH).filter(k => k.startsWith(so)).slice(0, 5).filter(k => KHACH[k].nhe);   // đúng 5 dòng vỏ đang hiện
+      if (thieu.length) Promise.all(thieu.map(k => docKhach(k).catch(() => {}))).then(() => { if (chuanSdt($('sdt').value) === so) goiYGoc(so); });
     };
     const taoGoc = window.taoKhach;
     window.taoKhach = function () {
@@ -132,6 +146,7 @@
       taoGoc();
       if (!N.bat) return;
       const luc = Tem.vnDate().toISOString();
+      Tem.themGoiY({ id: so, _src: 'fs', name: ten, nickname: ten, total_points: 0 });
       // Đúng bộ trường của confirmAddMember (pos_customers.v1.js).
       N.st.collection('customers').doc(so).set({ phone: so, nickname: ten, name: ten, total_points: 0, stamp_count: 0, stamps_today: 0,
         last_stamp_date: '', free_drink_available: 0, joinDate: luc, lastVisit: luc, source: 'pos_gieogieo' })
@@ -237,7 +252,7 @@
       if (N.canGan) return;
       await new Promise((ok, loi) => { const t = document.createElement('script'); t.src = new URL('pos_tem_goc.v1.js', GOC).href; t.onload = ok; t.onerror = loi; document.head.append(t); });
       Tem = Object.assign(window.PosTem(N.st, window.PosGoc.vnDate, window.UnitEngine, m => bao(m)), { vnDate: window.PosGoc.vnDate });
-      await napKhach();
+      await napKhach().catch(e => console.warn('[gợi ý SĐT]', e));
       bocKhach();
       Tem.loyaltyFlushPending().catch(() => {});
       bao('Đã nối kho giả lập');

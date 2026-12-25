@@ -45,7 +45,9 @@ console.log([...lay].join(' '), '\n', out.split('\n').length, 'dòng');
 
 // ── Tem khách / ly đổi tem: cùng nguồn, gói thành hàm nhận fstore / vnDate / UnitEngine / toast ──
 const TEM = ['loyaltyProcessAfterPay', 'loyaltyAddStamps', 'loyaltyFlushPending', 'stampCupPricesOf', '_finalizeStampFreeAfterPay',
-  '_freeCapsSynced', '_stampPricesSynced', '_capOfSixStamps', 'loyaltyTodayStr'];
+  '_freeCapsSynced', '_stampPricesSynced', '_capOfSixStamps', 'loyaltyTodayStr',
+  // Gợi ý SĐT: cả chuỗi dùng chung một bản danh sách mỗi ngày, không đọc cả bảng khách mỗi lần mở máy.
+  'fetchAllCustomersCache', '_custAcSave'];
 const BO = ['fstore', 'vnDate', 'UnitEngine', 'toast', 'loyaltyAddPoints', 'loyaltyCustomer', 'cart'];
 const layT = new Set(), hangT = [...TEM];
 while (hangT.length) {
@@ -63,7 +65,9 @@ const outT = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich.js — KHÔNG 
   + dsT.map(k => '// ── ' + k.file + '\n' + k.text).join('\n')
   + '\n// Lớp nối: đặt ý định đổi ly rồi chạy đúng hàm trừ của POS.\n'
   + 'function doiLyTang(phone, billId, items, vkey) { _stampFreePhone = phone; _stampFreeVKey = vkey; return _finalizeStampFreeAfterPay(billId, items); }\n'
-  + 'return { ' + TEM.join(', ') + ', doiLyTang };\n};\n';
+  + 'function napGoiY() { fetchAllCustomersCache(); return Promise.resolve(_custAcLoading).then(() => allCustomersCache); }\n'
+  + 'function themGoiY(c) { allCustomersCache = [c, ...allCustomersCache.filter(x => x.id !== c.id)]; _custAcSave(); }\n'
+  + 'return { ' + TEM.join(', ') + ', doiLyTang, napGoiY, themGoiY };\n};\n';
 new Function('window', outT);
 fs.writeFileSync(path.join(R, 'Posgieo 2.0/noi/pos_tem_goc.v1.js'), outT);
 console.log([...layT].join(' '), '\n', outT.split('\n').length, 'dòng');

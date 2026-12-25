@@ -289,7 +289,81 @@ async function loyaltyProcessAfterPay(phone, billAmount, itemCount, billId, cupP
   // Tích được cho bill này ⇒ mạng đang tốt: tranh thủ chạy nốt các bill còn nợ (nếu có).
   loyaltyFlushPending().catch(() => {});
 }
+// ── js/posgieo/pos_customers.v1.js
+let allCustomersCache = [];
+// ── js/posgieo/pos_customers.v1.js
+const CUST_AC_LS = 'custAc_gieogieo_v1';
+// ── js/posgieo/pos_customers.v1.js
+let _custAcDay = null;
+// ── js/posgieo/pos_customers.v1.js
+let _custAcLoading = null;
+// ── js/posgieo/pos_customers.v1.js
+function _custAcSave() {
+  try { localStorage.setItem(CUST_AC_LS, JSON.stringify({ day: _custAcDay, list: allCustomersCache })); } catch (e) {}
+}
+// ── js/posgieo/pos_customers.v1.js
+const CUST_AC_SHARED = 'customer_ac_cache_gieogieo';
+// ── js/posgieo/pos_customers.v1.js
+const CUST_AC_MAX_BYTES = 900000;
+// ── js/posgieo/pos_customers.v1.js
+function _custAcPack(list) { return JSON.stringify(list.map(c => [c.id, c.name || '', c.nickname || '', Number(c.total_points) || 0])); }
+// ── js/posgieo/pos_customers.v1.js
+function _custAcUnpack(json) {
+  const a = JSON.parse(json);
+  if (!Array.isArray(a)) throw new Error('bản dùng chung hỏng');
+  return a.map(r => ({ id: r[0], _src: 'fs', name: r[1] || undefined, nickname: r[2] || undefined, total_points: r[3] || 0 }));
+}
+// ── js/posgieo/pos_customers.v1.js
+function fetchAllCustomersCache() {
+  const today = posDateKey();
+  if (_custAcDay === today || _custAcLoading) return;
+  let c = null;
+  try { c = JSON.parse(localStorage.getItem(CUST_AC_LS) || 'null'); } catch (e) {}
+  if (c && Array.isArray(c.list)) {
+    if (!allCustomersCache.length) allCustomersCache = c.list;   // bản hôm trước vẫn gợi ý được trong lúc tải bản mới
+    if (c.day === today) { _custAcDay = today; return; }
+  }
+  const dungBan = list => {
+    allCustomersCache = list.slice().sort((a, b) => (b.total_points || 0) - (a.total_points || 0));
+    _custAcDay = today;
+    _custAcSave();
+  };
+  const docChung = fstore.collection(CUST_AC_SHARED).doc('current');
+  _custAcLoading = docChung.get()
+    .then(d => {
+      const v = d && d.exists ? d.data() : null;
+      if (!v || v.day !== today || typeof v.json !== 'string') return false;   // chưa có bản hôm nay → dựng
+      dungBan(_custAcUnpack(v.json));
+      return true;
+    })
+    .catch(err => { console.warn('[gợi ý SĐT] không đọc được bản dùng chung — đọc cả bảng như cũ:', err); return false; })
+    .then(xong => {
+      if (xong) return;
+      return fstore.collection('customers').get().then(snap => {
+        const list = [];
+        snap.forEach(doc => { const d = doc.data() || {}; list.push({ id: doc.id, _src: 'fs', nickname: d.nickname, name: d.name, total_points: d.total_points }); });
+        dungBan(list);
+        // Chia sẻ cho các máy khác (lỗi ghi không ảnh hưởng máy này).
+        try {
+          const json = _custAcPack(allCustomersCache);
+          const bytes = new TextEncoder().encode(json).length;   // giới hạn doc Firestore tính theo BYTE (tiếng Việt có dấu 2–3 byte / ký tự)
+          if (bytes < CUST_AC_MAX_BYTES) docChung.set({ day: today, count: allCustomersCache.length, json, builtAt: vnDate().toISOString() }).catch(e => console.warn('[gợi ý SĐT] không ghi được bản dùng chung:', e));
+          else console.warn('[gợi ý SĐT] danh sách khách quá lớn để chia sẻ (' + bytes + ' byte) — mỗi máy tự đọc');
+        } catch (e) { console.warn('[gợi ý SĐT] không đóng gói được bản dùng chung:', e); }
+      });
+    })
+    .catch(err => console.error('Cache error', err))
+    .then(() => { _custAcLoading = null; });
+}
+// ── js/posgieo/pos_shift.v1.js
+function posDateKey(d) {
+  d = vnDate(d || Date.now());
+  const p = x => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 // Lớp nối: đặt ý định đổi ly rồi chạy đúng hàm trừ của POS.
 function doiLyTang(phone, billId, items, vkey) { _stampFreePhone = phone; _stampFreeVKey = vkey; return _finalizeStampFreeAfterPay(billId, items); }
-return { loyaltyProcessAfterPay, loyaltyAddStamps, loyaltyFlushPending, stampCupPricesOf, _finalizeStampFreeAfterPay, _freeCapsSynced, _stampPricesSynced, _capOfSixStamps, loyaltyTodayStr, doiLyTang };
+function napGoiY() { fetchAllCustomersCache(); return Promise.resolve(_custAcLoading).then(() => allCustomersCache); }
+function themGoiY(c) { allCustomersCache = [c, ...allCustomersCache.filter(x => x.id !== c.id)]; _custAcSave(); }
+return { loyaltyProcessAfterPay, loyaltyAddStamps, loyaltyFlushPending, stampCupPricesOf, _finalizeStampFreeAfterPay, _freeCapsSynced, _stampPricesSynced, _capOfSixStamps, loyaltyTodayStr, fetchAllCustomersCache, _custAcSave, doiLyTang, napGoiY, themGoiY };
 };
