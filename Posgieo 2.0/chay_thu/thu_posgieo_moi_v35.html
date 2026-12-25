@@ -6771,8 +6771,7 @@ function renderStockUseList() {
   // và phải thấy được ngay khi mở màn (nút báo hết từng nằm dưới đáy danh sách, không ai thấy).
   box.innerHTML = `
     &lt;div style="display:flex;gap:10px;margin:0 0 14px;"&gt;
-      ${nutQuet('scanToOpenContainer()', 'Quét mở', 'Khui mã mới', true)}
-      ${nutQuet('scanToFinishContainer()', 'Báo hết', 'Quét mã đã dùng hết', false)}
+      ${nutQuet('quetMaKho()', 'Quét mã', 'Mở mã mới hoặc báo đã hết', true)}
     &lt;/div&gt;
     ${coQuet ? '' : '&lt;div style="font-size:13px;color:#c0392b;margin:-4px 4px 14px;line-height:1.5;"&gt;Máy này chưa quét được — cần mở bằng app của quán bản mới.&lt;/div&gt;'}
 
@@ -6794,6 +6793,27 @@ function renderStockUseList() {
 }
 
 // ---------- MỞ CHAI ----------
+// Một nút «Quét mã» (chủ dự án chốt 25/12): máy nhìn trạng thái tem rồi đi đúng luồng «mở» hoặc «báo hết» sẵn có.
+async function quetMaKho() {
+  if (typeof posScan !== 'function') { toast('⚠️ Máy này chưa quét được'); return; }
+  const r = await posScan();
+  let c = null;
+  if (r.ok) {
+    c = await UnitEngine.codes.find(r.code);
+    if (!c) {                                  // tem lô bán thành phẩm cũng có QR — nói rõ, đừng báo «không có mã»
+      const ma = String(r.code || '').replace(/[&lt;&gt;&amp;]/g, '').trim().toUpperCase();
+      let lo = null;
+      try { lo = await fstore.collection('prep_batches_gieogieo').where('batchCode', '==', ma).get(); } catch (e) {}
+      if (lo &amp;&amp; lo.docs &amp;&amp; lo.docs.length) { toast('ℹ️ Mã ' + ma + ' là lô bán thành phẩm — huỷ lô thì vào Hao hụt'); return; }
+    }
+  }
+  const mayQuet = window.posScan;
+  window.posScan = async () =&gt; r;              // đã quét rồi: đưa đúng kết quả cho hàm sẵn có
+  let viec;
+  try { viec = c &amp;&amp; c.status === 'open' ? scanToFinishContainer() : scanToOpenContainer(); }
+  finally { window.posScan = mayQuet; }
+  await viec;
+}
 async function scanToOpenContainer() {
   if (typeof posScan !== 'function') { toast('⚠️ Máy này chưa quét được'); return; }
   const r = await posScan();

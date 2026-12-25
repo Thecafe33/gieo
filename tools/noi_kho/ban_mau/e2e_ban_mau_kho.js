@@ -32,7 +32,7 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   kiem('mở thẳng «Quét mở/hết» lần đầu: đợi nối xong rồi hiện đủ mã đang mở', await cho(async () => /Đang mở\s*21/.test(await chu())), (await chu()).slice(0, 300)); await chup('dang_mo');
 
   // ── Quét mở mã bằng máy quét giả ──
-  await f.click('#stockUseBody button:has-text("Quét mở")'); await p.fill('#mau-quet input', 'NL102'); await p.click('#mau-quet .ds button');
+  await f.click('#stockUseBody button:has-text("Quét mã")'); await p.fill('#mau-quet input', 'NL102'); await p.click('#mau-quet .ds button');
   kiem('quét mã còn nguyên: cảnh báo đang có gói khác mở, chưa mở ngay', await cho(async () => /đang có bao khác mở: NL101/.test(await chu())) && await S("S.fs.stock_containers_gieogieo.NL102.status==='sealed'")); await chup('quet_mo');
   await f.evaluate(() => closeStockScanSheet());
 
