@@ -1382,6 +1382,7 @@ var POSTemPrinter = {
     const nvNgan = (b.finishedBy || '').trim().split(/\s+/).slice(-2).join(' ');
     const sl = (b.qtyInitial != null) ? `${fmtPrepQty(b.qtyInitial)} ${b.unit || ''}`.trim() : '';
     return [
+      b.batchCode ? { type: 'qr', text: b.batchCode, size: 84, align: 'center' } : null,
       // Số lô + khối lượng — thông tin tra cứu, để nhỏ nhất
       { type: 'row',
         left:  { text: `Lô ${b.batchCode || ''}`, size: 12, bold: true },

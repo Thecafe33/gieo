@@ -41,6 +41,13 @@ while (hang.length) {
 }
 const ds = [...lay].map(t => khai.get(t)).filter((k, i, a) => a.findIndex(x => x.node === k.node) === i)
   .sort((a, b) => a.file.localeCompare(b.file) || a.node.start - b.node.start);
+// Quầy mới: tem lô bán thành phẩm có thêm mã QR (chủ dự án chốt 25/12) — QR và chữ «Lô …» là CÙNG MỘT chuỗi, như tem kho.
+// POS đang chạy không đổi.
+{
+  const k = khai.get('POSTemPrinter'), moc = 'return [\n      // Số lô + khối lượng';
+  if (k.text.split(moc).length !== 2) throw new Error('Tem lô đã đổi, không chèn được mã QR');
+  k.text = k.text.replace(moc, "return [\n      b.batchCode ? { type: 'qr', text: b.batchCode, size: 84, align: 'center' } : null,\n      // Số lô + khối lượng");
+}
 const out = '// FILE SINH TỰ ĐỘNG bởi tools/noi_kho/trich_in.js — KHÔNG sửa tay. Nguyên văn từ posgieo.html và js/posgieo/.\n'
   + 'window.PosIn = function (ctx) {\nvar fstore = ctx.fstore, db = ctx.db, vnDate = ctx.vnDate, toast = ctx.toast, toastAutoReport = ctx.toast,\n'
   + '  firebase = ctx.firebase, UnitEngine = ctx.UnitEngine, POS_STORE = ctx.quan, orders = [];\n'

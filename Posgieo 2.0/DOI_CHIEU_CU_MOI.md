@@ -112,3 +112,8 @@ Lần đối chiếu trước so theo màn / chức năng. Lần này so theo lu
 - [ ] Phiếu đối chiếu mẻ nấu thiếu dòng «Đã giảm X · so với định mức ±Y» (chỉ là thông tin).
 
 Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_luat.js`, `e2e_ban_mau_quet_kk.js`.
+
+## J. Hệ mới làm thêm so với app cũ
+
+- [x] Tem lô bán thành phẩm có mã QR (25/12). Quét ở màn Hao hụt nhảy đúng lô cần huỷ.
+- [ ] Đếm BTP cuối ca / huỷ lô có **bắt buộc** quét mã như nguyên liệu không. **Cần bạn quyết.**

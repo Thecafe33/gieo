@@ -275,6 +275,47 @@
     };
     submitNoTemWaste = donKq(submitNoTemWaste, 'ntw');
     submitPrepWaste = donKq(submitPrepWaste, 'pw');
+
+    // Tem lô bán thành phẩm cũng có mã QR (như tem kho). Quét ở màn hao hụt — mục nào cũng được — thì nhảy đúng tới lô đó.
+    const sachMa = m => String(m || '').replace(/[<>&]/g, '').trim().toUpperCase();
+    const loTheoMa = async ma => {
+      const s = await fstore.collection('prep_batches_gieogieo').where('batchCode', '==', ma).get();
+      const ds = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      return ds.find(b => b.status === 'active' && Number(b.qtyRemaining) > 0) || ds[0] || null;
+    };
+    const moLoHuy = b => {
+      const ma = sachMa(b.batchCode);
+      if (!(b.status === 'active' && Number(b.qtyRemaining) > 0)) return toast('Lô ' + ma + ' đã hết hoặc đã huỷ');
+      if (!PREP_ITEMS_CACHE_POS.some(p => p.id === b.prepId)) return toast('Chưa tải được bán thành phẩm của lô ' + ma + ' — mở lại màn này');
+      if (!PREP_BATCHES_CACHE_POS.some(x => x.id === b.id)) PREP_BATCHES_CACHE_POS.push(b);
+      // Cùng món thì giữ nguyên số đang nhập ở các lô khác; đổi món mới dọn (như khi chọn trong danh sách).
+      if (khoTxState.prepId !== b.prepId) { khoTxState.prepId = b.prepId; _pwWeighings = {}; _pwChoice = {}; khoTxState.target = ''; }
+      if (khoTxState.target !== 'prep' || !byId('pwSt_' + b.id)) { khoTxState.target = 'prep'; renderKhoTxForm(); }
+      const the = byId('pwSt_' + b.id) && byId('pwSt_' + b.id).closest('.hh-w');
+      if (the) { the.style.outline = '3px solid #0c3f79'; the.scrollIntoView({ block: 'center' }); }
+      toast('Đã chọn lô ' + ma);
+    };
+    const quetMa = async () => {
+      const r = await posScan();
+      if (!r.ok && r.error !== 'cancelled') toast('⚠️ ' + posScanErrorText(r.error));
+      return r;
+    };
+    window.quetLoHuy = async () => {
+      const r = await quetMa(); if (!r.ok) return;
+      const ma = sachMa(r.code), b = await loTheoMa(ma);
+      if (b) return moLoHuy(b);
+      toast(await UnitEngine.codes.find(ma) ? 'Mã ' + ma + ' là nguyên liệu — quét ở mục «Nguyên liệu»' : 'Không tìm thấy lô ' + ma);
+    };
+    const quetNlGoc = window.scanIngredientForWaste;
+    window.scanIngredientForWaste = async () => {
+      const that = window.posScan, r = await that();
+      const b = r.ok ? await loTheoMa(sachMa(r.code)) : null;
+      if (b) return moLoHuy(b);
+      window.posScan = async () => r;                       // đã quét rồi: đưa đúng kết quả cho hàm cũ, không mở máy quét lần hai
+      try { await quetNlGoc(); } finally { window.posScan = that; }
+    };
+    const veHuyBtpGoc = window.renderPrepWasteForm;
+    window.renderPrepWasteForm = () => `<div class="hh-tiles" style="grid-template-columns:1fr">${_hhTile('quetLoHuy()', 'Quét mã lô', 'Tem trên khay, hũ', true, HH_QR_SVG)}</div>` + veHuyBtpGoc();
     let suKienDoLy = null;
     const topDoLy = () => Object.entries(khoTxState.drinkToppings || {}).map(([id, sl]) => ({ id, name: (TOPPINGS.find(t => t.id === id) || {}).name || id, qty: Number(sl) || 1 }));
     // Xem trước tính bằng đúng định mức thật (vỏ đang để số mẫu). Vẫn chỉ hiện số loại + tiền, không lộ định lượng.
