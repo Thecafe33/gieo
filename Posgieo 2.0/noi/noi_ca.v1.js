@@ -564,7 +564,7 @@
     return goc + (d.addons || []).filter(tm).reduce((a, x) => a + (Number(x.amount) || 0), 0);
   };
   const hoiTra = (tien, bill) => new Promise(ok => {
-    $('tk-phu').textContent = `Đơn ${bill} · ${fmt(tien)} tiền mặt. Tiền này đã đếm ở lần giao két trước. Có lấy tiền trong két trả lại khách không?`;
+    $('tk-phu').textContent = `Đơn ${bill} · ${fmt(tien)} tiền mặt`;   // không giải thích cách tính két cho nhân viên
     const chon = tra => () => { dongLop('o-traket'); ok(tra); };
     $('tk-tra').onclick = chon(true); $('tk-khong').onclick = chon(false);
     moLop('o-traket');
@@ -580,7 +580,6 @@
       const s = (await doanGiu()) || doan;
       doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)).set({ hoanBill: { [d.id]: { tien, bill: d.bill, luc: nowIso(), boi: 'quản lý' } } }, { merge: true })
         .catch(e => toast('Chưa ghi được tiền trả khách đơn ' + d.bill + ': ' + e.message));
-      toast('Đã trừ ' + fmt(tien) + ' trả khách vào két đang giữ');
     };
   };
   const tinhDoan = async (seg, cat) => {

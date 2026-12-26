@@ -175,6 +175,7 @@ const DU_LIEU = () => ({
   await p.waitForFunction(() => $('o-traket') && !$('o-traket').classList.contains('an'), null, { timeout: 8000 }).catch(() => {});
   kiem('xoá bill tiền mặt đã qua giao két: hỏi có trả tiền từ két không, nêu đúng số tiền', await hoi() && (await p.evaluate(() => $('tk-phu').textContent)).includes('60.000'), await p.evaluate(() => $('tk-phu') && $('tk-phu').textContent));
   await chup('tra_ket');
+  kiem('hộp hỏi không nói cách tính két', !/két|giao/i.test(await p.evaluate(() => $('tk-phu').textContent)), await p.evaluate(() => $('tk-phu').textContent));
   await traLoi(true); ket -= b.t;
   kiem('đã trả khách: ghi vào đoạn đang giữ két', await cho(async () => tongHoan(await doanSo(2)) === b.t), await doanSo(2));
   await xoa(a.id); await traLoi(false);
