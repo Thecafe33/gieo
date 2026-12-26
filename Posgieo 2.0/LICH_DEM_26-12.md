@@ -45,6 +45,7 @@ Việc «Nâng cấp» không đổi nghiệp vụ, không thêm nút ở màn b
 - 05:30 Nâng cấp — đề xuất (không có review mới): `DE_XUAT_THAO_TAC_NHANH_26-12.md`, 5 ý đã chấm, mẫu `docs/mau/mau_quay_tra_so_cuoi_v1.png`. Không sửa app. Đơn 1 ly tiền mặt đo được 6 chạm.
 - 06:00 Soát các commit trong đêm (không có review mới): 2 lỗi do chính các lượt sửa, đã sửa kèm bài thử. (1) Lúc chờ mạng, chạm nhiều lần một nút kho thì có mạng là chạy đủ số lần — bước chốt tem nguyên liệu nguyên khi nấu không tự chặn bấm đôi. (2) Mất mạng mà tra số không có trong danh sách gợi ý thì quầy mời «+ Tạo mới», tạo đè sẽ đưa tem khách về 0; giờ chỉ báo lỗi như POS đang chạy. Sau sửa: quầy giả lập 27/27, bản dùng thử 15/15.
 - 06:30 Kiểm tra toàn bộ (không có review mới): `node tools/thu_tat_ca.js` **76 đạt, 0 hỏng** (25 phút); bản dùng thử đã đóng gói đúng mã mới nhất; thêm mục 26/12 vào `docs/TRANG_THAI.md`.
+- 07:00 Báo cáo sáng (không có review mới). Hết lịch đêm.
 
 ## Chờ bạn quyết
 - **Đóng ca sau nửa đêm**: qua 00:00 thì máy chuyển sang ngày mới, ngày cũ chưa kết ca chỉ Quản lý đóng được (màn Ca có nhắc). Nhân viên làm vắt qua 00:00 cũng không check-out được ở quầy; lần mở máy sau sẽ tự chốt ra lúc 23:59 (như POS cũ) — giờ sau nửa đêm phải bổ sung ở Quản lý. Nếu quán có hôm đóng sau 00:00 thì cần mốc «ngày kinh doanh» kết thúc muộn hơn (ví dụ 03:00) — bảo tôi nếu cần.
