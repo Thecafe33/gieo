@@ -1126,7 +1126,7 @@ so-c{display:inline-block}
 
 <!-- ========== MÀN TÁCH BILL ========== -->
 <div class="man an" id="m-tach"><div class="cuon" style="padding-bottom:170px">
-  <div class="dau-x"><h1>Tách bill</h1><button class="x" onclick="moMan('m-tt')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="dau-x"><h1>Tách bill</h1><button class="x" onclick="dongTach()"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="so-2"><div><small>Đã thanh toán</small><b style="color:var(--c)" id="tach-da">0đ</b></div><div><small>Còn lại</small><b id="tach-con">0đ</b></div></div>
   <div id="tach-ds"></div>
 </div>
@@ -1541,7 +1541,8 @@ const _dong={};
 function moLop(id){const e=$(id);clearTimeout(_dong[id]);e.classList.remove('dang-dong');if(id==='o-sdb')e.inert=false;if(!e.classList.contains('an'))return;e.classList.remove('an')}
 function dongLop(id){const e=$(id);if(e.classList.contains('an')||e.classList.contains('dang-dong'))return;e.classList.add('dang-dong');if(id==='o-sdb')e.inert=true;_dong[id]=setTimeout(()=>{e.classList.add('an');e.classList.remove('dang-dong')},220)}
 const MAN_BAC={'m-kho':1,'m-ban':0,'m-tt':1,'m-tm':2,'m-tach':2,'m-rv':1,'m-hi':1,'m-cp':1,'m-ca':1,'m-in':1,'m-rvm':2,'m-de':2};let _manT;
-function moMan(id){setTimeout(()=>veSdb(),420);const ds=[...document.querySelectorAll('.man')].map(e=>e.id),cur=ds.find(m=>!$(m).classList.contains('an'));manHienTai=id;
+function moMan(id){if(tachLan.length&&['m-ban','m-tt','m-tm','m-ca'].includes(id)){id='m-tach';setTimeout(veTach)}   // đã thu một phần Tính riêng: chưa xong thì không rời
+  setTimeout(()=>veSdb(),420);const ds=[...document.querySelectorAll('.man')].map(e=>e.id),cur=ds.find(m=>!$(m).classList.contains('an'));manHienTai=id;
   ds.forEach(m=>$(m).classList.remove('vao','ra','lui','tien'));clearTimeout(_manT);
   if(!cur||cur===id){ds.forEach(m=>$(m).classList.toggle('an',m!==id));return}
   const toi=MAN_BAC[id]>=MAN_BAC[cur];$(id).classList.remove('an');
@@ -1793,18 +1794,22 @@ function chonTien(x,b){khachDua=x;document.querySelectorAll('#tm-goi button').fo
 function nhapTien(i){let v=Number(i.value.replace(/\D/g,''))||0;if(v&&v<1000)v*=1000;khachDua=v;document.querySelectorAll('#tm-goi button').forEach(e=>e.classList.remove('on'));veThua()}
 function veThua(){const t=tongCuoi(),thua=khachDua-t,el=$('tm-thua');el.className=!khachDua?'cho':thua<0?'thieu':'';
   $('tm-thua-nhan').textContent=khachDua&&thua<0?'Khách đưa còn thiếu':'Tiền thừa trả khách';
-  if(!khachDua){_so['tm-thua']=0;el.textContent='0đ'}else if(thua<0){_so['tm-thua']=0;el.textContent=fmt(-thua)}else chaySo(el,thua);$('tm-ok').disabled=!khachDua||thua<0}
+  if(!khachDua){_so['tm-thua']=0;el.textContent='0đ'}else if(thua<0){_so['tm-thua']=0;el.textContent=fmt(-thua)}else chaySo(el,thua);$('tm-ok').disabled=t>0?!khachDua||thua<0:!gio.length||thua<0}
 function xongTien(){xongDon('Tiền mặt',khachDua-tongCuoi())}
 
 // ===================== TÁCH BILL =====================
 let tachDs=[],tachLan=[],tachTang=[];
 const lyTra=()=>gio.reduce((a,l)=>a+(giaLy(l)>0?l.sl:0),0);
-function moTach(){if(lyTra()<2)return;if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});tachTang=tachDs.filter(c=>!(c.gia>0));tachDs=tachDs.filter(c=>c.gia>0);if(!tachDs.length)return toast('Đơn 0đ, không có gì để tách');tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
+function moTach(){if(tachLan.length){veTach();return moMan('m-tach')}if(lyTra()<2)return;if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});tachTang=tachDs.filter(c=>!(c.gia>0));tachDs=tachDs.filter(c=>c.gia>0);if(!tachDs.length)return toast('Đơn 0đ, không có gì để tách');tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
 function veTach(){const da=tachDs.filter(c=>tachDa[c.id]).reduce((a,c)=>a+c.gia,0),con=tachDs.reduce((a,c)=>a+c.gia,0)-da;
   $('tach-da').textContent=fmt(da);$('tach-con').textContent=fmt(con);
   $('tach-ds').innerHTML=tachDs.map(c=>{const d=tachDa[c.id],ch=tachChon[c.id];return `<div class="tach ${d?'xong':ch?'on':''}" onclick="${d?'':`tachChon['${c.id}']=!tachChon['${c.id}'];veTach()`}"><span class="tick">${d||ch?'<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>':''}</span><span class="chu"><b>${c.l.ten}</b><small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}${d?' · đã trả '+d:''}</small></span><span>${fmt(c.gia)}</span></div>`}).join('')+tachTang.map(c=>`<div class="tach tang"><span class="tick"></span><span class="chu"><b>${esc(c.l.ten)}</b><small>${c.l.size} · ly tặng, không phải thu tiền</small></span><span>0đ</span></div>`).join('');
   const chon=tachDs.filter(c=>tachChon[c.id]&&!tachDa[c.id]);$('tach-chon-sl').textContent=chon.length?`Đã chọn ${chon.length} món`:'Chưa chọn món';$('tach-chon-tien').textContent=fmt(chon.reduce((a,c)=>a+c.gia,0));
   $('tach-tm').disabled=$('tach-ck').disabled=!chon.length}
+function boTachDo(){}   // lớp nối xoá phần đã nhớ trên máy
+function dongTach(){if(!tachLan.length)return moMan('m-tt');
+  const da=tachDs.filter(c=>tachDa[c.id]).reduce((a,c)=>a+c.gia,0);
+  hoiPin('Huỷ tách bill',`Đã thu ${fmt(da)}. Trả lại khách rồi mới huỷ.`,MA_QL,()=>{tachLan=[];tachDa={};tachChon={};boTachDo();moMan('m-tt')})}
 function traTach(m){const ds=tachDs.filter(c=>tachChon[c.id]&&!tachDa[c.id]);if(!ds.length)return;const ids=ds.map(c=>c.id);
   if(m==='cash')return thuTach(ids,'TIỀN MẶT');
   moCK(ds.reduce((a,c)=>a+c.gia,0),ck=>thuTach(ids,'CHUYỂN KHOẢN',ck))}
@@ -1823,7 +1828,7 @@ function xongDon(cach,thua,ck){const d=taoDon(cach,thua,ck);
   $('xong-tem').innerHTML=khach?`${esc(khach.ten)} <b>+${soLyMua()} tem</b> · ${(khach.tem+soLyMua())%6}/6 tem`:'';
   donMoi();$('o-xong').style.setProperty('--tg',XONG_MS+'ms');moLop('o-xong');clearTimeout(_xongT);_xongT=setTimeout(dongXong,XONG_MS)}
 function dongXong(){clearTimeout(_xongT);dongLop('o-xong')}
-function donMoi(){quaBoQua=0;CK=null;gyBo.clear();gyMo=false;gio=[];delete _so['tt-tong'];khach=null;app=false;pt=null;$('sdt').value='';$('kh-canh').textContent='';$('kh-goi').innerHTML='';['o-ck','o-moi','o-bokh','o-gio','o-da','o-tp','o-tutp1','o-tutp2','o-free1','o-free2','o-hoi','o-size','o-sdb'].forEach(dongLop);veBan()}
+function donMoi(){tachLan=[];quaBoQua=0;CK=null;gyBo.clear();gyMo=false;gio=[];delete _so['tt-tong'];khach=null;app=false;pt=null;$('sdt').value='';$('kh-canh').textContent='';$('kh-goi').innerHTML='';['o-ck','o-moi','o-bokh','o-gio','o-da','o-tp','o-tutp1','o-tutp2','o-free1','o-free2','o-hoi','o-size','o-sdb'].forEach(dongLop);veBan()}
 
 // ===================== SIDEBAR =====================
 

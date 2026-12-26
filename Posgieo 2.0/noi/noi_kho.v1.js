@@ -344,11 +344,17 @@
     const cu = bills.get(id);
     bills.set(id, { path, gui, done: cu && cu.gui === gui ? cu.done : undefined });
   };
-  N.huyBill = async function (don, nv) {
+  // Bill mang mã này đã nằm trong hộp chờ hoặc trên máy chủ chưa (khôi phục phần thu dở sau khi tắt app).
+  N.daLuu = async (ma, luc) => {
+    const day = ngayKey(vnDate(luc));
+    if (await U.sale.find({ id: ma, businessDate: day })) return true;
+    return !!(await han(db.ref(U.sale.pathOf(day, ma)).once('value'))).val();
+  };
+  N.huyBill = async function (don, nv, lyDo) {
     canBat();
     const b = bills.get(don.id);
     if (!b) throw new Error('Đơn này chưa ghi vào kho');
-    const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '' });
+    const r = await U.sale.cancel({ path: b.path, gui: b.gui, staff: nv || '', lyDo: String(lyDo || '').slice(0, 200) });
     r.done.then(x => { if (!(x && x.pending)) noDau(b.path); }, () => {});
     r.done.then(() => db.ref(b.path).once('value')).then(s => {                  // mã được hoàn: chốt lại tồn hiển thị
       const o = s && s.val(); if (o) nhoTon({ ...(o.truKho || {}).nl, ...(o.thieu || {}).nl }, { ...(o.truKho || {}).btp, ...(o.thieu || {}).btp });

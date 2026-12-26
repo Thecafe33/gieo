@@ -1,3 +1,15 @@
+# 26/12 — Sửa 6 mục review lần 9 (quầy mới) — CHƯA deploy
+
+Chủ dự án duyệt «sửa 6 mục» (review: `Posgieo 2.0/REVIEW_NOI_ENGINE3_V35_LAN_9.md`). Nguyên tắc chủ dự án nhắc: **không phơi luồng xử lý cho nhân viên**.
+
+- Tính riêng thu dở: không rời được màn tách bill, tắt app mở lại vẫn còn phần đã thu; bỏ giữa chừng phải mã quản lý.
+- Chuyển khoản đã về: nhớ trên máy tới khi bill lưu xong; biên nhận `bank_confirmations` chỉ xoá sau đó.
+- Tiền trả khách: nhớ trên máy, tự gửi lại; không báo nội bộ cho quầy.
+- Két theo đoạn: thêm topping tính theo **giờ thu**; xoá bill chỉ trừ phần đã thu trước đoạn đang giữ két (popup vẫn hỏi đủ số khách đã đưa).
+- Bill 0đ (ly đổi tem) xác nhận được. Lý do xoá bill vào `huy.lyDo` (`engine3.v1.js`), Quản lý xem trong chi tiết bill.
+- **Mục 6 chưa làm** (hai máy cùng đổi một quyền tem): muốn chặn phải kiểm mạng trước khi bán.
+- Kiểm: `tools/noi_kho/e2e_noi_l9.js`. Chưa thử trên máy thật / Firebase thật.
+
 # 26/12 (làm đêm) — Quầy mới: mất mạng, qua ngày, hai máy, lượt đọc; một lỗi giờ chi ở `manage.html` — CHƯA deploy
 - Mất mạng: nút ghi kho và huỷ lô báo ngay thay vì treo, chạm nhiều lần chỉ chạy một lần; bán ngay sau khi mở máy vẫn trừ đúng tem; tra SĐT không được thì không mời «Tạo mới».
 - Hai máy cùng check-in / mở ca không ghi đôi, không đè quỹ. Qua nửa đêm chặn bán cho tới khi mở ca ngày mới.

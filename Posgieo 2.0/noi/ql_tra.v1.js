@@ -215,7 +215,7 @@
     };
     const mon = Object.values(b.itemsArray || {}).filter(Boolean);      // topping thêm sau đã gắn vào đúng dòng món
     const nl = khoi('nl', nlTru, item, id => tem.get(id)?.code || id, 'billTem'), btp = khoi('btp', btpTru, prep, id => lo.get(id)?.batchCode || id, 'billLo');
-    mo('Bill ' + (b.billCode || khoa), `<div class="goi">${[gioLuc(b.luc), tien(Number(b.total ?? b.tong) || 0), b.trangThai === 'huy' || b.huy ? 'đã huỷ, kho đã hoàn lại' : '', b.chuaTru ? 'bill chưa trừ kho' : ''].filter(Boolean).join(' · ')}</div>
+    mo('Bill ' + (b.billCode || khoa), `<div class="goi">${[gioLuc(b.luc), tien(Number(b.total ?? b.tong) || 0), b.trangThai === 'huy' || b.huy ? 'đã huỷ' + (b.huy && b.huy.lyDo ? ' · ' + esc(b.huy.lyDo) : '') : '', b.chuaTru ? 'bill chưa trừ kho' : ''].filter(Boolean).join(' · ')}</div>
       ${mon.map(c => hang(esc(c.name || ''), esc([c.size && c.size !== '-' ? 'Size ' + c.size : '', ...Object.values(c.toppings || {}).map(t => t.name)].filter(Boolean).join(' · ')), `<span class="sl">×${Number(c.qty) || 1}</span>`)).join('')}
       ${nl ? `<div class="khoi"><div class="khoi-dau"><b>Nguyên liệu</b><small>bấm mã để xem tem</small></div>${nl}</div>` : ''}
       ${btp ? `<div class="khoi"><div class="khoi-dau"><b>Bán thành phẩm</b><small>bấm mã để xem lô</small></div>${btp}</div>` : ''}

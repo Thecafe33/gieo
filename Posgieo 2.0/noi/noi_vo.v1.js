@@ -24,12 +24,54 @@
   che.style.cssText = 'position:fixed;inset:0;z-index:65;display:none';
   document.body.append(che);
   let dangLuu = false;
+  // ── Tiền đã thu mà bill chưa lưu: nhớ trên máy tới khi lưu xong ──
+  // Tính riêng đang thu dở, chuyển khoản đã về — tắt app mở lại vẫn còn, không thu lại.
+  const KHOA_DO = 'gg_thu_dang_do';
+  const docDo = () => { try { return JSON.parse(localStorage.getItem(KHOA_DO)); } catch (e) { return null; } };
+  const xoaDo = () => { try { localStorage.removeItem(KHOA_DO); } catch (e) {} };
+  function nhoDo(cach, thua, ck) {
+    const cu = docDo(), tach = cach === 'Tách bill' ? { ds: tachDs.map(c => ({ id: c.id, k: c.l.k, gia: c.gia })),
+      tang: tachTang.map(c => ({ id: c.id, k: c.l.k })), da: tachDa, lan: tachLan } : null;
+    const r = { quan: N.quan && N.quan.storeId, luc: (cu && cu.luc) || Date.now(), maGD: (cu && cu.maGD) || 's' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      cach, thua, ck, gio, khach, app, bs: { ...BS }, tach };
+    try { localStorage.setItem(KHOA_DO, JSON.stringify(r)); } catch (e) { console.warn('[thu dở] không nhớ được', e); }
+    return r;
+  }
+  // Biên nhận ngân hàng chỉ dọn khi phần thu đã nằm chắc trên máy.
+  const boBienNhan = ma => { if (ma && N.bat) N.db.ref('bank_confirmations/' + ma).remove().catch(e => console.warn('[bank] không xoá được ' + ma, e)); };
+  const thuTachGoc = window.thuTach;
+  window.thuTach = function (ids, pt, ck) {
+    thuTachGoc.call(this, ids, pt, ck);
+    nhoDo('Tách bill', 0);
+    if (ck) boBienNhan(ck.ma);
+  };
+  window.boTachDo = xoaDo;
+  async function khoiPhuc() {
+    const r = docDo();
+    if (!r || !(r.gio || []).length || (r.quan && r.quan !== N.quan.storeId)) return;
+    // Đã lưu được rồi (tắt app đúng lúc vừa lưu) thì thôi — không tạo bill thứ hai.
+    if (await N.daLuu(r.maGD, r.bs && r.bs.on ? r.bs.ngay : r.luc).catch(() => false)) return xoaDo();
+    gio = r.gio; khach = r.khach; app = r.app; Object.assign(BS, r.bs);
+    if (r.tach) {
+      const dong = c => ({ ...c, l: gio.find(l => l.k === c.k) || gio[0] });
+      tachDs = r.tach.ds.map(dong); tachTang = r.tach.tang.map(dong); tachDa = r.tach.da; tachLan = r.tach.lan; tachChon = {};
+    }
+    veBan();                                              // đang tính riêng thì vỏ tự giữ ở màn tính riêng
+    if (!r.tach || tachDs.every(c => tachDa[c.id])) await window.xongDon(r.cach, r.thua, r.ck);
+  }
+  const choKhoiPhuc = setInterval(() => {
+    if (!N.bat || !N.caSanSang || !N.menuSanSang) return;
+    clearInterval(choKhoiPhuc);
+    khoiPhuc().catch(e => console.warn('[thu dở] chưa khôi phục được', e));
+  }, 300);
+
   const xongDonGoc = window.xongDon;
   window.xongDon = async function (cach, thua, ck) {
     if (dangLuu) return false;
+    const treo = cach === 'Chuyển khoản' || cach === 'Tách bill' ? nhoDo(cach, thua, ck) : null;   // tiền đã thu: nhớ trước khi làm gì tiếp
     if (!N.bat) { bao('Kho chưa nối — chưa thu được bill, giỏ còn nguyên'); return false; }
     if (N.quanNgung) { bao('Cửa hàng này đã ngừng hoạt động — không bán được'); return false; }
-    if (cach !== 'Tách bill' && N.sietQua && N.sietQua()) { dongLop('o-ck'); veTT(); moMan('m-tt'); return false; }
+    if (cach !== 'Tách bill' && N.sietQua && N.sietQua()) { if (treo) xoaDo(); dongLop('o-ck'); veTT(); moMan('m-tt'); return false; }
     // Như confirmPay của POS: xét lại cổng bán lúc LƯU. Tiền đã về (chuyển khoản, tính riêng) thì vẫn phải lưu.
     const khoaBan = !BS.on && lyDoChan();
     if (khoaBan && cach === 'Tiền mặt') { duocBan(); return false; }
@@ -38,11 +80,14 @@
     const d = taoDonGoc.call(this, cach, thua, ck);
     DON.splice(DON.indexOf(d), 1);                            // chưa lưu thì chưa vào lịch sử
     d.tenKhach = ten; d.giam = giam;
+    if (treo) d.maGD = treo.maGD;                             // lưu lại sau khi tắt app vẫn đúng một bill
+    if (cach === 'Tách bill') { d.total = (d.groups || []).reduce((a, g) => a + g.total, 0) || d.total; }
     if (khoaBan && (N.daDong || CA.tt === 'dong')) {          // ngày đã chốt: ghi dạng bổ sung sau kết ca để đối soát
       d.bs = { ngay: Date.now(), tru: 'after', tien: 'after_close' };
       bao('Ngày đã đóng — bill lưu dạng bổ sung để đối soát, không bảo khách trả lại');
     }
     const daNhanCK = !!d.ck || !!(d.groups || []).some(g => g.ck);
+    const daThu = daNhanCK || cach === 'Tách bill';           // tiền đã cầm: không cho bỏ, chỉ thử lại
     let kq;
     dangLuu = true; che.style.display = '';
     try {
@@ -53,11 +98,13 @@
           console.error('[bán] chưa lưu được', e);
           const phu = (daNhanCK ? 'ĐÃ nhận chuyển khoản — không bảo khách chuyển lại. ' : 'Giỏ còn nguyên. ') + e.message;
           const lai = N.hoiLai ? await N.hoiLai('Chưa lưu được bill', phu, 'Thử lại') : window.confirm('Chưa lưu được bill. ' + phu);
-          if (!lai && !daNhanCK) return false;
+          if (!lai && !daThu) return false;
           che.style.display = '';
         }
       }
     } finally { dangLuu = false; che.style.display = 'none'; }
+    if (treo) xoaDo();
+    boBienNhan(d.ck); (d.groups || []).forEach(g => boBienNhan(g.ck));
     sanSang = d;
     if (N.goiYXong) N.goiYXong(kq.don, kq.path.split('/').pop());
     xongDonGoc.call(this, cach, thua, ck);
@@ -196,8 +243,7 @@
       const v = snap.val() || {};
       boNghe();
       toast('Đã nhận ' + (v.amount ? fmt(Number(v.amount)) : 'chuyển khoản'));
-      ckHoanTat({});
-      ref.remove().catch(e => console.warn('[bank] không xoá được ' + ma, e));
+      ckHoanTat({});                                        // biên nhận dọn sau khi phần thu đã lưu (boBienNhan)
     };
     ngheCK = { ref, f };
     ref.on('value', f);
@@ -214,16 +260,16 @@
       const truoc = lay(), hoiGoc = window.hoiPin;
       window.hoiPin = function (tieu, phu, ma, cb, ...r) {
         window.hoiPin = hoiGoc;
-        return hoiGoc.call(this, tieu, phu, ma, (v, ly) => { cb(v, ly); if (N.bat) sau(truoc); }, ...r);
+        return hoiGoc.call(this, tieu, phu, ma, (v, ly) => { cb(v, ly); if (N.bat) sau(truoc, ly); }, ...r);
       };
       try { return goc.apply(this, a); } finally { window.hoiPin = hoiGoc; }
     };
   }
   // Huỷ bill: chỉ hoàn kho cho đơn đã ghi kho (đơn mẫu của vỏ thì thôi).
-  sauPin('hoiXoaDon', () => donOf(deId), d => {
+  sauPin('hoiXoaDon', () => donOf(deId), (d, ly) => {
     if (!d || !N.billCua(d.id)) return;
     const tra = N.traKet ? N.traKet(d).catch(e => { bao('Chưa hỏi được việc trả tiền đơn ' + d.bill + ': ' + e.message); return null; }) : Promise.resolve(null);
-    N.huyBill(d, 'quản lý')
+    N.huyBill(d, 'quản lý', ly)
       .then(kq => {
         tra.then(ghi => ghi && ghi());           // chỉ trừ két khi lệnh xoá đã được nhận
         if (kq && kq.pending) return bao('Đã nhận lệnh huỷ đơn ' + d.bill + ', đang chờ gửi — có mạng sẽ tự hoàn kho');

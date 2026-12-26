@@ -7011,7 +7011,7 @@ function makeInventory(root,route) {
         }
       }
       up[e.path+'/trangThai']='huy';
-      up[e.path+'/huy']={luc:e.luc,boi:e.by,gui:e.huyGui,truBu:!!bill.truBu};
+      up[e.path+'/huy']={luc:e.luc,boi:e.by,gui:e.huyGui,truBu:!!bill.truBu,...(e.lyDo?{lyDo:e.lyDo}:{})};
       if(Object.keys(lost.nl).length||Object.keys(lost.btp).length)up[e.path+'/hoanThieu']=lost;
       try{await _saleUpdate(S,up);ids.forEach(forgetFifo);hoanThieu=lost;break;}
       catch(err){
@@ -7152,7 +7152,7 @@ function makeInventory(root,route) {
     const day=s[1]+'-'+s[2]+'-'+s[3],seg=s[4],billId=String(seg).replace(/~\d+$/,''),entry='huy|'+day+'|'+seg;
     let e=(await box.all()).find(x=>x.id===entry);
     if(!e){
-      e={id:entry,key:day+'|'+billId,type:'huy',path,gui:o.gui||'',huyGui:_saleToken(),luc:C.now(),day,by:o.staff||'',ref:billId,seq:_saleSeq(S)};
+      e={id:entry,key:day+'|'+billId,type:'huy',path,gui:o.gui||'',huyGui:_saleToken(),luc:C.now(),day,by:o.staff||'',lyDo:o.lyDo||'',ref:billId,seq:_saleSeq(S)};
       await box.put(e);
     }
     return {path,done:_saleQueue(S,e)};

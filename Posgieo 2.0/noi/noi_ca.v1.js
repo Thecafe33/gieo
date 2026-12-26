@@ -133,7 +133,8 @@
     await N.guiCho().catch(() => {});
     const [y, m, d] = ngay().split('-');
     const v = (await N.db.ref('orders_gieogieo/' + y + '/' + m + '/' + d).once('value')).val() || {};
-    P.datDon(Object.values(v).filter(b => b && b.trangThai !== 'huy' && !b.boSungCua));
+    donNgay = Object.values(v).filter(b => b && b.trangThai !== 'huy' && !b.boSungCua);
+    P.datDon(donNgay);
   }
   async function napSo() {
     const [o, c] = await Promise.all([moRa().get(), dongRa().get()]);
@@ -558,34 +559,65 @@
     ds.sort((a, b) => (a.seq || 0) - (b.seq || 0));
     return ds.filter(x => x.status === 'open').pop() || ds.pop() || null;
   };
-  const tienMat = d => {
-    const tm = x => String(x.method || '').includes('TIỀN MẶT');
-    const goc = d.method === 'TÍNH RIÊNG' ? (d.groups || []).filter(tm).reduce((a, g) => a + (Number(g.total) || 0), 0) : tm(d) ? Number(d.total) || 0 : 0;
-    return goc + (d.addons || []).filter(tm).reduce((a, x) => a + (Number(x.amount) || 0), 0);
-  };
+  const laTM = x => String(x.method || '').includes('TIỀN MẶT');
+  const tienGoc = d => d.method === 'TÍNH RIÊNG' ? (d.groups || []).filter(laTM).reduce((a, g) => a + (Number(g.total) || 0), 0) : laTM(d) ? Number(d.total) || 0 : 0;
+  // Tiền mặt đã thu của đơn (vỏ) trước mốc `moc`: tiền gốc theo giờ bill, mỗi lần thêm topping theo giờ thu.
+  const tienMat = (d, moc = Infinity) => ((d.created || d.ts) < moc ? tienGoc(d) : 0)
+    + (d.addons || []).filter(x => laTM(x) && x.at < moc).reduce((a, x) => a + (Number(x.amount) || 0), 0);
   const hoiTra = (tien, bill) => new Promise(ok => {
     $('tk-phu').textContent = `Đơn ${bill} · ${fmt(tien)} tiền mặt`;   // không giải thích cách tính két cho nhân viên
     const chon = tra => () => { dongLop('o-traket'); ok(tra); };
     $('tk-tra').onclick = chon(true); $('tk-khong').onclick = chon(false);
     moLop('o-traket');
   });
+  // Tiền trả khách nhớ trên máy tới khi máy chủ nhận; ghi đè cùng khoá nên gửi lại không trừ hai lần.
+  const KHOA_HOAN = 'gg_hoan_treo';
+  const dsHoan = () => { try { return JSON.parse(localStorage.getItem(KHOA_HOAN)) || []; } catch (e) { return []; } };
+  const luuHoan = ds => { try { localStorage.setItem(KHOA_HOAN, JSON.stringify(ds)); } catch (e) { console.warn('[két] không nhớ được tiền trả khách', e); } };
+  const dangGui = new Set();
+  function guiHoan() {
+    if (!N.bat) return;
+    for (const m of dsHoan()) {
+      if (dangGui.has(m.id) || m.quan !== N.quan.storeId) continue;
+      dangGui.add(m.id);
+      doc('shift_segments_gieogieo', m.doan).set({ hoanBill: { [m.id]: m.v } }, { merge: true })
+        .then(() => luuHoan(dsHoan().filter(x => x.id !== m.id)))
+        .catch(e => console.warn('[két] chưa ghi được tiền trả khách, sẽ gửi lại', e))
+        .finally(() => dangGui.delete(m.id));
+    }
+  }
+  setInterval(guiHoan, 30000);
+  window.addEventListener('online', guiHoan);
+  const choGui = setInterval(() => { if (!N.bat || !N.caSanSang) return; clearInterval(choGui); guiHoan(); }, 500);
   // Trả về việc ghi sổ (gọi sau khi kho đã nhận lệnh huỷ) hoặc null khi không phải trừ gì.
   N.traKet = async d => {
     const luc = d.created || d.ts;
     if (!P || d.bs || !cungNgay(luc, Date.now())) return null;
-    const tien = tienMat(d), doan = tien ? await doanGiu() : null;
-    if (!doan || (Number(doan.seq) || 1) <= 1 || !(luc < Date.parse(doan.startAt))) return null;
-    if (!(await hoiTra(tien, d.bill))) return null;
-    return async () => {
-      const s = (await doanGiu()) || doan;
-      doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)).set({ hoanBill: { [d.id]: { tien, bill: d.bill, luc: nowIso(), boi: 'quản lý' } } }, { merge: true })
-        .catch(e => toast('Chưa ghi được tiền trả khách đơn ' + d.bill + ': ' + e.message));
+    const tra = tienMat(d), doan = tra ? await doanGiu() : null;
+    if (!doan || (Number(doan.seq) || 1) <= 1) return null;
+    const tien = tienMat(d, Date.parse(doan.startAt));    // chỉ phần đã đếm ở lần giao két trước; phần thu trong đoạn này tự mất khi xoá bill
+    if (!tien || !(await hoiTra(tra, d.bill))) return null;
+    return () => {
+      const m = { id: d.id, quan: N.quan.storeId, doan: P.segDocId(ngay(), doan.seq), v: { tien, tra, bill: d.bill, luc: nowIso(), boi: 'quản lý' } };
+      luuHoan(dsHoan().filter(x => x.id !== m.id).concat([m]));
+      guiHoan();
     };
   };
+  // Lõi POS xếp cả phần thêm topping theo giờ của bill gốc; két thì theo giờ thu thật.
+  let donNgay = [];
   const tinhDoan = async (seg, cat) => {
     const m = await P.computeSegmentExpectedPOS(seg, cat);
-    const hoan = Object.values(seg.hoanBill || {}).reduce((a, x) => a + (Number(x.tien) || 0), 0);
-    return hoan ? { ...m, expected: m.expected - hoan } : m;
+    const tu = (Number(seg.seq) || 1) <= 1 ? -Infinity : Date.parse(seg.startAt), trong = t => t >= tu && t < cat;
+    let lech = 0;
+    for (const b of donNgay) {
+      const luc = Date.parse(b.createdAt);
+      if (isNaN(luc)) continue;
+      for (const x of Object.values(b.addons || {})) if (laTM(x) && !isNaN(Date.parse(x.at))) lech += (trong(Date.parse(x.at)) - trong(luc)) * (Number(x.amount) || 0);
+    }
+    const khoaDoan = P.segDocId(seg.businessDate || ngay(), seg.seq);
+    const hoanBill = { ...(seg.hoanBill || {}), ...Object.fromEntries(dsHoan().filter(x => x.doan === khoaDoan).map(x => [x.id, x.v])) };
+    const hoan = Object.values(hoanBill).reduce((a, x) => a + (Number(x.tien) || 0), 0);
+    return hoan || lech ? { ...m, expected: m.expected + lech - hoan, cashSales: m.cashSales + lech } : m;
   };
 
   // ── Kết ca ──────────────────────────────────────────────────────────────
