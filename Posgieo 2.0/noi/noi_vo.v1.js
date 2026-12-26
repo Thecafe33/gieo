@@ -221,8 +221,11 @@
   }
   // Huỷ bill: chỉ hoàn kho cho đơn đã ghi kho (đơn mẫu của vỏ thì thôi).
   sauPin('hoiXoaDon', () => donOf(deId), d => {
-    if (d && N.billCua(d.id)) N.huyBill(d, 'quản lý')
+    if (!d || !N.billCua(d.id)) return;
+    const tra = N.traKet ? N.traKet(d).catch(e => { bao('Chưa hỏi được việc trả tiền đơn ' + d.bill + ': ' + e.message); return null; }) : Promise.resolve(null);
+    N.huyBill(d, 'quản lý')
       .then(kq => {
+        tra.then(ghi => ghi && ghi());           // chỉ trừ két khi lệnh xoá đã được nhận
         if (kq && kq.pending) return bao('Đã nhận lệnh huỷ đơn ' + d.bill + ', đang chờ gửi — có mạng sẽ tự hoàn kho');
         if (kq && kq.choHoan) return bao('Đã huỷ đơn ' + d.bill + ', đang chờ hoàn kho ' + kq.choHoan);
         if (d.phone) bao('Đã hoàn kho. Tem / ly tặng của khách cần Quản lý xử lý tay');

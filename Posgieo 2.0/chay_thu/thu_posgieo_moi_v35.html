@@ -496,7 +496,7 @@ body{background:#e7e7ea;min-height:100vh;display:flex;flex-direction:column;alig
 .an{display:none!important}
 .pp,.chong{z-index:60}
 #o-gio{z-index:60}#o-tp{z-index:63}#o-da{z-index:64}#o-tutp1{z-index:64}#o-tutp2{z-index:65}
-#o-free1{z-index:64}#o-pin,#o-ngay,#o-tem,#o-bs1,#o-bs2{z-index:66}#o-addon{z-index:64}#o-moi,#o-bokh{z-index:66}#o-free2{z-index:65}#o-ck,#o-xong,#o-hoi{z-index:66}#o-size{z-index:61}#o-sdb{z-index:61}
+#o-free1{z-index:64}#o-pin,#o-ngay,#o-tem,#o-bs1,#o-bs2{z-index:66}#o-addon{z-index:64}#o-moi,#o-bokh{z-index:66}#o-free2{z-index:65}#o-ck,#o-xong,#o-hoi,#o-traket{z-index:66}#o-size{z-index:61}#o-sdb{z-index:61}
 .mon{cursor:pointer;user-select:none}.mon:active,.o-tat2:active,.nut:active,.chip:active{transform:scale(.97)}
 .mon .sl{display:none}.mon.chon .sl{display:grid}
 .day{cursor:pointer}
@@ -1321,6 +1321,10 @@ so-c{display:inline-block}
   <div class="pp-ico do"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></div>
   <div class="pp-tieu">Xoá hết giỏ hàng?</div><div class="pp-phu" id="hoi-phu"></div>
   <div class="hai"><button class="nut xam" onclick="dongLop('o-hoi')">Huỷ</button><button class="nut do" onclick="xoaHet()">Xoá hết</button></div>
+</div></div>
+<div class="pp thap an" id="o-traket"><div class="pp-hop pp-giua">
+  <div class="pp-tieu">Đã trả tiền lại cho khách?</div><div class="pp-phu" id="tk-phu"></div>
+  <div class="hai"><button class="nut xam" id="tk-khong">Không, bill ghi nhầm</button><button class="nut" id="tk-tra">Đã trả khách</button></div>
 </div></div>
 
 <!-- ========== v19: MÀN CÒN THIẾU ========== -->

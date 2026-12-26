@@ -545,6 +545,50 @@
   }
   const phaViec = id => VIEC.dau.some(v => v.id === id) ? 'dau' : 'cuoi';
 
+  // ── Xoá bill tiền mặt đã qua giao két ───────────────────────────────────
+  // Đoạn cũ đã đếm xong nên số của nó giữ nguyên. CÓ lấy tiền két trả khách thì trừ vào đoạn đang giữ két;
+  // bill ghi nhầm / ghi trùng (không trả tiền) thì không trừ — vì vậy phải hỏi.
+  const doanGiu = async () => {
+    let ds = [];
+    try {
+      const s = await Promise.race([F.collection('shift_segments_gieogieo').where('businessDate', '==', ngay()).get(), new Promise((ok, hong) => setTimeout(() => hong(new Error('chậm')), 4000))]);
+      ds = s.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) {}
+    if (!ds.length) ds = P.doan().slice();                       // mất mạng: dùng bản máy đang có
+    ds.sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    return ds.filter(x => x.status === 'open').pop() || ds.pop() || null;
+  };
+  const tienMat = d => {
+    const tm = x => String(x.method || '').includes('TIỀN MẶT');
+    const goc = d.method === 'TÍNH RIÊNG' ? (d.groups || []).filter(tm).reduce((a, g) => a + (Number(g.total) || 0), 0) : tm(d) ? Number(d.total) || 0 : 0;
+    return goc + (d.addons || []).filter(tm).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  };
+  const hoiTra = (tien, bill) => new Promise(ok => {
+    $('tk-phu').textContent = `Đơn ${bill} · ${fmt(tien)} tiền mặt. Tiền này đã đếm ở lần giao két trước. Có lấy tiền trong két trả lại khách không?`;
+    const chon = tra => () => { dongLop('o-traket'); ok(tra); };
+    $('tk-tra').onclick = chon(true); $('tk-khong').onclick = chon(false);
+    moLop('o-traket');
+  });
+  // Trả về việc ghi sổ (gọi sau khi kho đã nhận lệnh huỷ) hoặc null khi không phải trừ gì.
+  N.traKet = async d => {
+    const luc = d.created || d.ts;
+    if (!P || d.bs || !cungNgay(luc, Date.now())) return null;
+    const tien = tienMat(d), doan = tien ? await doanGiu() : null;
+    if (!doan || (Number(doan.seq) || 1) <= 1 || !(luc < Date.parse(doan.startAt))) return null;
+    if (!(await hoiTra(tien, d.bill))) return null;
+    return async () => {
+      const s = (await doanGiu()) || doan;
+      doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)).set({ hoanBill: { [d.id]: { tien, bill: d.bill, luc: nowIso(), boi: 'quản lý' } } }, { merge: true })
+        .catch(e => toast('Chưa ghi được tiền trả khách đơn ' + d.bill + ': ' + e.message));
+      toast('Đã trừ ' + fmt(tien) + ' trả khách vào két đang giữ');
+    };
+  };
+  const tinhDoan = async (seg, cat) => {
+    const m = await P.computeSegmentExpectedPOS(seg, cat);
+    const hoan = Object.values(seg.hoanBill || {}).reduce((a, x) => a + (Number(x.tien) || 0), 0);
+    return hoan ? { ...m, expected: m.expected - hoan } : m;
+  };
+
   // ── Kết ca ──────────────────────────────────────────────────────────────
   let ket = null;                                      // { expected, seg, goc, m, nguong, moc }
   async function tinhKet() {
@@ -554,7 +598,7 @@
     // (đổi công thức là khoản hụt của ca trước hiện lại thành «có thay đổi», bắt đếm và ký lại).
     const goc = seg || (C.closing && C.closing.cashPassedAt ? P.doan().slice(-1)[0] || null : null);
     let m = null, expected;
-    if (goc && (Number(goc.seq) || 1) > 1) { m = await P.computeSegmentExpectedPOS(goc, Date.now()); expected = m.expected; }
+    if (goc && (Number(goc.seq) || 1) > 1) { m = await tinhDoan(goc, Date.now()); expected = m.expected; }
     else expected = await P.computeExpectedCashPOS(ngay(), C.opening.openingCash);
     // Mốc bill / chi tiền mặt CẢ NGÀY: chỉ cái này đổi mới phải đếm lại (kể cả bill mới và chi mới bằng tiền nhau).
     const moc = { ban: P.cashSalesWindowPOS(ngay(), null, Infinity).total, chi: await P.cashExpensesWindowPOS(ngay(), null, Infinity) };
@@ -1007,7 +1051,7 @@
       }
       if (await L.canDem(ma)) return L.mo({ luot: ma, tua: 'Đếm ly · Giao két', phu: `Người nhận két (${den}) đếm số ly đang có. Máy không hiện số phải còn. Xác nhận xong két mới chuyển.`,
         nguoi: eDen, chiuTrach: tu, sau: () => giaoXong() });
-      const m = ket.m || await P.computeSegmentExpectedPOS(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
+      const m = ket.m || await tinhDoan(seg, Date.now()), luc = nowIso(), seq = (Number(seg.seq) || 1) + 1;
       const dem = (key, e) => ({ denoms: { ...MENH[key] }, total: tongMenh(key), byId: e.id, byName: e.fullName, at: luc });
       const out = to ? dem('chung', eTu) : dem('giao', eTu), vao2 = to ? dem('chung', eDen) : dem('nhan', eDen);
       const cu = doc('shift_segments_gieogieo', P.segDocId(ngay(), seg.seq)), moi = doc('shift_segments_gieogieo', P.segDocId(ngay(), seq));

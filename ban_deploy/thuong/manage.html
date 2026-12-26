@@ -5008,7 +5008,7 @@ function cashSegmentHTML(rows){
   const expected=num(x.expectedEndCash),actual=num(x.endCash),variance=expected!=null&&actual!=null?actual-expected:num(x.variance);
   return `<section class="cash-recon cash-segment"><div class="cash-recon-head"><h3>Đoạn ${money(x.seq||1)} · ${x.endType==='close'?'Kết ca':x.status==='closed'?'Giao ca':'Đang mở'}</h3>${variance==null?'<span class="small muted">Chưa đối soát</span>':cashVar(Math.round(variance))}</div>
   <p class="cash-recon-note">${esc(x.custodianName||x.closingStaff||'Chưa ghi người giữ két')} · ${x.startAt?clockVN(x.startAt):'—'} → ${x.endAt?clockVN(x.endAt):'đang mở'}</p>
-  ${[['Tiền đầu đoạn',x.startCash],['Theo hệ thống cuối đoạn',expected],['Nhân viên đã đếm',actual]].map(([label,value])=>`<div class="detail-row"><span>${label}</span><b class="num">${cashNumber(value)}</b></div>`).join('')}
+  ${[['Tiền đầu đoạn',x.startCash],...(x.hoanBill?[['Trả khách bill đã xoá',Object.values(x.hoanBill).reduce((s,h)=>s+(Number(h.tien)||0),0)]]:[]),['Theo hệ thống cuối đoạn',expected],['Nhân viên đã đếm',actual]].map(([label,value])=>`<div class="detail-row"><span>${label}</span><b class="num">${cashNumber(value)}</b></div>`).join('')}
   ${x.outgoingCount?`<div class="detail-row"><span>${esc(x.outgoingCount.byName||'Người giao')} đếm</span><b class="num">${cashNumber(x.outgoingCount.total)}</b></div>`:''}
   ${x.incomingCount?`<div class="detail-row"><span>${esc(x.incomingCount.byName||'Người nhận')} đếm</span><b class="num">${cashNumber(x.incomingCount.total)}</b></div>`:''}
   ${x.varianceNote?`<p class="cash-recon-note">${esc(x.varianceNote)}</p>`:''}</section>`;
