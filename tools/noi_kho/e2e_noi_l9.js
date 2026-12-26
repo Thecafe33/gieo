@@ -1,4 +1,4 @@
-// Review lần 9: tính riêng thu dở, biên nhận CK, hoàn tiền ghi không được, topping sau giao két, bill 0đ, lý do xoá.
+// Review lần 9: tính riêng thu dở, biên nhận CK, hoàn tiền ghi không được, topping sau giao két, không có bill 0đ, lý do xoá.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_l9.js"
 process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
@@ -217,15 +217,16 @@ const DU_LIEU = () => ({
   kiem('2. chuyển khoản bình thường: có bill, biên nhận được dọn', await cho(async () => await soBill() === bill1 + 2 && !(await rest('GET', 'bank_confirmations/' + ma2)), 15000), await rest('GET', 'bank_confirmations/' + ma2));
   await ngu(1500); await dongMoi();
 
-  // ── 5. Bill chỉ có ly đổi tem 0đ ──
+  // ── 5. Chỉ có ly tặng (0đ): không thanh toán được, phải mua kèm ──
   const bill2 = await soBill();
-  const nut = await p.evaluate(() => { monDangChon = monOf('ts'); themMon('M'); gio[0].gia = 0; veBan(); moMan('m-tt'); chonPT('cash'); return { khoa: $('tm-ok').disabled, tong: tongCuoi() }; });
-  kiem('5. bill 0đ bấm xác nhận được', nut.tong === 0 && !nut.khoa, nut);
-  await p.evaluate(() => $('tm-ok').click());
-  kiem('5. bill 0đ được lưu', await cho(async () => await soBill() === bill2 + 1 && (await bill()).some(b => b.total === 0), 10000));
-  await ngu(1500); await dongMoi();
-  kiem('5. giỏ trống vẫn không xác nhận được', await p.evaluate(() => { gio = []; khachDua = 0; veThua(); return $('tm-ok').disabled; }));
-  await p.evaluate(() => veBan());
+  for (const pt of ['cash', 'ck']) {
+    const r = await p.evaluate(pt => { gio = []; monDangChon = monOf('ts'); themMon('M'); gio[0].gia = 0; veBan(); moMan('m-tt'); chonPT(pt); return { man: manHienTai, ck: !!CK }; }, pt);
+    kiem('5. đơn 0đ không vào được bước ' + (pt === 'cash' ? 'tiền mặt' : 'chuyển khoản'), r.man === 'm-tt' && !r.ck, r);
+  }
+  kiem('5. không có bill 0đ nào được lưu', await soBill() === bill2);
+  const kem = await p.evaluate(() => { monDangChon = monOf('ts'); themMon('L'); veBan(); moMan('m-tt'); chonPT('cash'); return { man: manHienTai, khoa: $('tm-ok').disabled }; });
+  kiem('5. mua kèm 1 món thì thanh toán được', kem.man === 'm-tm' && !kem.khoa, kem);
+  await p.evaluate(() => { gio = []; veBan(); });
 
   // ── 4. Topping thu sau giao két ──
   const a = await ban(1, 'Tiền mặt');

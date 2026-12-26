@@ -2733,7 +2733,9 @@ function doiTangTp(){const ds=lyKhongLay();if(!ds.length)return;freeDs=ds.map(l=
 // cổng chặn thanh toán: còn ly chưa chọn thì mở hộp, không đi tiếp
 function chanTangTp(){if(!khach||!lyDuocTang().length)return false;kiemTangTp();toast('Chọn topping tặng trước đã');return true}
 
-function chonPT(m){if(chanTangTp())return;pt=m;veTT();if(m==='cash'){moTienMat()}else if(!(tongCuoi()>0)){pt=null;veTT();toast('Đơn 0đ, không có gì để chuyển khoản · chọn Tiền mặt để xong bill')}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}
+function chonPT(m){if(chanTangTp())return;
+  if(gio.length&&!(tongCuoi()>0))return toast('Chỉ có ly tặng · khách mua kèm thêm 1 món mới thanh toán được');   // chủ quán chốt 26/12: không có bill 0đ
+  pt=m;veTT();if(m==='cash'){moTienMat()}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}
 
 // ===================== CHUYỂN KHOẢN (như openVietQRPopup / submitManualBankConfirm của app thật) =====================
 // Đường chính: ngân hàng báo → tự xong. Đường phụ: nhân viên tự kiểm tài khoản rồi xác nhận bằng PIN, bill ghi tên.
@@ -2766,7 +2768,7 @@ function chonTien(x,b){khachDua=x;document.querySelectorAll('#tm-goi button').fo
 function nhapTien(i){let v=Number(i.value.replace(/\D/g,''))||0;if(v&&v<1000)v*=1000;khachDua=v;document.querySelectorAll('#tm-goi button').forEach(e=>e.classList.remove('on'));veThua()}
 function veThua(){const t=tongCuoi(),thua=khachDua-t,el=$('tm-thua');el.className=!khachDua?'cho':thua<0?'thieu':'';
   $('tm-thua-nhan').textContent=khachDua&&thua<0?'Khách đưa còn thiếu':'Tiền thừa trả khách';
-  if(!khachDua){_so['tm-thua']=0;el.textContent='0đ'}else if(thua<0){_so['tm-thua']=0;el.textContent=fmt(-thua)}else chaySo(el,thua);$('tm-ok').disabled=t>0?!khachDua||thua<0:!gio.length||thua<0}
+  if(!khachDua){_so['tm-thua']=0;el.textContent='0đ'}else if(thua<0){_so['tm-thua']=0;el.textContent=fmt(-thua)}else chaySo(el,thua);$('tm-ok').disabled=!khachDua||thua<0}
 function xongTien(){xongDon('Tiền mặt',khachDua-tongCuoi())}
 
 // ===================== TÁCH BILL =====================
