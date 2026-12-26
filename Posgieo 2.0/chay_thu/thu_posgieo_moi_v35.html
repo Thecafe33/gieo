@@ -1230,14 +1230,14 @@ so-c{display:inline-block}
   <button class="x pp-x" onclick="dongLop('o-gio')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="pp-tieu">Giỏ hàng</div><div class="pp-phu" id="gio-phu"></div>
   <div id="gy-gio"></div>
-  <div id="gio-ds" style="margin-top:10px"></div>
+  <div class="cuon-ds" id="gio-ds" style="margin-top:10px"></div>
   <div class="hai"><button class="nut trang" onclick="hoiXoaHet()">Xoá hết</button><button class="nut" id="gio-ok" onclick="gioOk()">Thanh toán</button></div>
 </div></div>
 
 <div class="pp day-duoi an" id="o-tp" onclick="if(event.target===this)dongLop('o-tp')"><div class="pp-hop">
   <button class="x pp-x" onclick="dongLop('o-tp')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="pp-tieu">Thêm topping</div><div class="pp-phu" id="tp-cho"></div>
-  <div class="tp-list" id="tp-ds" style="margin-top:10px"></div>
+  <div class="tp-list cuon-ds" id="tp-ds" style="margin-top:10px"></div>
   <button class="nut" style="margin-top:16px" id="tp-ok" onclick="xongTp()">Hoàn tất chọn</button>
 </div></div>
 
@@ -1252,7 +1252,7 @@ so-c{display:inline-block}
 <div class="pp thap an" id="o-tutp1"><div class="pp-hop">
   <button class="x pp-x" onclick="dongLop('o-tutp1')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="pp-tieu">Khách tự chọn topping</div><div class="pp-phu">Chạm từng ly để chọn topping (miễn phí)</div>
-  <div id="tutp1-ds" style="margin-top:16px"></div>
+  <div class="cuon-ds" id="tutp1-ds" style="margin-top:16px"></div>
   <button class="nut" style="margin-top:12px" id="tutp1-ok" onclick="xongTuTp()">Hoàn tất</button>
 </div></div>
 
@@ -1260,14 +1260,14 @@ so-c{display:inline-block}
   <button class="x pp-x" onclick="dongLop('o-tutp2')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="pp-tieu">Chọn topping cho ly này</div><div class="pp-phu" id="tutp2-phu"></div>
   <span class="dem" id="tutp2-dem"></span>
-  <div id="tutp2-ds" style="margin-top:14px"></div>
+  <div class="cuon-ds" id="tutp2-ds" style="margin-top:14px"></div>
   <div class="hai"><button class="nut vien" style="font-size:15px" onclick="tuTpKhong()">Khách không lấy</button><button class="nut" style="font-size:15px" id="tutp2-ok" onclick="tuTpXacNhan()">Xác nhận</button></div>
 </div></div>
 
 <div class="pp thap an" id="o-free1"><div class="pp-hop">
   <button class="x pp-x" onclick="dongLop('o-free1')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="pp-tieu">Ly được tặng topping</div><div class="pp-phu" id="free1-phu"></div>
-  <div id="free1-ds" style="margin-top:16px"></div>
+  <div class="cuon-ds" id="free1-ds" style="margin-top:16px"></div>
   <button class="nut" id="free1-ok" style="margin-top:12px" onclick="dongLop('o-free1');veTT()">Hoàn tất</button>
   <button class="lien" id="free1-khong" onclick="freeKhong(freeDs.filter(k=>!gio.find(l=>l.k===k).freeXong))">Các ly còn lại không lấy</button>
 </div></div>
@@ -1275,7 +1275,7 @@ so-c{display:inline-block}
 <div class="pp thap an" id="o-free2"><div class="pp-hop">
   <button class="x pp-x" onclick="dongLop('o-free2')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="pp-tieu">Chọn topping miễn phí</div><div class="pp-phu" id="free2-phu"></div>
-  <div id="free2-ds" style="margin-top:16px"></div>
+  <div class="cuon-ds" id="free2-ds" style="margin-top:16px"></div>
   <div class="hai"><button class="nut vien" style="font-size:15px" onclick="freeKhong([freeKey])">Khách không lấy</button><button class="nut" style="font-size:15px" id="free2-ok" onclick="freeXacNhan()">Xác nhận</button></div>
 </div></div>
 
@@ -1353,7 +1353,7 @@ so-c{display:inline-block}
 
 <div class="pp day-duoi an" id="o-qua"><div class="pp-hop">
   <div class="pp-tieu">Chọn ly tặng miễn phí!</div><div class="pp-phu" id="qua-phu"></div>
-  <div id="qua-ds"></div>
+  <div class="cuon-ds" id="qua-ds"></div>
   <button class="nut" id="qua-ok" style="margin-top:14px" onclick="xacQua()">Xác nhận chọn quà</button>
   <button class="lien" id="qua-sau" onclick="quaDeSau()">Để sau</button>
 </div></div>
@@ -1676,11 +1676,12 @@ function veDa(){const ds=daDs,moi=daNext!=='sua'&&ds.length<soLy();
   if(!daTungLy){$('da-hop').innerHTML=`${X_}<div class="pp-tieu">${moi?'Ly mới thêm: đá thế nào?':'Khách muốn đá thế nào?'}</div><div class="pp-phu">${moi?esc(tenDa(ds))+' · các ly trước giữ nguyên':ds.length+' ly nước · hỏi khách rồi chọn'}</div>
     <div class="da3" style="margin:22px 0 8px">${['c','r','k'].map(m=>`<button class="${{c:'chung',r:'rieng',k:'khong'}[m]}" onclick="daCaDon('${m}')"><span class="v">${IC_V[m]}</span>${ICE[m]}</button>`).join('')}</div>
     ${ds.length>1?'<button class="lien" onclick="daTungLy=true;veDa()">Mỗi ly khác nhau? Chọn từng ly ›</button>':''}`;return}
-  const thieu=ds.filter(c=>!c.l.ice[c.n]).length;
+  const thieu=ds.filter(c=>!c.l.ice[c.n]).length,cu=$('da-hop').querySelector('.cuon-ds'),y=cu?cu.scrollTop:0;   // vẽ lại sau mỗi lần chọn: giữ chỗ đang cuộn
   $('da-hop').innerHTML=`${X_}<div class="pp-tieu"><span class="lui" onclick="daTungLy=false;veDa()">‹ Chọn đá từng ly</span></div><div class="pp-phu">Ly nào cũng phải chọn</div>
-    <div style="margin-top:14px">${ds.map((c,i)=>`<div class="ly-the"><b>${c.l.ten}<small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}</small></b><div class="seg">${['c','r','k'].map(m=>`<button class="${c.l.ice[c.n]===m?'on '+m:''}" onclick="daLy('${c.l.k}',${c.n},'${m}')">${ICE[m]}</button>`).join('')}</div></div>`).join('')}</div>
+    <div class="cuon-ds" style="margin-top:14px">${ds.map((c,i)=>`<div class="ly-the"><b>${c.l.ten}<small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}</small></b><div class="seg">${['c','r','k'].map(m=>`<button class="${c.l.ice[c.n]===m?'on '+m:''}" onclick="daLy('${c.l.k}',${c.n},'${m}')">${ICE[m]}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="pp-phu" style="text-align:center;color:#b45309;margin:4px 0 10px">${thieu?'Còn '+thieu+' ly chưa chọn':'&nbsp;'}</div>
-    ${thieu&&thieu<ds.length?`<button class="nut" onclick="daConLai()">${thieu} ly còn lại: ${ICE.c}</button>`:`<button class="nut" ${thieu?'disabled':''} onclick="xongDa()">Xác nhận</button>`}`}
+    ${thieu&&thieu<ds.length?`<button class="nut" onclick="daConLai()">${thieu} ly còn lại: ${ICE.c}</button>`:`<button class="nut" ${thieu?'disabled':''} onclick="xongDa()">Xác nhận</button>`}`;
+  $('da-hop').querySelector('.cuon-ds').scrollTop=y}
 function daLy(k,n,m){gio.find(l=>l.k===k).ice[n]=m;veDa()}
 function daConLai(){daDs.forEach(c=>{if(!c.l.ice[c.n])c.l.ice[c.n]='c'});xongDa()}
 function daCaDon(m){daDs.forEach(c=>{c.l.ice[c.n]=m});xongDa()}
@@ -8410,6 +8411,11 @@ document.addEventListener('click',e=>{
 #o-gio,#o-tp,#o-soly,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua,#o-addon{align-items:flex-end;padding:0}
 :is(#o-gio,#o-tp,#o-soly,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua,#o-addon)>.pp-hop{border-radius:44px 44px 0 0;padding-bottom:calc(26px + env(safe-area-inset-bottom));animation:hop-truot .28s cubic-bezier(.2,.9,.25,1)}
 .dang-dong:is(#o-gio,#o-tp,#o-soly,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua,#o-addon)>.pp-hop{animation:hop-xuong .2s ease-in forwards}
+/* Tấm dài (giỏ, chọn đá, topping, quà): tiêu đề và nút đứng yên, chỉ danh sách cuộn. */
+:is(#o-gio,#o-tp,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua)>.pp-hop{display:flex;flex-direction:column;overflow:hidden}
+:is(#o-gio,#o-tp,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua)>.pp-hop>*{flex:none}
+:is(#o-gio,#o-tp,#o-da,#o-tutp1,#o-tutp2,#o-free1,#o-free2,#o-qua)>.pp-hop>.cuon-ds{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+#o-tutp2 .dem{align-self:flex-start}
 /* 1. Check-in xong */
 #cin-o{position:relative}
 #cin-o.xong{background:#e7f6ec;box-shadow:inset 0 0 0 2px #15803d;min-height:64px}

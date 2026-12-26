@@ -1,3 +1,7 @@
+# 26/12 — Giỏ hàng và các tấm dài: nút đứng yên — CHƯA deploy
+
+Chủ dự án báo giỏ nhiều món phải cuộn mới thấy «Thanh toán». Nay chỉ danh sách cuộn; áp cho cả chọn đá, topping, quà. Kiểm: `e2e_ban_mau_gio_day.js`.
+
 # 26/12 — Sửa 6 lỗi review lần 10 (quầy mới) — CHƯA deploy
 
 `Posgieo 2.0/REVIEW_NOI_ENGINE3_V35_LAN_10.md`, chủ dự án duyệt «sửa cả 6 lỗi».
