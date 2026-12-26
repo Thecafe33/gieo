@@ -118,10 +118,11 @@
       }
     });
   }
+  const nhap = () => f;
   const sachDong = ds => ds.filter(r => maDong(r) && Number(r.qty) > 0).map(r => ({ ...r, qty: Number(r.qty) }));
   const chan = (viec, them = '') => `<div class="pp-chan">${them}<span class="gian"></span><button class="nut trang" onclick="dong()">Huỷ</button><button class="nut" id="mon-luu" onclick="${viec}">Lưu</button></div>`;
   async function luu(lam) {
-    if (dang) return;
+    if (dang) return toast('Đang lưu thao tác trước, đợi chút rồi bấm lại');
     dang = true; if ($('mon-luu')) $('mon-luu').disabled = true;
     try { await lam(); }
     catch (e) { loi(e); }
@@ -148,7 +149,10 @@
   root.monGia = (s, o) => { f.gia[s] = soNhap(o); tinh(); };
   root.monMau = c => { f.mau = c; document.querySelectorAll('#pp-noi [data-mau]').forEach(b => { const on = b.dataset.mau === c; b.setAttribute('aria-pressed', on); b.style.outline = on ? '3px solid var(--chu,#111)' : '0'; }); };
   root.monBatChon = nut => { f.chon = !f.chon; nut.classList.toggle('on', f.chon); nut.setAttribute('aria-checked', f.chon); $('mn-chon').hidden = !f.chon; };
+  // Lúc đang lưu người dùng có thể đóng rồi mở món khác: giữ bản nháp của lần bấm này, và chỉ đóng đúng cửa sổ của nó.
+  const cuaSo = id => { const o = $(id); return () => { if (o.isConnected) dong(); }; };
   root.monLuu = () => luu(async () => {
+    const f = nhap(), dongHop = cuaSo('mn-ten');
     const ten = $('mn-ten').value.trim();
     if (!ten) return toast('Vui lòng nhập tên món');
     if (!f.gia.M && !f.gia.L) return toast('Vui lòng nhập ít nhất 1 giá');
@@ -174,7 +178,7 @@
     }
     if (!f.id) await ref.set(data);
     logAudit(f.id ? 'update' : 'create', 'menu_item', id, { name: ten });
-    dong(); toast(f.id ? 'Đã cập nhật món' : 'Đã thêm món');
+    dongHop(); toast(f.id ? 'Đã cập nhật món' : 'Đã thêm món');
   });
   root.monXoa = function (id) {
     const node = nhanh(), m = dsMon().find(x => x.id === id);
@@ -211,10 +215,13 @@
   root.topDv = v => { f.dv = v; };
   root.topCach = (k, nut) => { f.cach = k; nut.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === nut)); $('tp-can').innerHTML = topCan(); tinh(); };
   root.topLuu = () => luu(async () => {
+    const f = nhap(), dongHop = cuaSo('tp-ten');
     const ten = $('tp-ten').value.trim();
     if (!ten) return toast('Vui lòng nhập tên topping');
     const vao = sachDong(f.nhom.p), doiCt = JSON.stringify([vao, f.cach, f.ra, f.moiPhan, f.dv]) !== f.ctCu;
-    // Công thức để trống = chỉ lưu tên và giá; có nguyên liệu thì bắt đủ sản lượng mẻ.
+    // Bỏ hết dòng = bỏ hẳn công thức (quầy thôi trừ kho); dòng còn đó mà thiếu số thì là nhập dở, không được hiểu thành bỏ.
+    const boCt = !!f.id && !f.nhom.p.length && !!D.ctTop[f.id];
+    if (f.nhom.p.length && !vao.length) return toast('Chọn thành phần và nhập định lượng, hoặc bấm ✕ để bỏ dòng');
     if (doiCt && vao.length) {
       if (!(f.ra > 0)) return toast('Nhập sản lượng mẻ');
       if (f.cach === 'weight' && !(f.moiPhan > 0)) return toast('Nhập số g / ml dùng cho mỗi phần');
@@ -228,9 +235,14 @@
       await saveToppingRecipe(id, { toppingName: ten, batchInputs: vao, yieldMode: f.cach, batchYield: f.ra, yieldUnit: f.cach === 'weight' ? f.dv : '', qtyPerServing: f.cach === 'weight' ? f.moiPhan : 0, note: D.ctTop[id]?.note || '', costPerBatchUnit: c.costPerBatchUnit, costPerServing: c.costPerServing });
       await invalidateSalesCache('GOGS topping');
     }
+    if (boCt) {
+      await root.fstore.collection('topping_recipes_gieogieo').doc(id).delete();
+      logAudit('delete', 'topping_recipe', id, {});
+      await invalidateSalesCache('xoá GOGS topping');
+    }
     if (!f.id) await ghiTop();
     logAudit(f.id ? 'update' : 'create', 'topping', id, { name: ten });
-    dong(); toast(f.id ? 'Đã cập nhật topping' : 'Đã thêm topping');
+    dongHop(); toast(boCt ? 'Đã lưu, topping này không còn trừ kho' : f.id ? 'Đã cập nhật topping' : 'Đã thêm topping');
   });
   root.xoaTop = function (id) {
     const t = D.top[id];

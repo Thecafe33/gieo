@@ -30,8 +30,32 @@
   root.manKho = chuaNoi('Kho'); root.manMon = chuaNoi('Món & ưu đãi'); root.manCai = chuaNoi('Cài đặt');
 
   // ── Vẽ lại: gộp nhiều lượt nghe thành một ───────────────────────────────
-  let henVe = 0;
-  N.veLai = () => { clearTimeout(henVe); henVe = setTimeout(() => ve(true), 60); };
+  // Đang gõ trong màn thì đợi ngừng tay 1,2 giây mới vẽ, để bàn phím không bị ngắt giữa chữ.
+  let henVe = 0, lucGo = 0;
+  $('noi').addEventListener('input', () => { lucGo = Date.now(); });
+  const dangGo = () => $('noi').contains(document.activeElement) && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && Date.now() - lucGo < 1200;
+  const veHen = () => { if (dangGo()) { henVe = setTimeout(veHen, 300); return; } ve(true); };
+  N.veLai = () => { clearTimeout(henVe); henVe = setTimeout(veHen, 60); };
+
+  // ── Vẽ lại không được làm mất chữ đang nhập dở và con trỏ ───────────────
+  // Chỉ giữ ô không tự báo giá trị ra ngoài (không oninput / onchange) và đã khác số lúc vẽ; ô chưa đụng vẫn nhận số mới.
+  const macDinh = o => o.tagName === 'SELECT' ? ([...o.options].find(x => x.defaultSelected) || o.options[0] || {}).value : o.defaultValue;
+  function chepNhap(bo) {
+    const o = document.activeElement, trong = o && o.id && $('noi').contains(o);
+    let tu = null, den = null;
+    if (trong) try { tu = o.selectionStart; den = o.selectionEnd; } catch (e) {}
+    return { id: trong ? o.id : '', tu, den,
+      go: [...$('noi').querySelectorAll('input[id],textarea[id],select[id]')].filter(x => !x.hasAttribute('oninput') && !x.hasAttribute('onchange') && x.value !== macDinh(x) && !(bo && x.id.startsWith(bo))).map(x => [x.id, x.value]) };
+  }
+  function traNhap(n) {
+    n.go.forEach(([id, v]) => { const o = $(id); if (o && (o.tagName !== 'SELECT' || [...o.options].some(x => x.value === v))) o.value = v; });
+    const o = n.id && $(n.id);
+    if (!o || o === document.activeElement) return;
+    o.focus({ preventScroll: true });
+    if (n.tu !== null) try { o.setSelectionRange(n.tu, n.den); } catch (e) {}
+  }
+  // Lưu xong một nhóm ô thì bỏ phần nhập dở của nhóm đó, hiện đúng số đã lưu.
+  N.daLuu = bo => ve(true, bo);
 
   // ── Chọn điểm bán: đổi điểm thì nạp lại trang để mọi đường đọc / ghi theo đúng quán ──
   N.doiQuan = id => {
@@ -48,10 +72,12 @@
   };
   const idDang = () => quan < 0 ? 'all' : (QUAN[quan] ? QUAN[quan][0].toLowerCase() : null);
   const veGoc = root.ve;
-  root.ve = function (giuCho) {
+  root.ve = function (giuCho, bo) {
     const id = idDang();
     if (N.bat && id && id !== N.view) return N.doiQuan(id);
+    const n = giuCho ? chepNhap(bo) : null;
     veGoc(giuCho);
+    if (n) traNhap(n);
   };
   root.moQuan = () => mo('Chọn điểm bán', [...QUAN.map((x, i) => [i, x[1], x[0] + ' · Đang bán']), [-1, 'Tất cả điểm bán', 'Chỉ để xem']]
     .map(([i, t, p]) => `<button class="chon ${i === quan ? 'on' : ''}" onclick="quan=${i};dong();ve()"><span>${esc(t)}<small>${esc(p)}</small></span>${i === quan ? ico('check') : ''}</button>`).join(''));

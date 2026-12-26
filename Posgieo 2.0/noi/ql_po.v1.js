@@ -22,9 +22,27 @@
   N.batPhan.push(async () => {
     const moiNhat = ds => ds.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     await N.ngheDiem('purchase_orders_gieogieo', c => c.orderBy('createdAt', 'desc').limit(50), ds => { N.du.don = moiNhat(ds); cuGoiY(); });
-    await N.ngheDiem('receiving_records_gieogieo', c => c.orderBy('createdAt', 'desc').limit(20), ds => { N.du.phieu = moiNhat(ds); lamNotSua(); docTem(); });
+    await N.ngheDiem('receiving_records_gieogieo', c => c.orderBy('createdAt', 'desc').limit(20), ds => { phieuMoi = moiNhat(ds); gopPhieu(); });
     await N.ngheDiem('expenses_gieogieo', c => c.where('source', '==', 'po_payment'), ds => { N.du.tra = ds.filter(e => e.status !== 'rejected'); });
   });
+  // Danh sách chỉ nghe 20 phiếu mới nhất; mở một đơn thì nghe thêm mọi phiếu của đơn đó, kể cả phiếu cũ.
+  let phieuMoi = [], phieuDon = null, thoiNghe = null;
+  function gopPhieu() {
+    const theo = new Map([...((phieuDon && phieuDon.ds) || []), ...phieuMoi].map(p => [p.diem + '/' + p.id, p]));
+    N.du.phieu = [...theo.values()].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    lamNotSua(); docTem();
+  }
+  function ngheDon(id) {
+    if (thoiNghe) thoiNghe();
+    thoiNghe = null; phieuDon = null;
+    const po = id && N.du.don.find(x => x.id === id);
+    if (!po) return;
+    const cua = phieuDon = { id, ds: null, loi: '' };
+    thoiNghe = root.GieoData.collFor('receiving_records_gieogieo', po.diem).where('poId', '==', id).onSnapshot(s => {
+      if (phieuDon !== cua) return;
+      cua.ds = s.docs.map(d => ({ id: d.id, diem: po.diem, ...d.data() })); gopPhieu(); N.veLai();
+    }, e => { if (phieuDon !== cua) return; cua.ds = []; cua.loi = (e && (e.message || e.code)) || String(e); N.veLai(); });
+  }
   // Số tem của từng phiếu (đọc lại khi danh sách phiếu đổi).
   async function docTem() {
     const theo = {};
@@ -127,7 +145,7 @@
       ${tong || daTra ? `<div class="tra"><span>${daTra ? 'Đã trả ' + tien(daTra) + (tong ? ' / ' + tien(tong) : '') : 'Chưa ghi trả tiền · ' + tien(tong)}</span><button class="nut nho trang" onclick="moManage('${esc(po.id)}')">Mở ở manage</button></div>` : ''}
       ${nut ? `<div class="nutr">${nut}</div>` : ''}</div>`;
   };
-  root.xemPhieu = id => { locPo = id; poTab = 'phieu'; ve(); };
+  root.xemPhieu = id => { locPo = id; poTab = 'phieu'; ngheDon(id); ve(); };
   root.moManage = function (id) {
     const d = N.du.don.find(x => x.id === id);
     mo('Ghi tiền trả NCC', `<p class="goi" style="font-size:15px">Tiền trả ghi ở <b>manage → Chi phí → Mua hàng</b>, mở đúng phiếu này để không ghi chi hai lần.</p><div class="dong" style="margin-top:12px">${esc(d.supplier || 'Không ghi nhà cung cấp')}<small>Đơn ngày ${ngay(d.createdAt)}</small></div><div class="nutr"><button class="nut" onclick="dong()">Đã hiểu</button></div>`);
@@ -158,17 +176,17 @@
   root.manPo = function () {
     const n = N.du.don.filter(dangCho).length;
     const dau = tabs([['don', 'Đơn đặt hàng', n], ['phieu', 'Phiếu nhận']], poTab, 'poTab');
-    if (poTab !== 'phieu') locPo = null;
+    if (poTab !== 'phieu' && locPo) { locPo = null; ngheDon(null); }
     if (poTab === 'phieu') {
       const ds = locPo ? N.du.phieu.filter(p => p.poId === locPo) : N.du.phieu;
       return dau + `<div class="goi" style="padding:0 4px 12px">Gõ nhầm số lúc nhận hàng? Mở phiếu để sửa tồn, sổ, tem và đơn trong một lần.${locPo ? ' Đang lọc theo một đơn. <button class="nut nho trang" onclick="boLocPhieu()">Xem tất cả</button>' : ''}</div>
-        <div class="luoi2">${ds.map(thePhieu).join('') || '<div class="the"><div class="trong">Chưa có phiếu nhận hàng nào.</div></div>'}</div>`;
+        <div class="luoi2">${ds.map(thePhieu).join('') || `<div class="the"><div class="trong">${locPo && phieuDon && !phieuDon.ds ? 'Đang đọc phiếu của đơn này…' : locPo && phieuDon && phieuDon.loi ? 'Không đọc được phiếu của đơn này: ' + esc(phieuDon.loi) : 'Chưa có phiếu nhận hàng nào.'}</div></div>`}</div>`;
     }
     const ds = N.du.don.filter(dangCho).concat(N.du.don.filter(d => !dangCho(d)));
     return dau + `<div class="dau-muc"><h2>Đơn đặt hàng</h2><div class="noi-them"><button class="nut" onclick="ghi(()=>moDon())">+ Đơn đặt hàng mới</button></div></div>
       <div class="luoi">${root.QL_ALL ? '' : theGoiY()}${ds.map(theDon).join('') || '<div class="the"><div class="trong">Chưa có đơn đặt hàng nào.</div></div>'}</div>`;
   };
-  root.boLocPhieu = () => { locPo = null; ve(true); };
+  root.boLocPhieu = () => { locPo = null; ngheDon(null); gopPhieu(); ve(true); };
 
   // ── Tạo đơn ─────────────────────────────────────────────────────────────
   let nhapDon = null, dangGui = false;

@@ -220,7 +220,7 @@
     const data = { cashToleranceAmount: so('ct-ds'), handoverToleranceAmount: String($('ct-gc').value).trim() === '' ? null : so('ct-gc'), openingCashNextDayDefault: so('ct-gl') };
     await coll('finance_gieogieo').doc('current').set(data, { merge: true });
     logAudit('update', 'cash_settings', 'current', data);
-    toast('Đã lưu cấu hình');
+    N.daLuu('ct-'); toast('Đã lưu cấu hình');
   });
 
   // ── Tự động ─────────────────────────────────────────────────────────────
@@ -256,7 +256,7 @@
       if (!c.enabled) return toast('Đang tắt sẵn');
       b.set(ref, { enabled: false, updatedAt: new Date().toISOString(), by: 'quanlygieo' }, { merge: true });
       b.set(goc, { enabled: false }, { merge: true });
-      await b.commit(); return toast('Đã tắt tự động; giữ các thiết lập và lịch sử');
+      await b.commit(); N.daLuu('td-'); return toast('Đã tắt tự động; giữ các thiết lập và lịch sử');
     }
     const startDate = $('td-tu').value, tuoi = Date.parse(dkey(vnDate()) + 'T00:00:00+07:00') - Date.parse(startDate + 'T00:00:00+07:00');
     if (!Number.isFinite(tuoi) || tuoi < 0 || ((!c.enabled || startDate !== c.startDate) && tuoi > 31 * 86400000)) return toast('Chọn ngày trong 31 ngày gần nhất');
@@ -269,7 +269,7 @@
     b.set(goc, { enabled, mode, ready: false, bootstrap: { phase: 0, cursor: '' }, lastError: '' }, { merge: true });
     await b.commit();
     logAudit('update', 'automation_config', '_automation_config', { enabled, mode });
-    toast('Đã lưu; bộ xử lý nền sẽ tiếp nhận');
+    N.daLuu('td-'); toast('Đã lưu; bộ xử lý nền sẽ tiếp nhận');
   });
   root.caiLuuE2 = () => luu('cai-e2', async () => {
     const enabled = $('e2-bat').value === 'on', mode = $('e2-che').value, fromDate = $('e2-tu').value, fleetConfirmed = true;
@@ -280,7 +280,7 @@
       t.set(ref, { enabled, mode, fromDate, fleetConfirmed, protocolVersion: 1, settingsRevision: (s.exists ? s.data().settingsRevision || 0 : 0) + 1, settingsUpdatedAt: new Date().toISOString() }, { merge: true });
     });
     logAudit('update', 'engine2_config', '_engine2', { enabled, mode });
-    toast('Đã lưu');
+    N.daLuu('e2-'); toast('Đã lưu');
   });
 
   // ── Nhật ký ─────────────────────────────────────────────────────────────

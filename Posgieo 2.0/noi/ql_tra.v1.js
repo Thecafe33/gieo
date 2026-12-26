@@ -92,7 +92,7 @@
   const tatCaTem = () => { const m = new Map(); [...D.mo, ...D.xem, ...D.het].forEach(c => m.set(c.id, c)); return [...m.values()]; };
   const NHOM_TEM = [['xem', 'Cần xem lại', () => D.xem], ['han', 'Quá hạn', () => D.mo.filter(quaHan)], ['dan', 'Chưa dán', () => D.mo.filter(c => c.status === 'sealed' && c.labelPrinted === false)],
     ['chua', 'Chưa mở', () => D.mo.filter(c => c.status === 'sealed')], ['dang', 'Đang mở', () => D.mo.filter(c => c.status === 'open')], ['het', 'Đã báo hết', () => D.het]];
-  const TT = { sealed: 'Chưa mở', open: 'Đang mở', finished: 'Đã hết', voided: 'Đã huỷ', lost: 'Báo mất', pending_discard: 'Chờ bỏ' };
+  const TT = { sealed: 'Chưa mở', open: 'Đang mở', finished: 'Đã hết', voided: 'Đã huỷ', lost: 'Báo mất', discard_pending: 'Chờ bỏ', pending_discard: 'Chờ bỏ' };
   const nhanTem = c => c.needsReview ? ['Cần xem lại', 'vang'] : quaHan(c) ? ['Hết hạn', 'do-n'] : c.status === 'sealed' && c.labelPrinted === false ? ['Chưa dán', 'vang'] : [TT[c.status] || c.status, ''];
   const metaTem = c => [c.status === 'open' ? `Mở ${gio(c.openedAt)}${c.openedBy ? ' · ' + c.openedBy : ''}` : c.status === 'finished' ? `Hết ${gio(c.finishedAt)}${c.finishedBy ? ' · ' + c.finishedBy : ''}` : `Nhận ${gio(c.receivedAt).slice(0, 5)}`,
     c.expiresAt ? 'HSD ' + gio(c.expiresAt).slice(0, 5) : ''].filter(Boolean).map(esc).join(' · ');
@@ -134,8 +134,8 @@
     });
     if (soLoai === 'nl') return tuSo([...D.soNl, ...D.ban], t => item(t.itemId)?.name || t.itemName || t.itemId, t => item(t.itemId)?.unit || t.unit || '');
     if (soLoai === 'btp') return tuSo([...D.soBtp, ...D.banBtp], t => prep(t.prepId)?.name || t.prepName || t.prepId, t => prep(t.prepId)?.unit || t.unit || '');
-    if (soLoai === 'pn') return D.pn.flatMap(r => (r.lines || []).map(l => the('vao', l.itemName || item(l.itemId)?.name || '', so(l.qtyGoodBase ?? l.receivedGoodBase ?? l.receivedBase ?? l.qtyBase), item(l.itemId)?.unit || l.unit || '', ['Phiếu nhận', ''],
-      esc([gio(r.createdAt), r.receivedBy, r.supplier].filter(Boolean).join(' · ')))));
+    if (soLoai === 'pn') return D.pn.flatMap(r => (r.lines || []).map(l => the('vao', l.name || l.itemName || item(l.itemId)?.name || '', so(l.qtyGoodBase ?? l.receivedGoodBase ?? l.receivedBase ?? l.qtyBase), item(l.itemId)?.unit || l.unit || '', ['Phiếu nhận', ''],
+      esc([gio(r.createdAt), r.staff || r.receivedBy, r.supplier].filter(Boolean).join(' · ')))));
     return D.kk.map(c => { const ds = c.items || [], lech = ds.filter(x => Math.abs(Number(x.varianceBase) || 0) > 1e-9).length;
       return the('dc', 'Kiểm kho ' + gio(c.createdAt), so(ds.length), 'món', DUYET[c.status] || [c.status || '', ''], esc([c.countedBy, lech ? `lệch ${lech} món` : 'khớp'].filter(Boolean).join(' · '))); });
   }

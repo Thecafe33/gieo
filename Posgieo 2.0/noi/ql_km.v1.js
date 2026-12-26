@@ -72,11 +72,15 @@
     return thieu.length ? `<div class="ds-ghi"><b>Đang khai ở bao bì nhưng chưa bật «Vật tư bao bì»:</b> ${thieu.map(x => esc(x.name)).join(', ')}. Quầy vẫn trừ các món này; bật ở Kho → Nguyên liệu → Sửa, hoặc bỏ khỏi bao bì.</div>` : '';
   }
   const bangBb = n => bb.nhom[n].map((r, j) => `<div class="tp-dong"><select aria-label="Vật tư ${j + 1}" onchange="bbDoi('${n}',${j},'itemId',this.value)">${chonBb(r)}</select><input type="number" inputmode="decimal" aria-label="Số lượng dòng ${j + 1}" value="${r.qty || ''}" oninput="bbDoi('${n}',${j},'qty',this.value)"><em>${esc(nl(r.itemId)?.unit || '')}</em><button class="tp-x" aria-label="Xoá dòng ${j + 1}" onclick="bbBo('${n}',${j})">✕</button></div>`).join('')
-    + ghiBb() + `<button class="tp-them" onclick="bbThem('${n}')">+ Thêm vật tư</button><div class="tp-tong"><span>${bb.tong || 'Bao bì mỗi ly'}</span><b>${tien(Math.round(vonBb(bb.nhom[n])))}</b></div>`;
+    + ghiBb() + `<button class="tp-them" onclick="bbThem('${n}')">+ Thêm vật tư</button><div class="tp-tong"><span>${bb.tong || 'Bao bì mỗi ly'}</span><b id="bb-tong-${n}">${tien(Math.round(vonBb(bb.nhom[n])))}</b></div>`;
   const veBb = n => { $('bb-' + n).innerHTML = bangBb(n); };
   root.bbThem = n => { bb.nhom[n].push({ itemId: '', qty: 1 }); veBb(n); };
   root.bbBo = (n, j) => { bb.nhom[n].splice(j, 1); veBb(n); };
-  root.bbDoi = (n, j, k, v) => { bb.nhom[n][j][k] = k === 'qty' ? Number(v) || 0 : v; veBb(n); if (k === 'qty') { const i = $('bb-' + n).querySelectorAll('input')[j]; i.focus(); } };
+  // Đang gõ số thì chỉ tính lại tiền, KHÔNG vẽ lại ô (vẽ lại làm con trỏ về đầu và mất dấu thập phân).
+  root.bbDoi = (n, j, k, v) => {
+    bb.nhom[n][j][k] = k === 'qty' ? Number(v) || 0 : v;
+    if (k === 'qty') $('bb-tong-' + n).textContent = tien(Math.round(vonBb(bb.nhom[n]))); else veBb(n);
+  };
   const sachBb = ds => ds.filter(r => r.itemId && Number(r.qty) > 0).map(r => ({ ...r, qty: Number(r.qty) }));
   const khoiBb = (n, t, phu = 'mỗi ly') => `<div class="khoi"><div class="khoi-dau"><b>${t}</b><small>${phu}</small></div><div id="bb-${n}">${bangBb(n)}</div></div>`;
   root.bbSua = function (s) {
@@ -269,14 +273,14 @@
     const g = km('gift'), gm = km('giftMenu'), gg = km('discount'), ft = km('freeTopping'), c = troCfg();
     const qua = gm.itemIds.length ? ten(monDs(), gm.itemIds) : g.categories.length ? 'nhóm ' + g.categories.join(', ') : 'mọi món';
     const khuyen = dongKm(`Mua ${Number(g.buyQty)} tặng ${Number(g.freeQty)}`, esc(`Tính ly ${g.sizes.length ? 'size ' + g.sizes.join(', ') : 'mọi size'} · tặng ${qua}${gm.maxPrice ? ' · trần ' + tien(gm.maxPrice) : ''}${gm.capByCheapest !== false ? ' · không đắt hơn ly đã mua' : ''}`), !!g.enabled, "ghi(()=>kmGat('gift'))", 'ghi(()=>kmQua())')
-      + dongKm('Giảm theo số ly', `Từ ${Number(gg.minQty)} ly giảm ${Number(gg.pct)}% · tối đa ${tien(gg.maxAmt)}`, !!gg.enabled, "ghi(()=>kmGat('discount'))", 'ghi(()=>kmGiam())')
+      + dongKm('Giảm theo số ly', `Từ ${Number(gg.minQty)} ly giảm ${so(gg.pct)}% · tối đa ${tien(gg.maxAmt)}`, !!gg.enabled, "ghi(()=>kmGat('discount'))", 'ghi(()=>kmGiam())')
       + dongKm('Tặng topping', esc(ft.itemIds.length && ft.toppingIds.length ? `${ten(monDs(), ft.itemIds)} tặng ${ten(topDs(), ft.toppingIds)}` : 'Chưa chọn món và topping'), !!ft.enabled, "ghi(()=>kmGat('freeTopping'))", 'ghi(()=>kmTopping())');
     const loai = Object.keys(ASSIST_KIND_LABEL).sort((a, b) => (Number(c.kinds[a].rank) || 9) - (Number(c.kinds[b].rank) || 9));
     const goiY = dongKm('Gợi ý bán trên quầy', `Tối đa ${c.maxSuggestions} gợi ý một lúc`, c.enabled, "ghi(()=>troGat('enabled'))", 'ghi(()=>troSo())')
       + dongKm('Mời nâng size', 'Tự tính từ giá size M và L', c.upsell.autoUpsize.enabled !== false, "ghi(()=>troGat('upsize'))")
       + loai.map((k, i) => `<div class="hang"><span class="chu">${i + 1}. ${esc(ASSIST_KIND_LABEL[k])}</span><button class="tron-n" aria-label="Đưa lên" ${i ? '' : 'disabled style="opacity:.3"'} onclick="ghi(()=>troDoi('${k}',-1))">↑</button><button class="tron-n" aria-label="Đưa xuống" ${i < loai.length - 1 ? '' : 'disabled style="opacity:.3"'} onclick="ghi(()=>troDoi('${k}',1))">↓</button>${gat(c.kinds[k].enabled !== false, `ghi(()=>troGat('${k}'))`, ASSIST_KIND_LABEL[k])}</div>`).join('');
     return `<div class="luoi2"><div class="the">${dauThe('tang', 'Khuyến mãi', 'Áp ở quầy khi đủ điều kiện')}${khuyen}</div><div class="the">${dauThe('chuong', 'Gợi ý bán', 'Các máy quầy nhận ngay')}${goiY}${themGoiY(c)}</div>
-      <div class="the">${dauThe('so', 'Bán qua App', 'Đơn từ ứng dụng giao hàng')}${dongKm('Nhận đơn qua App', sanPt() ? `Trừ phí sàn ${sanPt()}% khỏi bill` : 'Chưa đặt phí sàn', K.san?.enabled === true, 'ghi(()=>sanGat())', 'ghi(()=>sanSua())')}${giaiThich('Tắt thì quầy không hiện nút «Bán qua App».')}</div></div>`;
+      <div class="the">${dauThe('so', 'Bán qua App', 'Đơn từ ứng dụng giao hàng')}${dongKm('Nhận đơn qua App', sanPt() ? `Trừ phí sàn ${so(sanPt())}% khỏi bill` : 'Chưa đặt phí sàn', K.san?.enabled === true, 'ghi(()=>sanGat())', 'ghi(()=>sanSua())')}${giaiThich('Tắt thì quầy không hiện nút «Bán qua App».')}</div></div>`;
   }
   const ghiKm = async (phan, gia) => {
     await N.db.ref('togoSettings_gieogieo/' + phan).set(gia);
@@ -294,14 +298,17 @@
     try { const enabled = K.san?.enabled !== true; await ghiSan({ enabled }); toast(enabled ? 'Đã bật — quầy hiện nút Bán qua App' : 'Đã tắt — quầy ẩn nút Bán qua App'); }
     catch (e) { loi(e); }
   };
-  root.sanSua = bat => mo('Phí sàn', `<div class="luoi-o">${oSo('Phí sàn (%)', 'san-pt', sanPt())}</div>${giaiThich('Phần trăm sàn giữ lại, trừ khỏi bill khi quầy bật «Bán qua App».')}${chanLuu2(`sanLuu(${bat === true})`)}`);
+  root.sanSua = bat => mo('Phí sàn', `<div class="luoi-o">${oPt('Phí sàn (%)', 'san-pt', sanPt())}</div>${giaiThich('Phần trăm sàn giữ lại, trừ khỏi bill khi quầy bật «Bán qua App».')}${chanLuu2(`sanLuu(${bat === true})`)}`);
   root.sanLuu = bat => luu(async () => {
-    const pct = soO('san-pt');
-    if (!pct || pct > 100) return toast('Nhập phí sàn từ 1 đến 100');
+    const pct = ptO('san-pt');
+    if (!pct || pct > 100) return toast('Nhập phí sàn lớn hơn 0, tối đa 100');
     await ghiSan({ feePct: pct, ...(bat ? { enabled: true } : {}) });
     dong(); toast(bat ? 'Đã lưu và bật Bán qua App' : 'Đã lưu phí sàn');
   });
   const soO = id => Number(String($(id).value).replace(/\D/g, '')) || 0;
+  // Phần trăm nhận số lẻ: «7,5» và «7.5» đều là bảy phẩy rưỡi.
+  const ptO = id => Math.round((parseFloat(String($(id).value).replace(',', '.').replace(/[^\d.]/g, '')) || 0) * 100) / 100;
+  const oPt = (t, id, v) => truong(t, `<input id="${id}" inputmode="decimal" value="${v ? so(v) : ''}">`);
   const oSo = (t, id, v) => truong(t, `<input id="${id}" inputmode="numeric" value="${v ? soVN(v) : ''}">`);
   const giaiThich = t => `<div class="ds-ghi">${t}</div>`;
   root.kmQua = function () {
@@ -333,11 +340,11 @@
   });
   root.kmGiam = function () {
     const c = km('discount');
-    mo('Giảm theo số ly', `<div class="luoi-o">${oSo('Từ số ly', 'km-min', c.minQty)}${oSo('Giảm (%)', 'km-pt', c.pct)}${oSo('Giảm tối đa', 'km-max', c.maxAmt)}</div>${chanLuu2('kmLuuGiam()')}`);
+    mo('Giảm theo số ly', `<div class="luoi-o">${oSo('Từ số ly', 'km-min', c.minQty)}${oPt('Giảm (%)', 'km-pt', c.pct)}${oSo('Giảm tối đa', 'km-max', c.maxAmt)}</div>${chanLuu2('kmLuuGiam()')}`);
   };
   root.kmLuuGiam = () => luu(async () => {
-    const minQty = soO('km-min'), pct = soO('km-pt'), maxAmt = soO('km-max');
-    if (!minQty || !pct || pct > 100) return toast('Nhập số ly và phần trăm giảm (1–100)');
+    const minQty = soO('km-min'), pct = ptO('km-pt'), maxAmt = soO('km-max');
+    if (!minQty || !pct || pct > 100) return toast('Nhập số ly và phần trăm giảm (trên 0, tối đa 100)');
     await ghiKm('discount', { ...km('discount'), minQty, pct, maxAmt });
     dong(); toast('Đã lưu');
   });
@@ -351,20 +358,20 @@
   });
 
   // Gợi ý bán: ghi nguyên cấu hình (như app cũ) trên bản vừa đọc từ RT.
+  // Lưu hỏng thì NÉM lỗi: nơi gọi không được đóng cửa sổ hay mở màn khác đè lên thông báo.
   async function ghiTro(sua) {
-    try {
-      const c = troCfg(); sua(c);
-      await N.db.ref('sales_assist_config_gieogieo').set(c);
-      logAudit('update', 'sales_assist', 'config', {});
-      toast('Đã lưu — các máy quầy nhận ngay');
-    } catch (e) { loi(e); }
+    const c = troCfg(); sua(c);
+    await N.db.ref('sales_assist_config_gieogieo').set(c);
+    logAudit('update', 'sales_assist', 'config', {});
+    toast('Đã lưu — các máy quầy nhận ngay');
   }
-  root.troGat = k => ghiTro(c => {
+  const ghiTroRoi = (sua, xong) => ghiTro(sua).then(xong).catch(loi);
+  root.troGat = k => ghiTroRoi(c => {
     if (k === 'enabled') c.enabled = !c.enabled;
     else if (k === 'upsize') c.upsell.autoUpsize.enabled = c.upsell.autoUpsize.enabled === false;
     else c.kinds[k].enabled = c.kinds[k].enabled === false;
   });
-  root.troDoi = (k, buoc) => ghiTro(c => {
+  root.troDoi = (k, buoc) => ghiTroRoi(c => {
     const ds = Object.keys(ASSIST_KIND_LABEL).sort((a, b) => (Number(c.kinds[a].rank) || 9) - (Number(c.kinds[b].rank) || 9)), i = ds.indexOf(k), j = i + buoc;
     if (j < 0 || j >= ds.length) return;
     [ds[i], ds[j]] = [ds[j], ds[i]];
@@ -394,7 +401,7 @@
       ${ds.map(r => dongKm(esc(r.name || 'Luật chưa đặt tên'), esc(r.say || ''), r.enabled !== false, `ghi(()=>troLuatBat(${q(r.id)}))`, `ghi(()=>troLuatSua(${q(r.id)}))`)).join('') || '<div class="trong">Chưa có luật nào.</div>'}
       <button class="nut rong" style="margin-top:14px" onclick="ghi(()=>troLuatSua(''))">+ Thêm luật</button>`, 'rong');
   };
-  root.troLuatBat = async id => { await ghiTro(c => { c.upsell.rules = dsLuatMoi(c).map(r => (r.id === id ? { ...r, enabled: r.enabled === false } : r)); }); root.troLuat(); };
+  root.troLuatBat = id => ghiTroRoi(c => { c.upsell.rules = dsLuatMoi(c).map(r => (r.id === id ? { ...r, enabled: r.enabled === false } : r)); }, () => root.troLuat());
   root.troLuatSua = function (id) {
     const r = dsLuatMoi(troCfg()).find(x => x.id === id) || { kind: 'custom', when: {} }, w = r.when || {};
     mo(id ? 'Sửa luật mời thêm' : 'Thêm luật mời thêm', `${truong('Tên luật (để mình nhớ)', `<input id="lm-ten" value="${esc(r.name || '')}">`)}
@@ -415,7 +422,7 @@
     });
     root.troLuat();
   });
-  root.troLuatXoa = id => hoi('Xoá luật này?', 'Quầy sẽ không mời theo luật này nữa.', 'Xoá', async () => { await ghiTro(c => { c.upsell.rules = dsLuatMoi(c).filter(r => r.id !== id); }); root.troLuat(); }, true);
+  root.troLuatXoa = id => hoi('Xoá luật này?', 'Quầy sẽ không mời theo luật này nữa.', 'Xoá', () => ghiTroRoi(c => { c.upsell.rules = dsLuatMoi(c).filter(r => r.id !== id); }, () => root.troLuat()), true);
 
   root.troCap = function () {
     const c = troCfg(), tenTp = v => ten(topDs(), mang(v));
@@ -438,12 +445,12 @@
     mo('Topping đẩy bán, loại trừ', `<div class="truong"><span>Đang cần đẩy bán</span>${chonNhieu('tt-day', topDs(), mang(t.pushToppingIds))}</div>
       <div class="truong" style="margin-top:12px"><span>Không bao giờ gợi ý</span>${chonNhieu('tt-bo', topDs(), mang(t.excludeToppingIds))}</div>
       <div class="luoi-o" style="margin-top:12px">${oSo('Món được gợi ý cùng lúc (1–3)', 'tt-mon', t.maxCards)}${oSo('Topping mỗi gợi ý (1–3)', 'tt-sl', t.maxPerCard)}
-      ${oSo('Khách chọn ít nhất (%)', 'tt-pt', Math.round((Number(t.minRate) || 0) * 100))}${oSo('Món đã bán ít nhất (ly)', 'tt-mau', t.minSample)}</div>
+      ${oPt('Khách chọn ít nhất (%)', 'tt-pt', Math.round((Number(t.minRate) || 0) * 10000) / 100)}${oSo('Món đã bán ít nhất (ly)', 'tt-mau', t.minSample)}</div>
       ${chanLuu2('troTopLuu()')}`, 'to');
   };
   root.troTopLuu = () => luu(async () => {
     const trong13 = id => Math.max(1, Math.min(3, soO(id) || 1));
-    const sua = { pushToppingIds: daChon('tt-day'), excludeToppingIds: daChon('tt-bo'), maxCards: trong13('tt-mon'), maxPerCard: trong13('tt-sl'), minRate: Math.min(100, soO('tt-pt')) / 100, minSample: soO('tt-mau') };
+    const sua = { pushToppingIds: daChon('tt-day'), excludeToppingIds: daChon('tt-bo'), maxCards: trong13('tt-mon'), maxPerCard: trong13('tt-sl'), minRate: Math.min(100, ptO('tt-pt')) / 100, minSample: soO('tt-mau') };
     await ghiTro(c => { Object.assign(c.topping, sua); }); dong();
   });
 
@@ -496,7 +503,7 @@
       <button class="nut trang rong" id="tro-dung" style="margin-top:14px" onclick="ghi(()=>troDung(${ngay}))">Dựng lại bảng topping hay chọn (60 ngày)</button>
       ${giaiThich('Đếm lại từ đơn đã bán để quầy gợi ý topping đúng món. Nên chạy mỗi tuần một lần.')}`, 'rong');
   };
-  root.troNhatKy = async ngay => { await ghiTro(c => { c.logEnabled = c.logEnabled === false; }); root.troHieuQua(ngay); };
+  root.troNhatKy = ngay => ghiTroRoi(c => { c.logEnabled = c.logEnabled === false; }, () => root.troHieuQua(ngay));
   root.troDung = async function () {
     if (dang) return;
     dang = true; if ($('tro-dung')) $('tro-dung').disabled = true;
