@@ -552,9 +552,27 @@ function computeWageForDayHours(emp, hoursInDay){
 function isFixedPayType(emp){
   return !!emp && emp.payType !== 'hourly_full' && emp.payType !== 'hourly_part';
 }
-function empFixedPayHere(emp){
+// [NHÂN SỰ THEO NGÀY — 26/12] Lương cố định chỉ tính trong lúc còn làm và cho đúng quán chính của NGÀY đó:
+// startDate (tính lương từ ngày), offHistory [{from,to}] (nghỉ / tạm ngưng, to trống = còn nghỉ), homeHistory [{from,store}].
+// Hồ sơ cũ không có các trường này → như trước. Hai hàm này chép y nguyên giữa manage.html và lai_lo.v8.js.
+function empDangLamOn(emp, dateKey){
+  if(!emp || (emp.startDate && dateKey < emp.startDate)) return false;
+  const nghi = (Array.isArray(emp.offHistory) ? emp.offHistory : []).filter(x=>x && x.from);
+  if(nghi.some(x=>x.to && dateKey >= x.from && dateKey < x.to)) return false;
+  if(emp.active !== false) return true;
+  const tu = nghi.filter(x=>!x.to).map(x=>x.from).sort()[0] || emp.resignedAt || '';
+  return !!tu && dateKey < tu;
+}
+function empQuanChinhOn(emp, dateKey){
+  const hist = (emp && Array.isArray(emp.homeHistory) ? emp.homeHistory : []).filter(h=>h && h.store)
+    .slice().sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));
+  let pick = hist[0];
+  for(const h of hist) if(String(h.from||'') <= String(dateKey)) pick = h;
+  return (pick && pick.store) || (emp && emp.homeStore) || 'gg01';
+}
+function empFixedPayHere(emp, dateKey){
   const cur = (typeof GieoData !== 'undefined' && GieoData.storeId && GieoData.storeId()) || (typeof QL_VIEW !== 'undefined' ? QL_VIEW : 'gg01');
-  return ((emp && emp.homeStore) || 'gg01') === cur;
+  return empDangLamOn(emp, dateKey) && empQuanChinhOn(emp, dateKey) === cur;
 }
 function isShiftInProgress(s){
   return !!s && !s.checkedOutAt && s.businessDate === dkey(vnDate());
@@ -649,9 +667,8 @@ async function computeActualLaborCostByDate(startDate, endDate, opts){
     // ngân sách mặc định vào quá khứ. Hôm nay vẫn giữ cơ chế dự đoán hiện có.
     if(dateKey < dkey(vnDate(_now)) && byDate[dateKey]==null) byDate[dateKey] = 0;
     employees.forEach(emp=>{
-      if(emp.active===false) return;
       const terms = empPayTermsOn(emp, dateKey);        // [LƯƠNG THEO MỐC] mức lương cứng đúng ngày
-      if(isFixedPayType(terms) && empFixedPayHere(emp)) addTo(dateKey, terms.fixedMonthlySalary / dim);
+      if(isFixedPayType(terms) && empFixedPayHere(emp, dateKey)) addTo(dateKey, terms.fixedMonthlySalary / dim);
     });
     cur.setDate(cur.getDate()+1);
   }
@@ -971,7 +988,8 @@ async function loadAssetsAll(){
 }
 function monthlyDepreciation(assets, asOfDateKey){
   return assets.filter(a=>{
-    if(a.active===false) return false;
+    // Đã ngừng (bán / thanh lý): khấu hao tới hết ngày trước stoppedAt; chưa ghi ngày ngừng → không tính.
+    if(a.active===false && !(a.stoppedAt && asOfDateKey && asOfDateKey < a.stoppedAt)) return false;
     if(asOfDateKey && a.purchaseDate){
       if(a.purchaseDate > asOfDateKey) return false;
       const life = Number(a.usefulLifeMonths)||1;
@@ -1051,9 +1069,8 @@ function plPredictedLaborByDate(employees, schedules, startKey, endKey){
   while(cur <= end){
     const key = dkey(cur), dim = daysInMonth(cur);
     (employees||[]).forEach(emp=>{
-      if(emp.active===false) return;
       const terms = empPayTermsOn(emp, key);
-      if(isFixedPayType(terms) && empFixedPayHere(emp)) byDate[key] = (byDate[key]||0) + terms.fixedMonthlySalary/dim;
+      if(isFixedPayType(terms) && empFixedPayHere(emp, key)) byDate[key] = (byDate[key]||0) + terms.fixedMonthlySalary/dim;
     });
     cur.setDate(cur.getDate()+1);
   }
@@ -1141,7 +1158,7 @@ function computeDayPL({ day, expList, cats, assets, laborActual, laborPredicted,
   // bằng 0 — đúng về kế toán, nhưng nhìn vào bảng thì rất khó hiểu: khai tài sản rồi
   // mà cả kỳ 6 ngày chỉ có một ngày mang khấu hao. Ghi lại cờ này để màn hình NÓI RA
   // thay vì để chủ quán tự đoán.
-  const coTaiSan = (assets||[]).some(a => a.active !== false);
+  const coTaiSan = (assets||[]).some(a => a.active !== false || (a.stoppedAt && dateKey < a.stoppedAt));
 
   const phiKenh = plChannelFeeForDay(day);
 

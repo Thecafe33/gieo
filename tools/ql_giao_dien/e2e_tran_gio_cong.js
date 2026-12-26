@@ -19,7 +19,7 @@ mock+=`(function(){const F=firebase.firestore;const nf=function(){const f=F(),co
 const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(ROOT+path.sep)||!fs.existsSync(f)){res.writeHead(404);return res.end()}res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':'text/html; charset=utf-8');res.end(fs.readFileSync(f))});
 
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
- const b=await chromium.launch({executablePath:'/usr/bin/chromium'});let n=0;const check=(v,m)=>{assert.ok(v,m);console.log('ok '+m);n++};
+ const b=await chromium.launch({executablePath:['/usr/bin/chromium','/opt/pw-browsers/chromium'].find(p=>require('fs').existsSync(p))});let n=0;const check=(v,m)=>{assert.ok(v,m);console.log('ok '+m);n++};
  try{for(const app of ['manage','quanlygieo']){
  const p=await b.newPage({viewport:{width:1366,height:900},timezoneId:'Asia/Ho_Chi_Minh'});
  await p.route('**/*',r=>{const u=r.request().url();if(u.includes('firebase-app-compat'))return r.fulfill({contentType:'application/javascript',body:mock});if(u.includes('firebasejs'))return r.fulfill({contentType:'application/javascript',body:''});if(u.startsWith(base+'/'))return r.continue();return r.abort()});
@@ -36,7 +36,7 @@ const server=require('http').createServer((req,res)=>{const f=path.resolve(ROOT,
  backend.invalidateEmployees();const payroll=await backend.readPayroll('2026-10');value=backend.laborByEmployee(payroll.employees,payroll.shifts.tc33).cap;
  state.attendanceDate=day;state.store='tc33';navigate('cc');
  delete __FS.work_schedules_tc33.s;
- try{await backend.readPayroll('2026-10')}catch(e){error=e.message}
+ try{const thieu=await backend.readPayroll('2026-10');backend.laborByEmployee(thieu.employees,thieu.shifts.tc33)}catch(e){error=e.message}
  }else{
  memoDropAll();const payroll=await computeActualLaborBreakdownByEmployee(day,day);value=payroll.cap;
  const by=await computeActualLaborCostByDate(day,day);if(by[day]!==222500)throw Error('daily mismatch');
