@@ -52,11 +52,30 @@
   const xoaDo = () => { doNay = null; try { localStorage.removeItem(KHOA_DO); } catch (e) {} idb(k => k.delete('r')).catch(() => {}); };
   // Đọc ngay khi mở app: chỉ phần dở của lần chạy TRƯỚC mới khôi phục, không đụng đơn đang lưu.
   const lsLucMo = docDo();
-  let treoLucMo = lsLucMo;
+  // Phần dở của quán khác (máy đổi quán): cất ngăn riêng theo quán, về lại quán đó mới khôi phục.
+  const ngan = quan => KHOA_DO + '__' + quan;
+  let coNgan = false;
+  try { coNgan = Object.keys(localStorage).some(k => k.startsWith(ngan(''))); } catch (e) {}
+  let treoLucMo = lsLucMo || coNgan;
   const docLucMo = idb(k => k.get('r')).catch(() => null).then(x => {
     const r = x && (!lsLucMo || (x.moi || 0) > (lsLucMo.moi || 0)) ? x : lsLucMo;
-    treoLucMo = r; return r;
+    treoLucMo = r || coNgan; return r;
   });
+  async function dungQuan(r) {
+    const nay = N.quan.storeId;
+    if (r && r.quan && r.quan !== nay) {
+      let ok = false;
+      try { localStorage.setItem(ngan(r.quan), JSON.stringify(r)); ok = true; } catch (e) { console.warn('[thu dở] không cất được', e); }
+      ok = await idb(k => k.put(JSON.parse(JSON.stringify(r)), ngan(r.quan))).then(() => true, () => ok);
+      if (!ok) return null;                                   // không cất được: để nguyên chỗ cũ
+      xoaDo(); r = null;
+    }
+    if (r) return r;
+    try { r = JSON.parse(localStorage.getItem(ngan(nay))); } catch (e) {}
+    r = r || await idb(k => k.get(ngan(nay))).catch(() => null);
+    if (r && await ghiDo(r)) { try { localStorage.removeItem(ngan(nay)); } catch (e) {} idb(k => k.delete(ngan(nay))).catch(() => {}); }
+    return r || null;
+  }
   const ngauNhien = n => Math.random().toString(36).slice(2, 2 + n).padEnd(n, '0');
   function nhoDo(cach, thua, ck) {
     const truoc = doNay || docDo();   // dùng lại mã đơn CHỈ khi đúng lần thu đó — mượn mã của đơn khác là đơn mới bị coi như đã lưu
@@ -65,7 +84,8 @@
       tang: tachTang.map(c => ({ id: c.id, k: c.l.k })), da: tachDa, lan: tachLan } : null;
     // maGD + gui = định danh lần gửi: gửi lại y hệt thì máy chủ nhận ra là cùng một bill. at / bill: giờ và số bill của lần gửi đầu.
     const r = { quan: N.quan && N.quan.storeId, luc: (cu && cu.luc) || Date.now(), maGD: cu ? cu.maGD : 's' + Date.now() + '_' + ngauNhien(4),
-      gui: cu ? cu.gui : ngauNhien(10), at: cu && cu.at, bill: cu && cu.bill, cach, thua, ck, gio, khach, app, bs: { ...BS }, tach };
+      gui: cu ? cu.gui : ngauNhien(10), at: cu && cu.at, bill: cu && cu.bill, cach, thua, ck, gio, khach, app, bs: { ...BS }, tach,
+      tong: cu && cu.tong != null ? cu.tong : tongCuoi(), km: N.kmCfg && N.kmCfg(), san: N.sanCfg && N.sanCfg() };   // số đã thu + luật khuyến mãi lúc thu
     return { r, chac: ghiDo(r) };
   }
   // Biên nhận ngân hàng chỉ dọn khi phần thu đã nằm chắc trên máy.
@@ -93,13 +113,13 @@
   };
   window.boTachDo = xoaDo;
   async function khoiPhuc() {
-    const r = await docLucMo;
-    if (!r || !(r.gio || []).length || (r.quan && r.quan !== N.quan.storeId)) { treoLucMo = null; return; }
+    const r = await dungQuan(await docLucMo);
+    if (!r || !(r.gio || []).length) { treoLucMo = null; return; }
     // Đã lưu được rồi (tắt app đúng lúc vừa lưu) thì thôi. Không hỏi được cũng không sao: gửi lại đúng mã lần trước.
     const daLuu = await N.daLuu(r.maGD, r.bs && r.bs.on ? r.bs.ngay : r.at || r.luc).catch(() => false);
     treoLucMo = null;
     if (daLuu) return xoaDo();
-    doNay = r;
+    doNay = r; if (N.giuKm) N.giuKm(r.km, r.san);
     gio = r.gio; khach = r.khach; app = r.app; Object.assign(BS, r.bs);
     if (r.tach) {
       const dong = c => ({ ...c, l: gio.find(l => l.k === c.k) || gio[0] });
@@ -121,15 +141,15 @@
     const treo = nho && nho.r;
     if (!N.bat) { bao('Kho chưa nối — chưa thu được bill, giỏ còn nguyên'); return false; }
     if (N.quanNgung) { bao('Cửa hàng này đã ngừng hoạt động — không bán được'); return false; }
-    if (cach !== 'Tách bill' && N.sietQua && N.sietQua()) { if (treo) xoaDo(); dongLop('o-ck'); veTT(); moMan('m-tt'); return false; }
+    if (!treo && N.sietQua && N.sietQua()) { veTT(); moMan('m-tt'); return false; }   // tiền đã về thì luôn lưu, không xét lại quà
     // Như confirmPay của POS: xét lại cổng bán lúc LƯU. Tiền đã về (chuyển khoản, tính riêng) thì vẫn phải lưu.
     const khoaBan = !BS.on && lyDoChan();
     if (khoaBan && cach === 'Tiền mặt') { duocBan(); return false; }
     const chup = JSON.parse(JSON.stringify(gio)), ten = khach ? khach.ten : '';
-    const giam = tamTinh() - tongCuoi();                      // bán qua App + giảm theo số ly
     const d = taoDonGoc.call(this, cach, thua, ck);
     DON.splice(DON.indexOf(d), 1);                            // chưa lưu thì chưa vào lịch sử
-    d.tenKhach = ten; d.giam = giam;
+    if (cach === 'Chuyển khoản' && treo) d.total = treo.tong;   // bill ghi đúng số khách đã chuyển
+    d.tenKhach = ten; d.giam = tamTinh() - (cach === 'Tách bill' ? tongCuoi() : d.total);   // bán qua App + giảm theo số ly
     if (treo) {                                               // lưu lại sau khi tắt app vẫn đúng một bill
       if (!treo.at) { treo.at = d.ts; treo.bill = d.bill; }
       d.maGD = treo.maGD; d.guiGD = treo.gui; d.ts = d.created = treo.at; d.bill = treo.bill || d.bill;
@@ -180,6 +200,11 @@
       if (treoLucMo) return toast('Chờ giây lát rồi bấm lại');   // chưa mở lại xong phần thu dở: chưa thu thêm
       if (!duoc() && !duocBan()) return; return goc.apply(this, a);
     };
+  }
+  // Phần thu dở chưa mở lại xong thì chưa nhận món mới — giỏ cũ sắp về sẽ đè mất món vừa bấm.
+  for (const ten of ['moSize', 'themMon']) {
+    const goc = window[ten];
+    window[ten] = function (...a) { return treoLucMo ? toast('Chờ giây lát rồi bấm lại') : goc.apply(this, a); };
   }
   window.moBs = function () {
     hoiPin('Bổ sung bill thiếu', 'Chỉ dùng khi ca đã kết mà phát hiện thiếu 1 bill. Nhập mã để tiếp tục.', MA_QL, async () => {

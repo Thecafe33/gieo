@@ -312,6 +312,9 @@
     toast(lyDo ? 'Đã mở ca — đã ghi nhận chênh lệch' : 'Đã mở ca');
     await dauCaThat(2);
   }
+  // Hôm trước giao hết tiền thì quỹ đầu ca là 0đ — vẫn mở được như POS đang chạy (lệch với số giữ lại thì bước sau hỏi).
+  const doiMenhGoc = window.doiMenh;
+  window.doiMenh = function (k, ...a) { doiMenhGoc.call(this, k, ...a); if (k === 'mo') $('ca-ok').disabled = false; };
   function moCaXongThat() {
     const quy = tongMenh('mo'), to = { ...MENH.mo };
     const e0 = nguoiMo(), ghi = async e => {
@@ -674,6 +677,11 @@
       title: 'Có bill / chi tiền mặt mới sau khi đã đối soát — đã bắt đếm lại' }, { merge: true })
       .catch(e => { daBaoDemLai.delete(ma); console.warn('[đếm lại] chưa báo được Quản lý', e); });
   }
+  // Mỗi vòng đếm được 2 lần. Có bill / chi mới sau khi chốt là vòng mới: chỉ kể các lần đếm SAU lần chốt trước (vết cũ vẫn giữ).
+  const lanVong = () => {
+    const c = C.closing || {}, moc = Date.parse(c.cashPassedAt || '') || 0;
+    return (c.attempts || []).filter(a => !moc || Date.parse(a.enteredAt || '') > moc).length;
+  };
   const demKet = (lan = 0) => { baoDemLai(); dangDem = true; CA.lan = lan; CA.gc = ''; MENH.ket = {}; demVo(); };
   function caTienThat() {
     const chiTm = CHI.filter(c => c.ht === 'Tiền mặt');
@@ -700,21 +708,22 @@
     const c = C.closing || {}, khop = conKhop(c);
     if (khop && c.status === 'handed_over') return kcThat(8);
     if (khop) return kcThat(2);
-    demKet(!daChot() && (c.attempts || []).length ? 1 : 0);
+    demKet(lanVong() ? 1 : 0);
   });
   const xacKet = chay(async () => {
     CA.dem = tongMenh('ket');
     await tinhKet();
     if (!dangDem && conKhop(C.closing)) return toast('Đã chốt số đếm — đếm lại phải có mã quản lý');
     const e = nguoiKet(), lech = CA.dem - ket.expected, dat = Math.abs(lech) <= ket.nguong;
-    const truoc = ((C.closing && C.closing.attempts) || []).length, het = !dat && truoc + 1 >= 2;
-    const luc = nowIso(), attempt = { actualCash: CA.dem, expectedCash: ket.expected, variance: lech, passed: dat, ...ky(e), enteredAt: luc, ...(moBangMa ? { managerUnlocked: true } : {}) };
+    const truoc = moBangMa ? ((C.closing && C.closing.attempts) || []).length : lanVong(), het = !dat && truoc + 1 >= 2;
+    const ghiChu = het ? String(CA.gc || '').trim().slice(0, 200) : '';
+    const luc = nowIso(), attempt = { actualCash: CA.dem, expectedCash: ket.expected, variance: lech, passed: dat, ...ky(e), enteredAt: luc, ...(ghiChu ? { note: ghiChu } : {}), ...(moBangMa ? { managerUnlocked: true } : {}) };
     const chot = dat || het;
     const dong = {
       businessDate: ngay(), status: dat ? 'cash_passed' : (het ? 'cash_variance_recorded' : 'pending'), attempts: them(attempt),
       ...(chot ? { cashPassedAt: luc, finalActualCash: CA.dem, finalExpectedCash: ket.expected, finalVariance: lech, closingStaff: e.fullName,
         finalCashSales: ket.moc.ban, finalCashExpenses: ket.moc.chi,
-        varianceAccepted: het || null, varianceNote: null, attemptCount: truoc + 1 } : {})
+        varianceAccepted: het || null, varianceNote: ghiChu || null, attemptCount: truoc + 1 } : {})
     };
     if (!chot) { await dongRa().set(dong, { merge: true }); CA.lan = 1; await napSo(); toast('Số tiền chưa khớp — còn 1 lần đếm'); return demVo(); }
     // [01] Sổ kết ca và đoạn ca ghi CÙNG NHAU — không để đã đối soát mà đoạn ca còn mở (hoặc ngược lại).
@@ -722,7 +731,7 @@
     if (s) {
       b.set(doc('shift_segments_gieogieo', P.segDocId(ngay(), s.seq)), {
         endAt: luc, endType: 'close', endCash: CA.dem, expectedEndCash: ket.expected, variance: lech, withinTolerance: dat,
-        ...(het ? { varianceAccepted: true, varianceNote: '' } : {}),
+        ...(het ? { varianceAccepted: true, varianceNote: ghiChu } : {}),
         ...(ket.m ? { cashSales: ket.m.cashSales, cashExpenses: ket.m.cashExpenses, unattributedSales: ket.m.unattributedSales || 0 } : {}),
         closingStaff: e.fullName, closingStaffId: e.id, status: 'closed'
       }, { merge: true });
@@ -740,7 +749,7 @@
   async function kcThat(n) {
     if (n === 1) {
       await tinhKet();
-      if (!conKhop(C.closing)) return demKet();
+      if (!conKhop(C.closing)) return demKet(lanVong() ? 1 : 0);
       return hoiPin('Đếm lại tiền', 'Đã chốt số đếm. Muốn đếm lại phải nhập mã quản lý.', MA_QL, () => { moBangMa = true; demKet(); });
     }
     dangDem = moBangMa = false;

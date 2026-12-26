@@ -1,3 +1,15 @@
+# 26/12 — Quầy mới: sửa 8 lỗi tìm thấy khi rà lại (tiền, đếm két, thu dở) — CHƯA deploy
+
+Chủ dự án duyệt «sửa cả 8 lỗi».
+
+- **Khuyến mãi đổi lúc đang bán** (1, 2): đơn đang có món giữ luật cũ tới khi xong hoặc bớt hết món, như menu (`noi_menu` ▸ `apKm`). Tiền đã về thì luôn lưu bill, không xét lại quà; bản thu dở nhớ `tong` + luật khuyến mãi lúc thu, mở lại app vẫn đúng số.
+- **Trần ly tặng** (3): tính trên mọi ly đã mua, kể cả ly đã chọn topping tặng (như app cũ).
+- **Đếm két** (4, 5): có bill / chi mới sau khi chốt là vòng mới, đủ 2 lần (`noi_ca` ▸ `lanVong`), vết cũ vẫn giữ; ghi chú chênh lệch vào sổ kết ca, đoạn ca và lần đếm.
+- **Quỹ đầu ca 0đ** (6): mở ca được.
+- **Thu dở** (7, 8): chưa mở lại xong thì chưa nhận món mới; máy đổi quán thì phần dở của quán kia cất riêng `gg_thu_dang_do__{quán}`, về lại quán đó tự lưu.
+- **Không chạy lại `dung_v33/34/35`**: `thu_posgieo_moi_v35.html` đã sửa tay từ 26/12, dựng lại là mất các sửa đó. Chỉ chạy `tools/noi_kho/ban_mau/dong_goi.js`.
+- Kiểm: `node tools/noi_kho/ban_mau/e2e_ban_mau_tam_loi.js`. Chưa thử máy thật / Firebase thật.
+
 # 26/12 — Giỏ hàng và các tấm dài: nút đứng yên — CHƯA deploy
 
 Chủ dự án báo giỏ nhiều món phải cuộn mới thấy «Thanh toán». Nay chỉ danh sách cuộn; áp cho cả chọn đá, topping, quà. Kiểm: `e2e_ban_mau_gio_day.js`.

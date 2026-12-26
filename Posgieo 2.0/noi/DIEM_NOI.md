@@ -26,7 +26,7 @@ Bản thử: `chay_thu/thu_posgieo_moi_v35.html` (mới nhất; v33 = v32 + lớ
 | `noi_ly.v1.js` | Đếm ly lúc mở ca, mỗi lần giao két, đóng ngày (noi_ca nạp và gọi) |
 | `pos_ca_goc.v1.js` | Đối soát tiền, kiểm kê, việc đầu ca, hạn dùng — phần tính nguyên văn (`node tools/noi_kho/trich_ca.js`) |
 
-Dựng lại: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js && node tools/giao_dien_moi/dung_v35.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
+**Từ 26/12 `thu_posgieo_moi_v35.html` sửa tay — KHÔNG chạy lệnh dựng dưới đây (mất các sửa đó), chỉ chạy `tools/noi_kho/ban_mau/dong_goi.js`.** Cách dựng ban đầu: `node tools/noi_kho/dung_v33.js && node tools/giao_dien_moi/dung_v34.js && node tools/giao_dien_moi/dung_v35.js`. Trong khung Kho, v33 chỉ đổi vài `const` thành `var` để thay được dữ liệu giả; bản mở bình thường không đổi.
 
 Kiểm (trình duyệt + Firebase giả lập, cách chạy ở đầu file): `tools/noi_kho/e2e_noi_kho.js` — 48 mục bán / kho / menu / lịch sử (mặc định v35); `tools/noi_kho/e2e_noi_ca.js` — 36 mục, chạy trọn một ngày ca.
 

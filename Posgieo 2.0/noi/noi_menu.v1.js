@@ -9,7 +9,7 @@
   const mauOk = c => /^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#E23A5D';
   const idOk = k => /^[A-Za-z0-9_-]+$/.test(k);
   const tho = { menu: null, togo: null, tp: null, km: null, san: null };
-  let cfg = {}, cho = false;
+  let cfg = {}, cho = false, coKm = false;
 
   // Dữ liệu ví dụ không được hiện khi đã nối: xoá trước, vẽ lại khi có menu thật.
   MENU.length = 0; TOP.length = 0; TANG_TP.mon = []; TANG_TP.tp = [];
@@ -28,11 +28,19 @@
     $('muc-app').classList.toggle('an', APP_SAN.enabled !== true);
     $('phi-chu').textContent = 'Khấu trừ phí sàn ' + phiApp() + '%';
   }
+  // Khuyến mãi cũng vậy: đơn đang bán giữ luật cũ tới khi xong, để số trên QR / màn tiền mặt đúng bằng số trên bill.
+  function apKm() {
+    if (tho.km === null || (coKm && gio.length)) return;
+    cfg = tho.km; coKm = true;
+  }
+  // Mở lại đơn đã thu tiền: dùng đúng luật lúc thu, bán xong mới về luật hiện hành.
+  N.giuKm = (km, san) => { if (km) { cfg = km; coKm = cho = true; } if (san) APP_SAN = san; };
+  N.sanCfg = () => APP_SAN;
   function apDung() {
-    apSan(); if (app) cho = true;
+    apSan(); apKm(); if (app || gio.length) cho = true;
     if (tho.menu === null || tho.togo === null || tho.tp === null) return;
     // Giỏ đang có món thì đợi bán xong mới đổi menu — dòng trong giỏ còn tra giá theo menu.
-    if (gio.length) { cho = true; return; }
+    if (gio.length) return;
     cho = app;
     const tp = Object.entries(tho.tp).filter(([id, v]) => v && idOk(id)).map(([id, v]) => ({ id, ten: sach(v.name), gia: gia(v.priceTogo) }));
     TOP.length = 0; TOP.push(...tp);
@@ -106,14 +114,14 @@
     return bo;
   };
   const veGioGoc = window.veGio;
-  window.veGio = function (...a) { N.sietQua(); return veGioGoc.apply(this, a); };
+  window.veGio = function (...a) { if (cho && !gio.length && !app) apDung(); N.sietQua(); return veGioGoc.apply(this, a); };   // bớt hết món cũng là xong đơn
   const sizeTang = m => m.M ? ['M', m.M] : ['L', m.L];
   function lyDoChanQua(m, tran) {
     const p = sizeTang(m)[1];
     if (tran > 0 && p > tran) return 'Vượt trần ly tem ' + fmt(tran);
     if (gia(gm().maxPrice) && p > gm().maxPrice) return 'Vượt trần ' + fmt(gm().maxPrice);
     if (gm().capByCheapest !== false) {
-      const tra = gio.filter(l => !l.tang && !l.freeXong && l.gia > 0).map(l => l.gia);
+      const tra = gio.filter(l => !l.tang && l.gia > 0).map(l => l.gia);
       if (tra.length && p > Math.min(...tra)) return 'Đắt hơn ly rẻ nhất đã mua (' + fmt(Math.min(...tra)) + ')';
     }
     return '';
@@ -174,7 +182,7 @@
 
   N.sanSang.then(() => {
     const nghe = (nhanh, khoa) => N.db.ref(nhanh).on('value', s => {
-      if (khoa === 'km') cfg = s.val() || {}; else tho[khoa] = s.val() || {};
+      tho[khoa] = s.val() || {};
       apDung();
     }, e => toast('Không tải được menu: ' + esc(e.message)));
     nghe('appFeeSettings_gieogieo', 'san');
