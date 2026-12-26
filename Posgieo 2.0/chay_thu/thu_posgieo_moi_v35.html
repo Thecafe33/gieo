@@ -1711,7 +1711,8 @@ function batApp(){app=!app;veTT();toast(app?'Bán qua App: khấu trừ phí sà
 function chuanSdt(v){let so=String(v).replace(/\D/g,'');if(/^84\d{9}$/.test(so))so='0'+so.slice(2);return so.slice(0,10)}
 // Không bắt đầu bằng 0 = đang gõ số cuối (đủ 4 số mới tra); bắt đầu bằng 0 = tra theo đầu số (từ 5 số).
 const laSoCuoi=so=>!!so&&so[0]!=='0';
-function locKhach(so){const cuoi=laSoCuoi(so);return so.length<(cuoi?4:5)?[]:Object.keys(KHACH).filter(k=>cuoi?k.endsWith(so):k.startsWith(so))}
+const traCuoi=so=>laSoCuoi(so)||so.length===4;   // đúng 4 số thì chưa đủ tra đầu số → tra số cuối, kể cả đuôi bắt đầu bằng 0
+function locKhach(so){const cuoi=traCuoi(so);return so.length<(cuoi?4:5)?[]:Object.keys(KHACH).filter(k=>cuoi?k.endsWith(so):k.startsWith(so))}
 function canhSdt(so,loi){const o=$('sdt').closest('.o-ho'),c=$('kh-canh');let m='';
   if(laSoCuoi(so)){if(so.length<4)m='Gõ đủ 4 số cuối, hoặc gõ từ số 0'}else if(so&&so.length<10)m=`Còn thiếu ${10-so.length} số`;
   c.textContent=m;c.classList.toggle('loi',!!(loi&&m));o.classList.toggle('loi',!!(loi&&m));
@@ -1721,13 +1722,13 @@ function goSdt(i){const so=chuanSdt(i.value);i.value=so;canhSdt(so,false);
   if(so.length===10&&so[0]==='0'&&(!khach||khach.so!==so)){$('kh-goi').innerHTML='';return timKhach()}
   veGoiY(so)}
 function veGoiY(so){const g=$('kh-goi');if(khach&&khach.so===so){g.innerHTML='';return}
-  const het=locKhach(so),ds=het.slice(0,5),cuoi=laSoCuoi(so);   // lọc trong danh sách máy đã có, không tải cả bảng khách
-  if(!ds.length){g.innerHTML=cuoi&&so.length>=4?`<div class="kh-moi"><span class="chu"><b>Không có khách nào số cuối ${so}</b><small>Khách mới thì gõ đủ số, bắt đầu bằng 0</small></span></div>`:'';return}
+  const het=locKhach(so),ds=het.slice(0,5),cuoi=traCuoi(so);   // lọc trong danh sách máy đã có, không tải cả bảng khách
+  if(!ds.length){g.innerHTML=laSoCuoi(so)&&so.length>=4?`<div class="kh-moi"><span class="chu"><b>Không có khách nào số cuối ${so}</b><small>Khách mới thì gõ đủ số, bắt đầu bằng 0</small></span></div>`:'';return}
   g.innerHTML='<div class="kh-goi">'+ds.map(k=>{const i=cuoi?k.length-so.length:0;return `<div class="g" onclick="chonGoiY('${k}')"><span class="chu"><b class="ten-kh">${esc(KHACH[k].ten)}</b><small>${k.slice(0,i)}<em>${so}</em>${k.slice(i+so.length)}</small></span><span class="tem">${KHACH[k].tem}/6 tem</span></div>`}).join('')
     +(cuoi&&het.length>5?`<div class="them">Còn ${het.length-5} khách nữa · gõ thêm số</div>`:'')+'</div>'}
 function chonGoiY(k){$('sdt').value=k;$('kh-goi').innerHTML='';timKhach()}
 function timKhach(){const so=chuanSdt($('sdt').value);$('sdt').value=so;
-  if(laSoCuoi(so)&&so.length>=4)return veGoiY(so);   // số cuối: chỉ gợi ý, nhân viên hỏi tên rồi chạm chọn
+  if(so.length>=4&&(laSoCuoi(so)||locKhach(so).length&&so.length===4))return veGoiY(so);   // số cuối: chỉ gợi ý, nhân viên hỏi tên rồi chạm chọn
   if(!canhSdt(so,true))return;$('kh-goi').innerHTML='';
   if(!KHACH[so]){if(khach)boKhach(true);khach=null;veTT();$('kh-goi').innerHTML=`<div class="kh-moi"><span class="chu"><b>Không tìm thấy thành viên</b><small>${so} · chưa có trong hệ thống</small></span><button class="nut-nho" onclick="moTaoKhach()">+ Tạo mới</button></div>`;return}
   datKhach({so,...KHACH[so]})}

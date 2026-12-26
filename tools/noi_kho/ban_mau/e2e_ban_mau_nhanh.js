@@ -41,6 +41,18 @@ const ngu = ms => new Promise(r => setTimeout(r, ms));
   g = await goiY();
   kiem('gõ từ số 0: vẫn tra theo đầu số như cũ', g.length === 1 && /Đuôi Một/.test(g[0]), g);
 
+  // 4 số cuối bắt đầu bằng 0: 4 số chưa đủ để tra đầu số nên tra số cuối.
+  await E(() => { boKhach(true); KHACH['0988000468'] = { ten: 'Đuôi Không', tem: 3 }; }); await go('0468'); await ngu(600);
+  g = await goiY();
+  kiem('đuôi bắt đầu bằng 0: gõ đủ 4 số vẫn ra', g.length === 1 && /Đuôi Không/.test(g[0]), g);
+  await E(() => timKhach()); await ngu(300);
+  kiem('đuôi bắt đầu bằng 0: bấm Enter giữ gợi ý, không rung báo thiếu số', (await goiY()).length === 1 && !(await E(() => $('kh-canh').classList.contains('loi'))), await chu('kh-canh'));
+  await go('0912'); await ngu(400);
+  kiem('đang gõ đầu số, không ai trùng đuôi: không hiện dòng «không có khách»', (await chu('kh-goi')) === '', await chu('kh-goi'));
+  await go('09110'); await ngu(600);
+  g = await goiY();
+  kiem('đủ 5 số đầu: ra gợi ý theo đầu số', g.length === 1 && /Đuôi Một/.test(g[0]), g);
+
   // ── Đá: các ly còn lại ──
   await E(() => { $('sdt').value = ''; $('kh-goi').innerHTML = ''; boKhach(true); gio = []; monDangChon = monOf('ts'); for (let i = 0; i < 4; i++) themMon('M'); moMan('m-ban'); moDa(false); });
   await ngu(600); await E(() => document.querySelectorAll('[id^=o-]:not(.an):not(#o-da):not(#o-gio)').forEach(n => dongLop(n.id))); await ngu(400);
