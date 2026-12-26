@@ -1,4 +1,4 @@
-// Review lần 9: tính riêng thu dở, biên nhận CK, hoàn tiền ghi không được, topping sau giao két, không có bill 0đ, lý do xoá.
+// Review lần 9: tính riêng thu dở, biên nhận CK, hoàn tiền ghi không được, topping sau giao két, chỉ có ly tặng thì không thu, lý do xoá.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_l9.js"
 process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
@@ -171,6 +171,7 @@ const DU_LIEU = () => ({
     await p.waitForFunction(() => window.NoiKho && NoiKho.caSanSang && NoiKho.menuSanSang, null, { timeout: 30000 });
     await p.evaluate(() => { const g = window.toast; window.toast = m => { console.log('TOAST ' + m); g(m); }; typeof dongChao === 'function' && dongChao(); const d = $('m-dn'); d && d.classList.add('an'); });
   };
+  const mot = async ten => { await ngu(1200); const ds = await p.evaluate(() => DON.map(d => [d.id, d.bill])); kiem(ten + ': lịch sử không hiện đơn nào hai lần', ds.length === new Set(ds.map(d => d[1])).size, ds); };
   const dongMoi = () => p.evaluate(() => { dongLop('o-pin'); dongLop('o-chan'); dongXong(); });
 
   // ── 1. Tính riêng thu dở ──
@@ -190,6 +191,7 @@ const DU_LIEU = () => ({
   await cho(async () => await soBill() === bill0 + 1, 15000); await ngu(2500);
   let ds = (await bill()).filter(b => b.method === 'TÍNH RIÊNG');
   kiem('1. đúng một bill 60.000, hai lần thu', ds.length === 1 && ds[0].total === 60000 && Object.values(ds[0].splitGroups).length === 2 && await soBill() === bill0 + 1, ds);
+  await mot('1. tính riêng thu nốt sau khi mở lại');
   await napLai(); await ngu(2500);
   kiem('1. mở lại lần nữa: không còn gì treo, không tạo bill thứ hai', await soBill() === bill0 + 1 && await p.evaluate(() => tachLan.length === 0 && !gio.length));
   // Huỷ có mã quản lý thì mở khoá.
@@ -211,21 +213,26 @@ const DU_LIEU = () => ({
   ds = (await bill()).filter(b => b.bankOrderId === ma);
   kiem('2. tắt app mở lại: bill tự lưu đúng một lần, không phải chuyển khoản lại', tuLuu && ds.length === 1 && ds[0].total === 30000, ds);
   kiem('2. lưu xong mới xoá biên nhận', await cho(async () => !(await rest('GET', 'bank_confirmations/' + ma))));
+  await mot('2. chuyển khoản tự lưu sau khi mở lại');
   await ngu(1500); await dongMoi();
   const ma2 = await p.evaluate(() => { monDangChon = monOf('ts'); themMon('M'); moMan('m-tt'); chonPT('ck'); return CK.ma; });
   await rest('PUT', 'bank_confirmations/' + ma2, { amount: 30000 });
   kiem('2. chuyển khoản bình thường: có bill, biên nhận được dọn', await cho(async () => await soBill() === bill1 + 2 && !(await rest('GET', 'bank_confirmations/' + ma2)), 15000), await rest('GET', 'bank_confirmations/' + ma2));
   await ngu(1500); await dongMoi();
 
-  // ── 5. Chỉ có ly tặng (0đ): không thanh toán được, phải mua kèm ──
+  // ── 5. Chỉ có ly tặng: không thanh toán được, phải mua thêm 1 ly khác ──
   const bill2 = await soBill();
-  for (const pt of ['cash', 'ck']) {
-    const r = await p.evaluate(pt => { gio = []; monDangChon = monOf('ts'); themMon('M'); gio[0].gia = 0; veBan(); moMan('m-tt'); chonPT(pt); return { man: manHienTai, ck: !!CK }; }, pt);
-    kiem('5. đơn 0đ không vào được bước ' + (pt === 'cash' ? 'tiền mặt' : 'chuyển khoản'), r.man === 'm-tt' && !r.ck, r);
+  const thuTang = (pt, top, ly) => p.evaluate(([pt, top, ly]) => {
+    gio = []; for (let i = 0; i < ly; i++) { monDangChon = monOf('ts'); themMon('M'); const l = gio[gio.length - 1]; l.gia = 0; l.k += '_' + i; if (top) l.tops = [{ id: 'tcd', ten: 'Trân châu', gia: 10000, sl: 1 }]; }
+    veBan(); moMan('m-tt'); if (pt === 'tach') moTach(); else chonPT(pt); return { man: manHienTai, ck: !!CK, tong: tongCuoi() };
+  }, [pt, top, ly]);
+  for (const [ten, pt, top, ly] of [['0đ · tiền mặt', 'cash', false, 1], ['0đ · chuyển khoản', 'ck', false, 1], ['ly tặng thêm topping · tiền mặt', 'cash', true, 1], ['ly tặng thêm topping · chuyển khoản', 'ck', true, 1], ['hai ly tặng thêm topping · tách bill', 'tach', true, 2]]) {
+    const r = await thuTang(pt, top, ly);
+    kiem('5. chỉ có ly tặng (' + ten + '): không qua bước thu tiền', r.man === 'm-tt' && !r.ck, r);
   }
-  kiem('5. không có bill 0đ nào được lưu', await soBill() === bill2);
+  kiem('5. không bill nào được lưu', await soBill() === bill2);
   const kem = await p.evaluate(() => { monDangChon = monOf('ts'); themMon('L'); veBan(); moMan('m-tt'); chonPT('cash'); return { man: manHienTai, khoa: $('tm-ok').disabled }; });
-  kiem('5. mua kèm 1 món thì thanh toán được', kem.man === 'm-tm' && !kem.khoa, kem);
+  kiem('5. mua thêm 1 ly khác thì thanh toán được', kem.man === 'm-tm' && !kem.khoa, kem);
   await p.evaluate(() => { gio = []; veBan(); });
 
   // ── 4. Topping thu sau giao két ──

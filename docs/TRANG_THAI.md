@@ -6,7 +6,7 @@ Chủ dự án duyệt «sửa 6 mục» (review: `Posgieo 2.0/REVIEW_NOI_ENGINE
 - Chuyển khoản đã về: nhớ trên máy tới khi bill lưu xong; biên nhận `bank_confirmations` chỉ xoá sau đó.
 - Tiền trả khách: nhớ trên máy, tự gửi lại; không báo nội bộ cho quầy.
 - Két theo đoạn: thêm topping tính theo **giờ thu**; xoá bill chỉ trừ phần đã thu trước đoạn đang giữ két (popup vẫn hỏi đủ số khách đã đưa).
-- **Không có bill 0đ** (chủ dự án chốt 26/12, bỏ đề xuất của review): chỉ có ly tặng thì không thanh toán được, khách phải mua kèm. Lý do xoá bill vào `huy.lyDo` (`engine3.v1.js`), Quản lý xem trong chi tiết bill.
+- **Ly tặng phải đi kèm ít nhất 1 ly tính tiền** (chủ dự án chốt 26/12, bỏ đề xuất của review): không có bill 0đ, topping trả thêm trên ly tặng cũng không đủ. Lý do xoá bill vào `huy.lyDo` (`engine3.v1.js`), Quản lý xem trong chi tiết bill.
 - **Mục 6 chưa làm** (hai máy cùng đổi một quyền tem): muốn chặn phải kiểm mạng trước khi bán.
 - Kiểm: `tools/noi_kho/e2e_noi_l9.js`. Chưa thử trên máy thật / Firebase thật.
 

@@ -1761,9 +1761,9 @@ function doiTangTp(){const ds=lyKhongLay();if(!ds.length)return;freeDs=ds.map(l=
 // cổng chặn thanh toán: còn ly chưa chọn thì mở hộp, không đi tiếp
 function chanTangTp(){if(!khach||!lyDuocTang().length)return false;kiemTangTp();toast('Chọn topping tặng trước đã');return true}
 
-function chonPT(m){if(chanTangTp())return;
-  if(gio.length&&!(tongCuoi()>0))return toast('Chỉ có ly tặng · khách mua kèm thêm 1 món mới thanh toán được');   // chủ quán chốt 26/12: không có bill 0đ
-  pt=m;veTT();if(m==='cash'){moTienMat()}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}
+// Chủ quán chốt 26/12: ly tặng phải đi kèm ít nhất một ly tính tiền (topping trả thêm trên ly tặng không tính).
+function chanChiLyTang(){if(!gio.length||gio.some(l=>l.gia>0))return false;toast('Chỉ có ly tặng · khách mua thêm 1 ly khác mới thanh toán được');return true}
+function chonPT(m){if(chanTangTp()||chanChiLyTang())return;pt=m;veTT();if(m==='cash'){moTienMat()}else{moCK(tongCuoi(),ck=>xongDon('Chuyển khoản',0,ck))}}
 
 // ===================== CHUYỂN KHOẢN (như openVietQRPopup / submitManualBankConfirm của app thật) =====================
 // Đường chính: ngân hàng báo → tự xong. Đường phụ: nhân viên tự kiểm tài khoản rồi xác nhận bằng PIN, bill ghi tên.
@@ -1802,7 +1802,7 @@ function xongTien(){xongDon('Tiền mặt',khachDua-tongCuoi())}
 // ===================== TÁCH BILL =====================
 let tachDs=[],tachLan=[],tachTang=[];
 const lyTra=()=>gio.reduce((a,l)=>a+(giaLy(l)>0?l.sl:0),0);
-function moTach(){if(tachLan.length){veTach();return moMan('m-tach')}if(lyTra()<2)return;if(chanTangTp())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});tachTang=tachDs.filter(c=>!(c.gia>0));tachDs=tachDs.filter(c=>c.gia>0);if(!tachDs.length)return toast('Đơn 0đ, không có gì để tách');tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
+function moTach(){if(tachLan.length){veTach();return moMan('m-tach')}if(lyTra()<2)return;if(chanTangTp()||chanChiLyTang())return;tachDs=[];gio.forEach(l=>{for(let n=0;n<l.sl;n++)tachDs.push({id:l.k+'_'+n,l,gia:Math.round(giaLy(l)*(tamTinh()?tongCuoi()/tamTinh():1))})});tachTang=tachDs.filter(c=>!(c.gia>0));tachDs=tachDs.filter(c=>c.gia>0);if(!tachDs.length)return toast('Đơn 0đ, không có gì để tách');tachDs[tachDs.length-1].gia+=tongCuoi()-tachDs.reduce((a,c)=>a+c.gia,0);tachDa={};tachChon={};tachLan=[];veTach();moMan('m-tach')}
 function veTach(){const da=tachDs.filter(c=>tachDa[c.id]).reduce((a,c)=>a+c.gia,0),con=tachDs.reduce((a,c)=>a+c.gia,0)-da;
   $('tach-da').textContent=fmt(da);$('tach-con').textContent=fmt(con);
   $('tach-ds').innerHTML=tachDs.map(c=>{const d=tachDa[c.id],ch=tachChon[c.id];return `<div class="tach ${d?'xong':ch?'on':''}" onclick="${d?'':`tachChon['${c.id}']=!tachChon['${c.id}'];veTach()`}"><span class="tick">${d||ch?'<svg class="ico" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>':''}</span><span class="chu"><b>${c.l.ten}</b><small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}${d?' · đã trả '+d:''}</small></span><span>${fmt(c.gia)}</span></div>`}).join('')+tachTang.map(c=>`<div class="tach tang"><span class="tick"></span><span class="chu"><b>${esc(c.l.ten)}</b><small>${c.l.size} · ly tặng, không phải thu tiền</small></span><span>0đ</span></div>`).join('');
