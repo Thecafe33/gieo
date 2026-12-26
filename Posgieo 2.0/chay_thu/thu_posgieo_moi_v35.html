@@ -592,6 +592,7 @@ button,input{outline:none}
 .kh-goi .g{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #f1f2f1;cursor:pointer;transition:background-color .15s}
 .kh-goi .g:last-child{border-bottom:0}
 .kh-goi .g:active{background:var(--c-nhat)}
+.kh-goi .them{padding:10px 20px;font-size:13px;color:var(--mo)}
 .kh-goi .g .chu{flex:1;min-width:0}
 .kh-goi .g b{display:block;font-size:16.5px;letter-spacing:.01em}
 .kh-goi .g b em{font-style:normal;color:var(--c);background:var(--c-nhat);border-radius:6px;padding:0 2px}
@@ -1098,7 +1099,7 @@ so-c{display:inline-block}
   <div class="mini" onclick="veBan();moGio()"><div class="dau-m"><small id="mini-sl">Giỏ hàng</small><span>Chạm để sửa</span></div><div id="mini-ds"></div>
     <div class="da-m"><span class="chu" id="tt-da"></span><button onclick="event.stopPropagation();moDa(true)">Sửa đá</button></div></div>
   <div class="ho2" style="margin-bottom:12px"><h2>Khách tích tem</h2>
-    <div class="o-ho"><svg class="ico" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z"/></svg><span class="o-ruot"><small>Số điện thoại</small><input id="sdt" type="tel" inputmode="numeric" placeholder="Nhập SĐT…" maxlength="12" autocomplete="off" oninput="goSdt(this)" onkeydown="if(event.key==='Enter')timKhach()"></span><button class="nut-nho" onclick="timKhach()">Tìm</button></div>
+    <div class="o-ho"><svg class="ico" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z"/></svg><span class="o-ruot"><small>Số điện thoại</small><input id="sdt" type="tel" inputmode="numeric" placeholder="SĐT hoặc 4 số cuối…" maxlength="12" autocomplete="off" oninput="goSdt(this)" onkeydown="if(event.key==='Enter')timKhach()"></span><button class="nut-nho" onclick="timKhach()">Tìm</button></div>
     <div class="kh-canh" id="kh-canh"></div>
     <div id="kh-goi"></div>
     <div id="kh-info"></div>
@@ -1678,8 +1679,9 @@ function veDa(){const ds=daDs,moi=daNext!=='sua'&&ds.length<soLy();
   $('da-hop').innerHTML=`${X_}<div class="pp-tieu"><span class="lui" onclick="daTungLy=false;veDa()">‹ Chọn đá từng ly</span></div><div class="pp-phu">Ly nào cũng phải chọn</div>
     <div style="margin-top:14px">${ds.map((c,i)=>`<div class="ly-the"><b>${c.l.ten}<small>${c.l.size}${c.l.tops.length?' · '+c.l.tops.map(t=>t.ten).join(', '):''}</small></b><div class="seg">${['c','r','k'].map(m=>`<button class="${c.l.ice[c.n]===m?'on '+m:''}" onclick="daLy('${c.l.k}',${c.n},'${m}')">${ICE[m]}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="pp-phu" style="text-align:center;color:#b45309;margin:4px 0 10px">${thieu?'Còn '+thieu+' ly chưa chọn':'&nbsp;'}</div>
-    <button class="nut" ${thieu?'disabled':''} onclick="xongDa()">Xác nhận</button>`}
+    ${thieu&&thieu<ds.length?`<button class="nut" onclick="daConLai()">${thieu} ly còn lại: ${ICE.c}</button>`:`<button class="nut" ${thieu?'disabled':''} onclick="xongDa()">Xác nhận</button>`}`}
 function daLy(k,n,m){gio.find(l=>l.k===k).ice[n]=m;veDa()}
+function daConLai(){daDs.forEach(c=>{if(!c.l.ice[c.n])c.l.ice[c.n]='c'});xongDa()}
 function daCaDon(m){daDs.forEach(c=>{c.l.ice[c.n]=m});xongDa()}
 function xongDa(){dongLop('o-da');if(daNext==='qua'){daNext=null;veTT();const f=daSau;daSau=null;return f&&f()}dongLop('o-gio');veTT();moMan('m-tt');gioTu='tt';if(!hoiQuaKm())kiemTangTp()}
 
@@ -1707,20 +1709,25 @@ function batApp(){app=!app;veTT();toast(app?'Bán qua App: khấu trừ phí sà
 // ===== v6: ô SĐT như posgieo cũ (onPhoneInput / lookupCustomer / openAddMemberPopup) =====
 // chỉ giữ chữ số, 84xxxxxxxxx → 0xxxxxxxxx; ≥ 3 số → gợi ý (tối đa 5); đủ 10 số → tự tra; < 6 số → bỏ khách (hỏi lại nếu có topping tặng)
 function chuanSdt(v){let so=String(v).replace(/\D/g,'');if(/^84\d{9}$/.test(so))so='0'+so.slice(2);return so.slice(0,10)}
+// Không bắt đầu bằng 0 = đang gõ số cuối (đủ 4 số mới tra); bắt đầu bằng 0 = tra theo đầu số (từ 5 số).
+const laSoCuoi=so=>!!so&&so[0]!=='0';
+function locKhach(so){const cuoi=laSoCuoi(so);return so.length<(cuoi?4:5)?[]:Object.keys(KHACH).filter(k=>cuoi?k.endsWith(so):k.startsWith(so))}
 function canhSdt(so,loi){const o=$('sdt').closest('.o-ho'),c=$('kh-canh');let m='';
-  if(so&&so[0]!=='0')m='Số điện thoại phải bắt đầu bằng 0';else if(so&&so.length<10)m=`Còn thiếu ${10-so.length} số`;
-  c.textContent=m;c.classList.toggle('loi',!!(loi&&m)||(!!m&&so[0]!=='0'));o.classList.toggle('loi',!!(loi&&m));
+  if(laSoCuoi(so)){if(so.length<4)m='Gõ đủ 4 số cuối, hoặc gõ từ số 0'}else if(so&&so.length<10)m=`Còn thiếu ${10-so.length} số`;
+  c.textContent=m;c.classList.toggle('loi',!!(loi&&m));o.classList.toggle('loi',!!(loi&&m));
   if(loi&&m){o.classList.remove('rung');void o.offsetWidth;o.classList.add('rung')}return !m}
 function goSdt(i){const so=chuanSdt(i.value);i.value=so;canhSdt(so,false);
   if(khach&&so!==khach.so&&(so.length<6||so.length===10)){if(coTpTang()){_soCu=khach.so;moLop('o-bokh');return}boKhach(true)}
   if(so.length===10&&so[0]==='0'&&(!khach||khach.so!==so)){$('kh-goi').innerHTML='';return timKhach()}
   veGoiY(so)}
-function veGoiY(so){const g=$('kh-goi');if(so.length<5||(khach&&khach.so===so)){g.innerHTML='';return}
-  const ds=Object.keys(KHACH).filter(k=>k.startsWith(so)).slice(0,5);   // tra theo đầu số: không tải cả danh sách
-  if(!ds.length){g.innerHTML='';return}
-  g.innerHTML='<div class="kh-goi">'+ds.map(k=>{const i=k.indexOf(so);return `<div class="g" onclick="chonGoiY('${k}')"><span class="chu"><b class="ten-kh">${esc(KHACH[k].ten)}</b><small>${k.slice(0,i)}<em>${so}</em>${k.slice(i+so.length)}</small></span><span class="tem">${KHACH[k].tem}/6 tem</span></div>`}).join('')+'</div>'}
+function veGoiY(so){const g=$('kh-goi');if(khach&&khach.so===so){g.innerHTML='';return}
+  const het=locKhach(so),ds=het.slice(0,5),cuoi=laSoCuoi(so);   // lọc trong danh sách máy đã có, không tải cả bảng khách
+  if(!ds.length){g.innerHTML=cuoi&&so.length>=4?`<div class="kh-moi"><span class="chu"><b>Không có khách nào số cuối ${so}</b><small>Khách mới thì gõ đủ số, bắt đầu bằng 0</small></span></div>`:'';return}
+  g.innerHTML='<div class="kh-goi">'+ds.map(k=>{const i=cuoi?k.length-so.length:0;return `<div class="g" onclick="chonGoiY('${k}')"><span class="chu"><b class="ten-kh">${esc(KHACH[k].ten)}</b><small>${k.slice(0,i)}<em>${so}</em>${k.slice(i+so.length)}</small></span><span class="tem">${KHACH[k].tem}/6 tem</span></div>`}).join('')
+    +(cuoi&&het.length>5?`<div class="them">Còn ${het.length-5} khách nữa · gõ thêm số</div>`:'')+'</div>'}
 function chonGoiY(k){$('sdt').value=k;$('kh-goi').innerHTML='';timKhach()}
 function timKhach(){const so=chuanSdt($('sdt').value);$('sdt').value=so;
+  if(laSoCuoi(so)&&so.length>=4)return veGoiY(so);   // số cuối: chỉ gợi ý, nhân viên hỏi tên rồi chạm chọn
   if(!canhSdt(so,true))return;$('kh-goi').innerHTML='';
   if(!KHACH[so]){if(khach)boKhach(true);khach=null;veTT();$('kh-goi').innerHTML=`<div class="kh-moi"><span class="chu"><b>Không tìm thấy thành viên</b><small>${so} · chưa có trong hệ thống</small></span><button class="nut-nho" onclick="moTaoKhach()">+ Tạo mới</button></div>`;return}
   datKhach({so,...KHACH[so]})}

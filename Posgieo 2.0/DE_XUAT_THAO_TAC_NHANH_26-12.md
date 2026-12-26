@@ -1,4 +1,4 @@
-# Đề xuất thao tác nhanh ở quầy mới (26/12) — chưa sửa app
+# Đề xuất thao tác nhanh ở quầy mới (26/12) — chủ dự án duyệt ý 1 + 2, đã làm trong quầy mới
 
 Đếm trên bản dùng thử: đơn 1 ly, tiền mặt đủ, khách không tích điểm là **6 chạm** (món → size → Thanh toán → đá → Tiền mặt → Xác nhận).
 Luồng này đã ngắn. Chỗ còn tốn thao tác là tra thành viên và chọn đá từng ly.

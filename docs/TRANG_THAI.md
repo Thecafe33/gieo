@@ -5,7 +5,7 @@
 - Lỗi thô của máy chủ hiện thành câu tiếng Việt (`Posgieo 2.0/noi/noi_loi.v1.js`). Máy màn thấp không còn che thẻ «Khách đưa» và thẻ cuối màn Đặt hàng.
 - `manage.html` (chờ deploy, bản `ban_deploy/giangsinh/manage.html`): sửa khoản chi Gieo không còn làm dời giờ tiền rời két.
 - Chạy hết bài thử một lệnh: `node tools/thu_tat_ca.js`.
-- **Chờ chủ dự án quyết:** mục cuối `Posgieo 2.0/LICH_DEM_26-12.md`; đề xuất thao tác nhanh `Posgieo 2.0/DE_XUAT_THAO_TAC_NHANH_26-12.md`.
+- Chủ dự án chốt sáng 26/12 (đã làm): xoá bill tiền mặt đã qua giao két thì hỏi «đã trả khách?» rồi trừ vào đoạn đang giữ két (`manage.html` hiện dòng «Trả khách bill đã xoá»); tra thành viên bằng 4 số cuối; nút «N ly còn lại: Đá chung».
 
 # 25/12 — Quầy mới: soát luật «nguyên liệu nguyên» (chủ dự án yêu cầu), sửa 3 lỗi — CHƯA deploy
 - Đúng như app cũ (đã thử): «cái rời» và «nấu dùng nguyên gói» phải quét tem mới bắt đầu nấu; quét đủ thì mã chuyển «hết»; huỷ mẻ trả lại «còn nguyên»; gói đã mở / sai món / quét trùng đều từ chối.

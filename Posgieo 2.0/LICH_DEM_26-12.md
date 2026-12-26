@@ -47,9 +47,9 @@ Việc «Nâng cấp» không đổi nghiệp vụ, không thêm nút ở màn b
 - 06:30 Kiểm tra toàn bộ (không có review mới): `node tools/thu_tat_ca.js` **76 đạt, 0 hỏng** (25 phút); bản dùng thử đã đóng gói đúng mã mới nhất; thêm mục 26/12 vào `docs/TRANG_THAI.md`.
 - 07:00 Báo cáo sáng (không có review mới). Hết lịch đêm.
 
-## Chờ bạn quyết
-- **Đóng ca sau nửa đêm**: qua 00:00 thì máy chuyển sang ngày mới, ngày cũ chưa kết ca chỉ Quản lý đóng được (màn Ca có nhắc). Nhân viên làm vắt qua 00:00 cũng không check-out được ở quầy; lần mở máy sau sẽ tự chốt ra lúc 23:59 (như POS cũ) — giờ sau nửa đêm phải bổ sung ở Quản lý. Nếu quán có hôm đóng sau 00:00 thì cần mốc «ngày kinh doanh» kết thúc muộn hơn (ví dụ 03:00) — bảo tôi nếu cần.
-- **Xoá bill tiền mặt của đoạn két đã giao** (khách đòi lại tiền, lấy từ két hiện tại): đoạn cũ giữ nguyên số, cuối ngày người giữ két sau bị báo **thiếu đúng số tiền đó** (đã thử: bill 30.000đ → lệch −30.000đ). Cách tính lấy nguyên từ POS đang chạy. Muốn đổi (ví dụ trừ vào số phải có của đoạn đang giữ két) thì bảo tôi.
-- Lúc mất mạng, các nút ghi kho giờ **từ chối ngay** (trước đây treo rồi tự ghi khi có mạng). Nếu muốn kiểu «nhận rồi ghi sau» thì phải làm hàng đợi riêng — báo tôi nếu cần.
-- **Máy quầy là máy gì?** Quầy mới rộng hơn 520px là hiện khung điện thoại giữa màn hình (dáng bản mẫu), còn POS cũ tràn kín mọi cỡ. Nếu quầy dùng máy tính bảng thì cần bố cục tràn màn cho bản thật — tôi làm mẫu cho bạn duyệt trước.
-- **Thao tác nhanh**: có làm ý 1 (tra thành viên bằng 4 số cuối) và ý 2 (nút «Các ly còn lại: Đá chung») không?
+## Đã quyết (chủ dự án, sáng 26/12) — đã làm
+- **Đóng ca sau nửa đêm**: không có, quán luôn đóng trước 00:00 → giữ nguyên.
+- **Xoá bill tiền mặt của đoạn két đã giao**: theo đề xuất. Quầy hỏi «Đã trả tiền lại cho khách?»: đã trả thì trừ vào đoạn đang giữ két; bill ghi nhầm (không trả) thì không trừ. Kiểm: `tools/noi_kho/e2e_noi_hoan.js`.
+- **Nút kho lúc mất mạng**: giữ kiểu từ chối ngay.
+- **Máy quầy**: điện thoại → giữ bố cục hiện tại.
+- **Thao tác nhanh**: làm ý 1 (tra bằng 4 số cuối) và ý 2 («N ly còn lại: Đá chung»). Kiểm: `tools/noi_kho/ban_mau/e2e_ban_mau_nhanh.js`.

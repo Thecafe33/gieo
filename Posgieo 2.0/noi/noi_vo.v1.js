@@ -138,8 +138,8 @@
     const goiYGoc = window.veGoiY;
     window.veGoiY = function (so) {
       goiYGoc(so);
-      if (!N.bat || so.length < 5 || (khach && khach.so === so)) return;
-      const thieu = Object.keys(KHACH).filter(k => k.startsWith(so)).slice(0, 5).filter(k => KHACH[k].nhe);   // đúng 5 dòng vỏ đang hiện
+      if (!N.bat || (khach && khach.so === so)) return;
+      const thieu = locKhach(so).slice(0, 5).filter(k => KHACH[k].nhe);   // đúng 5 dòng vỏ đang hiện
       if (thieu.length) Promise.all(thieu.map(k => docKhach(k).catch(() => {}))).then(() => { if (chuanSdt($('sdt').value) === so) goiYGoc(so); });
     };
     const taoGoc = window.taoKhach;
