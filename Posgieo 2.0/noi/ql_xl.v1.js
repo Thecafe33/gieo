@@ -5,7 +5,7 @@
   'use strict';
   const N = root.NoiQL;
   if (!N) return;
-  const D = { kk: [], mat: [], lech: [], vu: [], lo: [], tem: [], nv: [], giao: [], ly: [], nhan: [], am: [], dm: [], me: [], e2: [] };
+  const D = { kk: [], mat: [], lech: [], vu: [], lo: [], tem: [], nv: [], giao: [], ly: [], nhan: [], doi: [], am: [], dm: [], me: [], e2: [] };
   const LO_LECH_PCT = 5;            // mẻ ra lệch công thức từ mức này mới nêu
   N.du.xl = D;
   const so = n => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
@@ -34,6 +34,8 @@
       nghe(coll('alerts_gieogieo').where('type', '==', 'cup_count_variance').where('status', '==', 'new'), ds => { D.ly = ds; }),
       // Một người vừa đóng ngày vừa nhận bàn giao (POS ghi).
       nghe(coll('alerts_gieogieo').where('type', '==', 'handover_self_received').where('status', '==', 'new'), ds => { D.nhan = ds; }),
+      // Quầy cần đối chiếu: không lưu được phần đã thu, đã trả tiền mà chưa xoá được bill.
+      nghe(coll('alerts_gieogieo').where('type', '==', 'quay_doi_chieu').where('status', '==', 'new'), ds => { D.doi = ds; }),
       nghe(coll('prep_shortage_recons_gieogieo').where('businessDate', '>=', lui(14)), ds => { D.am = ds.filter(r => r.status === 'substitution_pending' || r.status === 'unexplained'); }),
       nghe(coll('recipe_suggestions_gieogieo').where('trangThai', '==', 'de_xuat'), ds => { D.dm = ds; }),
       nghe(coll('prep_batches_gieogieo').where('startedAt', '>=', new Date(Date.now() - 7 * 86400e3).toISOString()), ds => { D.me = ds.filter(b => Math.abs(Number(b.yieldVariancePct) || 0) >= LO_LECH_PCT && b.status !== 'cooking' && b.status !== 'cancelled'); }),
@@ -76,6 +78,7 @@
       `${a.luot === 'giao' ? 'Giao két' : a.luot === 'mo' ? 'Đầu ca' : 'Đóng ngày'} ${gio(a.createdAt)} · đếm: ${a.staffName || ''}${a.chiuTrach ? ' · tính cho ' + a.chiuTrach : ''}`,
       [['Đã xem', `ghi(()=>xlLyXem(${q(a.id)}))`]])));
     D.nhan.forEach(a => ds.push(viec('vu', a.title || 'Tự nhận bàn giao', `${a.businessDate || ''} · ${a.message || ''}`, [['Đã xem', `ghi(()=>xlLyXem(${q(a.id)}))`]])));
+    D.doi.forEach(a => ds.push(viec('vu', a.title || 'Quầy cần đối chiếu', a.message || '', [['Đã xem', `ghi(()=>xlLyXem(${q(a.id)}))`]])));
     D.giao.forEach(c => ds.push(viec('giao', `Chưa có người nhận: ${c.title || ''}`, c.reason || '', [['Phân công', 'xlPhanCong()']])));
     D.vu.forEach(c => ds.push(viec('vu', `Vụ lệch: ${c.prepName || ''} ${c.variance > 0 ? '+' : ''}${so(c.variance)} ${c.unit || ''}`, `${c.businessDate || ''} · ${c.status === 'contested' ? 'bị phản đối' : 'tranh chấp'}${c.countedBy?.name ? ' · đếm: ' + c.countedBy.name : ''}`,
       [...(c.status === 'contested' ? [['Giữ', `ghi(()=>xlGiu(${q(c.id)}))`]] : []), ['Phân lại', `ghi(()=>xlPhanLai(${q(c.id)}))`], ['Xem bằng chứng', `xlBangChung(${q(c.id)})`]])));

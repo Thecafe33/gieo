@@ -7114,7 +7114,8 @@ function makeInventory(root,route) {
     });
     return o;
   }
-  // bill = { id, businessDate?, at?, total, need:{itemId:lượng}, needPrep:{prepId:lượng}, data:{…trường bill của app}, staff? }
+  // gui: nơi gọi gửi lại đúng lần trước (khôi phục sau tắt app) — máy chủ nhận ra là cùng một bill, không tạo bill thứ hai.
+  // bill = { id, businessDate?, at?, gui?, total, need:{itemId:lượng}, needPrep:{prepId:lượng}, data:{…trường bill của app}, staff? }
   // Trả về NGAY khi bill đã nằm chắc trên máy (in được); `done` xong khi máy chủ đã nhận.
   async function saleSell(bill){
     const S=_saleState(),box=_saleBox(S);
@@ -7126,7 +7127,7 @@ function makeInventory(root,route) {
       let e=(await box.all()).find(x=>x.id===entry);
       if(!e){
         const luc=Number(bill.at)||C.now();
-        e={id:entry,key:day+'|'+id,type:'ban',gui:_saleToken(),luc,day,path:_saleDayPath(day)+'/'+id,tong:Number(bill.total)||0,
+        e={id:entry,key:day+'|'+id,type:'ban',gui:/^[0-9a-z]{8,20}$/.test(bill.gui||'')?bill.gui:_saleToken(),luc,day,path:_saleDayPath(day)+'/'+id,tong:Number(bill.total)||0,
           data:_noUndef(bill.data||{}),need:_saleQty(bill.need),needPrep:_saleQty(bill.needPrep),by:bill.staff||'',ref:_saleRefId(id,luc),seq:_saleSeq(S)};
         await box.put(e);
       }
@@ -7301,7 +7302,7 @@ function makeInventory(root,route) {
     VERSION, init, P, fn, get storeId(){return C?.storeId;},
     isReady: () => !!C,
     // [E3-BÁN] lõi ghi một lượt khi bán
-    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, flush: saleFlush, pending: salePending, rows: saleRows, daySums: saleDaySums, hanOf: saleHanOf, syncStock: saleSyncStock, huyThuLai, checkRules: saleRules },
+    sale: { get on(){return !!C&&C.saleCore;}, pathOf: (day,id) => _saleDayPath(day||C.businessDate())+'/'+id, sell: saleSell, find: saleFind, cancel: saleCancel, cancelling: async path => (await _saleBox(_saleState()).all()).some(x=>x.type==='huy'&&x.path===path), flush: saleFlush, pending: salePending, rows: saleRows, daySums: saleDaySums, hanOf: saleHanOf, syncStock: saleSyncStock, huyThuLai, checkRules: saleRules },
     consts: { STOCK_CONTAINERS_COLL, STOCK_ANOMALY_COLL, PREP_RECON_LOCK_COLL, REVERSAL_CLAIM_STALE_MS },
     consume: { progress:fifoProgress, markOrderCancelled: consumeMarkOrderCancelled, compensateDuplicate: consumeCompensateDuplicate, recoverDuplicates: consumeRecoverDuplicates, reverseIngredient: _reverseIngredientConsumptionPOS, reversePrep: _reversePrepConsumptionPOS, allocate: unitEngineAllocateConsumption, reverse: unitEngineReverseAllocations, reverseClaimed: _ueClaimedReverseAllocations, prepSale: applyPrepConsumptionPOS,
       reverseOrder, reverseSales: reverseSalesConsumptionPOS, voidBackfill: _voidBackfillConsumptionPOS, backfillNoStock: consumeBackfillNoStock, writeTrace: consumeWriteTrace },

@@ -187,12 +187,14 @@
     };
     // Mã giao dịch cố định từ lần bấm đầu: «Thử lại» trên cùng đơn không tạo bill thứ hai.
     const ma = don.maGD || (don.maGD = don.id + '_' + Math.random().toString(36).slice(2, 6));
-    const day = bs ? ngayKey(ngay) : '';
+    don.id = ma;   // mã trên màn = khoá bill: hai máy bấm cùng mili giây vẫn là hai đơn
+    const day = bs || don.guiGD ? ngayKey(ngay) : '';   // đơn khôi phục: đúng ngày của lần gửi đầu
     // Bill bổ sung: ghi việc còn lại (tiền, giá vốn) xuống máy TRƯỚC khi bán — không ghi được thì chưa bán gì.
     if (bs) themBoSung(ma, don, data, t, day, khongTru, nv || '', U.sale.pathOf(day, ma));
     const lenh = {
       id: ma, total: don.total,
-      ...(bs ? { businessDate: day } : {}),
+      ...(day ? { businessDate: day } : {}),
+      ...(don.guiGD ? { gui: don.guiGD, at: don.ts } : {}),
       need: khongTru ? {} : t.need, needPrep: khongTru ? {} : t.needPrep, data, staff: nv || ''
     };
     let r;
@@ -350,6 +352,7 @@
     if (await U.sale.find({ id: ma, businessDate: day })) return true;
     return !!(await han(db.ref(U.sale.pathOf(day, ma)).once('value'))).val();
   };
+  N.dangHuy = path => U.sale.cancelling(path);          // lệnh huỷ còn trong hộp chờ
   N.huyBill = async function (don, nv, lyDo) {
     canBat();
     const b = bills.get(don.id);

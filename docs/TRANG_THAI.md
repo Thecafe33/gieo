@@ -1,3 +1,14 @@
+# 26/12 — Sửa 6 lỗi review lần 10 (quầy mới) — CHƯA deploy
+
+`Posgieo 2.0/REVIEW_NOI_ENGINE3_V35_LAN_10.md`, chủ dự án duyệt «sửa cả 6 lỗi».
+
+- R1: bản thu dở mang cả mã bill + mã lần gửi (`gui`, `engine3.v1.js` nhận `bill.gui`) → gửi lại vẫn một bill, kể cả khi không hỏi được máy chủ.
+- R2: bản thu dở lưu thêm vào IndexedDB `gg_thu_do`; chỉ xoá biên nhận ngân hàng khi một trong hai kho đã nhận, không thì báo Quản lý và thử lại.
+- R3: trả tiền khách nhớ NGAY lúc bấm (`gg_hoan_treo`, `cho:true`), chốt sau khi biết kết quả xoá bill; xoá bị từ chối vẫn trừ két và báo Quản lý.
+- R4: khoản treo lọc theo quán. R5: kết ca so thêm số phải có. R6: mã đơn trên màn = nguyên khoá bill (kể cả phần phân biệt máy).
+- Quản lý ▸ Xử lý có thêm việc loại `quay_doi_chieu`.
+- Kiểm: `node tools/noi_kho/review_lan_10.js` (12/12), `e2e_noi_l9.js`. Chưa thử máy thật / Firebase thật; luật RT thật phải là `tools/loi_ghi/rules_thu.json` (chặn ghi đè `gui`) thì gửi lại mới vô hại.
+
 # 26/12 — Sửa 6 mục review lần 9 (quầy mới) — CHƯA deploy
 
 Chủ dự án duyệt «sửa 6 mục» (review: `Posgieo 2.0/REVIEW_NOI_ENGINE3_V35_LAN_9.md`). Nguyên tắc chủ dự án nhắc: **không phơi luồng xử lý cho nhân viên**.

@@ -38,7 +38,7 @@
 
   // ── Đơn từ máy chủ → dạng của vỏ ────────────────────────────────────────
   function don(khoaRT, o) {
-    const id = (/(?:^|_)(s\d+)_[a-z0-9]+$/.exec(khoaRT) || [])[1] || khoaRT;   // đơn bán trong phiên giữ id cũ của vỏ
+    const id = (/(?:^|_)(s\d+_[a-z0-9]+)$/.exec(khoaRT) || [])[1] || khoaRT;   // giữ cả phần phân biệt máy — trùng mili giây không lẫn đơn
     const ts = Date.parse(o.createdAt) || so(o.luc) || Date.now();
     // Vỏ để riêng phần bổ sung (addons), còn đơn trên máy chủ gộp vào dòng món và tổng như POS đang chạy → tách ra khi đọc.
     const dsTop = ts => (ts || []).map(t => ({ ten: sach(t.name), gia: so(t.price), sl: so(t.qty) || 1, mien: !so(t.price) }));

@@ -1,4 +1,4 @@
-// Review lần 9: tính riêng thu dở, biên nhận CK, hoàn tiền ghi không được, topping sau giao két, chỉ có ly tặng thì không thu, lý do xoá.
+// Review lần 9 + 10: tính riêng thu dở, biên nhận CK, hoàn tiền ghi không được, topping sau giao két, chỉ có ly tặng thì không thu, lý do xoá.
 // Chạy: cd tools/loi_ghi && npx firebase emulators:exec --config firebase_e3.json --only database,firestore --project demo-gieo "node ../noi_kho/e2e_noi_l9.js"
 process.env.TZ = 'Asia/Ho_Chi_Minh';   // quán ở giờ Việt Nam; trình duyệt chạy giờ UTC làm lệch ngày sau nửa đêm
 const { chromium } = require('playwright');
@@ -266,6 +266,57 @@ const DU_LIEU = () => ({
   await giaoKet(1, 0);
   d4 = (await tat('shift_segments_gieogieo')).find(x => x.seq === 4);
   kiem('3+4. giao két sau khi trả khách: không lệch', d4.expectedEndCash === ket && d4.variance === 0, [ket, d4]);
+
+  // ── Review 10 · R1: bill đã lên máy chủ, mở lại mà hỏi máy chủ bị lỗi ──
+  await napLai(); await ngu(1500);
+  const tra = async () => (await rest('GET', 'active_units_gieogieo/tea/A/unitBase'));
+  const bill3 = await soBill(), ton = await tra();
+  await gio(1);
+  await p.evaluate(() => { const g = NoiKho.banHang; NoiKho.banHang = async (...a) => { await g.apply(NoiKho, a); await new Promise(() => {}); };   // tắt app ngay sau khi gửi
+    moMan('m-tt'); chonPT('ck'); ckHoanTat({ nv: 'Lan' }); });
+  kiem('R1. bill đã lên máy chủ, bản dở còn trên máy', await cho(async () => await soBill() === bill3 + 1) && await p.evaluate(() => !!localStorage.getItem('gg_thu_dang_do')));
+  await p.goto(URL_);
+  await p.waitForFunction(() => window.NoiKho && NoiKho.daLuu, null, { polling: 5 });
+  await p.evaluate(() => { NoiKho.daLuu = async () => { window.__hoiLoi = 1; throw new Error('thử: máy chủ chậm'); }; });
+  await p.waitForFunction(() => window.__hoiLoi, null, { timeout: 30000 }); await ngu(3500);
+  kiem('R1. gửi lại đúng mã lần trước: vẫn một bill, tồn trừ một lần', await soBill() === bill3 + 1 && await tra() === ton - 10, [await soBill(), bill3, await tra(), ton]);
+  kiem('R1. xong thì hết bản dở', await p.evaluate(() => !localStorage.getItem('gg_thu_dang_do') && !gio.length));
+  await napLai(); await ngu(1500);
+  await mot('R1');
+
+  // ── R2: hết chỗ ở localStorage lúc thu nhóm giữa ──
+  const bill4 = await soBill();
+  await gio(3);
+  await p.evaluate(() => { moMan('m-tt'); moTach(); thuTach([tachDs[0].id], 'TIỀN MẶT'); });
+  await rest('PUT', 'bank_confirmations/GGR2TEST', { amount: 30000 });
+  await p.evaluate(() => { const g = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'gg_thu_dang_do') throw new Error('QuotaExceededError'); return g.call(this, k, v); };
+    thuTach([tachDs[1].id], 'CHUYỂN KHOẢN', { ma: 'GGR2TEST' }); });
+  kiem('R2. kho thứ hai nhận được thì mới dọn biên nhận', await cho(async () => !(await rest('GET', 'bank_confirmations/GGR2TEST'))));
+  await napLai(); await ngu(2500);
+  const r2 = await p.evaluate(() => ({ man: manHienTai, da: tachLan.length, ma: tachLan.map(x => x.ck).filter(Boolean) }));
+  kiem('R2. mở lại: còn đủ hai nhóm đã thu, không thu lại', r2.man === 'm-tach' && r2.da === 2 && r2.ma[0] === 'GGR2TEST', r2);
+  await p.evaluate(() => { thuTach([tachDs.find(c => !tachDa[c.id]).id], 'TIỀN MẶT'); });
+  kiem('R2. thu nốt: một bill ba lần thu', await cho(async () => await soBill() === bill4 + 1, 15000));
+  await ngu(2000); await dongMoi();
+
+  // ── R3: đã trả khách rồi tắt app khi việc xoá chưa xong · xoá bị từ chối ──
+  const doanCuoi = async () => (await tat('shift_segments_gieogieo')).sort((a, b) => b.seq - a.seq)[0];
+  await p.evaluate(() => { gio = []; veBan(); });
+  ket += 60000;                                      // hai ly tiền mặt của ca R2
+  const e1 = await ban(1, 'Tiền mặt'), e2 = await ban(1, 'Tiền mặt');
+  const seqTruoc = (await doanCuoi()).seq;
+  await giaoKet(0, 1);
+  kiem('R3. đang ở đoạn két mới', (await doanCuoi()).seq === seqTruoc + 1, await doanCuoi());
+  const xoaTra = id => p.evaluate(id => { moDe(id); hoiXoaDon(); $('pin-nhap').value = '3337'; $('xoa-ly').value = 'thử'; xacPin(); }, id);
+  await p.evaluate(() => { const g = NoiKho.huyBill; NoiKho.huyBill = async (...a) => { await g.apply(NoiKho, a); await new Promise(() => {}); }; });
+  await xoaTra(e1.id); await traLoi(true);
+  kiem('R3. vừa bấm «Đã trả khách» là đã nhớ trên máy', await p.evaluate(() => (JSON.parse(localStorage.getItem('gg_hoan_treo')) || []).length === 1));
+  await napLai();
+  kiem('R3. mở lại: tự ghi vào két đúng một lần', await cho(async () => tongHoan(await doanCuoi()) === e1.t, 20000), await doanCuoi());
+  await p.evaluate(() => { NoiKho.huyBill = async () => { throw new Error('thử: máy chủ không nhận'); }; });
+  await xoaTra(e2.id); await traLoi(true);
+  kiem('R3. xoá bị từ chối mà đã trả: vẫn trừ két', await cho(async () => tongHoan(await doanCuoi()) === e1.t + e2.t, 15000), await doanCuoi());
+  kiem('R3. và báo Quản lý đối chiếu', await cho(async () => (await tat('alerts_gieogieo')).some(a => a.type === 'quay_doi_chieu' && a.id === 'hoan_' + e2.id), 10000), await tat('alerts_gieogieo'));
 
   console.log('\n' + dat + ' đạt, ' + loi + ' hỏng');
   await br.close(); web.close();
